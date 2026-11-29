@@ -6,11 +6,13 @@ import { complaintsBookHostOf } from '@/domain/tenancy/complaints-book';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { describeOpenStatus, openStatusAt } from '@/domain/tenancy/schedule';
 import type { PublicDistributor } from '@/domain/tenancy/types';
+import { areOrdersOpen } from '@/lib/launch-switch';
 import { ROUTES } from '@/lib/routes';
 import { ContactActions } from './contact-actions';
 import { CoverageCard, ScheduleCard } from './distributor-details';
 import { DistributorHero } from './distributor-hero';
 import { DistributorProducts } from './distributor-products';
+import { OrderAside, OrderBar } from './order-entry';
 import { PrivatePreviewStrip } from './private-preview-strip';
 
 const FOOT_LOGO_PX = 20;
@@ -74,6 +76,9 @@ type DistributorViewProps = {
  * 2.11): they see it exactly as visitors will, under a strip that says nobody else does.
  */
 export function DistributorView({ distributor, now }: DistributorViewProps) {
+  // Ordering from the app is closed until the launch requirements are met (`launch-switch`): the
+  // page then only offers the direct way to the business, as it always has.
+  const canOrder = areOrdersOpen() && distributor.acceptingOrders;
   return (
     <BrandTheme color={distributor.brandColor} className="flex flex-1 flex-col pb-24 lg:pb-0">
       {!distributor.acceptingOrders && <PrivatePreviewStrip />}
@@ -98,9 +103,9 @@ export function DistributorView({ distributor, now }: DistributorViewProps) {
             </div>
           </div>
         </div>
-        <ContactAside distributor={distributor} />
+        {canOrder ? <OrderAside distributor={distributor} /> : <ContactAside distributor={distributor} />}
       </div>
-      <ContactBar distributor={distributor} />
+      {canOrder ? <OrderBar distributor={distributor} /> : <ContactBar distributor={distributor} />}
     </BrandTheme>
   );
 }

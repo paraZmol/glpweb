@@ -1,0 +1,54 @@
+import { useState } from 'react';
+import { ProductCard } from '@/components/catalog/product-card';
+import { Stagger } from '@/components/motion/stagger';
+import { type Product, toProductOffer } from '@/domain/catalog/product';
+import type { SaleMode } from '@/domain/catalog/sale-mode';
+import { MAX_ORDER_LINES } from '@/domain/orders/constants';
+import { cylinderCount, lineKey } from '@/domain/orders/lines';
+import { type Cart, quantityOf, withQuantity } from '@/features/orders/order-cart';
+import { QuantityStepper } from './quantity-stepper';
+
+type OrderProductsProps = {
+  products: readonly Product[];
+  cart: Cart;
+  maxCylinders: number;
+  onCartChange: (cart: Cart) => void;
+};
+
+/**
+ * The cards of the public page, each with its stepper (PLAN 4.2). A product sold both ways is
+ * two lines of the order: the card shows one way at a time and the stepper counts that one.
+ */
+export function OrderProducts({ products, cart, maxCylinders, onCartChange }: OrderProductsProps) {
+  const [modes, setModes] = useState<Record<string, SaleMode>>({});
+  const isFull = cylinderCount(cart) >= maxCylinders;
+
+  return (
+    <Stagger className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+      {products.map((product) => {
+        const offer = toProductOffer(product);
+        const mode = product.fullPriceCents === null ? 'refill' : (modes[product.id] ?? 'refill');
+        const line = { productId: product.id, saleMode: mode };
+        const quantity = quantityOf(cart, product.id, mode);
+        const isNewLine = quantity === 0 && !cart.some((l) => lineKey(l) === lineKey(line));
+        const linesAreFull = isNewLine && cart.length >= MAX_ORDER_LINES;
+        return (
+          <ProductCard
+            key={product.id}
+            product={offer}
+            mode={mode}
+            onModeChange={(next) => setModes((current) => ({ ...current, [product.id]: next }))}
+            action={
+              <QuantityStepper
+                label={`${offer.name ?? 'Balón'} ${offer.brandName}, ${mode === 'full' ? 'balón completo' : 'recarga'}`}
+                quantity={quantity}
+                canAdd={!isFull && !linesAreFull}
+                onChange={(next) => onCartChange(withQuantity(cart, line, next, maxCylinders))}
+              />
+            }
+          />
+        );
+      })}
+    </Stagger>
+  );
+}

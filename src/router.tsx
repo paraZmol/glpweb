@@ -12,6 +12,7 @@ import { HomePage } from './pages/public/home';
 // needs the session or the database (the search of the home loads it once there is a point).
 const areas = {
   public: () => import('./pages/public'),
+  order: () => import('./pages/order'),
   account: () => import('./pages/account'),
   customer: () => import('./pages/customer'),
   driver: () => import('./pages/driver'),
@@ -52,6 +53,8 @@ const publicRoutes: RouteObject = {
     { path: ROUTES.contact, lazy: from('public', (m) => m.ContactPage) },
     { path: ROUTES.forDistributors, lazy: from('public', (m) => m.ForDistributorsPage) },
     { path: ROUTES.distributor, lazy: from('public', (m) => m.DistributorPage) },
+    // Registered always; the page itself answers "not open yet" while ordering is closed.
+    { path: ROUTES.order, lazy: from('order', (m) => m.OrderPage) },
     { path: '*', lazy: from('public', (m) => m.NotFoundPage) },
   ],
 };

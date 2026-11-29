@@ -1,0 +1,46 @@
+import { Flame } from 'lucide-react';
+import { OutsideLink } from '@/components/common/outside-link';
+import { TextLink } from '@/components/common/text-link';
+import { complaintsBookHostOf } from '@/domain/tenancy/complaints-book';
+import { formatPhone } from '@/domain/tenancy/contact-links';
+import type { PublicDistributor } from '@/domain/tenancy/types';
+import { complaintsFallback, complaintsNotice, SAFETY_NOTICE } from '@/features/orders/order-copy';
+import { ICON_STROKE } from '@/lib/icons';
+import { ROUTES } from '@/lib/routes';
+
+/**
+ * Where to complain about an order (docs/legal/avisos-pedidos.md §1): the distributor's own
+ * book when it gave a link, its phone otherwise, then Hornilla and Indecopi.
+ */
+export function ComplaintsNotice({
+  distributor,
+}: {
+  distributor: Pick<PublicDistributor, 'name' | 'complaintsBookUrl' | 'contactPhone'>;
+}) {
+  const { name, complaintsBookUrl, contactPhone } = distributor;
+  return (
+    <p>
+      {complaintsNotice(name)}{' '}
+      {complaintsBookUrl ? (
+        <>
+          <OutsideLink href={complaintsBookUrl}>Libro de Reclamaciones de {name}</OutsideLink>
+          <span className="break-all"> · {complaintsBookHostOf(complaintsBookUrl)}</span>
+        </>
+      ) : (
+        <span>{complaintsFallback(formatPhone(contactPhone))}</span>
+      )}
+      . También puedes avisar a Hornilla (<TextLink to={ROUTES.contact}>Contacto y reclamos</TextLink>)
+      o acudir al Indecopi.
+    </p>
+  );
+}
+
+/** The short fixed text of safety, next to the confirmation and the tracking. */
+export function SafetyNotice() {
+  return (
+    <p className="flex items-start gap-2.5 rounded-lg bg-flame-soft p-3.5 text-[0.9375rem] font-semibold text-flame-text">
+      <Flame aria-hidden="true" className="mt-0.5 size-5 shrink-0" strokeWidth={ICON_STROKE} />
+      <span>{SAFETY_NOTICE}</span>
+    </p>
+  );
+}

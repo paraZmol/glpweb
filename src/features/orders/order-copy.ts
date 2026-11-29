@@ -1,0 +1,82 @@
+import type { CancelReason } from '../../domain/orders/reasons';
+import type { OrderStatus } from '../../domain/orders/status';
+
+// The words of the order screens that come from docs/legal/avisos-pedidos.md (§1, §2, §4, §5):
+// they are used as written there. `[Distribuidora]` is the name of the distributor; the rest in
+// brackets is data of the order.
+
+export const SAFETY_NOTICE =
+  'Si hueles a gas: no enciendas luces ni fuego, ventila, cierra la válvula y llama a los bomberos (116).';
+
+export const REFILL_NOTICE =
+  'Recarga: entregas un balón vacío por cada balón que recibes. Sin balón vacío, la distribuidora puede no completar la entrega.';
+export const FULL_NOTICE =
+  'Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.';
+export const CANCEL_NOTICE = 'Puedes cancelar sin costo mientras no te hayan asignado un repartidor.';
+export const ORDER_BUTTON = 'Hacer pedido';
+
+export const soldBy = (name: string) =>
+  `Vende y entrega ${name}. Hornilla solo te conecta con ella.`;
+export const totalNotice = (total: string, name: string) =>
+  `Total a pagar: ${total}. Precio final: incluye impuestos y el reparto dentro de la zona de ${name}.`;
+export const paymentNotice = (name: string) =>
+  `Pagas al recibir, directamente a ${name} (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.`;
+export const estimateNotice = (minutes: number) =>
+  `Tiempo estimado: unos ${minutes} minutos. Es una referencia, no una garantía.`;
+export const dataNotice = (name: string) =>
+  `${name} verá tu nombre, tu celular y tu dirección para entregarte el pedido. Su repartidor los verá solo cuando el pedido pase a ser suyo y deja de verlos al entregarlo. Antes de eso solo ve los productos y una zona de unos 1 000 metros, no tu casa.`;
+export const underButtonNotice = (name: string) =>
+  `Al hacer el pedido pides a ${name} lo que ves aquí, a ese precio.`;
+export const complaintsNotice = (name: string) =>
+  `¿Algo no está bien con este pedido o su precio? Reclama a ${name}:`;
+export const complaintsFallback = (phone: string) =>
+  `Pídele su Libro de Reclamaciones por su teléfono: ${phone}`;
+
+/** Why the form cannot send the order, in the words of §1 ("Si el pedido no se puede hacer"). */
+export const REFUSALS = {
+  aliveOrder: (name: string) =>
+    `Ya tienes un pedido en curso con ${name}. Podrás hacer otro cuando se entregue o se cancele.`,
+  outOfCoverage: (name: string) => `${name} no llega hasta esta dirección.`,
+  tooManyCylinders: (name: string, max: number) =>
+    `${name} atiende hasta ${max} balones por pedido.`,
+  notAccepting: (name: string) => `${name} no está recibiendo pedidos ahora.`,
+};
+
+export const CANCEL_QUESTION = '¿Cancelar este pedido? No tiene costo.';
+export const CANCELLED_BY_CUSTOMER = 'Cancelaste tu pedido.';
+export const assignedCancelNotice = (name: string, phone: string) =>
+  `Tu pedido ya tiene repartidor. Para cancelarlo, llama a ${name}: ${phone}.`;
+
+/** What a customer reads when the distributor cancelled (§4, "Cliente"). */
+export const CUSTOMER_REASON_LABELS: Record<CancelReason, string> = {
+  customerRequest: 'Lo pediste tú',
+  noEmptyCylinder: 'No tenías un balón vacío para entregar',
+  customerUnreachable: 'No pudimos comunicarnos contigo',
+  outOfStock: 'No tenía el producto disponible',
+  outOfCoverage: 'Tu dirección queda fuera de su zona',
+  duplicate: 'Estaba repetido',
+  other: 'Otro motivo',
+};
+
+/** The line shown for a cancelled order; `note` comes from the log, never from the order. */
+export function cancellationNotice(reason: CancelReason, name: string, note: string | null) {
+  if (reason === 'customerRequest') return CANCELLED_BY_CUSTOMER;
+  const motive = reason === 'other' && note ? `Otro motivo: ${note}` : CUSTOMER_REASON_LABELS[reason];
+  return `${name} canceló tu pedido. Motivo: ${motive}`;
+}
+
+export const rateQuestion = (name: string) =>
+  `¿Cómo fue tu pedido con ${name}? Califícalo de 1 a 5 (opcional).`;
+export const RATING_NOTICE = (name: string) =>
+  `La ven ${name} y su repartidor, junto a tu pedido. No se publica en Hornilla. Se da una sola vez y no se cambia.`;
+export const RATED_THANKS = 'Gracias por calificar.';
+
+/** Where each status stands for the person waiting: the headline and the step of the line. */
+export const STATUS_COPY: Record<OrderStatus, { headline: string; step: string }> = {
+  pending: { headline: 'Esperando repartidor', step: 'Pedido recibido' },
+  assigned: { headline: 'Un repartidor tiene tu pedido', step: 'Con repartidor' },
+  onTheWay: { headline: 'Tu pedido va en camino', step: 'En camino' },
+  arrived: { headline: 'Tu repartidor llegó', step: 'Llegó' },
+  delivered: { headline: 'Entregado', step: 'Entregado' },
+  cancelled: { headline: 'Pedido cancelado', step: 'Cancelado' },
+};
