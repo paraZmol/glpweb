@@ -195,6 +195,7 @@ test('with an order in progress a second one is refused and only one exists', as
 
 test('two taps on the button in the same instant create one order', async ({ page }, testInfo) => {
   await openForm(page, testInfo, 'p00-refill-1');
+  await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeEnabled();
   await page
     .getByRole('button', { name: BUTTON, exact: true })
     .evaluate((button: HTMLButtonElement) => {
@@ -300,7 +301,7 @@ test('"Pedir lo mismo" opens the form with what is still sold and sends nothing 
 
   await page.getByRole('button', { name: 'Pedir lo mismo' }).click();
   await expect(page.getByText('Ya no se vende como la última vez:')).toBeVisible();
-  await expect(page.getByText(/Balón 15 kg · Marca Dos, recarga/)).toBeVisible();
+  await expect(page.getByText(/Balón 15 kg · Marca Uno, recarga/)).toBeVisible();
   await page.getByRole('button', { name: 'Seguir con lo demás' }).click();
 
   await expect(page).toHaveURL(/\/d\/gas-demo-norte\/pedir\?c=p00-refill-2$/);

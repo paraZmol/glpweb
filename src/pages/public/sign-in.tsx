@@ -61,7 +61,12 @@ function EntryPage({ mode }: { mode: EntryMode }) {
   const after = target ? withFragment(target, location.hash) : ROUTES.appEntry;
   const isInvited = target?.split(/[?#]/)[0] === ROUTES.join;
 
-  if (session.status === 'signedIn') return <Navigate to={after} replace />;
+  // While the page leaves (the screens cross-fade), the old one still reads the address of the
+  // new one: it must not send a person who is already going to their destination to `/app`.
+  const isOwnAddress = location.pathname === (mode === 'signIn' ? ROUTES.signIn : ROUTES.register);
+  if (session.status === 'signedIn') {
+    return isOwnAddress ? <Navigate to={after} replace /> : null;
+  }
 
   return (
     <AuthFrame

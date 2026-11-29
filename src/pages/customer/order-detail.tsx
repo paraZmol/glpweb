@@ -60,7 +60,7 @@ export function OrderDetailPage() {
   const { orderId = '' } = useParams();
   const [params] = useSearchParams();
   const slug = params.get(DISTRIBUTOR_PARAM) ?? recallOrderDistributor() ?? '';
-  const isNew = (useLocation().state as { justPlaced?: boolean } | null)?.justPlaced === true;
+  const justPlaced = (useLocation().state as { justPlaced?: boolean } | null)?.justPlaced === true;
   const { session } = useAccount();
   const isOnline = useOnlineStatus();
   const found = useDistributorBySlug(slug);
@@ -111,7 +111,7 @@ export function OrderDetailPage() {
           Tus pedidos
         </TextLink>
         <OrderBanner
-          isNew={isNew}
+          isNew={justPlaced && current.status === 'pending'}
           headline={STATUS_COPY[current.status].headline}
           detail={reason ? cancellationNotice(reason, distributor.name, note) : undefined}
         />

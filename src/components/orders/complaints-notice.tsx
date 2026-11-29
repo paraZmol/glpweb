@@ -24,7 +24,7 @@ export function ComplaintsNotice({
       {complaintsBookUrl ? (
         <>
           <OutsideLink href={complaintsBookUrl}>Libro de Reclamaciones de {name}</OutsideLink>
-          <span className="break-all"> · {complaintsBookHostOf(complaintsBookUrl)}</span>
+          <span className="wrap-anywhere"> · {complaintsBookHostOf(complaintsBookUrl)}</span>
         </>
       ) : (
         <span>{complaintsFallback(formatPhone(contactPhone))}</span>

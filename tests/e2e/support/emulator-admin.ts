@@ -87,6 +87,19 @@ export async function writeDocument(path: string, data: Record<string, unknown>)
   await mustSucceed(response, `Firestore emulator PATCH ${path}`);
 }
 
+/**
+ * Changes only the named fields of a document that exists, with the security rules bypassed:
+ * `writeDocument` would replace the whole document.
+ */
+export async function patchDocument(path: string, data: Record<string, unknown>): Promise<void> {
+  const mask = Object.keys(data)
+    .map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`)
+    .join('&');
+  const url = `${documentUrl(path)}?${mask}&currentDocument.exists=true`;
+  const response = await adminRequest(url, 'PATCH', { fields: encodeFields(data) });
+  await mustSucceed(response, `Firestore emulator PATCH ${path}`);
+}
+
 // ------------------------------------------------------------------------------- Finder ---
 
 /** Distributors the running test made visible in the search (approved and taking orders). */
