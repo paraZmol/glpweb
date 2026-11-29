@@ -24,8 +24,16 @@ export function isCancelReason(value: unknown): value is CancelReason {
   return (CANCEL_REASONS as readonly unknown[]).includes(value);
 }
 
+/** What a cancelled order keeps: the reason alone (PLAN §11, 2026-11-28). */
 export interface Cancellation {
   reason: CancelReason;
+}
+
+/**
+ * What is asked when cancelling. The note goes only to the log entry: it may name the customer,
+ * and the order is read by more people than its log.
+ */
+export interface CancellationRequest extends Cancellation {
   /** Required with `other`; optional otherwise. Null when there is none. */
   note: string | null;
 }
@@ -42,7 +50,7 @@ export type CancellationIssue = 'reasonRequired' | 'customerReasonOnly' | 'inval
  * the customer may only record `customerRequest` (with an optional note).
  */
 export function cancellationIssue(
-  cancellation: Cancellation | null | undefined,
+  cancellation: CancellationRequest | null | undefined,
   byCustomer: boolean,
 ): CancellationIssue | null {
   if (!cancellation || !isCancelReason(cancellation.reason)) return 'reasonRequired';

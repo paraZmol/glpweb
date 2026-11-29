@@ -1,0 +1,132 @@
+# Avisos de pantalla de los pedidos (pasos 4.2 a 4.6)
+
+> Textos para pegar en las pantallas de pedidos. **No es un documento legal versionado** (no se
+> acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
+> `docs/legal/privacidad.md` (0.8) y `docs/legal/terminos.md` (0.7). Si cambia uno de esos, se
+> revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
+> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas).
+> Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
+> cierto aunque el usuario no lea nada más.
+
+## 1. Formulario del pedido (cliente con cuenta)
+
+Encabezado, siempre visible junto al precio:
+- `Vende y entrega [Nombre de la distribuidora]. Hornilla solo te conecta con ella.`
+
+Resumen antes del botón:
+- `Total a pagar: S/ [total]. Precio final: incluye impuestos y el reparto dentro de la zona de [Distribuidora].`
+- `Pagas al recibir, directamente a [Distribuidora] (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.`
+- `Tiempo estimado: unos [N] minutos. Es una referencia, no una garantía.`
+- Recarga: `Recarga: entregas un balón vacío por cada balón que recibes. Sin balón vacío, la distribuidora puede no completar la entrega.`
+- Balón completo: `Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.`
+- Cancelación: `Puedes cancelar sin costo mientras no te hayan asignado un repartidor.`
+- Datos: `[Distribuidora] verá tu nombre, tu celular y tu dirección para entregarte el pedido. Su repartidor los verá solo cuando el pedido pase a ser suyo y deja de verlos al entregarlo. Antes de eso solo ve los productos y una zona de unos 1 000 metros, no tu casa. Más en la Política de privacidad.` (enlace a `/privacidad`)
+- Reclamos: `¿Algo no está bien con este pedido o su precio? Reclama a [Distribuidora]: [enlace a su Libro de Reclamaciones]. Si no hay enlace: «Pídele su Libro de Reclamaciones por su teléfono: [teléfono]». También puedes avisar a Hornilla (Contacto y reclamos) o acudir al Indecopi.`
+- Botón: `Hacer pedido`. Sin casilla de aceptación: los términos ya se aceptaron al crear la cuenta. Bajo el botón: `Al hacer el pedido pides a [Distribuidora] lo que ves aquí, a ese precio.`
+
+Si el pedido no se puede hacer:
+- Ya tiene uno en curso: `Ya tienes un pedido en curso con [Distribuidora]. Podrás hacer otro cuando se entregue o se cancele.`
+- Fuera de la zona: `[Distribuidora] no llega hasta esta dirección.`
+- Más del tope: `[Distribuidora] atiende hasta [N] balones por pedido.`
+- No recibe pedidos: `[Distribuidora] no está recibiendo pedidos ahora.`
+
+Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a gas: no enciendas luces ni fuego, ventila, cierra la válvula y llama a los bomberos (116).`
+
+## 2. Confirmación del pedido (pantalla tras crearlo)
+
+Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo), cantidad y precio; el total en soles; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
+
+## 3. Pedido por teléfono (central y titular)
+
+Aviso fijo sobre el formulario (la central lo lee a quien llama):
+- `Antes de anotar, avisa a quien llama: «Voy a anotar tu nombre, tu celular y tu dirección para entregarte el pedido. Los ven [Distribuidora] y el repartidor. Si quieres corregirlos o que los borremos, pídelo a [Distribuidora].»`
+- Casilla sin marcar, obligatoria para guardar: `Ya le avisé a la persona que sus datos se anotan.` Es un recordatorio al personal: no se guarda (el pedido no tiene campo para ello) y no sustituye lo que la distribuidora deba hacer por su cuenta.
+- Bajo los campos: `Anota solo lo necesario para entregar. No escribas DNI, correo ni datos de otras personas.`
+- Total y tiempo: `Dile a quien llama el total (S/ [total]) y que los [N] minutos son un estimado. Paga al recibir, a [Distribuidora].`
+- Fuera de zona: `Esta dirección queda fuera de tu zona de reparto. Confirma con la persona el precio y el tiempo antes de guardar. El pedido solo guarda el total de los productos: no cobres nada aparte que no se haya dicho.`
+
+El pedido telefónico no pide ni guarda DNI, correo ni aceptación de la persona.
+
+## 4. Cancelar y sus motivos
+
+Cliente: botón `Cancelar pedido`; confirmación `¿Cancelar este pedido? No tiene costo.`; después `Cancelaste tu pedido.` Solo puede mientras no esté asignado. Si ya lo está: `Tu pedido ya tiene repartidor. Para cancelarlo, llama a [Distribuidora]: [teléfono].`
+
+Etiquetas de `CANCEL_REASONS`, para el personal y para el cliente cuando la distribuidora cancela (`[Distribuidora] canceló tu pedido. Motivo: …`):
+
+| Código | Personal | Cliente |
+|---|---|---|
+| `customerRequest` | Lo pidió el cliente | Lo pediste tú |
+| `noEmptyCylinder` | Sin balón vacío | No tenías un balón vacío para entregar |
+| `customerUnreachable` | No se pudo contactar al cliente | No pudimos comunicarnos contigo |
+| `outOfStock` | Sin stock | No tenía el producto disponible |
+| `outOfCoverage` | Fuera de la zona de reparto | Tu dirección queda fuera de su zona |
+| `duplicate` | Pedido repetido | Estaba repetido |
+| `other` | Otro (la nota es obligatoria) | Otro motivo: [nota] (la nota se lee de la bitácora) |
+
+Junto al campo de la nota de cancelación y de la nota al quitar o cambiar al repartidor: `El cliente y quien lleve el pedido pueden leer esta nota. No escribas teléfonos, direcciones ni datos de otras personas.` (el cliente lee la bitácora de su pedido, también las notas del personal; la nota vive solo en la bitácora, y el repartidor la lee solo mientras el pedido está con él: una nota de cancelación no la lee).
+
+## 5. Calificación
+
+- Con el pedido entregado: `¿Cómo fue tu pedido con [Distribuidora]? Califícalo de 1 a 5 (opcional).`
+- Bajo las estrellas: `La ven [Distribuidora] y su repartidor, junto a tu pedido. No se publica en Hornilla. Se da una sola vez y no se cambia.`
+- Después: `Gracias por calificar.`
+
+## 6. Repartidor: antes y después de aceptar un pedido
+
+Pendientes (el repartidor con jornada aprobada; no ve nombre, celular ni dirección):
+- Encima de la lista: `Aquí ves los pedidos que nadie ha tomado: productos, total, tiempo estimado y una zona de unos 1 000 metros. El nombre, el celular y la dirección del cliente los verás solo cuando el pedido sea tuyo.`
+- En cada pedido, junto a la zona: `Zona aproximada: la dirección exacta está dentro de unos 1 000 metros de este punto.` La distancia se muestra como `Unos [N] km (aproximado)`.
+- Botón: `Aceptar pedido`. Bajo el botón: `Al aceptarlo, el pedido pasa a ser tuyo y verás los datos del cliente para entregarlo.`
+- Sin jornada aprobada: `Para ver y aceptar pedidos necesitas una jornada aprobada por [Distribuidora].`
+
+Pedido que ya es suyo (asignado, en camino o llegó):
+- Al abrir el pedido, bajo el nombre y la dirección: `Los datos del cliente son solo para entregar este pedido. No los uses para otra cosa ni los guardes fuera de Hornilla.`
+- Al entregarlo o cancelarse (o si se lo quitan o se lo dan a otro): `Este pedido ya no está contigo: dejas de ver los datos del cliente. En tu historial quedan los productos, el total y la zona.` Si la aplicación aún tiene una copia del contacto en el dispositivo (caché), **no la muestra**: `readsContact` decide qué se enseña.
+- Al cerrar sesión, si hay contactos de pedidos en el dispositivo: sin aviso especial; el aviso general de cerrar sesión ya dice que se borra la copia local.
+
+## 7. Jornada del repartidor
+
+Al abrir la jornada (pantalla de apertura, antes del botón que la envía):
+- `Tu jornada la ve [Distribuidora]: tu nombre, el vehículo con su placa, la carga que declaras, el kilometraje de salida y, si sales con ayudante, su nombre. La aprueba el titular o la central.`
+- `Declara lo que realmente cargas: lo que se apruebe sale del stock de la planta a tu nombre.`
+- Botón: `Pedir salida`. Sin casilla de aceptación (los términos ya se aceptaron al crear la cuenta).
+- Después: `Tu jornada espera la aprobación de [Distribuidora].` Rechazada: `[Distribuidora] rechazó tu jornada. Motivo: [nota]`.
+- Al aceptar o abrir pedidos con jornada aprobada: `Mientras lleves un pedido no puedes tomar otro.`
+
+Ayudante (campo opcional, solo si el vehículo es un camión). Quien anota o elige al ayudante es el titular o el repartidor, no la persona anotada; por eso:
+- Al anotar un ayudante (titular), junto al campo del nombre: `Esta persona no tiene cuenta en Hornilla. Su nombre se guarda en la lista de ayudantes y en cada jornada en que sale, y lo ven el titular, la central y el repartidor de esa jornada. Avísale antes de anotarla: puede pedirte que se corrija o se quite.`
+- Casilla sin marcar, obligatoria para guardar un ayudante nuevo: `Ya le avisé a esta persona que su nombre se anota en Hornilla.` Es un recordatorio al personal: no se guarda y no sustituye lo que la distribuidora deba hacer por su cuenta. **Hoy la pantalla no existe**: debe añadirse con la de ayudantes.
+- Al elegir al ayudante al abrir la jornada: `[Nombre] saldrá contigo y su nombre quedará en esta jornada.`
+- Solo el nombre: `Anota solo el nombre. No escribas DNI, teléfono ni otros datos del ayudante.`
+
+## 8. Eliminar la cuenta (cuando exista el botón, 10.2b)
+
+Cliente:
+- `Al eliminar tu cuenta se borra el contacto de tus pedidos (tu nombre, tu celular y tu dirección con su referencia y su punto exacto) y las notas de su historial. En el pedido queda solo una zona de unos 1 000 metros. Se conservan los productos, el total, la forma de pago, las fechas, la calificación y un código interno que ya no corresponde a ninguna cuenta, para el historial de la distribuidora.`
+- `Una copia que tu dispositivo ya tenga no se borra al instante: se borra al cerrar sesión.`
+
+Repartidor:
+- `Al eliminar tu cuenta tu nombre queda como «Cuenta eliminada» en tus jornadas y se borran los punteros a tu última jornada. Las jornadas se conservan, con el vehículo, la carga, el kilometraje y un código interno que ya no corresponde a ninguna cuenta, como constancia del stock que salió de la planta.`
+
+Ayudante (no tiene cuenta; se atiende a mano a su pedido o al de la distribuidora, con `--distributor <d> --helper <hNN>`; no hay botón):
+- Texto para quien la distribuidora o [correo de contacto] respondan: `Quitamos tu nombre de la lista de ayudantes y de las jornadas en que saliste: ahora dice «Cuenta eliminada». Las jornadas se conservan sin tu nombre.`
+
+## Qué debe mostrar la confirmación (Código de Protección y Defensa del Consumidor, Ley N.º 29571)
+
+**Fuentes**: no releí los artículos en El Peruano en esta revisión. Solo cuento como leídos los ya anotados en el PLAN (art. 14.1 del Código; Libro de Reclamaciones, Ley 32495 arts. 150-151, a confirmar). Lo de abajo parte de la regla general de información veraz, suficiente y accesible y del precio total a la vista; se confirma con un profesional (lista privada para el abogado).
+
+| Debe mostrar | ¿Está en el pedido? | Qué hacer |
+|---|---|---|
+| Quién vende (nombre y datos de la distribuidora) | No: el pedido no copia su nombre, solo está en su ruta | La pantalla lo lee de la ficha actual; si la distribuidora cambia de nombre, los pedidos viejos mostrarían el nuevo |
+| Productos, cantidades, forma de venta, precio de cada línea | Sí, congelados (`lines`) | Mostrarlos todos |
+| Precio total a pagar | Sí, `totalCents`, sin otros cargos | Decir «precio final, con impuestos y reparto dentro de la zona». No existe campo para un cargo de envío: un recargo aparte sería un cobro no mostrado antes |
+| Forma de pago | No se elige al pedir: se anota al entregar | Decir «Pagas al recibir: efectivo, Yape o Plin». No hay campo que diga qué acepta cada distribuidora |
+| Tiempo estimado | Sí, `promisedMinutes` (distancia a 20 km/h más 5 min, calculado por Hornilla, no por la distribuidora) | Llamarlo «estimado», nunca «prometido» ni «garantizado» |
+| Libro de Reclamaciones | Solo si la distribuidora dio el enlace (`complaintsBookUrl`, opcional) | Mostrarlo; si falta, el texto alterno de la sección 1. El de Hornilla no existe todavía |
+| Comprobante de pago | No: Hornilla no emite ni guarda boleta o factura | `Pide tu comprobante a [Distribuidora]` |
+| Constancia para el cliente | La pantalla del pedido, mientras la cuenta exista | Sin copia por correo |
+
+Huecos que bloquean abrir los pedidos al público:
+1. El Libro de Reclamaciones de Hornilla, que el PLAN 10.2b exige antes de empezar la fase 4 o de abrir al público, **aún no existe** en la aplicación.
+2. Los términos 0.7 siguen diciendo que los pedidos «todavía no funcionan» y no mencionan el pedido por teléfono, la calificación ni que la distribuidora cancela con un motivo: hay que subirlos a una versión nueva, con reaceptación, antes de abrir los pedidos. No se hizo ahora porque exige cambiar las reglas (`acceptedTermsVersions`), que esta rama no toca.
+3. No hay campo para el nombre de la distribuidora, para cargos de envío ni para los medios de pago que acepta.

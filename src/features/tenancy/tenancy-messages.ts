@@ -1,6 +1,7 @@
 import {
   AccountInUseError,
   AddressLimitError,
+  AddressNotFoundError,
   DistributorLimitError,
   EmailNotVerifiedError,
   FoundingBlockedError,
@@ -21,6 +22,10 @@ const ISSUE_MESSAGES: Record<FieldIssue['code'], string> = {
   invalid: 'Revisa este dato.',
   tooFaint: 'Ese color casi no se distingue del fondo. Prueba con un tono más intenso.',
   notAbove: 'Debe ser mayor.',
+  notBelow: 'Debe ser menor.',
+  notMultiple: 'Revisa la cantidad.',
+  blockedPhrase: 'Esa frase no se puede usar.',
+  unavailable: 'No está disponible.',
   invalidCharacters: 'Usa solo letras minúsculas, números y guiones.',
   reserved: 'Ese enlace está reservado. Prueba con otro.',
   founderOnly: 'Solo quien registró la distribuidora puede elegir esta opción.',
@@ -81,6 +86,9 @@ export function describeTenancyError(error: unknown): string {
   }
   if (error instanceof AddressLimitError) {
     return `Puedes guardar hasta ${error.limit} direcciones. Borra una para agregar otra.`;
+  }
+  if (error instanceof AddressNotFoundError) {
+    return 'Esa dirección ya no existe: la borraste desde otro dispositivo.';
   }
   if (error instanceof ProfileRequiredError) return 'Completa tu perfil antes de continuar.';
   if (error instanceof AccountInUseError) {

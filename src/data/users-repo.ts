@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -9,8 +8,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
-  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -29,7 +26,11 @@ import {
   versionOfText,
 } from '../domain/legal/versions';
 import { MAX_ADDRESSES_PER_USER } from '../domain/tenancy/constants';
-import { AddressLimitError, ProfileRequiredError } from '../domain/tenancy/errors';
+import {
+  AddressLimitError,
+  AddressNotFoundError,
+  ProfileRequiredError,
+} from '../domain/tenancy/errors';
 import type { Address, UserProfile } from '../domain/tenancy/types';
 import { acceptanceEntryConverter, addressConverter, userProfileConverter } from './converters';
 import { guarded, withDeadline } from './errors';
@@ -181,30 +182,72 @@ export function listAddresses(uid: string): Promise<Address[]> {
 }
 
 /**
- * Saves a new address in the first free slot and returns its id. Two tabs racing for the same
- * slot cannot overwrite each other: the second write is an update with a new `createdAt`, which
- * the rules refuse.
+ * Saves a new address in the first free slot and returns its id. A transaction with a deadline,
+ * like the profile: a plain write made while the connection is away is queued by the SDK and
+ * sent whenever it returns, so the screen would wait and the address appear later behind the
+ * person's back. Two tabs racing for the same slot cannot overwrite each other: the transaction
+ * finds the slot taken and the next call picks another.
+ * Throws `AddressLimitError`, `PermissionDeniedError` or `OfflineError`.
+ * Cost: the list (1 read per address) + 1 read + 1 write, plus 1 by the rules.
  */
-export async function addAddress(uid: string, address: PreparedAddress): Promise<string> {
+export async function addAddress(
+  uid: string,
+  address: PreparedAddress,
+  deadlineMs: number = PROFILE_SAVE_DEADLINE_MS,
+): Promise<string> {
   const used = (await listAddresses(uid)).map((existing) => existing.id);
   const slot = firstFreeAddressSlot(used);
   if (slot === null) throw new AddressLimitError(MAX_ADDRESSES_PER_USER);
   await guarded(() =>
-    setDoc(addressRef(uid, slot), {
-      ...address,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }),
+    withDeadline(deadlineMs, (hasExpired) =>
+      runTransaction(db, async (tx) => {
+        if ((await tx.get(addressRef(uid, slot))).exists()) throw new AddressLimitError(1);
+        if (hasExpired()) throw new Error('The save was abandoned: its deadline passed');
+        tx.set(addressRef(uid, slot), {
+          ...address,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }),
+    ),
   );
   return slot;
 }
 
-export function updateAddress(uid: string, slot: string, address: PreparedAddress): Promise<void> {
+/**
+ * Changes an address of the account (same transaction and deadline as `addAddress`).
+ * Throws `AddressNotFoundError` when it was deleted meanwhile, `PermissionDeniedError` or
+ * `OfflineError`. Cost: 1 read + 1 write.
+ */
+export function updateAddress(
+  uid: string,
+  slot: string,
+  address: PreparedAddress,
+  deadlineMs: number = PROFILE_SAVE_DEADLINE_MS,
+): Promise<void> {
   return guarded(() =>
-    updateDoc(addressRef(uid, slot), { ...address, updatedAt: serverTimestamp() }),
+    withDeadline(deadlineMs, (hasExpired) =>
+      runTransaction(db, async (tx) => {
+        if (!(await tx.get(addressRef(uid, slot))).exists()) throw new AddressNotFoundError();
+        if (hasExpired()) throw new Error('The save was abandoned: its deadline passed');
+        tx.update(addressRef(uid, slot), { ...address, updatedAt: serverTimestamp() });
+      }),
+    ),
   );
 }
 
-export function deleteAddress(uid: string, slot: string): Promise<void> {
-  return guarded(() => deleteDoc(addressRef(uid, slot)));
+/** Deletes an address; deleting one that is already gone is not an error. Never queued offline. */
+export function deleteAddress(
+  uid: string,
+  slot: string,
+  deadlineMs: number = PROFILE_SAVE_DEADLINE_MS,
+): Promise<void> {
+  return guarded(() =>
+    withDeadline(deadlineMs, (hasExpired) =>
+      runTransaction(db, async (tx) => {
+        if (hasExpired()) throw new Error('The delete was abandoned: its deadline passed');
+        tx.delete(addressRef(uid, slot));
+      }),
+    ),
+  );
 }

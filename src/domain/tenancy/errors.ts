@@ -70,6 +70,13 @@ export class AddressLimitError extends DomainError {
   }
 }
 
+/** The address was deleted (from another tab or device) while it was being edited. */
+export class AddressNotFoundError extends DomainError {
+  constructor() {
+    super('The address no longer exists');
+  }
+}
+
 /**
  * The listing changed after the platform admin opened its review: the approval was for a version
  * that is no longer the stored one, so nothing was approved (PLAN 2.11).

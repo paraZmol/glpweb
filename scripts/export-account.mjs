@@ -19,12 +19,27 @@
 // privacy policy the account accepted, and when), every membership and, for each distributor the
 // account founded,
 // its public profile, its control document, its private settings and the text of a note of the
-// platform (private/review), and every invitation tied to the e-mail of the sign-in account
-// (PLAN 3.2). Orders and shifts will be added when those collections exist.
+// platform (private/review), every invitation tied to the e-mail of the sign-in account
+// (PLAN 3.2), and every adjustment of the plant stock the account made, in any distributor, with
+// the name it carries (PLAN 3.4). Orders (PLAN 4.3): the ones the account placed
+// as a customer with their contact (name, phone, address and pin, kept apart from the order) and
+// their log, its `liveOrders` pointers, and, as staff, the log entries it wrote (not the orders:
+// they hold other customers' personal data). Shifts (PLAN 5.1–5.2): the ones it opened as a
+// driver, with the copy of its name, the vehicle, the helper, the loads and the decision, and its
+// `driverShifts` pointers. Not the shifts it decided as owner or dispatcher: they are another
+// driver's, and name the account only by uid in `decidedBy`.
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
+  distributorIdOf,
+  exportedOrders,
+  ordersOfCustomer,
+  staffEntriesOf,
+} from './account-orders.mjs';
+import { driverShiftPointersOf, shiftsOfDriver } from './account-shifts.mjs';
+import {
+  allDocuments,
   isMissingAccount,
   loadAdminSdk,
   readArguments,
@@ -111,6 +126,18 @@ async function invitationsFor(db, email) {
   return found.docs;
 }
 
+/**
+ * Adjustments of the plant stock the account made, oldest first. Sorted here: ordering in the
+ * query would need one more index only for this procedure.
+ */
+async function stockMovementsBy(db, uid) {
+  const movements = await allDocuments(
+    db.collectionGroup('stockMovements').where('authorUid', '==', uid),
+  );
+  const timeOf = (movement) => movement.data().createdAt?.toMillis?.() ?? 0;
+  return movements.sort((left, right) => timeOf(left) - timeOf(right));
+}
+
 /** Everything stored about `uid`, as plain JSON (timestamps as ISO text). */
 export async function exportAccount(sdk, uid) {
   const db = sdk.getFirestore();
@@ -126,6 +153,20 @@ export async function exportAccount(sdk, uid) {
   const owned = profile.data()?.ownedDistributorIds ?? [];
   const founded = await Promise.all(owned.map((id) => foundedDistributor(db, id)));
   const invitations = await invitationsFor(db, account?.email ?? null);
+  const stockMovements = await stockMovementsBy(db, uid);
+  const customerOrders = await ordersOfCustomer(db, uid);
+  const liveOrders = [];
+  for (const distributorId of new Set(customerOrders.map(distributorIdOf))) {
+    const live = await db.doc(`distributors/${distributorId}/liveOrders/${uid}`).get();
+    if (live.exists) liveOrders.push({ path: live.ref.path, ...live.data() });
+  }
+  const staffEntries = await staffEntriesOf(db, uid);
+  const shifts = await shiftsOfDriver(db, uid);
+  const shiftPointers = await driverShiftPointersOf(
+    db,
+    uid,
+    memberships.docs.map((member) => member.ref.parent.parent.id),
+  );
   return toPlainJson({
     exportedAt: new Date().toISOString(),
     uid,
@@ -136,6 +177,21 @@ export async function exportAccount(sdk, uid) {
     memberships: memberships.docs.map((member) => ({ path: member.ref.path, ...member.data() })),
     isPlatformAdmin: adminGrant.exists,
     invitations: invitations.map((invite) => ({ path: invite.ref.path, ...invite.data() })),
+    stockAdjustments: stockMovements.map((movement) => ({
+      path: movement.ref.path,
+      ...movement.data(),
+    })),
+    orders: await exportedOrders(db, customerOrders),
+    liveOrders,
+    orderLogEntriesAsStaff: staffEntries.map((entry) => ({
+      path: entry.ref.path,
+      ...entry.data(),
+    })),
+    shifts: shifts.map((shift) => ({ path: shift.ref.path, ...shift.data() })),
+    driverShiftPointers: shiftPointers.map((pointer) => ({
+      path: pointer.ref.path,
+      ...pointer.data(),
+    })),
     foundedDistributors: founded.filter((entry) => entry.control?.ownerUid === uid),
   });
 }

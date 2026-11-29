@@ -3,7 +3,7 @@ import { cylindersByProduct } from './lines';
 import type { Order } from './order';
 import type { Payment, PaymentIssue } from './payment';
 import { paymentIssue } from './payment';
-import type { Cancellation, CancellationIssue } from './reasons';
+import type { CancellationIssue, CancellationRequest } from './reasons';
 import { cancellationIssue, isOrderNote } from './reasons';
 import type { OrderStatus } from './status';
 import type { OrderActor } from './transitions';
@@ -11,7 +11,9 @@ import { findTransition, mayMove } from './transitions';
 
 /** What decides whether a driver can take an order, read by the caller in the same transaction. */
 export interface DriverReadiness {
-  /** Its shift is `approved`: not requested, paused, rejected or closed (phase 5). */
+  /** Its open shift, the one the order is given to (`driverReadiness` in src/domain/shifts). */
+  shiftId: string | null;
+  /** Its shift is `approved`: not requested, paused, rejected or closed. */
   shiftApproved: boolean;
   /** It carries an order in `WITH_DRIVER` (`arrived` included: glp-domain §6.7). */
   hasOrderWithDriver: boolean;
@@ -34,7 +36,7 @@ export interface TransitionRequest {
   /** `pending → assigned` and `assigned → assigned` (reassignment). */
   assignee?: Assignee;
   /** `→ cancelled`. */
-  cancellation?: Cancellation;
+  cancellation?: CancellationRequest;
   /** `assigned → pending` and `assigned → assigned`: why the office moves the driver. */
   note?: string;
   /** `arrived → delivered`. */
@@ -90,7 +92,8 @@ function assignmentIssue(request: TransitionRequest): OrderRefusal | null {
     if (!hasNote(request)) return 'noteRequired';
   }
   if (actor.role === 'driver' && assignee.uid !== actor.uid) return 'notAllowed';
-  if (!assignee.readiness.shiftApproved) return 'driverNotOnShift';
+  const { shiftApproved, shiftId } = assignee.readiness;
+  if (!shiftApproved || shiftId === null) return 'driverNotOnShift';
   if (assignee.readiness.hasOrderWithDriver) return 'driverBusy';
   const short = stockShortfall(order.lines, assignee.readiness.fullByProduct);
   return short.length > 0 ? 'notEnoughStock' : null;

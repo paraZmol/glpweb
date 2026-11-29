@@ -1,0 +1,86 @@
+import { LoaderCircle, LocateFixed } from 'lucide-react';
+import { useCallback } from 'react';
+import { Button } from '@/components/common/button';
+import { InlineAlert } from '@/components/common/inline-alert';
+import { ManualLocation } from '@/components/finder/manual-location';
+import { formatCoordinates, parseCoordinates } from '@/domain/geo/coordinates';
+import type { GeoPoint } from '@/domain/geo/distance';
+import { ICON_STROKE } from '@/lib/icons';
+import { type AddressMatch, type AddressSearch, addressSearch } from '@/lib/map/address-search';
+import { useDelayedFlag } from '@/lib/use-delayed-flag';
+import { AddressSearchBox } from './address-search-box';
+import { PinMap } from './pin-map';
+import { useLocate } from './use-locate';
+
+// Said BEFORE the browser asks for the permission (tracking-pwa §1).
+const WHY =
+  'Tu ubicación se usa solo para poner el pin; no se guarda en tu cuenta salvo que guardes la dirección. El mapa se acercará a tu zona y OpenStreetMap recibirá las imágenes de esa zona.';
+const NO_PIN = 'Todavía no marcaste el punto: toca el mapa, busca la dirección o usa tu ubicación.';
+
+type PinPickerProps = {
+  point: GeoPoint | null;
+  /** The person placed or moved the pin; `label` is the address text a search result carried. */
+  onChange: (point: GeoPoint, label?: string) => void;
+  /** Message of the form when no pin was placed. */
+  error?: string;
+  search?: AddressSearch;
+};
+
+/**
+ * Where the pin goes (PLAN 4.1): search an address, use the position of the device, tap or drag
+ * on the map, or type the coordinates. Every way ends in `onChange`, and none is required: the
+ * map is an extra, so a denied permission, a failed search or a map that never loads still
+ * leave a way to give the point.
+ */
+export function PinPicker({ point, onChange, error, search = addressSearch }: PinPickerProps) {
+  const { state, locate } = useLocate(onChange);
+  const isLocating = state.status === 'locating';
+  const showsSearching = useDelayedFlag(isLocating);
+  const choose = useCallback(
+    (match: AddressMatch) => onChange(match.point, match.label),
+    [onChange],
+  );
+  const typed = (text: string) => {
+    const found = parseCoordinates(text);
+    if (found) onChange(found);
+    return found !== null;
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <AddressSearchBox search={search} onChoose={choose} />
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">{WHY}</p>
+        {state.status === 'failed' && <InlineAlert tone="info">{state.message}</InlineAlert>}
+        <Button
+          variant="line"
+          className="self-start"
+          aria-busy={isLocating || undefined}
+          onClick={isLocating ? undefined : locate}
+        >
+          {showsSearching ? (
+            <LoaderCircle
+              aria-hidden="true"
+              strokeWidth={ICON_STROKE}
+              className="motion-safe:animate-spin"
+            />
+          ) : (
+            <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
+          )}
+          {showsSearching ? 'Buscando…' : 'Usar mi ubicación'}
+        </Button>
+      </div>
+      <PinMap point={point} onPick={onChange} />
+      <p aria-live="polite" className="text-sm tabular-nums">
+        {point ? (
+          <>Pin en {formatCoordinates(point)}. Arrástralo o toca otro lugar para moverlo.</>
+        ) : (
+          <span className={error ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
+            {error ?? NO_PIN}
+          </span>
+        )}
+      </p>
+      <ManualLocation onSubmit={typed} startsOpen={false} />
+    </div>
+  );
+}

@@ -1,0 +1,141 @@
+import {
+  getOrder,
+  getOrderContact,
+  listAliveOrders,
+  listCustomerOrderContacts,
+  listCustomerOrders,
+  listDriverOrders,
+  listOrderContacts,
+  listOrderHistory,
+  listPendingOrders,
+} from '../../data/orders-repo';
+import type { OrderContact } from '../../domain/orders/contact';
+import type { OrderLogEntry } from '../../domain/orders/history';
+import type { Order } from '../../domain/orders/order';
+import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
+import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
+
+// Orders (PLAN 4.3, 4.5). Not live yet: read when the screen opens and each time the person comes
+// back to it; call `reload()` after a write. The live board of the office and the driver's
+// screen (4.5, phase 6) decide later what to listen to. Pass null while the distributor or the
+// account is not known. `PermissionDeniedError` for an account that may not read them.
+
+/** One order: its customer, the office, or the driver carrying it. Cost: 1 read (+1 rules). */
+export function useOrder(
+  d: string | null,
+  orderId: string | null,
+): ReloadableResource<Order | null> {
+  const key = d && orderId && `order:${d}:${orderId}`;
+  const order = useAsyncResource(key, () => getOrder(d ?? '', orderId ?? ''));
+  useRefreshOnReturn(order.reload, key !== null);
+  return order;
+}
+
+/** The customer's orders at a distributor, newest first. Cost: one read per order. */
+export function useCustomerOrders(
+  d: string | null,
+  customerUid: string | null,
+): ReloadableResource<Order[]> {
+  const key = d && customerUid && `customerOrders:${d}:${customerUid}`;
+  const orders = useAsyncResource(key, () => listCustomerOrders(d ?? '', customerUid ?? ''));
+  useRefreshOnReturn(orders.reload, key !== null);
+  return orders;
+}
+
+/**
+ * The orders in progress, for the owner and the dispatcher. Cost: one read per order (up to
+ * 50) plus 1 by the rules.
+ */
+export function useAliveOrders(d: string | null): ReloadableResource<Order[]> {
+  const orders = useAsyncResource(d && `aliveOrders:${d}`, () => listAliveOrders(d ?? ''));
+  useRefreshOnReturn(orders.reload, d !== null);
+  return orders;
+}
+
+/**
+ * The pending orders, newest first: what a driver on an approved shift may accept (PLAN 4.5).
+ * `PermissionDeniedError` for a driver without one. Cost: one read per order (up to 50) plus 3
+ * by the rules for a driver, 1 for the office.
+ */
+export function usePendingOrders(d: string | null): ReloadableResource<Order[]> {
+  const orders = useAsyncResource(d && `pendingOrders:${d}`, () => listPendingOrders(d ?? ''));
+  useRefreshOnReturn(orders.reload, d !== null);
+  return orders;
+}
+
+/** The orders the driver carries now (`WITH_DRIVER`). Cost: one read per order, +1. */
+export function useDriverOrders(
+  d: string | null,
+  driverUid: string | null,
+): ReloadableResource<Order[]> {
+  const key = d && driverUid && `driverOrders:${d}:${driverUid}`;
+  const orders = useAsyncResource(key, () => listDriverOrders(d ?? '', driverUid ?? ''));
+  useRefreshOnReturn(orders.reload, key !== null);
+  return orders;
+}
+
+// Contacts (user 2026-11-22 (d)): name, phone, address and pin of an order live apart. A driver
+// reads the contact only of the order it carries now (`readsContact` says who may; ask only
+// then, or the rules refuse with `PermissionDeniedError`). A pending order shows its `zone` and
+// `promisedMinutes` instead.
+
+/**
+ * The contact of one order: its customer, the office, or the driver carrying it now. Cost: 1
+ * read, plus 1 by the rules for the office, 2 for a driver.
+ */
+export function useOrderContact(
+  d: string | null,
+  orderId: string | null,
+): ReloadableResource<OrderContact | null> {
+  const key = d && orderId && `orderContact:${d}:${orderId}`;
+  const contact = useAsyncResource(key, () => getOrderContact(d ?? '', orderId ?? ''));
+  useRefreshOnReturn(contact.reload, key !== null);
+  return contact;
+}
+
+/**
+ * The contacts of the orders on the office's screen, by order id (pass the ids of the orders
+ * already loaded). The owner and the dispatcher only. Cost: one read per contact, plus 1 by the
+ * rules per 30 orders.
+ */
+export function useOrderContacts(
+  d: string | null,
+  orderIds: readonly string[] | null,
+): ReloadableResource<ReadonlyMap<string, OrderContact>> {
+  const ids = orderIds ? [...orderIds].sort() : null;
+  const key = d && ids && `orderContacts:${d}:${ids.join(',')}`;
+  const contacts = useAsyncResource(key, async () => {
+    const found = await listOrderContacts(d ?? '', ids ?? []);
+    return new Map(found.map((contact) => [contact.orderId, contact]));
+  });
+  useRefreshOnReturn(contacts.reload, key !== null);
+  return contacts;
+}
+
+/** The customer's own contacts, the same page as `useCustomerOrders`. Cost: one read each. */
+export function useCustomerOrderContacts(
+  d: string | null,
+  customerUid: string | null,
+): ReloadableResource<ReadonlyMap<string, OrderContact>> {
+  const key = d && customerUid && `customerOrderContacts:${d}:${customerUid}`;
+  const contacts = useAsyncResource(key, async () => {
+    const found = await listCustomerOrderContacts(d ?? '', customerUid ?? '');
+    return new Map(found.map((contact) => [contact.orderId, contact]));
+  });
+  useRefreshOnReturn(contacts.reload, key !== null);
+  return contacts;
+}
+
+/**
+ * The log of an order, oldest first: whoever reads its contact. Cost: one read per entry, plus 1
+ * or 2 by the rules.
+ */
+export function useOrderHistory(
+  d: string | null,
+  orderId: string | null,
+): ReloadableResource<OrderLogEntry[]> {
+  const key = d && orderId && `orderHistory:${d}:${orderId}`;
+  const history = useAsyncResource(key, () => listOrderHistory(d ?? '', orderId ?? ''));
+  useRefreshOnReturn(history.reload, key !== null);
+  return history;
+}

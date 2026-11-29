@@ -35,7 +35,12 @@ const ALLOWED: Record<string, readonly ActorKey[]> = {
 };
 
 const TOTAL = 5200;
-const READY = { shiftApproved: true, hasOrderWithDriver: false, fullByProduct: { p00: 3 } };
+const READY = {
+  shiftId: 'shift-1',
+  shiftApproved: true,
+  hasOrderWithDriver: false,
+  fullByProduct: { p00: 3 },
+};
 const HAS_DRIVER: readonly OrderStatus[] = ['assigned', 'onTheWay', 'arrived', 'delivered'];
 
 /** A request carrying everything any transition could need, so only who and which pair decide. */

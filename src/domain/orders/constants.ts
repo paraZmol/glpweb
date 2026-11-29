@@ -4,8 +4,13 @@
 
 export { DEFAULT_MAX_CYLINDERS_PER_ORDER, MAX_PRICE_CENTS } from '../tenancy/constants';
 
-/** Lines of one order. A free unit of "lleva 2 paga 1" takes a line of its own. */
-export const MAX_ORDER_LINES = 10;
+/**
+ * Lines of one order. A free unit of "lleva 2 paga 1" takes a line of its own. The rules price
+ * every line against the catalogue, one read and about 85 expressions each, in a single document
+ * evaluation (10 reads, 1 000 expressions): six fit with room to spare (measured 2026-11-22;
+ * PLAN §11). Six lines also mean at most six products to read.
+ */
+export const MAX_ORDER_LINES = 6;
 
 /**
  * Cylinders of a phone order. The office may go over the distributor's `maxCylindersPerOrder`
@@ -29,3 +34,9 @@ export const RATING_MAX = 5;
 export const URBAN_SPEED_KMH = 20;
 export const DISPATCH_MINUTES = 5;
 export const MIN_PROMISE_DISTANCE_KM = 0.5;
+
+/** A page of orders: the office's live board, a customer's or a driver's list. The rules cap 50. */
+export const ORDERS_QUERY_LIMIT = 50;
+
+/** Entries of the log of one order read at once; the rules cap 50. */
+export const ORDER_HISTORY_LIMIT = 50;

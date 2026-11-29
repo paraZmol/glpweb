@@ -37,6 +37,16 @@ export class OrderAlreadyTakenError extends DomainError {
   }
 }
 
+/**
+ * The order is no longer in the status the person saw (another member of the staff, or its
+ * customer, changed it meanwhile): nothing was written; read it again.
+ */
+export class OrderChangedError extends DomainError {
+  constructor() {
+    super('The order changed since it was read');
+  }
+}
+
 export class OrderNotRatedError extends DomainError {
   constructor(readonly reason: RatingRefusal) {
     super(`The order cannot be rated: ${reason}`);

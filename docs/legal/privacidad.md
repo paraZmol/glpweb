@@ -1,6 +1,6 @@
 # Política de privacidad de Hornilla
 
-> **BORRADOR v0.5 (2026-10-15) — pendiente de revisión por un profesional antes del lanzamiento**
+> **BORRADOR v0.8 (2026-11-22) — pendiente de revisión por un profesional antes del lanzamiento**
 > (Ley N.º 29733 de Protección de Datos Personales y su reglamento). Los datos entre corchetes se
 > completan cuando exista la razón social. Mientras queden corchetes en las secciones 1 y 7 no
 > debe registrarse a personas reales: sin responsable identificado y sin un correo que funcione,
@@ -20,7 +20,7 @@
 | Dato | De quién | Para qué | Quién más lo ve |
 |---|---|---|---|
 | Correo, nombre y foto de perfil de tu cuenta de Google | Todos: a Hornilla se ingresa solo con una cuenta de Google. Hornilla no pide ni guarda ninguna contraseña | Crear la cuenta e ingresar. El correo llega ya confirmado por Google. Google entrega también la dirección de la foto: Hornilla la quita del perfil de la cuenta en cuanto termina el ingreso y no la muestra ni la usa. El servicio de inicio de sesión conserva, entre los datos que recibe de Google, la copia que Google le entrega | Nadie más |
-| Nombre y celular (el celular es opcional) | Todos | Identificarte y, cuando existan los pedidos, coordinar la entrega. El nombre que entrega Google se te muestra para que lo confirmes o lo corrijas; el celular lo escribes tú, si quieres. Se guardan en tu perfil solo cuando aceptas los términos y esta política | Hoy nadie más. Cuando pidas: la distribuidora a la que pides y su repartidor asignado |
+| Nombre y celular (el celular es opcional) | Todos | Identificarte y, cuando existan los pedidos, coordinar la entrega. El nombre que entrega Google se te muestra para que lo confirmes o lo corrijas; el celular lo escribes tú, si quieres. Se guardan en tu perfil solo cuando aceptas los términos y esta política | Hoy nadie más. Cuando pidas: la distribuidora a la que pides y, solo mientras el pedido esté con él, su repartidor (sección 2, pedidos) |
 | Versión de los términos y versión de esta política que aceptaste, con la fecha y hora de cada aceptación | Todos, desde que aceptan | Dejar constancia de tu aceptación | Nadie más |
 | Historial de tus aceptaciones: una anotación por cada versión de los términos y de esta política que aceptaste, con el texto de que se trata, su versión y la fecha y hora en que la aceptaste. No se cambia ni se borra desde la aplicación; se elimina al eliminar la cuenta | Todos, desde que aceptan | Conservar la constancia de cada aceptación aunque después aceptes una versión más nueva | La administración de Hornilla |
 | Fechas de creación y de último cambio de tu perfil, y la lista de las distribuidoras que registraste (sus identificadores internos) | Todos, una vez creado su perfil | Operar el servicio, resolver fallos y aplicar el tope de distribuidoras por cuenta | Nadie más |
@@ -31,10 +31,19 @@
 | Estado de la distribuidora en Hornilla (en prueba, activa, con pago pendiente o suspendida), fecha de fin de la prueba, si su ficha fue aprobada, cuándo y por qué cuenta de la administración, las fechas de la versión de la ficha y de los datos de revisión que la administración tenía delante al aprobarla, la nota que la administración deja al devolver una ficha, la fecha en que se envió una corrección en respuesta a esa nota, una copia del nombre y del enlace de la distribuidora, e identificador interno de la cuenta que la registró (un código, no su nombre ni su correo) | Distribuidoras y quien las registra | Que el sistema sepa si la distribuidora puede operar y mostrarse, y quién es titular | El personal de esa distribuidora y la administración de Hornilla. No es parte de la ficha pública |
 | RUC, razón social o nombre del titular y número de registro de Osinergmin (Registro de Hidrocarburos) | Distribuidoras y quien las registra. El RUC de una persona natural contiene el número de su documento de identidad | Que Hornilla revise los datos que la distribuidora declara antes de mostrarla. Para eso la administración puede consultarlos, a mano, en las páginas públicas de SUNAT y de Osinergmin | Solo quien registró la distribuidora y la administración de Hornilla. No son parte de la ficha pública ni los ve el resto de su personal |
 | Nombre, celular y correo de quien registra la distribuidora; plan; versión de los términos que aceptó en nombre de la distribuidora y fecha y hora en que lo hizo; fecha y hora en que declaró que puede representar al negocio y que este puede vender GLP | Quien registra una distribuidora | Contactar al negocio por el servicio y dejar constancia de sus declaraciones | Solo quien registró la distribuidora y la administración de Hornilla |
-| Nombre, rol (titular, central o reparto) y si está activo | Personal de una distribuidora. El nombre es el de tu perfil cuando aceptas la invitación | Dar a cada persona el acceso que le corresponde | Titulares y central de esa distribuidora |
-| Invitación a sumarse al personal: el rol, el nombre de la distribuidora y su color, el nombre del titular que invita y, si el titular lo escribió, el correo de la persona invitada | Titulares que invitan y personas invitadas | Que quien recibe el enlace sepa quién lo invita y a qué, y que, si lleva correo, solo pueda usarla esa cuenta de Google | Titulares de esa distribuidora y **cualquier persona con cuenta que tenga el enlace** mientras la invitación exista, aunque ya se haya usado, anulado o vencido. Comparte el enlace solo con quien invitas |
-| Nombre de los ayudantes que acompañan al repartidor y si están activos. No tienen cuenta ni se guarda ningún dato de contacto suyo | Ayudantes, anotados por un titular | Que el repartidor pueda decir con quién sale en su jornada | Todo el personal de esa distribuidora |
+| Nombre, rol (titular, central o reparto), si está activo, el código de la invitación con la que entró y las fechas en que se sumó y en que cambió por última vez | Personal de una distribuidora. El nombre es una copia del de tu perfil cuando aceptas la invitación: si después lo cambias en "Tu cuenta", ahí no cambia (sección 7) | Dar a cada persona el acceso que le corresponde | Titulares y central de esa distribuidora |
+| Invitación a sumarse al personal: el rol, el nombre de la distribuidora y su color, el nombre del titular que invita, si espera, se usó o se anuló, sus fechas (creación, uso o anulación), los identificadores internos de la cuenta que la creó y de la que la usó o la anuló y, si el titular lo escribió, el correo de la persona invitada. El correo lo escribe el titular: Hornilla no lo recibe de la persona invitada ni lo usa para escribirle | Titulares que invitan y personas invitadas | Que quien recibe el enlace sepa quién lo invita y a qué, y que, si lleva correo, solo pueda usarla esa cuenta de Google | Titulares de esa distribuidora. Si lleva correo, además solo la cuenta de Google con ese correo; si no, **cualquier persona con cuenta que tenga el enlace** mientras la invitación exista, aunque ya se haya usado, anulado o vencido. Comparte el enlace solo con quien invitas |
+| Nombre de los ayudantes que acompañan al repartidor y si están activos. No tienen cuenta ni se guarda ningún dato de contacto suyo. Una persona que acompaña no sabe por sí sola que su nombre se anota: quien lo anota es el titular de la distribuidora y debe avisarle (la pantalla se lo recuerda). La copia de su nombre que queda en las jornadas se explica en la fila de jornadas, más abajo | Ayudantes, anotados por un titular | Que el repartidor pueda decir con quién sale en su jornada | Todo el personal de esa distribuidora |
+| Vehículos de la distribuidora: tipo (moto, trimoto, camión o camioneta), el nombre que se le pone, la placa (opcional), cuántos balones lleva, si está en uso y las fechas en que se registró y cambió. Si el vehículo es de una persona, su placa puede identificarla en los registros públicos de vehículos | Distribuidoras, anotados por sus titulares o su central | Saber con qué vehículos reparte y cuánto lleva cada uno; cuando exista la jornada, que cada repartidor elija el suyo | Todo el personal de esa distribuidora. No es público |
+| Bitácora de stock de planta: por cada ajuste, el producto, el motivo (conteo, proveedor, dañado o con fuga, otro), la nota si la hay, cuántos llenos y vacíos cambiaron y cuántos quedaron, la fecha y hora que pone el servidor, y el identificador interno y el nombre de quien lo hizo (una copia del nombre con el que figura en el personal en ese momento) | Titulares y central que ajustan el stock. La pantalla lo avisa antes de guardar: "El ajuste queda en la bitácora con tu nombre" | Dejar constancia de quién movió el stock, cuándo y por qué | Titulares y central de esa distribuidora; los repartidores no la ven. No es pública. No se cambia ni se borra desde la aplicación |
+| Promociones de la distribuidora: nombre, lo que ofrecen, productos, forma de venta, máximo por pedido, tope total y unidades vendidas, fechas, condiciones, si está publicada o apagada y cuándo, y los identificadores internos de la cuenta que la creó y de la que la apagó (códigos, no nombres ni correos) | Distribuidoras: las crean sus titulares o su central | Preparar las ofertas que la distribuidora hará a sus clientes | Todo el personal de esa distribuidora. Hornilla todavía no las muestra a los clientes, pero las publicadas de una distribuidora que puede operar ya son legibles para cualquiera que consulte la base de datos directamente, con esos identificadores internos incluidos |
+| Direcciones que guardas en "Tus direcciones" (hasta 10): el nombre que les pones, la dirección escrita, la referencia, el punto en el mapa (coordenadas exactas) y las fechas de creación y último cambio. El punto lo marcas tú: tocando o arrastrando el pin en el mapa, con tu ubicación, con la búsqueda o escribiendo las coordenadas | Clientes, con cuenta | Guardar dónde recibes tu gas para pedir más rápido. Se guardan solo si tocas "Guardar" | Nadie más: solo tu cuenta. Hoy ninguna distribuidora las ve; cuando existan los pedidos, la dirección que uses en un pedido pasa al contacto de ese pedido y la ven quienes se dice en la sección 2 (pedidos), no el resto de tus direcciones. Los proveedores de mapas de la sección 5 reciben lo que ahí se dice, no la dirección guardada |
 | Datos de conexión (dirección IP, tipo de navegador, fecha y hora) | Todos | Los registran los servidores que alojan la aplicación para entregarla y protegerla | Proveedores técnicos |
+
+Si un titular escribe tu correo en una invitación, Hornilla lo recibe de ese titular, no de ti.
+Solo sirve para que esa invitación la pueda usar únicamente tu cuenta de Google: Hornilla no
+envía la invitación por correo ni usa ese correo para nada más. Puedes pedir que se borre aunque
+no tengas cuenta (sección 7).
 
 Si una distribuidora es de una persona y no de una empresa, el teléfono, la dirección y la
 ubicación que publique son los suyos y quedan a la vista de todos: conviene usar los del negocio.
@@ -58,11 +67,23 @@ Hornilla no usa herramientas de analítica ni de registro de errores de terceros
 
 | Dato | De quién | Para qué | Quién más lo verá |
 |---|---|---|---|
-| Direcciones, su referencia y su punto en el mapa | Clientes | Mostrar quién reparte en tu zona y entregar | La distribuidora a la que pides y su repartidor asignado |
-| Ubicación del dispositivo, además del uso de hoy | Clientes | Proponer tu dirección de entrega cuando tocas "Mi ubicación" | Nadie; no se guarda en tu cuenta salvo que la confirmes como dirección |
+| Pedido de un cliente con cuenta, en dos partes. **El pedido**: productos, cantidades y precios; total; minutos prometidos de entrega; la zona de entrega (un cuadro de unos 1 000 metros de lado que contiene tu dirección: no es tu dirección); cada estado con su fecha y hora; al entregar, la forma de pago anotada (efectivo, con el billete con que se pagó y el vuelto, o Yape o Plin: Hornilla no cobra ni custodia dinero); si se cancela, el motivo; la calificación de 1 a 5 si la das; y los identificadores internos de tu cuenta, de quien lo creó, del repartidor y de su jornada (códigos, no nombres). **El contacto del pedido**, guardado aparte: el nombre y el celular que confirmas al pedir, la dirección escrita, la referencia y el punto exacto en el mapa | Clientes | Que la distribuidora atienda y entregue el pedido, que tú y ella vean su estado y su historial, y los reportes de la distribuidora | **El pedido**: tú; titulares y central de la distribuidora a la que pides, con todos sus pedidos; y repartidores de esa distribuidora así: antes de aceptarlo, un repartidor con una jornada aprobada ve los pedidos pendientes (productos, totales, minutos prometidos, zona y el código de tu cuenta, pero no tu nombre, tu celular ni tu dirección); si lo acepta o se le asigna, y mientras el pedido figure a su nombre, lo sigue leyendo aunque ya se haya entregado o cancelado (incluidos la forma de pago, el motivo si se canceló y tu calificación); deja de leerlo al quitárselo o dárselo a otro. **El contacto**: tú; titulares y central, siempre; el repartidor, solo mientras el pedido está con él (asignado, en camino o llegó), y deja de verlo al entregarse, cancelarse, quitárselo o dárselo a otro. No es público |
+| Bitácora del pedido: una anotación por cada cambio (de qué estado a cuál, fecha y hora, identificador interno y rol de quien lo hizo, repartidor, motivo y nota de cancelación o de quitar al repartidor). No se cambia ni se borra desde la aplicación | Clientes y personal de la distribuidora | Dejar constancia de qué pasó con el pedido y quién lo hizo | Quienes ven el contacto (fila anterior), porque una nota puede nombrar al cliente: tú; titulares y central; el repartidor solo mientras el pedido está con él |
+| Pedido por teléfono, anotado por la central o un titular para alguien que llama, **tenga o no cuenta**: el contacto (nombre, celular y dirección con su referencia y punto que esa persona dicta), los productos y el total, y lo mismo que en las dos filas anteriores salvo la calificación, que solo puede dar quien tiene cuenta | Personas que piden por teléfono a una distribuidora; lo anota su personal | Que la distribuidora atienda y entregue el pedido | Titulares y central de esa distribuidora y el repartidor, con las mismas reglas de arriba. Hornilla no se comunica con esa persona |
+| Jornada de un repartidor en una distribuidora: su nombre (una copia del de su perfil al abrirla), el vehículo (una copia de su tipo, nombre, placa y capacidad), el ayudante si sale uno (su casilla y una copia de su nombre; solo en camión), los balones que declara llevar y los que se aprueban, por producto, el kilometraje de salida, su estado (pedida, aprobada o rechazada), quién decidió (identificador interno), cuándo, la nota si se rechaza, el último pedido que se le dio y las fechas. Además, un puntero con el identificador de su última jornada y su fecha | Repartidores, que abren su jornada; titulares y central, que la aprueban o rechazan | Que la distribuidora sepa con qué sale cada repartidor, con quién y qué stock de planta salió, y aceptar pedidos solo con una jornada aprobada | Titulares y central de esa distribuidora, y el repartidor de esa jornada. No es público ni lo ven los demás repartidores. Para el ayudante, ver la fila de ayudantes: sus datos los ven esas mismas personas |
+| Registro "último pedido" de tu cuenta en cada distribuidora (solo el identificador del pedido y la fecha) | Clientes con cuenta | Permitir un pedido en curso por distribuidora | Tú |
 | Ubicación en vivo | Repartidores | Asignar pedidos y mostrar el avance | Su distribuidora, y el cliente del pedido en curso mientras dura |
-| Pedidos, pagos registrados, calificaciones | Clientes y distribuidoras | Operar el servicio, historial, reportes | La distribuidora del pedido |
 | Identificador del dispositivo para avisos | Quien permita los avisos | Enviar el estado del pedido | El servicio de avisos de Google |
+
+**Quién responde por los datos de un pedido.** Hornilla es responsable de la plataforma y de los
+datos de tu cuenta. La distribuidora a la que pides recibe los datos del pedido para atenderlo y
+los usa por su cuenta: entregar, atender reclamos y cumplir sus obligaciones. En esos usos ella
+decide y responde ante ti; Hornilla no ve ni controla lo que su personal hace con esos datos
+fuera de la aplicación (por ejemplo, anotarlos en otro lado), y no se los da para otro fin. El repartidor recibe el contacto solo para entregar ese pedido y no
+debe usarlo para otra cosa ni guardarlo fuera de Hornilla.
+Cuando la central anota un pedido por teléfono, quien lo anota es la distribuidora, y es ella
+quien debe avisar a quien llama de que sus datos se anotan y para qué: la pantalla se lo
+recuerda a su personal, pero Hornilla no participa en esa llamada ni conoce a esa persona.
 
 No vendemos datos personales ni los usamos para publicidad de terceros.
 
@@ -92,7 +113,8 @@ das al aceptar los términos y esta política y al conceder permisos (ubicación
   autorizaciones para vender GLP. Junto a los campos de RUC, razón social y número de registro
   de Osinergmin se avisa de que no se publican y de que se usan para la revisión.
 - El permiso de ubicación se pide solo después de que tocas "Usar mi ubicación" y de leer para qué
-  se usa. Puedes negarlo o retirarlo desde tu navegador y seguir usando la aplicación escribiendo
+  se usa. En "Tus direcciones", el mapa se acerca al punto que da tu ubicación, y por eso se
+  piden a OpenStreetMap las imágenes de esa zona (sección 5). Puedes negarlo o retirarlo desde tu navegador y seguir usando la aplicación escribiendo
   el punto a mano.
 - El permiso de avisos todavía no se pide; cuando se pida, podrás negarlo o retirarlo igual.
 
@@ -108,23 +130,85 @@ das al aceptar los términos y esta política y al conceder permisos (ubicación
   abre la página de Osinergmin en otra pestaña y no lleva ningún dato tuyo. Al revisar una
   distribuidora, la administración puede escribir a mano su RUC o su número de registro en las
   consultas públicas de esas entidades.
-- **Mapas, rutas y búsqueda de direcciones**: todavía no se usan. Cuando existan, se cargarán
-  desde proveedores de mapas abiertos, que recibirán la dirección IP, la zona del mapa que se
-  muestra, el texto de la dirección que se busca y los puntos de la ruta.
+- **OpenStreetMap (Fundación OpenStreetMap, con sede en el Reino Unido)**, en la pantalla
+  "Tus direcciones", para marcar el punto de entrega. Es un proveedor de mapas abiertos y no
+  recibe tu nombre, tu cuenta ni tu correo. Recibe dos cosas distintas:
+  - **El mapa** (tile.openstreetmap.org): al abrir el formulario de una dirección, tu navegador
+    pide a sus servidores las imágenes de la zona que ves. Reciben tu dirección IP, los datos
+    normales de tu navegador (tipo, idioma, fecha y hora), la página desde la que se piden
+    (Referer: la dirección de Hornilla, sin tus datos) y, por las imágenes pedidas, la zona del
+    mapa que miras y el nivel de acercamiento. Esa zona puede ser la de tu casa, por ejemplo al
+    editar una dirección guardada, al usar tu ubicación o al mover el pin. El mapa solo
+    existe en esa pantalla: el buscador de distribuidoras y el registro de una distribuidora no
+    lo cargan. Hornilla no envía el
+    punto guardado como dato, pero la zona que se muestra lo deja entrever.
+  - **La búsqueda de direcciones** (nominatim.openstreetmap.org): solo si tocas "Buscar", el
+    texto que escribiste, junto con tu dirección IP y los datos normales del navegador. Si en ese
+    texto pones tu nombre o tu casa, también llegan. La aplicación pide resultados en el Perú y en
+    español y no envía nada más.
+  - Los servidores de OpenStreetMap están fuera del Perú (su política dice que datos personales
+    distintos de los de los mapas se guardan en el Reino Unido y en los Países Bajos, y que las
+    imágenes del mapa salen de una red de servidores repartida por el mundo, sin decir dónde). No
+    conocemos cuánto tiempo guardan los registros de esas peticiones: se rigen por su propia
+    política (https://osmfoundation.org/wiki/Privacy_Policy), que no controlamos.
+  - Los datos del mapa son © colaboradores de OpenStreetMap, con licencia ODbL
+    (https://www.openstreetmap.org/copyright); la atribución aparece sobre el mapa.
+  - Usar el mapa y la búsqueda es opcional: puedes dar el punto con tu ubicación o escribiendo
+    las coordenadas. Si no quieres que el mapa se cargue, no abras el formulario de una
+    dirección; el mapa se carga al abrirlo.
+- **Rutas**: todavía no se usan. Cuando existan, se actualizará esta política antes de activarlas.
 - **WhatsApp**: Hornilla no le envía datos. Si tocas un enlace para escribir a una distribuidora,
   o para avisarle a la tuya de que Hornilla existe, se abre WhatsApp con un mensaje ya escrito que
   tú decides enviar o no, y se aplican sus propias condiciones.
+- **Compartir una invitación**: el titular que invita la comparte con el menú de compartir de su
+  teléfono (la aplicación que elija ahí) o, si su equipo no lo tiene, abriendo WhatsApp. Hornilla
+  no envía nada: el mensaje lleva el nombre de la distribuidora, el rol y el enlace, y quien opera
+  esa aplicación puede leerlo como cualquier mensaje enviado por ella.
 
-Las fuentes de letra y las imágenes se sirven desde la propia aplicación, no desde terceros.
+Las fuentes de letra y las imágenes de la aplicación se sirven desde la propia aplicación, no
+desde terceros. La excepción son las imágenes del mapa de "Tus direcciones", que vienen de
+OpenStreetMap (arriba).
 
 ## 6. Conservación
 Mientras la cuenta exista. Al eliminarla se borran o anonimizan los datos personales, salvo los
-que la ley obligue a conservar. Los pedidos pueden conservarse anonimizados para los registros de
-la distribuidora.
+que la ley obligue a conservar.
 
-Al eliminar una cuenta, las invitaciones dirigidas a su correo que todavía esperan se borran, y de
-las ya usadas o anuladas se quita el correo; en las invitaciones que creó, su nombre se cambia por
-"Cuenta eliminada".
+**Pedidos.** Un pedido no se borra desde la aplicación: se conserva mientras exista la
+distribuidora, para su historial y sus reportes [plazo máximo por definir con el profesional].
+Al eliminar la cuenta de un cliente:
+- se **borra el contacto** de cada pedido que hizo: el nombre, el celular, la dirección escrita,
+  la referencia y el punto exacto;
+- se quitan todas las notas de la bitácora de cada pedido, también las de cancelación y las
+  que escribió el personal (una nota puede nombrar al cliente);
+- queda en el pedido la zona de entrega, el cuadro de unos 1 000 metros de lado que contenía la
+  dirección: ya no dice dónde vivías, pero no desaparece;
+- se borra el registro "último pedido" de esa cuenta en cada distribuidora;
+- se conservan los productos, cantidades, precios y total, la forma de pago, las fechas y los
+  estados, el motivo de cancelación, la calificación y el identificador interno de la cuenta
+  eliminada. Ese código ya no corresponde a ninguna cuenta, pero hace que los pedidos de una misma
+  persona sigan unidos entre sí; con la zona y las fechas, la distribuidora podría seguir
+  reconociendo a un cliente habitual. Por eso esto es quitar los datos que identifican
+  directamente a la persona, no una anonimización completa [confirmar con un profesional si basta].
+
+Los pedidos anotados por teléfono para alguien sin cuenta no tienen a quién eliminar solo: hoy se
+conservan con su contacto, y esa persona puede pedir a la distribuidora o a [correo de contacto]
+que se quiten sus datos del pedido; se hace a mano (sección 7). Para el personal, la bitácora
+conserva su identificador interno y su rol en cada anotación, sin su nombre.
+
+**Jornadas.** Una jornada no se borra desde la aplicación: se conserva mientras exista la
+distribuidora, como constancia del stock de planta que salió con ella [plazo máximo por definir
+con el profesional]. Al eliminar la cuenta de un repartidor, la copia de su nombre en sus jornadas
+pasa a decir "Cuenta eliminada" y se borran sus punteros de jornada; se conservan el vehículo, los
+balones, el kilometraje, las fechas, quién decidió y el identificador interno de su cuenta (un
+código que ya no corresponde a ninguna cuenta). Un ayudante no tiene cuenta: su casilla pasa a
+"Cuenta eliminada" y queda apagada, y la copia de su nombre en las jornadas en que salió también
+pasa a decir "Cuenta eliminada"; hoy se hace a mano, a pedido suyo o de la distribuidora
+(sección 7). Una jornada también conserva la placa del vehículo que usó.
+
+El correo de una invitación se borra al usarla. El de una invitación que venció o fue anulada se
+borra a los 30 días de que dejó de servir. Al eliminar una cuenta, las invitaciones dirigidas a su
+correo que nunca se usaron ni se anularon se borran, y de las ya usadas o anuladas se quita el
+correo; las invitaciones que creó dejan de servir y su nombre se cambia por "Cuenta eliminada".
 
 Si la cuenta registró una distribuidora, al eliminarla se vacían también el RUC, la razón social
 y el número de registro de Osinergmin (Registro de Hidrocarburos) que declaró, junto con su
@@ -138,14 +222,29 @@ Una cuenta que ingresó y nunca aceptó los términos conserva, en el servicio d
 el correo y el nombre que entregó Google mientras exista. Hoy no se elimina sola: la elimina su
 titular, en la pantalla "Aceptar los términos", o Hornilla a pedido (sección 7).
 
+La bitácora de stock se conserva mientras exista la distribuidora, porque es la constancia de
+cómo cambió su stock. Al eliminar una cuenta, el nombre que figura en los ajustes que hizo se
+cambia por "Cuenta eliminada" y el ajuste se conserva sin él. Una promoción no se borra desde la
+aplicación; cuando termina o se apaga, su lugar puede ocuparlo una promoción nueva, que la
+reemplaza entera.
+
+Las direcciones guardadas se conservan hasta que las borres tú en "Tus direcciones" o elimines la
+cuenta, y con ella se borran.
+
 El punto desde el que buscas distribuidoras no lo conserva Hornilla: solo está en tu dispositivo,
 hasta que lo olvides, busques desde otro punto, cierres sesión o pasen 30 días desde que se
 guardó.
 
 ## 7. Tus derechos
 Acceso, rectificación, cancelación y oposición.
-- Tu nombre y tu celular los corriges tú en "Tu cuenta".
+- Tu nombre y tu celular los corriges tú en "Tu cuenta". Si eres parte del personal de una
+  distribuidora, el nombre que ve su lista de personal es una copia del que tenías entonces y no
+  cambia con "Tu cuenta": pide el cambio a [correo de contacto].
+- Si alguien escribió tu correo en una invitación al personal de una distribuidora, tengas o no
+  cuenta en Hornilla, puedes pedir a [correo de contacto] que se borre de esa invitación.
 - El punto desde el que buscas lo borras tú con "Olvidar esta ubicación".
+- Tus direcciones guardadas las corriges y las borras tú en "Tus direcciones". Para pedir una
+  copia de ellas, escribe a [correo de contacto].
 - Si ingresaste y todavía no aceptaste los términos y esta política, puedes eliminar tu cuenta
   tú, en esa pantalla, con "No quiero continuar: eliminar mi cuenta"; después puedes volver a
   ingresar con la misma cuenta de Google. Si ya tenías perfil y no aceptas una versión nueva, "No
@@ -163,7 +262,29 @@ Acceso, rectificación, cancelación y oposición.
   oponerte a un uso, escribe a [correo de contacto]. Hoy la aplicación no tiene un botón para eso:
   se atiende a mano a partir de tu solicitud. La página "Contacto y reclamos" mostrará ese correo
   en cuanto exista.
+- Tus pedidos: los ves en la aplicación y puedes pedir una copia a [correo de contacto]: incluye
+  cada pedido con su contacto (nombre, celular, dirección, referencia y punto), su bitácora y tu
+  registro "último pedido". Si eres personal de una distribuidora, tu copia incluye las
+  anotaciones de bitácora que hiciste (estado, fecha y hora, tu rol y la nota si la hay) pero no
+  los pedidos, porque contienen datos de los clientes. Si eres repartidor, incluye además tus
+  jornadas (con tu nombre, el vehículo, el ayudante, la carga, el kilometraje y la decisión) y
+  tus punteros de jornada; no incluye las jornadas que decidiste como titular o central, que son
+  de otro repartidor. Los datos de un pedido no se corrigen en la aplicación: pídelo a [correo de
+  contacto].
+- Si eres o fuiste ayudante de una distribuidora, no tienes cuenta y quizá nunca usaste Hornilla,
+  pero tu nombre puede estar anotado en la lista de ayudantes y en las jornadas en que saliste.
+  Puedes pedir a la distribuidora o a [correo de contacto] que se corrija o se quite (indicando
+  la distribuidora y la fecha); se atiende a mano. Quitarlo deja tu casilla apagada y como "Cuenta
+  eliminada", y también en esas jornadas.
+- El nombre de un repartidor en sus jornadas es una copia del de su perfil al abrirlas y no cambia
+  con "Tu cuenta": pide el cambio a [correo de contacto].
+- Si te anotaron un pedido por teléfono sin que tuvieras cuenta, puedes pedir a la distribuidora
+  o a [correo de contacto] que se corrija o se quite tu nombre, celular y dirección de ese
+  pedido, indicando la distribuidora, el celular y la fecha. Hoy se atiende a mano.
 - Si registraste una distribuidora, al eliminar tu cuenta hay que decidir contigo qué pasa con ella.
+- Si ajustaste el stock de una distribuidora, tu nombre queda en esos ajustes. Para pedir una
+  copia, corregirlo u oponerte, escribe a [correo de contacto]: la aplicación no permite cambiar
+  ni borrar la bitácora.
 
 También puedes reclamar ante la Autoridad Nacional de Protección de Datos Personales.
 
@@ -180,10 +301,60 @@ Al cerrar sesión se borra de ese dispositivo la copia local de tus datos, tambi
 pestañas abiertas (ver Cookies y almacenamiento). En un dispositivo compartido, cierra sesión al
 terminar.
 
+Límite que conviene saber: cuando un repartidor deja de poder leer el contacto de un pedido (al
+entregarse, cancelarse o quitárselo), el servidor se lo niega de inmediato, pero la copia que su
+dispositivo ya había leído no se borra en ese momento: queda en el dispositivo hasta que cierre
+sesión. Lo mismo vale para cualquier dato que un dispositivo ya leyó y luego dejó de poder leer.
+Por eso, en un dispositivo compartido o prestado, cierra sesión al terminar.
+
 ## 10. Cambios
 Los cambios importantes se avisan en la aplicación.
 
 ## Historial de cambios
+- 0.8 (2026-11-22): paso 4.1 del plan, pantalla "Tus direcciones". La tabla de hoy añade las
+  direcciones guardadas (nombre, dirección, referencia y punto exacto, hasta 10, solo visibles
+  para tu cuenta) y la de después deja solo su uso en un pedido (sección 2). Se declara
+  OpenStreetMap como destinatario técnico de la dirección IP, los datos del navegador, la página
+  de origen, la zona del mapa que se ve y el texto de la búsqueda de direcciones, su ubicación
+  fuera del Perú, la atribución ODbL y que la ubicación del dispositivo acerca el mapa a tu
+  zona (secciones 4 y 5). Las imágenes del mapa son la excepción a "todo se sirve desde la
+  propia aplicación" (sección 5). Paso 4.3 del plan, pedidos (la 0.8 no se había publicado, por eso se corrige
+  en lugar de abrir una 0.9): la tabla de "lo que se tratará" detalla qué guarda un pedido, su
+  bitácora, el pedido por teléfono (también de quien no tiene cuenta) y el registro "último
+  pedido", y quién ve cada uno, incluido el repartidor; se dice quién responde por los datos de
+  un pedido (la distribuidora, por sus usos; Hornilla, por la plataforma). Conservación de los
+  pedidos y qué se quita y qué se conserva al eliminar la cuenta de un cliente, incluido que los
+  pedidos de una persona siguen unidos por un código interno (sección 6). Cómo se ejercen los
+  derechos sobre un pedido, qué incluye la copia que recibe el personal y el caso de quien pidió
+  por teléfono sin cuenta (sección 7). La 0.7 deja de poder aceptarse.
+  Contacto del pedido aparte (la 0.8 no se había publicado: se corrige otra vez, sin abrir una 0.9):
+  el pedido guarda solo la zona de entrega (unos 1 000 metros) y el nombre, el celular, la
+  dirección, la referencia y el punto exacto pasan a un contacto aparte, que lee el cliente, el
+  titular y la central siempre, y el repartidor solo mientras el pedido está con él; la bitácora
+  sigue la misma regla. Antes de aceptar, el repartidor con jornada aprobada ve productos,
+  totales, minutos prometidos, zona y el código de cuenta del cliente. Se dice que, mientras el
+  pedido figure a su nombre, el repartidor lo sigue leyendo sin el contacto. Al eliminar la
+  cuenta, el contacto se borra y se quitan todas las notas de la bitácora; queda la
+  zona (sección 6). Se declaran las jornadas de los repartidores (nombre, vehículo, ayudante,
+  carga, kilometraje, decisión), el nombre de los ayudantes y su copia en las jornadas, quién las
+  lee y qué pasa con ellas al eliminar una cuenta o a pedido de un ayudante (secciones 2, 6 y 7).
+  La copia de la cuenta incluye el contacto y, para un repartidor, sus jornadas. Se avisa del
+  límite de la copia local del dispositivo (sección 9).
+- 0.7 (2026-11-15): cuarta revisión de cumplimiento, pasos 3.3 a 3.5 del plan. La tabla añade los
+  vehículos (con la placa, que puede identificar a su dueño), la bitácora de stock con el nombre
+  de quien hizo cada ajuste, que solo ven titulares y central, y las promociones, que Hornilla aún
+  no muestra a los clientes pero cuyas publicadas ya son legibles para cualquiera junto con los
+  identificadores internos de quien las creó y las apagó (sección 2). Cuánto se conserva la
+  bitácora y que, al eliminar una cuenta, su nombre se cambia ahí por "Cuenta eliminada"
+  (sección 6). Cómo pedir una copia o la corrección de tu nombre en la bitácora (sección 7). La
+  0.6 deja de poder aceptarse.
+- 0.6 (2026-10-16): la tabla detalla los datos del personal (el nombre es una copia del perfil al
+  sumarse) y de las invitaciones (estado, fechas, identificadores internos), dice que el correo de
+  una invitación lo escribe el titular y que una invitación con correo solo la leen sus titulares
+  y esa cuenta (sección 2). Cómo se comparte una invitación (sección 5). El correo de una
+  invitación se borra al usarla y a los 30 días de que venza o se anule (sección 6). Cómo pedir
+  que se corrija el nombre que ve una distribuidora o que se borre tu correo de una invitación,
+  también sin cuenta (sección 7). La 0.5 deja de poder aceptarse.
 - 0.5 (2026-10-15): la tabla añade las invitaciones al personal (el correo de la persona invitada,
   si lo lleva, y el nombre del titular que invita los puede leer cualquier persona con cuenta que
   tenga el enlace), los nombres de los ayudantes, que ve todo el personal, y en la ficha pública

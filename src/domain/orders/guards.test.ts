@@ -4,7 +4,7 @@ import type { DriverReadiness, TransitionRequest } from './guards';
 import { stockShortfall, transitionRefusal } from './guards';
 import type { Payment } from './payment';
 import { cashPayment } from './payment';
-import type { Cancellation } from './reasons';
+import type { CancellationRequest } from './reasons';
 import { line } from './test-fixtures';
 
 const CUSTOMER = { uid: 'customer-1', role: 'customer' } as const;
@@ -16,6 +16,7 @@ const LINES = [
   line({ productId: 'p01', quantity: 1, unitPriceCents: 5200 }),
 ];
 const READY: DriverReadiness = {
+  shiftId: 'shift-1',
   shiftApproved: true,
   hasOrderWithDriver: false,
   fullByProduct: { p00: 2, p01: 1 },
@@ -59,6 +60,11 @@ describe('accepting and assigning (PLAN 4.5)', () => {
     [
       'a shift not approved (requested, paused or closed)',
       { uid: DRIVER.uid, readiness: { ...READY, shiftApproved: false } },
+      'driverNotOnShift',
+    ],
+    [
+      'no open shift to give the order to',
+      { uid: DRIVER.uid, readiness: { ...READY, shiftId: null } },
       'driverNotOnShift',
     ],
     [
@@ -168,7 +174,7 @@ describe('taking the driver off (assigned → pending)', () => {
 describe('cancelling', () => {
   const cancel = (
     actor: TransitionRequest['actor'],
-    cancellation: Cancellation | undefined,
+    cancellation: CancellationRequest | undefined,
     status: 'pending' | 'arrived' = 'pending',
   ) =>
     base({
@@ -201,9 +207,8 @@ describe('cancelling', () => {
     ['with other and a blank note', { reason: 'other', note: ' ' }, 'invalidNote'],
     ['with a note too long', { reason: 'duplicate', note: 'x'.repeat(201) }, 'invalidNote'],
   ] as const)('refuses the office cancelling %s', (_case, cancellation, expected) => {
-    expect(transitionRefusal(cancel(DISPATCHER, cancellation as Cancellation, 'arrived'))).toBe(
-      expected,
-    );
+    const request = cancel(DISPATCHER, cancellation as CancellationRequest, 'arrived');
+    expect(transitionRefusal(request)).toBe(expected);
   });
 
   it.each([

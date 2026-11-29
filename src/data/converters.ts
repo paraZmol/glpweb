@@ -5,7 +5,24 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { defaultProductName, type Product } from '../domain/catalog/product';
+import { SALE_MODES } from '../domain/catalog/sale-mode';
+import { PROMOTION_TYPES, type Promotion, type PromotionDeal } from '../domain/pricing/promotion';
 import type { Helper } from '../domain/staff/helper';
+import type { PlantStock } from '../domain/stock/plant-stock';
+import {
+  MOVEMENT_REASONS,
+  STOCK_MOVEMENT_KINDS,
+  type StockMovement,
+} from '../domain/stock/movement';
+import { type Vehicle, VEHICLE_KINDS } from '../domain/vehicles/vehicle';
+import type { OrderLogEntry } from '../domain/orders/history';
+import type { OrderLine } from '../domain/orders/lines';
+import { type DeliveryAddress, type OrderContact, zoneOf } from '../domain/orders/contact';
+import { type Order, ORDER_ORIGINS } from '../domain/orders/order';
+import { isPaymentMethod, type Payment } from '../domain/orders/payment';
+import { type Cancellation, isCancelReason } from '../domain/orders/reasons';
+import { isOrderStatus, ORDER_STATUSES } from '../domain/orders/status';
+import { ORDER_ACTOR_ROLES } from '../domain/orders/transitions';
 import { INVITE_STATUSES, type Invite } from '../domain/staff/invite';
 import { type GeoPoint, isValidGeoPoint } from '../domain/geo/distance';
 import {
@@ -47,7 +64,7 @@ export class FieldReader {
     private readonly data: DocumentData,
   ) {}
 
-  private fail(key: string, expected: string): never {
+  fail(key: string, expected: string): never {
     throw new CorruptDocumentError(this.path, `"${key}" should be ${expected}`);
   }
 
@@ -140,7 +157,7 @@ function toSchedule(value: unknown): Schedule | undefined {
   return { days: days.filter((day) => typeof day === 'number'), opensAt, closesAt };
 }
 
-type Parser<T> = (id: string, path: string, data: DocumentData) => T;
+export type Parser<T> = (id: string, path: string, data: DocumentData) => T;
 
 const complaintsBookUrlOrNull = (url: string | null): string | null =>
   url !== null && isComplaintsBookUrl(url) ? url : null;
@@ -336,8 +353,237 @@ export const parseProduct: Parser<Product> = (id, path, data) => {
     // A product without the flag is not offered: never sell what was not put on sale.
     active: read.flag('active', false),
     sortOrder: read.number('sortOrder', 0),
+    // Price lock of PLAN 3.5; absent in products that never had a promotion.
+    promotedUntil: read.dateOrNull('promotedUntil'),
     createdAt,
     updatedAt: read.date('updatedAt', createdAt),
+  };
+};
+
+export const parseVehicle: Parser<Vehicle> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  const createdAt = read.date('createdAt');
+  return {
+    id,
+    kind: read.oneOf('kind', VEHICLE_KINDS),
+    name: read.text('name'),
+    plate: read.textOrNull('plate'),
+    capacityCylinders: wholeCount(read, 'capacityCylinders'),
+    // A vehicle without the flag is not offered: never send out one that was not added as in use.
+    active: read.flag('active', false),
+    createdAt,
+    updatedAt: read.date('updatedAt', createdAt),
+  };
+};
+
+export const parsePlantStock: Parser<PlantStock> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  return {
+    productId: id,
+    full: wholeCount(read, 'full'),
+    empty: wholeCount(read, 'empty'),
+    lastMovementId: read.textOrNull('lastMovementId'),
+    updatedAt: read.dateOrNull('updatedAt'),
+  };
+};
+
+export const parseStockMovement: Parser<StockMovement> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  return {
+    id,
+    kind: read.oneOf('kind', STOCK_MOVEMENT_KINDS),
+    productId: read.text('productId'),
+    reason: read.oneOf('reason', MOVEMENT_REASONS),
+    note: read.textOrNull('note'),
+    shiftId: read.textOrNull('shiftId'),
+    fullDelta: wholeCount(read, 'fullDelta'),
+    emptyDelta: wholeCount(read, 'emptyDelta'),
+    fullAfter: wholeCount(read, 'fullAfter'),
+    emptyAfter: wholeCount(read, 'emptyAfter'),
+    authorUid: read.text('authorUid'),
+    authorName: read.text('authorName', ''),
+    createdAt: read.date('createdAt'),
+  };
+};
+
+/** Counts of cylinders are whole numbers: anything else is a corrupt document, never rounded. */
+function wholeCount(read: FieldReader, key: string): number {
+  const value = read.integerOrNull(key);
+  return value ?? read.fail(key, 'a whole number');
+}
+
+/** The kind and its parameters; anything the rules would not have accepted is corrupt. */
+function readDeal(read: FieldReader, path: string, data: DocumentData): PromotionDeal {
+  const type = read.oneOf('type', PROMOTION_TYPES);
+  const whole = (key: string) => {
+    const value = read.integerOrNull(key);
+    if (value === null) throw new CorruptDocumentError(path, `"${key}" should be an integer`);
+    return value;
+  };
+  switch (type) {
+    case 'fixedPrice':
+      return data.priceSource === 'refill'
+        ? { type, priceSource: 'refill' }
+        : { type, priceSource: 'own', priceCents: whole('priceCents') };
+    case 'percentOff':
+      return { type, percent: whole('percent') };
+    case 'amountOff':
+      return { type, amountCents: whole('amountCents') };
+    case 'buyXPayY':
+      return { type, buyUnits: whole('buyUnits'), payUnits: whole('payUnits') };
+  }
+}
+
+export const parsePromotion: Parser<Promotion> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  const createdAt = read.date('createdAt');
+  return {
+    id,
+    title: read.text('title'),
+    deal: readDeal(read, path, data),
+    productIds: read.textList('productIds'),
+    saleMode: read.oneOf('saleMode', SALE_MODES),
+    startsAt: read.date('startsAt'),
+    endsAt: read.date('endsAt'),
+    // A promotion without the flag is not offered: never apply what was not published.
+    active: read.flag('active', false),
+    maxUnitsPerOrder: read.number('maxUnitsPerOrder'),
+    totalUnits: read.integerOrNull('totalUnits'),
+    soldUnits: read.number('soldUnits', 0),
+    conditions: read.text('conditions', ''),
+    createdBy: read.text('createdBy', ''),
+    createdAt,
+    updatedAt: read.date('updatedAt', createdAt),
+    switchedOffBy: read.textOrNull('switchedOffBy'),
+    switchedOffAt: read.dateOrNull('switchedOffAt'),
+  };
+};
+
+/** A record of an order's map field, or null when it is not one. */
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+const isWhole = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value);
+
+/** A frozen line; anything the rules would not have accepted makes the order corrupt. */
+function readLine(path: string, value: unknown): OrderLine {
+  const line = recordOf(value);
+  const read = new FieldReader(path, line ?? {});
+  const whole = (key: string) => {
+    const field = line?.[key];
+    return isWhole(field) ? field : read.fail('lines.' + key, 'an integer');
+  };
+  return {
+    productId: read.text('productId'),
+    saleMode: read.oneOf('saleMode', SALE_MODES),
+    quantity: whole('quantity'),
+    brand: read.text('brand'),
+    name: read.text('name'),
+    weightKg: whole('weightKg'),
+    listPriceCents: whole('listPriceCents'),
+    unitPriceCents: whole('unitPriceCents'),
+    discountCents: whole('discountCents'),
+    promotionId: read.textOrNull('promotionId'),
+  };
+}
+
+function readAddress(path: string, value: unknown): DeliveryAddress {
+  const read = new FieldReader(path, recordOf(value) ?? {});
+  return {
+    point: read.geoPoint('point'),
+    line: read.text('line'),
+    reference: read.textOrNull('reference'),
+  };
+}
+
+/** Null when the order was not delivered (or the field is not a payment the rules accept). */
+function readPayment(value: unknown): Payment | null {
+  const payment = recordOf(value);
+  if (!payment || !isPaymentMethod(payment.method) || !isWhole(payment.amountCents)) return null;
+  const { method, amountCents, paidWithCents, changeCents } = payment;
+  if (method !== 'cash') return { method, amountCents };
+  if (!isWhole(paidWithCents) || !isWhole(changeCents)) return null;
+  return { method, amountCents, paidWithCents, changeCents };
+}
+
+function readCancellation(value: unknown): Cancellation | null {
+  const cancellation = recordOf(value);
+  if (!cancellation || !isCancelReason(cancellation.reason)) return null;
+  return { reason: cancellation.reason };
+}
+
+/**
+ * The order's zone. An order written before the contact moved apart (PLAN §11, 2026-11-22;
+ * emulators only) carries the exact point instead: its zone is derived from it.
+ */
+function readZone(path: string, data: DocumentData): Order['zone'] {
+  const legacy = data.zone === undefined ? recordOf(data.address) : null;
+  if (legacy) return zoneOf(new FieldReader(path, legacy).geoPoint('point'));
+  return new FieldReader(path, data).geoPoint('zone');
+}
+
+export const parseOrder: Parser<Order> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  const lines: unknown = data.lines;
+  if (!Array.isArray(lines) || lines.length === 0) read.fail('lines', 'a list of lines');
+  const totalCents = read.integerOrNull('totalCents') ?? read.fail('totalCents', 'integer cents');
+  return {
+    id,
+    status: read.oneOf('status', ORDER_STATUSES),
+    origin: read.oneOf('origin', ORDER_ORIGINS),
+    customerUid: read.textOrNull('customerUid'),
+    zone: readZone(path, data),
+    lines: (lines as unknown[]).map((line) => readLine(path, line)),
+    currency: read.text('currency', DEFAULT_CURRENCY),
+    totalCents,
+    outsideCoverage: read.flag('outsideCoverage', false),
+    promisedMinutes: read.number('promisedMinutes'),
+    driverUid: read.textOrNull('driverUid'),
+    shiftId: read.textOrNull('shiftId'),
+    createdBy: read.text('createdBy'),
+    createdAt: read.date('createdAt'),
+    assignedAt: read.dateOrNull('assignedAt'),
+    onTheWayAt: read.dateOrNull('onTheWayAt'),
+    arrivedAt: read.dateOrNull('arrivedAt'),
+    deliveredAt: read.dateOrNull('deliveredAt'),
+    cancelledAt: read.dateOrNull('cancelledAt'),
+    payment: readPayment(data.payment),
+    cancellation: readCancellation(data.cancellation),
+    rating: read.integerOrNull('rating'),
+  };
+};
+
+/** `orderContacts/{orderId}` (PLAN §11, 2026-11-22): who receives the order and where. */
+export const parseOrderContact: Parser<OrderContact> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  return {
+    orderId: id,
+    customerUid: read.textOrNull('customerUid'),
+    customerName: read.text('customerName'),
+    customerPhone: read.text('customerPhone'),
+    address: readAddress(path, data.address),
+    createdAt: read.date('createdAt'),
+  };
+};
+
+export const parseOrderLogEntry: Parser<OrderLogEntry> = (_id, path, data) => {
+  const read = new FieldReader(path, data);
+  const from: unknown = data.from;
+  const reason: unknown = data.reason;
+  return {
+    from: isOrderStatus(from) ? from : null,
+    to: read.oneOf('to', ORDER_STATUSES),
+    at: read.date('at'),
+    byUid: read.text('byUid'),
+    byRole: read.oneOf('byRole', ORDER_ACTOR_ROLES),
+    driverUid: read.textOrNull('driverUid'),
+    previousDriverUid: read.textOrNull('previousDriverUid'),
+    reason: isCancelReason(reason) ? reason : null,
+    note: read.textOrNull('note'),
   };
 };
 
@@ -349,7 +595,7 @@ function aboveOrNull(value: number | null, floor: number): number | null {
  * Converters validate what is read. Writes do not go through them: each repository builds the
  * exact document the rules expect (server timestamps, whitelisted fields).
  */
-function readOnlyConverter<T>(parse: Parser<T>): FirestoreDataConverter<T> {
+export function readOnlyConverter<T>(parse: Parser<T>): FirestoreDataConverter<T> {
   return {
     toFirestore(): DocumentData {
       throw new Error('Read-only converter: writes are built by the repository');
@@ -373,3 +619,10 @@ export const productConverter = readOnlyConverter(parseProduct);
 export const reviewNoteConverter = readOnlyConverter(parseReviewNote);
 export const inviteConverter = readOnlyConverter(parseInvite);
 export const helperConverter = readOnlyConverter(parseHelper);
+export const vehicleConverter = readOnlyConverter(parseVehicle);
+export const plantStockConverter = readOnlyConverter(parsePlantStock);
+export const stockMovementConverter = readOnlyConverter(parseStockMovement);
+export const promotionConverter = readOnlyConverter(parsePromotion);
+export const orderConverter = readOnlyConverter(parseOrder);
+export const orderLogEntryConverter = readOnlyConverter(parseOrderLogEntry);
+export const orderContactConverter = readOnlyConverter(parseOrderContact);

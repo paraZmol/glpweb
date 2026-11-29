@@ -22,14 +22,41 @@ export const paths = {
   /** `slot` is `h00` … `h29` (HELPER_SLOT_IDS in src/domain/staff/helper.ts). */
   helper: (d: string, slot: string) => `distributors/${d}/helpers/${slot}`,
   vehicles: (d: string) => `distributors/${d}/vehicles`,
+  /** `slot` is `v00` … `v29` (VEHICLE_SLOT_IDS in src/domain/vehicles/vehicle.ts). */
+  vehicle: (d: string, slot: string) => `distributors/${d}/vehicles/${slot}`,
   products: (d: string) => `distributors/${d}/products`,
   /** `slot` is `p00` … `p29` (PRODUCT_SLOT_IDS in src/domain/catalog/catalog.ts). */
   product: (d: string, slot: string) => `distributors/${d}/products/${slot}`,
+  promotions: (d: string) => `distributors/${d}/promotions`,
+  /** `slot` is `o00` … `o19` (PROMOTION_SLOT_IDS in src/domain/pricing/promotion.ts). */
+  promotion: (d: string, slot: string) => `distributors/${d}/promotions/${slot}`,
   plantStock: (d: string) => `distributors/${d}/plantStock`,
+  /** Same id as the product: `p00` … `p29`. */
+  plantStockOf: (d: string, productId: string) => `distributors/${d}/plantStock/${productId}`,
+  /** The history of the plant stock (PLAN 3.4): one line per change, never rewritten. */
+  stockMovements: (d: string) => `distributors/${d}/stockMovements`,
+  stockMovement: (d: string, id: string) => `distributors/${d}/stockMovements/${id}`,
   customers: (d: string) => `distributors/${d}/customers`,
   orders: (d: string) => `distributors/${d}/orders`,
+  /** `id` is an automatic id (PLAN 4.3). */
+  order: (d: string, id: string) => `distributors/${d}/orders/${id}`,
+  /** The log of an order: one entry per change, never rewritten (PLAN 4.3). */
   orderHistory: (d: string, orderId: string) => `distributors/${d}/orders/${orderId}/history`,
+  orderEntry: (d: string, orderId: string, entryId: string) =>
+    `distributors/${d}/orders/${orderId}/history/${entryId}`,
+  /**
+   * Who receives an order and where, by the id of the order (PLAN §11, 2026-11-22): written with
+   * it; a driver reads it only while the order is with it.
+   */
+  orderContacts: (d: string) => `distributors/${d}/orderContacts`,
+  orderContact: (d: string, orderId: string) => `distributors/${d}/orderContacts/${orderId}`,
+  /** The customer's latest app order there: one live order per customer (glp-domain §1). */
+  liveOrder: (d: string, customerUid: string) => `distributors/${d}/liveOrders/${customerUid}`,
   shifts: (d: string) => `distributors/${d}/shifts`,
+  /** `id` is an automatic id (PLAN 5.1). */
+  shift: (d: string, id: string) => `distributors/${d}/shifts/${id}`,
+  /** The driver's latest shift there: one open shift per driver (glp-domain §2). */
+  driverShift: (d: string, driverUid: string) => `distributors/${d}/driverShifts/${driverUid}`,
 } as const;
 
 /** Collection ids for collection-group queries. */

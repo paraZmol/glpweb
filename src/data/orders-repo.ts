@@ -1,0 +1,503 @@
+import {
+  collection,
+  doc,
+  documentId,
+  type DocumentReference,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  where,
+} from 'firebase/firestore';
+import type { Product } from '../domain/catalog/product';
+import { ORDER_HISTORY_LIMIT, ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
+import {
+  creationRefusal,
+  isOutsideCoverage,
+  originFor,
+  promisedMinutesFor,
+} from '../domain/orders/creation';
+import {
+  OrderChangedError,
+  OrderNotCreatedError,
+  OrderNotRatedError,
+} from '../domain/orders/errors';
+import { applyTransition, creationEntry, type OrderLogEntry } from '../domain/orders/history';
+import type { LineRequest } from '../domain/orders/lines';
+import { type ContactDetails, type OrderContact, zoneOf } from '../domain/orders/contact';
+import type { Order } from '../domain/orders/order';
+import type { Payment } from '../domain/orders/payment';
+import { freezeLines, listPricer } from '../domain/orders/pricer';
+import { ratingRefusal } from '../domain/orders/rating';
+import type { CancellationRequest } from '../domain/orders/reasons';
+import { ALIVE, isAlive, type OrderStatus, WITH_DRIVER } from '../domain/orders/status';
+import { orderTotals } from '../domain/orders/totals';
+import type { OrderActor, OrderActorRole } from '../domain/orders/transitions';
+import { isWritable } from '../domain/tenancy/status';
+import { PermissionDeniedError } from '../domain/tenancy/errors';
+import type { PublicDistributor } from '../domain/tenancy/types';
+import {
+  controlConverter,
+  memberConverter,
+  orderContactConverter,
+  orderConverter,
+  orderLogEntryConverter,
+  productConverter,
+  publicDistributorConverter,
+} from './converters';
+import { guarded } from './errors';
+import { db } from './firebase';
+import { paths } from './paths';
+
+export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
+
+// ------------------------------------------------------------------------------------ reads ----
+
+/** One order, or null when it does not exist. Its customer, the office, or the driver carrying it. */
+export function getOrder(d: string, orderId: string): Promise<Order | null> {
+  return guarded(async () => {
+    const snapshot = await getDoc(doc(db, paths.order(d, orderId)).withConverter(orderConverter));
+    return snapshot.exists() ? snapshot.data() : null;
+  });
+}
+
+/**
+ * The customer's orders at that distributor, newest first (index `orders (customerUid,
+ * createdAt desc)`). Cost: one read per order (one when there is none).
+ */
+export function listCustomerOrders(
+  d: string,
+  customerUid: string,
+  pageSize = ORDERS_QUERY_LIMIT,
+): Promise<Order[]> {
+  return listOrders(d, [where('customerUid', '==', customerUid)], pageSize);
+}
+
+/**
+ * The orders still in progress (`ALIVE`), newest first: the board of the owner and the
+ * dispatcher (index `orders (status, createdAt desc)`). Cost: one read per order, plus 1 by the
+ * rules.
+ */
+export function listAliveOrders(d: string, pageSize = ORDERS_QUERY_LIMIT): Promise<Order[]> {
+  return listOrders(d, [where('status', 'in', [...ALIVE])], pageSize);
+}
+
+/**
+ * The orders a driver carries in `statuses` (by default those in `WITH_DRIVER`), newest first
+ * (index `orders (driverUid, status, createdAt desc)`). The driver itself, or the office. Cost:
+ * one read per order, plus 1 by the rules.
+ */
+export function listDriverOrders(
+  d: string,
+  driverUid: string,
+  statuses: readonly OrderStatus[] = WITH_DRIVER,
+  pageSize = ORDERS_QUERY_LIMIT,
+): Promise<Order[]> {
+  const filters = [where('driverUid', '==', driverUid), where('status', 'in', [...statuses])];
+  return listOrders(d, filters, pageSize);
+}
+
+/**
+ * Whether the driver carries an order in `WITH_DRIVER` (`arrived` included: glp-domain §6.7).
+ * The office only. Cost: 1 read, plus 1 by the rules.
+ */
+export async function carriesAnOrder(d: string, driverUid: string): Promise<boolean> {
+  return (await listDriverOrders(d, driverUid, WITH_DRIVER, 1)).length > 0;
+}
+
+/**
+ * The pending orders, newest first: what a driver on an approved shift may accept (PLAN 4.5),
+ * and the office's queue (index `orders (status, createdAt desc)`). A driver without an approved
+ * shift is refused. Cost: one read per order, plus 1 by the rules (3 for a driver).
+ */
+export function listPendingOrders(d: string, pageSize = ORDERS_QUERY_LIMIT): Promise<Order[]> {
+  return listOrders(d, [where('status', '==', 'pending')], pageSize);
+}
+
+function listOrders(
+  d: string,
+  filters: ReturnType<typeof where>[],
+  pageSize: number,
+): Promise<Order[]> {
+  return guarded(async () => {
+    const orders = collection(db, paths.orders(d)).withConverter(orderConverter);
+    const latest = query(orders, ...filters, orderBy('createdAt', 'desc'), limit(pageSize));
+    return (await getDocs(latest)).docs.map((order) => order.data());
+  });
+}
+
+// ---------------------------------------------------------------------------------- contacts ----
+// Who receives an order and where, apart from the order (user 2026-11-22 (d); `readsContact` in
+// the domain): its customer and the office always, a driver only while the order is with it.
+
+/** Most ids one `in` filter takes. */
+const IDS_PER_QUERY = 30;
+
+/**
+ * The contact of one order, or null when it does not exist. Its customer, the office, or the
+ * driver carrying it now (`PermissionDeniedError` for anyone else, also for the driver once the
+ * order left it). Cost: 1 read, plus 1 by the rules for the office, 2 for a driver.
+ */
+export function getOrderContact(d: string, orderId: string): Promise<OrderContact | null> {
+  return guarded(async () => {
+    const snapshot = await getDoc(
+      doc(db, paths.orderContact(d, orderId)).withConverter(orderContactConverter),
+    );
+    return snapshot.exists() ? snapshot.data() : null;
+  });
+}
+
+/**
+ * The contacts of a page of orders, for the owner and the dispatcher (an `in` query by id, 30
+ * at a time; no index needed). Cost: one read per contact found (one per query when none), plus
+ * 1 by the rules per query.
+ */
+export function listOrderContacts(d: string, orderIds: readonly string[]): Promise<OrderContact[]> {
+  return guarded(async () => {
+    const contacts = collection(db, paths.orderContacts(d)).withConverter(orderContactConverter);
+    const ids = [...new Set(orderIds)];
+    const pages = [];
+    for (let start = 0; start < ids.length; start += IDS_PER_QUERY) {
+      const page = ids.slice(start, start + IDS_PER_QUERY);
+      pages.push(getDocs(query(contacts, where(documentId(), 'in', page), limit(page.length))));
+    }
+    return (await Promise.all(pages)).flatMap((page) => page.docs.map((found) => found.data()));
+  });
+}
+
+/**
+ * The customer's own contacts at that distributor, newest first: the same page as
+ * `listCustomerOrders` (index `orderContacts (customerUid, createdAt desc)`). Cost: one read per
+ * contact (one when there is none).
+ */
+export function listCustomerOrderContacts(
+  d: string,
+  customerUid: string,
+  pageSize = ORDERS_QUERY_LIMIT,
+): Promise<OrderContact[]> {
+  return guarded(async () => {
+    const contacts = collection(db, paths.orderContacts(d)).withConverter(orderContactConverter);
+    const latest = query(
+      contacts,
+      where('customerUid', '==', customerUid),
+      orderBy('createdAt', 'desc'),
+      limit(pageSize),
+    );
+    return (await getDocs(latest)).docs.map((contact) => contact.data());
+  });
+}
+
+/**
+ * The log of an order, oldest first. Whoever reads its contact (its notes may name the
+ * customer): not a driver that only sees it pending. Cost: one read per entry, +1 (+2 for staff).
+ */
+export function listOrderHistory(d: string, orderId: string): Promise<OrderLogEntry[]> {
+  return guarded(async () => {
+    const log = collection(db, paths.orderHistory(d, orderId)).withConverter(
+      orderLogEntryConverter,
+    );
+    const entries = query(log, orderBy('at', 'asc'), limit(ORDER_HISTORY_LIMIT));
+    return (await getDocs(entries)).docs.map((entry) => entry.data());
+  });
+}
+
+// --------------------------------------------------------------------------------- creation ----
+
+export interface AppOrderRequest extends ContactDetails {
+  distributorId: string;
+  customerUid: string;
+  lines: readonly LineRequest[];
+}
+
+/**
+ * A customer orders from the app (PLAN 4.2): inside the coverage circle, within the
+ * distributor's `maxCylindersPerOrder`, at the catalogue's list price of the moment, with no
+ * other live order there. One transaction writes the order, its contact, its first log entry
+ * and the customer's `liveOrders` document (the rules accept none without the others). Returns the id.
+ * Throws `OrderNotCreatedError` with the domain's reason (the distributor does not take orders,
+ * another order is alive, outside the circle, the lines), `PermissionDeniedError` (a product
+ * left the sale meanwhile, no profile) or `OfflineError`. Promotions are not applied yet: the
+ * rules refuse them until PLAN 4.2 checks them. Cost: 3 reads + one per product (+1 with a
+ * previous order) and 4 writes; the rules add 4 + 2 + 3 + one per product.
+ */
+export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
+  const { distributorId: d, customerUid } = request;
+  const orderRef = doc(collection(db, paths.orders(d)));
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const profile = await readProfile(tx, d);
+      if (!profile?.acceptingOrders) throw new OrderNotCreatedError('notAcceptingOrders');
+      const liveRef = doc(db, paths.liveOrder(d, customerUid));
+      const hasAliveOrder = await hasAliveOrderAt(tx, d, liveRef);
+      const products = await readProducts(tx, d, request.lines);
+      const refusal = creationRefusal({
+        role: 'customer',
+        writable: profile.acceptingOrders,
+        acceptingOrders: profile.acceptingOrders,
+        maxCylindersPerOrder: profile.maxCylindersPerOrder,
+        lines: request.lines,
+        products,
+        hasAliveOrder,
+        plant: profile.plant,
+        coverageRadiusKm: profile.coverageRadiusKm,
+        destination: request.address.point,
+      });
+      if (refusal) throw new OrderNotCreatedError(refusal);
+      writeNewOrder(tx, orderRef, { request, profile, products, customerUid, byRole: 'customer' });
+      tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
+    }),
+  );
+  return orderRef.id;
+}
+
+export interface PhoneOrderRequest extends ContactDetails {
+  distributorId: string;
+  /** The owner or the dispatcher taking the call. */
+  authorUid: string;
+  lines: readonly LineRequest[];
+}
+
+/**
+ * The owner or the dispatcher takes an order by phone (PLAN 4.4): no customer account, up to
+ * `MAX_PHONE_ORDER_CYLINDERS`, and outside the coverage circle when it must be — the order then
+ * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). Same transaction as
+ * `placeAppOrder`, without a live order. Throws `OrderNotCreatedError` (`notAllowed` for a
+ * driver, `readOnly`, the lines), `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one
+ * per product and 2 writes; the rules add 4 + 4 + one per product.
+ */
+export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string> {
+  const { distributorId: d, authorUid } = request;
+  const orderRef = doc(collection(db, paths.orders(d)));
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const author = await tx.get(
+        doc(db, paths.member(d, authorUid)).withConverter(memberConverter),
+      );
+      if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
+      const control = await tx.get(
+        doc(db, paths.distributorControl(d)).withConverter(controlConverter),
+      );
+      const profile = await readProfile(tx, d);
+      if (!control.exists() || !profile) throw new PermissionDeniedError();
+      const products = await readProducts(tx, d, request.lines);
+      const refusal = creationRefusal({
+        role: author.data().role,
+        writable: isWritable(control.data(), new Date()),
+        acceptingOrders: profile.acceptingOrders,
+        maxCylindersPerOrder: profile.maxCylindersPerOrder,
+        lines: request.lines,
+        products,
+        hasAliveOrder: false,
+        plant: profile.plant,
+        coverageRadiusKm: profile.coverageRadiusKm,
+        destination: request.address.point,
+      });
+      if (refusal) throw new OrderNotCreatedError(refusal);
+      const byRole = author.data().role;
+      writeNewOrder(tx, orderRef, {
+        request,
+        profile,
+        products,
+        customerUid: null,
+        byRole,
+        authorUid,
+      });
+    }),
+  );
+  return orderRef.id;
+}
+
+async function readProfile(tx: Transaction, d: string): Promise<PublicDistributor | null> {
+  try {
+    const profile = await tx.get(
+      doc(db, paths.distributor(d)).withConverter(publicDistributorConverter),
+    );
+    return profile.exists() ? profile.data() : null;
+  } catch {
+    // A visitor cannot read a profile that does not take orders.
+    return null;
+  }
+}
+
+/** The customer's previous app order there is still alive. */
+async function hasAliveOrderAt(
+  tx: Transaction,
+  d: string,
+  liveRef: DocumentReference,
+): Promise<boolean> {
+  const live = await tx.get(liveRef);
+  const orderId: unknown = live.data()?.orderId;
+  if (typeof orderId !== 'string') return false;
+  const previous = await tx.get(doc(db, paths.order(d, orderId)).withConverter(orderConverter));
+  return previous.exists() && isAlive(previous.data().status);
+}
+
+/** The products the lines name, read in the transaction so a price change makes it retry. */
+async function readProducts(
+  tx: Transaction,
+  d: string,
+  lines: readonly LineRequest[],
+): Promise<Product[]> {
+  const ids = [...new Set(lines.map((line) => line.productId))];
+  const read = await Promise.all(
+    ids.map((id) => tx.get(doc(db, paths.product(d, id)).withConverter(productConverter))),
+  );
+  return read.filter((product) => product.exists()).map((product) => product.data());
+}
+
+interface NewOrder {
+  request: ContactDetails & { lines: readonly LineRequest[] };
+  profile: PublicDistributor;
+  products: Product[];
+  /** Null for a phone order: no account is tied to an order it did not place. */
+  customerUid: string | null;
+  byRole: OrderActorRole;
+  /** The member taking a phone order; the customer itself otherwise. */
+  authorUid?: string;
+}
+
+/**
+ * The order, its contact and its first log entry, as the rules expect them (PLAN 4.3; the contact
+ * apart since 2026-11-22: the order carries only the zone of the address).
+ */
+function writeNewOrder(tx: Transaction, orderRef: DocumentReference, order: NewOrder): void {
+  const { request, profile, products, customerUid, byRole } = order;
+  const createdBy = order.authorUid ?? customerUid ?? '';
+  const lines = freezeLines({ lines: request.lines, products, at: new Date(), pricer: listPricer });
+  const destination = request.address.point;
+  const entryRef = doc(collection(db, paths.orderHistory(profile.id, orderRef.id)));
+  tx.set(orderRef, {
+    status: 'pending',
+    origin: originFor(byRole),
+    customerUid,
+    zone: zoneOf(destination),
+    lines,
+    currency: profile.currency,
+    totalCents: orderTotals(lines).totalCents,
+    outsideCoverage: customerUid ? false : isOutsideCoverage({ ...profile, destination }),
+    promisedMinutes: promisedMinutesFor(profile.plant, destination),
+    driverUid: null,
+    shiftId: null,
+    createdBy,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    assignedAt: null,
+    onTheWayAt: null,
+    arrivedAt: null,
+    deliveredAt: null,
+    cancelledAt: null,
+    payment: null,
+    cancellation: null,
+    rating: null,
+    lastEntryId: entryRef.id,
+  });
+  tx.set(doc(db, paths.orderContact(profile.id, orderRef.id)), {
+    customerUid,
+    customerName: request.customerName,
+    customerPhone: request.customerPhone,
+    address: {
+      point: { lat: destination.lat, lng: destination.lng },
+      line: request.address.line,
+      reference: request.address.reference,
+    },
+    createdAt: serverTimestamp(),
+  });
+  const entry = creationEntry({ createdBy, createdAt: new Date() }, byRole);
+  tx.set(entryRef, { ...entry, at: serverTimestamp() });
+}
+
+// -------------------------------------------------------------------------- changes of status ----
+
+/** One change of status, as the person asked for it on screen. */
+export interface StatusChange {
+  distributorId: string;
+  orderId: string;
+  actor: OrderActor;
+  /** The status the person saw: nothing is written when the order moved meanwhile. */
+  from: OrderStatus;
+  /** Giving the order to a driver goes through `giveOrderToDriver`, which reads its shift. */
+  to: Exclude<OrderStatus, 'assigned'>;
+  /** `→ cancelled`: the order keeps the reason; the log entry, the reason and the note. */
+  cancellation?: CancellationRequest;
+  /** Taking the driver off, or reassigning. */
+  note?: string;
+  /** `arrived → delivered`. */
+  payment?: Payment;
+}
+
+/**
+ * Moves an order to another status (glp-domain §1) and writes its log entry, in one
+ * transaction that reads the order first, so the change is judged against the status it writes
+ * over. Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
+ * moved meanwhile), `OrderTransitionError` with the domain's reason, `PermissionDeniedError` or
+ * `OfflineError`. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
+ * add up to 4 + 3.
+ */
+export async function changeOrderStatus(change: StatusChange): Promise<void> {
+  const { distributorId: d, orderId, actor } = change;
+  const orderRef = doc(db, paths.order(d, orderId));
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const stored = await tx.get(orderRef.withConverter(orderConverter));
+      if (!stored.exists()) throw new PermissionDeniedError();
+      const order = stored.data();
+      if (order.status !== change.from) throw new OrderChangedError();
+      const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
+      const { patch, entry } = applyTransition({ ...change, order, writable }, new Date());
+      const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
+      tx.update(orderRef, {
+        ...withServerTime(patch),
+        updatedAt: serverTimestamp(),
+        lastEntryId: entryRef.id,
+      });
+      tx.set(entryRef, { ...entry, at: serverTimestamp() });
+    }),
+  );
+}
+
+/**
+ * The customer's own cancellation does not depend on it (decided by the user on 2026-10-16):
+ * only the staff reads the control document.
+ */
+export async function isWritableNow(tx: Transaction, d: string): Promise<boolean> {
+  const control = await tx.get(
+    doc(db, paths.distributorControl(d)).withConverter(controlConverter),
+  );
+  return control.exists() && isWritable(control.data(), new Date());
+}
+
+/** The timestamps of a change are the server's: the rules demand `request.time`. */
+export function withServerTime(patch: ReturnType<typeof applyTransition>['patch']) {
+  return Object.fromEntries(
+    Object.entries(patch).map(([key, value]) => [
+      key,
+      value instanceof Date ? serverTimestamp() : value,
+    ]),
+  );
+}
+
+/**
+ * Its customer rates a delivered order, once, from 1 to 5 (glp-domain §6.9). Throws
+ * `OrderNotRatedError` with the domain's reason, `PermissionDeniedError` or `OfflineError`.
+ * Cost: 1 read and 1 write.
+ */
+export async function rateOrder(
+  d: string,
+  orderId: string,
+  actor: OrderActor,
+  rating: number,
+): Promise<void> {
+  const orderRef = doc(db, paths.order(d, orderId));
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const stored = await tx.get(orderRef.withConverter(orderConverter));
+      if (!stored.exists()) throw new PermissionDeniedError();
+      const refusal = ratingRefusal(stored.data(), actor, rating);
+      if (refusal) throw new OrderNotRatedError(refusal);
+      tx.update(orderRef, { rating, updatedAt: serverTimestamp() });
+    }),
+  );
+}

@@ -63,6 +63,43 @@ const product = (
   sortOrder,
 });
 
+/** A vehicle (PLAN 3.3). Plates are invented and follow no real registration. */
+export interface SeedVehicle {
+  /** Slot, v00 … v29. */
+  id: string;
+  kind: 'motorcycle' | 'tricycle' | 'truck';
+  name: string;
+  plate: string | null;
+  capacityCylinders: number;
+  active: boolean;
+}
+
+/**
+ * The plant stock of one product (PLAN 3.4), as a first physical count left it: the seed writes
+ * the stock and its movement (`count`, by the founder) together, as the rules demand.
+ */
+export interface SeedPlantStock {
+  productId: string;
+  full: number;
+  empty: number;
+}
+
+/**
+ * The id of the movement that left the seeded stock of a product: the shape of an automatic id
+ * (20 letters and digits), fixed so tests can name it.
+ */
+export const seedMovementIdOf = (distributorId: string, productId: string) =>
+  `SeedMove${distributorId.slice(-1).toUpperCase()}${productId}`.padEnd(20, '0');
+
+const vehicle = (
+  id: string,
+  kind: SeedVehicle['kind'],
+  name: string,
+  plate: string | null,
+  capacityCylinders: number,
+  active = true,
+): SeedVehicle => ({ id, kind, name, plate, capacityCylinders, active });
+
 export interface SeedDistributor {
   id: string;
   name: string;
@@ -100,6 +137,91 @@ export interface SeedDistributor {
   invites?: { code: string; role: SeedRole; email: string | null }[];
   /** Helpers (PLAN 3.2): people who go with a truck and never sign in. `id` is a slot. */
   helpers?: { id: string; name: string; active: boolean }[];
+  vehicles?: SeedVehicle[];
+  plantStock?: SeedPlantStock[];
+  /**
+   * Live promotions (PLAN 3.5), "S/ N menos" on the refill of one product, created by the founder
+   * when the seed runs (they start then and last `days`); the product gets its price lock.
+   */
+  promotions?: SeedPromotion[];
+  /** Orders (PLAN 4.3) with their whole log, as the repository leaves them. */
+  orders?: SeedOrder[];
+  /** Shifts of its drivers (PLAN 5.1–5.2), each with the driver's pointer naming it. */
+  shifts?: SeedShift[];
+}
+
+/**
+ * A driver's shift (PLAN 5.1–5.2, minimum brought forward on 2026-11-22). The copies of the
+ * vehicle and the helper are taken from the seeded ones. An approved shift of the seed was let
+ * out before the plant's first count: its departure is already inside the counted stock, so it
+ * has no `shiftOut` movement (the tests that approve a shift write theirs).
+ */
+export interface SeedShift {
+  id: string;
+  driver: SeedUser;
+  status: 'requested' | 'approved';
+  vehicleId: string;
+  helperId: string | null;
+  declaredLoad: Record<string, number>;
+  approvedLoad: Record<string, number> | null;
+  startOdometerKm: number;
+  /** Who approved it. */
+  decidedBy: SeedUser | null;
+  /** The last order given to it. */
+  currentOrderId: string | null;
+}
+
+/** The ids of the seeded shifts, so tests can name them (the shape of an automatic id). */
+export const SEED_SHIFT_IDS = {
+  /** The driver of A is out on the truck with a helper; the dispatcher approved less than declared. */
+  approvedA: 'SeedShiftA0000000001',
+  /** The driver of B asked to go out on the motorcycle and waits. */
+  requestedB: 'SeedShiftB0000000001',
+} as const;
+
+/**
+ * An order (PLAN 4.3). Its lines are priced from `products` at list price when the seed runs;
+ * every status it went through gets its log entry, one minute apart from `SEED_CREATED_AT`.
+ * `id` has the shape of an automatic id.
+ */
+export interface SeedOrder {
+  id: string;
+  status: 'pending' | 'assigned' | 'onTheWay' | 'arrived' | 'delivered' | 'cancelled';
+  /** An app order of this customer; null for a phone order taken by `takenBy`. */
+  customer: SeedUser | null;
+  takenBy?: { user: SeedUser; role: SeedRole };
+  /** Name and phone the office typed, for a phone order. */
+  contact?: { name: string; phone: string };
+  driver: SeedUser | null;
+  lines: { productId: string; saleMode: 'refill' | 'full'; quantity: number }[];
+  point: { lat: number; lng: number };
+  addressLine: string;
+  /** promisedMinutesFor(plant, point) of the domain, written out: the seed imports no domain. */
+  promisedMinutes: number;
+  /** For a delivered order. */
+  paidWithCents?: number;
+  /** The shift it went out with, for an order with a driver. */
+  shift?: string;
+}
+
+/** The ids of the seeded orders, so tests can name them. */
+export const SEED_ORDER_IDS = {
+  /** Delivered to the customer in A by its driver, paid in cash, not rated yet. */
+  deliveredA: 'SeedOrderA0000000001',
+  /** Taken by phone by the dispatcher of A; waits for a driver. */
+  pendingPhoneA: 'SeedOrderA0000000002',
+  /** Taken by phone by the owner of A; its driver has it. */
+  assignedA: 'SeedOrderA0000000003',
+  /** The customer's live order in B. */
+  pendingB: 'SeedOrderB0000000001',
+} as const;
+
+export interface SeedPromotion {
+  id: string;
+  title: string;
+  productId: string;
+  amountCents: number;
+  days: number;
 }
 
 /**
@@ -109,8 +231,8 @@ export interface SeedDistributor {
 export const SEED_INVITE_CODE = 'SeedInviteA000000001';
 
 /** Versions of the terms and of the privacy policy every seeded profile accepted. */
-export const SEED_TERMS_VERSION = '0.5';
-export const SEED_PRIVACY_VERSION = '0.5';
+export const SEED_TERMS_VERSION = '0.7';
+export const SEED_PRIVACY_VERSION = '0.8';
 
 const user = (key: string, displayName: string, phoneSuffix: string, emailVerified = true) => ({
   uid: `seed-${key}`,
@@ -216,6 +338,74 @@ export const SEED_DISTRIBUTORS = {
       { id: 'h00', name: 'P. Ayudante', active: true },
       { id: 'h01', name: 'Q. Ayudante', active: false },
     ],
+    vehicles: [
+      vehicle('v00', 'motorcycle', 'Moto roja', 'DEM-001', 3),
+      vehicle('v01', 'truck', 'Camión 1', 'DEM-002', 120),
+      vehicle('v02', 'tricycle', 'Trimoto vieja', null, 8, false),
+    ],
+    // p02 and p04 were never moved: they read as zero.
+    plantStock: [
+      { productId: 'p00', full: 40, empty: 12 },
+      { productId: 'p01', full: 25, empty: 6 },
+      { productId: 'p03', full: 4, empty: 1 },
+    ],
+    promotions: [{ id: 'o00', title: 'S/ 10 menos', productId: 'p03', amountCents: 1000, days: 7 }],
+    orders: [
+      {
+        id: SEED_ORDER_IDS.deliveredA,
+        status: 'delivered',
+        customer: SEED_USERS.customer,
+        driver: SEED_USERS.driverA,
+        lines: [{ productId: 'p00', saleMode: 'refill', quantity: 2 }],
+        point: SEED_CUSTOMER_LOCATION,
+        addressLine: 'Calle Ejemplo 123',
+        promisedMinutes: 9,
+        paidWithCents: 10000,
+        shift: SEED_SHIFT_IDS.approvedA,
+      },
+      {
+        id: SEED_ORDER_IDS.pendingPhoneA,
+        status: 'pending',
+        customer: null,
+        takenBy: { user: SEED_USERS.dispatcherA, role: 'dispatcher' },
+        contact: { name: 'R. Vecina', phone: '900000052' },
+        driver: null,
+        lines: [
+          { productId: 'p01', saleMode: 'full', quantity: 1 },
+          { productId: 'p00', saleMode: 'refill', quantity: 1 },
+        ],
+        point: { lat: -12.03, lng: -77.04 },
+        addressLine: 'Jr. Ficticio 45',
+        promisedMinutes: 9,
+      },
+      {
+        id: SEED_ORDER_IDS.assignedA,
+        status: 'assigned',
+        customer: null,
+        takenBy: { user: SEED_USERS.ownerA, role: 'owner' },
+        contact: { name: 'S. Bodega', phone: '900000053' },
+        driver: SEED_USERS.driverA,
+        lines: [{ productId: 'p03', saleMode: 'refill', quantity: 1 }],
+        point: { lat: -12.04, lng: -77.05 },
+        addressLine: 'Av. Inventada 300',
+        promisedMinutes: 9,
+        shift: SEED_SHIFT_IDS.approvedA,
+      },
+    ],
+    shifts: [
+      {
+        id: SEED_SHIFT_IDS.approvedA,
+        driver: SEED_USERS.driverA,
+        status: 'approved',
+        vehicleId: 'v01',
+        helperId: 'h00',
+        declaredLoad: { p00: 6, p01: 3, p03: 2 },
+        approvedLoad: { p00: 6, p01: 2, p03: 2 },
+        startOdometerKm: 48210,
+        decidedBy: SEED_USERS.dispatcherA,
+        currentOrderId: SEED_ORDER_IDS.assignedA,
+      },
+    ],
   },
   /** Healthy, paying; the "other distributor" of every isolation test. */
   b: {
@@ -244,6 +434,34 @@ export const SEED_DISTRIBUTORS = {
       { user: SEED_USERS.ownerB, role: 'owner' },
       { user: SEED_USERS.dispatcherB, role: 'dispatcher' },
       { user: SEED_USERS.driverB, role: 'driver' },
+    ],
+    vehicles: [vehicle('v00', 'motorcycle', 'Moto azul', 'DEM-101', 3)],
+    plantStock: [{ productId: 'p00', full: 30, empty: 9 }],
+    orders: [
+      {
+        id: SEED_ORDER_IDS.pendingB,
+        status: 'pending',
+        customer: SEED_USERS.customer,
+        driver: null,
+        lines: [{ productId: 'p00', saleMode: 'refill', quantity: 1 }],
+        point: SEED_CUSTOMER_LOCATION,
+        addressLine: 'Calle Ejemplo 123',
+        promisedMinutes: 13,
+      },
+    ],
+    shifts: [
+      {
+        id: SEED_SHIFT_IDS.requestedB,
+        driver: SEED_USERS.driverB,
+        status: 'requested',
+        vehicleId: 'v00',
+        helperId: null,
+        declaredLoad: { p00: 3 },
+        approvedLoad: null,
+        startOdometerKm: 1500,
+        decidedBy: null,
+        currentOrderId: null,
+      },
     ],
   },
   /** Suspended by the platform: read-only, and no longer readable by visitors. */

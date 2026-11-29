@@ -29,7 +29,9 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { CATALOG_QUERY_LIMIT } from '../../src/domain/catalog/constants';
+import { PROMOTIONS_QUERY_LIMIT } from '../../src/domain/pricing/constants';
 import { HELPERS_QUERY_LIMIT, INVITES_QUERY_LIMIT } from '../../src/domain/staff/constants';
+import { MOVEMENTS_QUERY_LIMIT } from '../../src/domain/stock/constants';
 import { MAX_ACCEPTANCE_ENTRIES, TERMS_VERSION } from '../../src/domain/legal/versions';
 import {
   MAX_ADDRESSES_PER_USER,
@@ -40,8 +42,10 @@ import {
 import {
   ADMIN_UID,
   addressDoc,
+  adjustStock,
   anonymous,
   createEnv,
+  daysFromNow,
   CUSTOMER_UID,
   type Db,
   DISTRIBUTOR_NAME,
@@ -59,6 +63,8 @@ import {
   OTHER_INVITE_CODE,
   productDoc,
   productPath,
+  promotionDoc,
+  promotionPath,
   reviewPath,
   revokeInvite,
   seedDoc,
@@ -66,10 +72,38 @@ import {
   seedWorld,
   signedInAnonymously,
   unverified,
+  vehicleDoc,
+  vehiclePath,
   verified,
   verifiedThrough,
   WORLD,
 } from './helpers';
+import {
+  contactPath,
+  entryId as orderEntryId,
+  entryPath as orderEntryPath,
+  line,
+  moveOrder,
+  newOrder,
+  orderId,
+  orderPath,
+  phoneOrder,
+  placeOrder,
+  seedOrder,
+  seedShiftOf,
+  shiftOf,
+  storedOrder,
+} from './order-helpers';
+import {
+  approveShift,
+  openShift,
+  pointerPath,
+  seedFleet,
+  seedShift,
+  shiftId,
+  shiftPath,
+  storedShift,
+} from './shift-helpers';
 
 let env: RulesTestEnvironment;
 const OWNER = 'owner-a';
@@ -98,6 +132,7 @@ beforeEach(async () => {
     productDoc({ active: false, createdAt: AT, updatedAt: AT }),
   );
   await seedInvite(env, A, INVITE_CODE);
+  await seedDoc(env, vehiclePath(A, 'v00'), vehicleDoc({ createdAt: AT, updatedAt: AT }));
 });
 
 afterAll(async () => {
@@ -248,6 +283,31 @@ const DISTRIBUTOR: Case[] = [
     (db) => joinWith(db, { d: A, code: INVITE_CODE, uid: CUSTOMER_UID }),
   ],
   ['add a product', OWNER, (db) => setDoc(doc(db, productPath(A, 'p01')), productDoc())],
+  // PLAN 3.3 and 3.4: vehicles and the plant stock.
+  ['read a vehicle (a driver)', 'driver-a', (db) => getDoc(doc(db, vehiclePath(A, 'v00')))],
+  [
+    'add a vehicle as the dispatcher',
+    'dispatcher-a',
+    (db) => setDoc(doc(db, vehiclePath(A, 'v01')), vehicleDoc()),
+  ],
+  [
+    'change the capacity of a vehicle',
+    OWNER,
+    (db) => updateDoc(doc(db, vehiclePath(A, 'v00')), { capacityCylinders: 4, ...stamp }),
+  ],
+  [
+    'list the movements of the plant stock as the dispatcher',
+    'dispatcher-a',
+    (db) =>
+      getDocs(
+        query(collection(db, `distributors/${A}/stockMovements`), limit(MOVEMENTS_QUERY_LIMIT)),
+      ),
+  ],
+  [
+    'adjust the plant stock',
+    OWNER,
+    (db) => adjustStock(db, { before: { full: 0, empty: 0 }, fullDelta: 5, emptyDelta: 0 }),
+  ],
   [
     'add a product as the dispatcher',
     'dispatcher-a',
@@ -257,6 +317,30 @@ const DISTRIBUTOR: Case[] = [
     'change a price',
     OWNER,
     (db) => updateDoc(doc(db, productPath(A, 'p00')), { refillPriceCents: 5400, ...stamp }),
+  ],
+  // PLAN 3.5: promotions.
+  ['add a promotion', OWNER, (db) => setDoc(doc(db, promotionPath(A, 'o01')), promotionDoc())],
+  [
+    'list every promotion slot, unpublished included',
+    'driver-a',
+    (db) =>
+      getDocs(query(collection(db, `distributors/${A}/promotions`), limit(PROMOTIONS_QUERY_LIMIT))),
+  ],
+  [
+    'switch off a promotion',
+    OWNER,
+    async (db) => {
+      await seedDoc(env, promotionPath(A, 'o02'), {
+        ...promotionDoc({ startsAt: AT, createdAt: AT, updatedAt: AT }),
+        endsAt: daysFromNow(3),
+      });
+      return updateDoc(doc(db, promotionPath(A, 'o02')), {
+        active: false,
+        switchedOffBy: OWNER,
+        switchedOffAt: serverTimestamp(),
+        ...stamp,
+      });
+    },
   ],
   [
     'close the public profile of a distributor that cannot take orders (a driver)',
@@ -325,7 +409,239 @@ async function publicProfileOf(d: string): Promise<Record<string, unknown>> {
   return data;
 }
 
-const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM];
+/** PLAN 4.3: orders, their log and the live order of a customer. */
+const ON_SALE = line({ productId: 'p03' });
+const seedOnSale = () =>
+  seedDoc(env, productPath(A, 'p03'), productDoc({ createdAt: AT, updatedAt: AT }));
+const ORDER = orderId('google');
+const ORDERS: Case[] = [
+  [
+    'place an order from the app',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOnSale();
+      return placeOrder(db, { order: newOrder(CUSTOMER_UID, { lines: [ON_SALE] }) });
+    },
+  ],
+  [
+    'take an order by phone',
+    OWNER,
+    async (db) => {
+      await seedOnSale();
+      return placeOrder(db, { order: phoneOrder(OWNER, { lines: [ON_SALE] }) });
+    },
+  ],
+  [
+    'read its order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      return getDoc(doc(db, orderPath(A, ORDER)));
+    },
+  ],
+  [
+    'read the log of its order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      return getDoc(doc(db, orderEntryPath(A, ORDER, orderEntryId('seeded'))));
+    },
+  ],
+  [
+    'read the log of the order it carries (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('assigned'));
+      return getDoc(doc(db, orderEntryPath(A, ORDER, orderEntryId('seeded'))));
+    },
+  ],
+  [
+    'read the contact of its order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      return getDoc(doc(db, contactPath(A, ORDER)));
+    },
+  ],
+  [
+    'read the contact of the order it carries (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('assigned'));
+      return getDoc(doc(db, contactPath(A, ORDER)));
+    },
+  ],
+  [
+    'list the contacts of its orders',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      const mine = where('customerUid', '==', CUSTOMER_UID);
+      return getDocs(query(collection(db, `distributors/${A}/orderContacts`), mine, limit(20)));
+    },
+  ],
+  [
+    'read the orders it carries (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('assigned'));
+      const carried = where('driverUid', '==', 'driver-a');
+      return getDocs(query(collection(db, `distributors/${A}/orders`), carried, limit(20)));
+    },
+  ],
+  [
+    'cancel its pending order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      const cancellation = { reason: 'customerRequest' };
+      return moveOrder(db, {
+        id: ORDER,
+        patch: { status: 'cancelled', cancelledAt: serverTimestamp(), cancellation },
+        entry: {
+          from: 'pending',
+          to: 'cancelled',
+          at: serverTimestamp(),
+          byUid: CUSTOMER_UID,
+          byRole: 'customer',
+          driverUid: null,
+          previousDriverUid: null,
+          reason: 'customerRequest',
+          note: null,
+        },
+      });
+    },
+  ],
+  [
+    'rate a delivered order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('delivered'));
+      return updateDoc(doc(db, orderPath(A, ORDER)), { rating: 5, ...stamp });
+    },
+  ],
+  [
+    'mark the order it carries on the way (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('assigned'));
+      return moveOrder(db, {
+        id: ORDER,
+        patch: { status: 'onTheWay', onTheWayAt: serverTimestamp() },
+        entry: {
+          from: 'assigned',
+          to: 'onTheWay',
+          at: serverTimestamp(),
+          byUid: 'driver-a',
+          byRole: 'driver',
+          driverUid: 'driver-a',
+          previousDriverUid: null,
+          reason: null,
+          note: null,
+        },
+      });
+    },
+  ],
+];
+
+/** PLAN 4.5 and 5.1–5.2 (minimum brought forward on 2026-11-22): shifts and accepting orders. */
+const SHIFT = shiftId('google');
+const waitingShift = () =>
+  seedShift(
+    env,
+    SHIFT,
+    storedShift('driver-a', { status: 'requested', approvedLoad: null, decidedAt: null }),
+  );
+const SHIFTS: Case[] = [
+  [
+    'open its shift (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedFleet(env);
+      return openShift(db);
+    },
+  ],
+  [
+    'read its shift (a driver)',
+    'driver-a',
+    async (db) => {
+      await waitingShift();
+      return getDoc(doc(db, shiftPath(A, SHIFT)));
+    },
+  ],
+  [
+    'read which is its latest shift (a driver)',
+    'driver-a',
+    async (db) => {
+      await waitingShift();
+      return getDoc(doc(db, pointerPath(A, 'driver-a')));
+    },
+  ],
+  [
+    'approve a departure',
+    OWNER,
+    async (db) => {
+      await seedFleet(env);
+      await waitingShift();
+      return approveShift(db, { id: SHIFT });
+    },
+  ],
+  [
+    'reject a departure',
+    OWNER,
+    async (db) => {
+      await waitingShift();
+      return updateDoc(doc(db, shiftPath(A, SHIFT)), {
+        status: 'rejected',
+        rejectionNote: 'Falta un balón',
+        decidedBy: OWNER,
+        decidedAt: serverTimestamp(),
+        ...stamp,
+      });
+    },
+  ],
+  [
+    'list the pending orders on its approved shift (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedShiftOf(env, 'driver-a');
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      const pending = where('status', '==', 'pending');
+      return getDocs(query(collection(db, `distributors/${A}/orders`), pending, limit(20)));
+    },
+  ],
+  [
+    'accept a pending order (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedShiftOf(env, 'driver-a');
+      await seedOrder(env, ORDER, storedOrder('pending'));
+      return moveOrder(db, {
+        id: ORDER,
+        patch: {
+          status: 'assigned',
+          driverUid: 'driver-a',
+          shiftId: shiftOf('driver-a'),
+          assignedAt: serverTimestamp(),
+        },
+        entry: {
+          from: 'pending',
+          to: 'assigned',
+          at: serverTimestamp(),
+          byUid: 'driver-a',
+          byRole: 'driver',
+          driverUid: 'driver-a',
+          previousDriverUid: null,
+          reason: null,
+          note: null,
+        },
+        shift: shiftOf('driver-a'),
+      });
+    },
+  ],
+];
+
+const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM, ...ORDERS, ...SHIFTS];
 
 /** Every way to hold a session on that account that is not Google with a verified e-mail. */
 const OTHER_SESSIONS: [string, (uid: string) => Db][] = [

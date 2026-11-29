@@ -15,6 +15,7 @@ import {
   parseInvite,
   parsePublicDistributor,
   parseMember,
+  parseOrder,
   parsePrivateSettings,
   parseProduct,
   parseReviewNote,
@@ -443,9 +444,16 @@ describe('parseProduct', () => {
       currency: 'PEN',
       active: true,
       sortOrder: 3,
+      promotedUntil: null,
       createdAt: AT,
       updatedAt: AT,
     });
+  });
+
+  it('reads the price lock of PLAN 3.5', () => {
+    expect(parseProduct('p00', PATH, { ...STORED, promotedUntil: stamp }).promotedUntil).toEqual(
+      AT,
+    );
   });
 
   it('gives defaults to what a document may lack', () => {
@@ -483,6 +491,49 @@ describe('parseProduct', () => {
     ['no weight', { weightKg: undefined }],
   ])('refuses a document with %s', (_case, change) => {
     expect(() => parseProduct('p00', PATH, { ...STORED, ...change })).toThrow(CorruptDocumentError);
+  });
+});
+
+// PLAN §11, 2026-11-28: a cancelled order keeps the reason alone.
+describe('parseOrder', () => {
+  const cancelledWith = (cancellation: unknown) =>
+    parseOrder('order-1', 'distributors/dist-a/orders/order-1', {
+      status: 'cancelled',
+      origin: 'phone',
+      customerUid: null,
+      zone: { lat: -12.055, lng: -77.045 },
+      lines: [
+        {
+          productId: 'p00',
+          saleMode: 'refill',
+          quantity: 1,
+          brand: 'Marca Uno',
+          name: 'Balón 10 kg',
+          weightKg: 10,
+          listPriceCents: 5200,
+          unitPriceCents: 5200,
+          discountCents: 0,
+          promotionId: null,
+        },
+      ],
+      totalCents: 5200,
+      promisedMinutes: 8,
+      createdBy: 'owner-1',
+      createdAt: stamp,
+      cancelledAt: stamp,
+      cancellation,
+    }).cancellation;
+
+  it('reads the reason of a cancellation and nothing else', () => {
+    expect(cancelledWith({ reason: 'other' })).toEqual({ reason: 'other' });
+    expect(cancelledWith({ reason: 'other', note: 'Hola' })).toEqual({ reason: 'other' });
+  });
+
+  it.each([
+    ['none', null],
+    ['an unknown reason', { reason: 'bored' }],
+  ])('reads no cancellation when there is %s', (_case, cancellation) => {
+    expect(cancelledWith(cancellation)).toBeNull();
   });
 });
 

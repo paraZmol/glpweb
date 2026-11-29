@@ -30,6 +30,7 @@ import { SEED_DISTRIBUTORS } from '../../seed/data';
 import { type Actors, DESKTOP, type Device, PHONE, test } from '../support/actors';
 import {
   createTestAccount,
+  listedInFinder,
   deleteDocument,
   readDocument,
   uniqueTag,
@@ -93,6 +94,8 @@ async function foundedOffice(actors: Actors, tag: string, device: Device = DESKT
   await signInAs(owner.page, account, '/inicio');
   await foundDistributor(owner.page, { name, slug });
   const link = await readDocument(`slugs/${slug}`);
+  // The admin may approve it: it leaves the search when the test ends.
+  listedInFinder(String(link?.distributorId));
   return { account, name, slug, owner, id: String(link?.distributorId) };
 }
 
@@ -408,10 +411,16 @@ test.describe('second pass: the review and the office, live', () => {
       const question = owner.page.getByRole('group', { name: '¿Guardar y volver a revisión?' });
       await expect(question).toBeInViewport({ ratio: 1 });
       await expect(question).toBeFocused();
-      const box = await question.boundingBox();
-      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
-        await clearBottomOf(owner.page),
-      );
+      // The question scrolls itself into view smoothly: it is measured where the scroll leaves
+      // it, not halfway (a box read mid-scroll sat 4 px under the bar).
+      const clearBottom = await clearBottomOf(owner.page);
+      const bottomOfQuestion = async () => {
+        const box = await question.boundingBox();
+        return (box?.y ?? 0) + (box?.height ?? 0);
+      };
+      await expect
+        .poll(bottomOfQuestion, { message: 'the question ends under the bottom bar' })
+        .toBeLessThanOrEqual(clearBottom);
       // And it still answers: the listing goes back to review.
       await confirm.click();
       await expect(owner.page).toHaveURL(/\/central$/);
@@ -1000,7 +1009,8 @@ test.describe('fourth pass: catalogue and staff', () => {
 
   // BAJO. "Esta invitación es para otra cuenta de Google" offers "Cerrar sesión"; after it the
   // person lands on the home page and the link is lost: it has to go back to the chat and open
-  // it again to enter with the right account.
+  // it again to enter with the right account. Since 2026-11-21 the way on is the main button,
+  // "Ingresar con otra cuenta de Google", and the sign-in says which account to use.
   test('signing out from an invitation for another account leads back to that invitation', async ({
     actors,
   }, testInfo) => {
@@ -1012,11 +1022,41 @@ test.describe('fourth pass: catalogue and staff', () => {
     const person = await actors.open(PHONE);
     await signInAs(person.page, wrong, '/inicio');
     await person.page.goto(path);
-    await expect(
-      person.page.getByText('Esta invitación es para otra cuenta de Google.'),
-    ).toBeVisible();
-    await person.page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    // PLAN §11 (2026-10-16): it cannot read it, and says so without telling which case it is.
+    await expect(person.page.getByText('Esta invitación no es para esta cuenta.')).toBeVisible();
+    await person.page.getByRole('button', { name: 'Ingresar con otra cuenta de Google' }).click();
 
     await expect(person.page).toHaveURL(/\/ingresar\?desde=%2Funirme#d=/);
+    await expect(
+      person.page.getByText(
+        'Ingresa con la cuenta de Google con la que te invitaron: así vemos tu invitación.',
+      ),
+    ).toBeVisible();
+  });
+
+  // ux-reviewer (2026-11-21): the frame of /unirme said "Salir" and took the person to its
+  // account; what it needs there is to come back with another account.
+  test('"Cambiar de cuenta" from a usable invitation leads back to it', async ({
+    actors,
+  }, testInfo) => {
+    const tag = uniqueTag(testInfo);
+    const { owner } = await foundedOffice(actors, tag);
+    const someone = await createTestAccount(`${tag}-someone`);
+    const path = await inviteFromStaff(owner.page, 'Reparto', '');
+    const person = await actors.open(PHONE);
+    await signInAs(person.page, someone, '/inicio');
+    await person.page.goto(path);
+    await expect(person.page.getByText('¿No es tu cuenta?', { exact: false })).toBeVisible();
+    await expect(person.page.getByRole('link', { name: 'Salir' })).toHaveCount(0);
+    await person.page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Cambiar de cuenta' })
+      .click();
+
+    // The same invitation, its code still in the fragment (never in `desde`).
+    await expect(person.page).toHaveURL(
+      (url) => url.pathname === '/ingresar' && url.hash === path.slice('/unirme'.length),
+    );
+    await expect(person.page).toHaveURL(/\?desde=%2Funirme#/);
   });
 });

@@ -207,15 +207,22 @@ correos.
   miembro lleva `distributorName`, fijado por reglas igual al nombre de la distribuidora.
 - **Invitaciones sin servidor** (`invites/{code}`). El id es el secreto: el que genera el SDK
   (20 letras y números, ~119 bits), comprobado con `isInviteCode`. `get` para cualquier sesión
-  de Google que tenga el código; `list` solo del titular (tope 50); ninguna consulta de grupo.
+  de Google que tenga el código si la invitación no lleva correo; con correo, solo esa cuenta y
+  los titulares (2026-10-16; un código inexistente también se rechaza, y `getInvite` lo lee como
+  `null`); `list` solo del titular (tope 50); ninguna consulta de grupo.
   El enlace lleva distribuidora y código en el **fragmento** (`#d=…&c=…`, `inviteLinkOf`): no
   viaja al servidor ni a la vista previa del chat. Usarla es **un lote** que crea el `members`
-  propio con el rol exacto de la invitación y la marca `accepted` por quien la usa; cada mitad
+  propio con el rol exacto de la invitación y la marca `accepted` por quien la usa, dejando
+  `email: null` (obligatorio; el correo ya no sirve; `scripts/purge-invites.mjs` lo borra de las
+  vencidas o anuladas a los 30 días); cada mitad
   exige la otra con `getAfter` (miembro: `get` y `getAfter` de la invitación; invitación:
   `getAfter` del miembro con `inviteId == code`). Caduca a los 7 días contados desde su
   `createdAt` (hora del servidor), un solo uso (la segunda cuenta encuentra `accepted`),
   anulable por el titular (también en solo lectura). Exige perfil (términos aceptados) y
-  distribuidora escribible. Correo opcional (`email`, en minúsculas, comparado con
+  distribuidora escribible, y **que quien la creó siga siendo titular activo** (`stillVouchedFor`,
+  +1 `get` de su `members`; la de titular, además, que lo creara quien fundó). Desactivar o
+  quitar el rol a un titular anula sus invitaciones que esperan en la misma transacción
+  (`stopsBeingActiveOwner`, PLAN §11 2026-10-16). Correo opcional (`email`, en minúsculas, comparado con
   `request.auth.token.email.lower()`); **obligatorio para invitar a un titular, que solo invita
   quien fundó**. La copia del nombre de una invitación pendiente se reescribe en el lote del
   cambio de nombre (solo al nombre público). Patrón general: **un secreto como id + `get` sin
@@ -241,8 +248,8 @@ correos.
   verdad**.
 - **Libro de Reclamaciones** (`complaintsBookUrl` en la ficha, opcional, `null` = ninguno):
   `https://`, host en minúsculas con punto, sin puerto ni credenciales, solo caracteres de URL
-  sin escapar, tope 300 (`isComplaintsBookUrl`, mismo patrón en `src/domain/tenancy/
-  complaints-book.ts`). No es identidad: el titular lo cambia sin volver a revisión; la central
+  sin escapar, ninguna etiqueta del host en punycode (`xn--`), tope 300 (`isComplaintsBookUrl`,
+  mismo patrón en `src/domain/tenancy/complaints-book.ts`). La página muestra el host como texto. No es identidad: el titular lo cambia sin volver a revisión; la central
   no. El convertidor descarta un enlace guardado que no pase el patrón: un `href` solo se arma
   con un enlace validado.
 - **Consentimientos.** `users/{uid}` guarda `terms` y `privacy` (`{ version, acceptedAt }`), con
@@ -297,7 +304,8 @@ correos.
   de espacios en `isText()` la dejaron en **pasa con 13, falla con 14**; con `isVisibleText` en
   las marcas (2026-10-15), **pasa con 15, falla con 16**; con el peso del "desde" y el enlace al
   Libro de Reclamaciones (campos opcionales, el test lleva el enlace más largo), **pasa con 8,
-  falla con 9** (2026-10-15): la lista blanca del titular pasó a `unchanged(['slug', 'currency',
+  falla con 9** (2026-10-15); con el rechazo de `xn--` en el enlace al libro, **pasa con 7, falla
+  con 8** (2026-10-16): la lista blanca del titular pasó a `unchanged(['slug', 'currency',
   'createdAt'])` (el validador ya fija las claves) para no perder más. Una escritura que se
   pasa del límite se rechaza aunque fuera legítima. Antes de añadirle condiciones: validar solo
   lo que cambia o partir el documento (PLAN §9).
@@ -320,3 +328,56 @@ correos.
 - **Mutación de reglas.** `scripts/mutate-rules.mjs` rompe una condición cada vez y exige que un
   test lo note. Al reescribir una regla, su entrada en la lista deja de aplicar: se actualiza en
   el mismo cambio y se añaden las condiciones nuevas (`MUTANTS=ID,… npm run test:mutation`).
+- **Bitácora atada al cambio** (stock de planta, PLAN 3.4): el documento que cambia nombra en `lastMovementId` la línea creada en la misma petición, y la regla la lee con `getAfter` y exige `createdAt == request.time` (no se reusa una vieja), el mismo producto y la diferencia exacta (`nuevo == anterior + delta == after`); la línea solo se crea si el documento la nombra. Ninguna se edita ni se borra. Dos ajustes simultáneos: el perdedor recibe `permission-denied` (las reglas se evalúan contra el valor nuevo), no un conflicto que el SDK reintente; el repositorio relee y reintenta solo si el stock se movió (`adjustPlantStock`).
+- **Promociones** (PLAN 3.5, §11 2026-10-16): su propio `match`, 20 casillas `o00`…`o19` que
+  se **reescriben** (como `update` que exige una promoción nueva entera) cuando la anterior
+  terminó, se apagó o nunca se publicó. Lectura pública como el catálogo (`active == true`,
+  tope 20, sigue a `acceptingOrders`); escriben titular y central. Lo que la regla no puede
+  leer (los 30 productos) se comprueba donde ya se leen los dos: **una promoción solo se aplica a
+  un producto cuyo `promotedUntil` alcanza su cierre** (`priceOrder` y las reglas del pedido de la
+  fase 4). Patrón: **una marca en el documento barato de leer (el producto) que el lote del
+  documento caro mantiene, y que quien usa los dos exige**. La marca solo crece mientras corre y
+  bloquea subir precios (`keepsPromotionLock`). Las fechas de los tests de reglas se calculan al
+  cargar las tablas: márgenes de una hora, no de un minuto.
+- **Pedidos** (PLAN 4.3, §11 2026-11-22). `orders/{id}` (id automático, todos los campos de
+  `Order` siempre presentes, `null` hasta su cambio), `orders/{id}/history/{e}` (bitácora: solo
+  se crea) y `liveOrders/{uid}` (el último pedido de la app del cliente; solo se reemplaza si ese
+  pedido terminó: así las reglas hacen cumplir "un pedido vivo por cliente" sin consultar).
+  Patrón **cambio + entrada**: cada cambio de estado nombra en `lastEntryId` la entrada creada en
+  la misma petición (`getAfter(...).at == request.time`), y la regla de la entrada la compara
+  **entera** (una sola comparación de mapa) con lo que el pedido pasó a ser (`get` antes,
+  `getAfter` después). Lee su cliente, titular y central todo, el repartidor lo que lleva (y los
+  pendientes con jornada aprobada); el pedido telefónico va sin cuenta (`customerUid: null`).
+- **Contacto del pedido aparte** (PLAN §11 2026-11-22, decisión (d) del usuario). Las reglas no
+  ocultan campos: lo que un lector no debe ver va en **otro documento**. Nombre, teléfono,
+  dirección, referencia y pin viven en `orderContacts/{orderId}` (mismo id); el pedido lleva solo
+  `zone` (celda de una centésima de grado, ~1 km, `zoneOf`). Patrón **documento hermano atado**:
+  se crea en la misma petición (el pedido exige `existsAfter` del contacto; el contacto, el pedido
+  con `createdAt == request.time` vía `getAfter`), y las comprobaciones que necesitan el dato
+  oculto (cobertura, tiempo prometido, zona) van en la regla del hermano, que además tiene su
+  propio presupuesto. Lectura: cliente por la copia `customerUid` (0 lecturas, también `list`
+  con ese filtro), titular y central (1; `list` por `documentId() in`), repartidor solo `get` y
+  solo mientras `carriesNow(order)` (2: miembro y pedido). Perder el pedido (entregado,
+  cancelado, quitado, reasignado) quita el acceso sin escribir nada. La bitácora sigue la misma
+  lectura (sus notas pueden nombrar al cliente) y **las notas viven solo en ella** (2026-11-28):
+  el pedido cancelado guarda `cancellation: { reason }`, y la nota la valida `recordsAChange`. Lo que la caché del equipo ya tiene no lo borran
+  las reglas (riesgo en PLAN §9).
+- **Presupuesto por documento** (medido el 2026-11-22): cada documento de un lote tiene sus
+  propias 1 000 expresiones y 10 lecturas; los argumentos y los `let` se evalúan una vez, cuenta
+  cada nodo. Una línea de pedido cuesta ~85 expresiones y una lectura, así que **los precios los
+  comprueba la regla de la entrada de creación** y el pedido tiene **hasta 6 líneas**. Para
+  validar mucho: una rama por tamaño de la lista (lo que no está no cuesta) y comparar mapas
+  enteros (`line == { ... }`) en lugar de campo por campo. Medir con N copias de
+  `request.time == request.time` antes de añadir condiciones.
+- **Jornada y aceptación** (PLAN 4.5 y mínimo de 5.1–5.2, §11 2026-11-22). `shifts/{id}` y el
+  puntero `driverShifts/{uid}` (una jornada abierta por repartidor, mismo patrón que
+  `liveOrders`). Aprobar una salida mueve el stock con movimientos de **id fijo**
+  (`{jornada}-out-{producto}`): la regla de la jornada los encuentra sin consulta (1 `getAfter`
+  por producto, tope de 6) y no pueden escribirse dos veces. Patrón **liberar sin escribir**: la
+  jornada nombra su último pedido y la regla que le da otro mira si ese pedido sigue con el
+  repartidor (`get` del pedido anterior); entregar o cancelar no tocan la jornada. Un mapa no se
+  recorre, pero `keys()[i]` sí: validar un mapa pequeño con una condición por posición
+  (`n < k || …`). Límite del servicio: **20 documentos distintos por petición de varios documentos**
+  (el emulador no lo aplica): aprobar 6 productos lee 15.
+- **Cobertura en reglas**: sin trigonometría; distancia equirectangular con el coseno por serie
+  y 0,1 % de margen (`coverageHolds`), igual que `haversineKm` dentro de 50 km.

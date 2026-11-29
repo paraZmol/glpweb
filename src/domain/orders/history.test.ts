@@ -8,7 +8,12 @@ import { AT, line } from './test-fixtures';
 
 const DRIVER = { uid: 'driver-1', role: 'driver' } as const;
 const OWNER = { uid: 'owner-1', role: 'owner' } as const;
-const READY = { shiftApproved: true, hasOrderWithDriver: false, fullByProduct: { p00: 1 } };
+const READY = {
+  shiftId: 'shift-1',
+  shiftApproved: true,
+  hasOrderWithDriver: false,
+  fullByProduct: { p00: 1 },
+};
 
 const order = (status: TransitionRequest['order']['status'], driverUid: string | null = null) => ({
   status,
@@ -31,7 +36,7 @@ describe('applyTransition', () => {
       AT,
     );
     expect(result).toEqual({
-      patch: { status: 'assigned', driverUid: DRIVER.uid, assignedAt: AT },
+      patch: { status: 'assigned', driverUid: DRIVER.uid, shiftId: 'shift-1', assignedAt: AT },
       entry: {
         from: 'pending',
         to: 'assigned',
@@ -57,7 +62,7 @@ describe('applyTransition', () => {
       },
       AT,
     );
-    expect(patch).toEqual({ status: 'pending', driverUid: null, assignedAt: null });
+    expect(patch).toEqual({ status: 'pending', driverUid: null, shiftId: null, assignedAt: null });
     expect(entry).toMatchObject({
       from: 'assigned',
       to: 'pending',
@@ -79,7 +84,12 @@ describe('applyTransition', () => {
       },
       AT,
     );
-    expect(patch).toEqual({ status: 'assigned', driverUid: 'driver-2', assignedAt: AT });
+    expect(patch).toEqual({
+      status: 'assigned',
+      driverUid: 'driver-2',
+      shiftId: 'shift-1',
+      assignedAt: AT,
+    });
     expect(entry).toMatchObject({
       from: 'assigned',
       to: 'assigned',
@@ -115,8 +125,12 @@ describe('applyTransition', () => {
     expect(patch).toEqual({ status: 'delivered', deliveredAt: AT, payment });
   });
 
-  it('cancels with its reason and note in the order and in the log, keeping the driver', () => {
-    const cancellation = { reason: 'noEmptyCylinder', note: null } as const;
+  // PLAN §11, 2026-11-28: the order is read by more people than its log.
+  it.each([
+    ['no note', { reason: 'noEmptyCylinder', note: null }],
+    ['a note', { reason: 'noEmptyCylinder', note: 'Dejó el balón con su vecina' }],
+    ['other and its note', { reason: 'other', note: 'Dirección inexistente' }],
+  ] as const)('cancels with %s: reason in both, note only in the log', (_case, cancellation) => {
     const { patch, entry } = applyTransition(
       {
         order: order('arrived', DRIVER.uid),
@@ -127,10 +141,14 @@ describe('applyTransition', () => {
       },
       AT,
     );
-    expect(patch).toEqual({ status: 'cancelled', cancelledAt: AT, cancellation });
+    expect(patch).toEqual({
+      status: 'cancelled',
+      cancelledAt: AT,
+      cancellation: { reason: cancellation.reason },
+    });
     expect(entry).toMatchObject({
-      reason: 'noEmptyCylinder',
-      note: null,
+      reason: cancellation.reason,
+      note: cancellation.note,
       driverUid: DRIVER.uid,
       byRole: 'owner',
     });

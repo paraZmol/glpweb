@@ -8,28 +8,24 @@ import type { OrderStatus } from './status';
 export const ORDER_ORIGINS = ['app', 'phone'] as const;
 export type OrderOrigin = (typeof ORDER_ORIGINS)[number];
 
-export interface DeliveryAddress {
-  point: GeoPoint;
-  /** The address as people read it. */
-  line: string;
-  /** "Portón azul, timbre 2"; null when none. */
-  reference: string | null;
-}
-
 /**
  * `/distributors/{d}/orders/{id}` (PLAN §5.4). Lines, currency and total are frozen at creation
  * (glp-domain §6.4); each status change writes its timestamp and an entry of the log
  * (`/history`). A phone order may have no customer account: then `customerUid` is null and only
- * the name and phone the office typed identify the customer.
+ * the name and phone the office typed identify the customer. Name, phone, address and pin live
+ * apart, in its `OrderContact` (`contact.ts`, user 2026-11-22 (d)): the order is what a driver
+ * on an approved shift may read before accepting it.
  */
 export interface Order {
   id: string;
   status: OrderStatus;
   origin: OrderOrigin;
   customerUid: string | null;
-  customerName: string;
-  customerPhone: string;
-  address: DeliveryAddress;
+  /**
+   * The centre of the ~1 km zone of the address (`zoneOf`): all a driver knows of where it goes
+   * before the order is its own.
+   */
+  zone: GeoPoint;
   lines: OrderLine[];
   /** The distributor's currency; every price of the order is in it. */
   currency: string;
@@ -43,6 +39,11 @@ export interface Order {
   promisedMinutes: number;
   /** The driver carrying it; null while `pending` and after the office takes it back. */
   driverUid: string | null;
+  /**
+   * The driver's shift the order went out with (PLAN 4.5): set with `driverUid`, back to null
+   * when the office takes the driver off. Null in orders written before the field.
+   */
+  shiftId: string | null;
   /** Whoever created it: the customer, or the member of the office who took the call. */
   createdBy: string;
   createdAt: Date;
@@ -53,6 +54,7 @@ export interface Order {
   cancelledAt: Date | null;
   /** Set when it is delivered, never before (glp-domain §6.3). */
   payment: Payment | null;
+  /** Set when it is cancelled. Its note, if any, is in the log entry, never here. */
   cancellation: Cancellation | null;
   /** 1–5, by its customer, once, only after delivery. */
   rating: number | null;

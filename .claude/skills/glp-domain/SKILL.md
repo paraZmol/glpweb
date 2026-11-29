@@ -43,6 +43,29 @@ Reglas:
 - Límite de balones por pedido de cliente: `distributor.maxCylindersPerOrder` (por defecto 3).
   La central puede superarlo en pedidos telefónicos (camión).
 - Un cliente tiene como máximo un pedido `ALIVE` por distribuidora.
+- Hasta 6 líneas por pedido (`MAX_ORDER_LINES`; lo que las reglas pueden comprobar en una
+  evaluación, PLAN §11 2026-11-22). El pedido telefónico va sin cuenta (`customerUid: null`).
+- Datos en Firestore (PLAN 4.3, construidos el 2026-11-22): las reglas repiten la tabla y la
+  matriz de tests sale de `ORDER_TRANSITIONS` + `transitionRefusal`; las promociones en el pedido
+  esperan a 4.2.
+- **Aceptar y asignar** (PLAN 4.5, 2026-11-22): el pedido nombra la jornada (`shiftId`) y la
+  jornada nombra el pedido (`currentOrderId`) en la misma petición; las reglas exigen jornada
+  `approved` de **ese** repartidor y que esté libre (el pedido que la jornada nombraba ya no está con
+  él en `WITH_DRIVER`: entregar, cancelar, quitar o reasignar lo liberan sin escribir la jornada).
+  **Un repartidor lleva un solo pedido a la vez.** Debe llevar los balones de todo el
+  pedido (`driverReadiness` en `src/domain/shifts/readiness.ts`).
+  El repositorio es `giveOrderToDriver` (aceptar, asignar, reasignar); `changeOrderStatus` ya no
+  da pedidos.
+- **Quién recibe el pedido va aparte** (PLAN §11 2026-11-22, decisión (d) del usuario):
+  `OrderContact` (nombre, teléfono, dirección, referencia, pin) en `src/domain/orders/contact.ts`;
+  el `Order` lleva `zone` (centro de la celda de ~1 km, `zoneOf`) y `promisedMinutes`. Antes de
+  aceptar, el repartidor ve productos, zona y tiempo; el contacto (`readsContact`) lo leen su
+  cliente, el titular y la central siempre, y el repartidor **solo mientras el pedido está con
+  él** (`WITH_DRIVER`): ni pendientes ni entregados (menos datos; su historial no lo necesita).
+- **Las notas viven solo en la bitácora** (PLAN §11 2026-11-28), porque pueden nombrar al
+  cliente: el pedido cancelado guarda solo el motivo (`Cancellation = { reason }`); la nota entra
+  con la petición (`CancellationRequest`, `cancellationIssue`: obligatoria con `other`,
+  opcional con los demás) y queda en la entrada, como la de quitar o reasignar.
 - Origen: `app` o `phone`. El telefónico puede no tener cuenta de cliente (nombre + teléfono).
 - El pedido del cliente debe caer dentro de la cobertura; el telefónico de la central puede quedar
   fuera, con el aviso "Fuera de tu zona" que no bloquea y queda en el pedido (`outsideCoverage`).
@@ -62,7 +85,15 @@ Estados (`ShiftStatus`): `requested → approved ⇄ paused → closed`, o `requ
 - El repartidor **no puede** aprobar ni cerrar su propia jornada (regla de seguridad + test).
 - Pausa: no recibe pedidos nuevos; termina primero el que lleva.
 - Stock del repartidor = `approved` − items de sus pedidos `delivered` en esa jornada (se calcula, no se guarda aparte).
-- Un ayudante no puede estar en dos jornadas el mismo día. Una jornada abierta por repartidor.
+- Un ayudante no puede estar en dos jornadas el mismo día (fase 5). Una
+  jornada abierta por repartidor (`driverShifts/{uid}`, puntero que solo se reemplaza cuando la
+  anterior está rechazada o cerrada).
+- Construido el mínimo (PLAN 5.1–5.2, 2026-11-22, `src/domain/shifts/`): abrir (`requested`),
+  aprobar con lo contado o rechazar con motivo. Carga = mapa producto → balones llenos, de 1 a 6
+  productos (`MAX_LOAD_PRODUCTS`: lo que la regla puede leer), de 1 a 999 cada uno, sin pasar la
+  capacidad de la copia del vehículo. Ayudante solo con camión. Aprobar escribe por producto el
+  stock y un movimiento `shiftOut` (`reason: 'departure'`) de id fijo `{jornada}-out-{producto}`
+  (`departureMovementIdOf`). Pausa, cierre y liquidación: fase 5.
 - Ayudante (PLAN 3.2, `src/domain/staff/helper.ts`): solo un dato, sin cuenta ni contacto —
   nombre y activo, en 30 casillas fijas `h00`…`h29` que nunca se borran (la jornada lo nombra
   por su casilla). Lo crea y edita el titular; lo lee todo el personal. La jornada (fase 5) solo
@@ -103,8 +134,9 @@ Estados (`ShiftStatus`): `requested → approved ⇄ paused → closed`, o `requ
   la primera en el orden del catálogo): "Recarga 10 kg desde S/ 48.00" (`priceFromLabel`). La
   distribuidora publica precios finales con impuestos y reparto en su zona incluidos
   (términos 0.5, §4).
-- Stock de planta por producto: `full`, `empty`. Todo ajuste manual lleva motivo y autor.
-- Cambiar la capacidad de un vehículo no reescribe cargas ya aprobadas.
+- Stock de planta por producto (PLAN 3.4, `src/domain/stock/`): `full`, `empty`, nunca bajo cero (`applyStockChange`). Todo ajuste manual lleva motivo (`count`, `supplier`, `damaged`, `other` con nota) y autor, en una línea de `stockMovements` escrita en el mismo lote. Lo leen y ajustan titular y central; el reparto no lo ve. Un conteo físico se escribe como total (`adjustmentToReach`). 5.2/5.5 añadirán movimientos de jornada con el mismo cálculo.
+- Vehículos (PLAN 3.3, `src/domain/vehicles/`): tipo, nombre, placa opcional, capacidad total en balones, en casillas `v00`…`v29` sin borrar; los escriben titular y central, los lee todo el personal.
+- Cambiar la capacidad de un vehículo no reescribe cargas ya aprobadas: la jornada guarda su copia (`vehicleSnapshotOf`) y la carga se mide contra ella (`loadFitsVehicle`).
 
 ## 5b. Formas de venta y promociones
 
@@ -120,7 +152,15 @@ distribuidora no vende envases de ese producto). Consecuencias:
 - Una unidad `full` saca un lleno del stock sin devolver vacío: el parque de envases baja.
 - La pantalla nunca deja ambiguo cuál se está comprando; el repartidor ve cuántos vacíos recoger.
 
-**Promociones** (`/distributors/{d}/promotions/{id}`), creadas solo por el dueño:
+**Promociones** (`/distributors/{d}/promotions/{o00..o19}`), creadas por el titular **y la
+central** (decisión del usuario, PLAN §11 2026-10-16; `PROMOTION_EDITOR_ROLES`). Lo construido
+en 3.5 manda sobre la lista de abajo donde choquen: una sola forma de venta (`saleMode`) por
+promoción; 20 casillas reutilizables al terminar o apagarse; el precio especial es de un solo
+producto; el producto lleva `promotedUntil` (bloqueo de precio) y una promoción solo se aplica a
+un producto cuyo bloqueo alcanza su cierre; cada línea congela **un** `unitPriceCents` y las
+unidades gratis de "lleva X, paga Y" van en su propia línea a 0 (`OrderPricer`,
+`orderPricerWith` en `src/domain/pricing/price-order.ts`); el máximo por pedido es de todo el
+pedido; apagar no levanta el bloqueo de precio. Campos pensados al principio:
 - Campos: `title`, `type`, `productIds` (o todos), `saleKinds`, `startsAt`, `endsAt`, `active`,
   `maxUnitsPerOrder`, `conditions` (texto visible) y los parámetros del tipo.
 - Tipos (cerrados con `marketing-advisor`, ver `docs/marketing/oferta-y-promociones.md`):

@@ -431,14 +431,21 @@ describe('everything not opened yet stays closed', () => {
     // invites and helpers: opened in PLAN 3.2 (invites.rules.test.ts, helpers.rules.test.ts).
     'invites/Ab3dEf6hIj9lMn2pQr5t/secrets/s1',
     'helpers/h00/history/h1',
-    'vehicles/v1',
+    // Opened in PLAN 3.3 and 3.4 (vehicles, plant-stock); what hangs below them stays closed.
+    'vehicles/v00/history/h1',
+    'plantStock/p00/history/h1',
+    'stockMovements/Movement00000000000A/notes/n1',
     // Opened in PLAN 3.1 (catalog.rules.test.ts); what hangs below a product stays closed.
     'products/p00/history/h1',
-    'plantStock/p1',
     'customers/c1',
-    'orders/o1',
-    'orders/o1/history/h1',
-    'shifts/s1',
+    // Opened in PLAN 4.3 (orders.rules.test.ts); what hangs below an order or its log stays closed.
+    'orders/o1/notes/n1',
+    'orders/o1/history/h1/notes/n1',
+    'liveOrders/owner-a/notes/n1',
+    // Opened in PLAN 4.5 with the minimum of 5.1–5.2 (shifts.rules.test.ts); what hangs below a
+    // shift or a driver's pointer stays closed.
+    'shifts/s1/notes/n1',
+    'driverShifts/driver-a/notes/n1',
     'members/owner-a/secrets/s1',
   ])('blocks the owner and the admin on distributors/{d}/%s', async (suffix) => {
     const path = `distributors/${A}/${suffix}`;
@@ -452,7 +459,8 @@ describe('everything not opened yet stays closed', () => {
   });
 
   it('blocks reading an invitation stored under an id that is not a code', async () => {
-    await seedDoc(env, `distributors/${A}/invites/token-1`, { role: 'driver' });
+    // Without an address, like any invitation a link reads: only the shape of the id refuses it.
+    await seedDoc(env, `distributors/${A}/invites/token-1`, { role: 'driver', email: null });
     const db = verified(env, CUSTOMER_UID);
     await assertFails(getDoc(doc(db, `distributors/${A}/invites/token-1`)));
     await assertFails(setDoc(memberOf(db, A, CUSTOMER_UID), memberDoc(A, CUSTOMER_UID, 'driver')));

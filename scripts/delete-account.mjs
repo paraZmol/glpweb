@@ -10,6 +10,9 @@
 //   node scripts/delete-account.mjs --project <project-id> --uid <uid> --yes-real-project
 //   (add --email <address> when the sign-in account is already gone: see step 5)
 //
+// A helper (PLAN 3.2) has no account: it goes by distributor and slot, with step 8 only:
+//   node scripts/delete-account.mjs --project <project-id> --distributor <d> --helper <hNN> --dry-run
+//
 // Always run it with --dry-run first and read what it would do. See scripts/admin-common.mjs
 // for the safety pattern and for where the credentials come from (never from this repository).
 //
@@ -33,27 +36,65 @@
 //      distributor (privacy policy §7): if it should keep working, do not run this script yet.
 //   5. Invitations (PLAN 3.2): every invitation tied to the e-mail of the account — still
 //      waiting: deleted (an invitation without its e-mail would work for anyone with the link);
-//      used or revoked: the e-mail emptied. Every invitation the account created keeps working,
-//      but the copy of its name (`invitedByName`) becomes "Cuenta eliminada". The e-mail comes
+//      used or revoked: the e-mail emptied. Every invitation the account created stops working:
+//      the rules honour an invitation only while its author is an active owner, and step 3
+//      switches that member off (PLAN §11, 2026-10-16). The copy of its name (`invitedByName`)
+//      still becomes "Cuenta eliminada", for whoever opens such a link. The e-mail comes
 //      from the sign-in account; once that is gone, pass it with --email.
-//   6. The Firebase Auth account: deleted.
-// Steps 1 to 5 are one atomic batch. The script can be run again: it tolerates what is already
-// gone.
+//   6. The log of the plant stock (PLAN 3.4): in every adjustment the account made, in any
+//      distributor, the copy of its name (`authorName`) becomes "Cuenta eliminada". The
+//      adjustment itself stays, as the record of how the stock changed (privacy policy §6), and
+//      so does `authorUid`, like the uid of a membership or the `createdBy` of an invitation: a
+//      code that no longer belongs to any account. The rules never let the app edit a movement;
+//      only this procedure does.
+//   7. Orders (PLAN 4.3, privacy policy §6: orders may be kept anonymised): of every order the
+//      account placed as a customer, in any distributor, the contact (`orderContacts/{orderId}`:
+//      name, phone, address, reference and pin; apart from the order since 2026-11-22) is
+//      deleted, and so is every note in its log (also that of a cancellation). The order keeps
+//      only the zone of the address (a cell of about a kilometre), the lines, amounts, payment,
+//      dates, states and the uid (reports count them). Its `liveOrders/{uid}` pointers are
+//      deleted. A phone order has no account and is not touched. The log entries a member of
+//      staff wrote hold only its uid and role (no name), so there is nothing to replace in them.
+//   8. Shifts (PLAN 5.1–5.2): in every shift the account opened as a driver, in any distributor,
+//      the copy of its name (`driverName`) becomes "Cuenta eliminada"; the shift stays, as the
+//      record of the stock that left the plant with it, and so does `driverUid`. Its
+//      `driverShifts/{uid}` pointers are deleted (step 3 switches the member off: it opens no
+//      other shift). A helper has no account: see `--helper` above (its slot and the copies of
+//      its name in shifts become "Cuenta eliminada").
+//   9. The Firebase Auth account: deleted.
+// Steps 1 to 5, and the pointers of step 8, are one atomic batch. Steps 6, 7 and 8 follow in
+// batches of their own, because an account may have made more adjustments than one batch can
+// hold; they run before step 9, so if it stops halfway the account is still there and running
+// the script again finishes it. The script can be run again: it tolerates what is already gone.
 //
 // What it cannot do: a session of that account that is still open keeps a valid token for up to
-// one hour and could write a new profile or address in that time. RUN THE SCRIPT AGAIN AFTER
+// one hour and could write a new profile, address or stock adjustment in that time (until step 3
+// commits, an active member may still adjust the stock). RUN THE SCRIPT AGAIN AFTER
 // ONE HOUR; it should report nothing left to delete.
 import { pathToFileURL } from 'node:url';
+import { DELETED_ACCOUNT_NAME, ordersOfCustomer, planCustomerOrders } from './account-orders.mjs';
 import {
+  applyUpdates,
+  driverNameUpdates,
+  driverShiftPointersOf,
+  forgetHelper,
+  shiftsOfDriver,
+} from './account-shifts.mjs';
+import {
+  allDocuments,
   isMissingAccount,
   loadAdminSdk,
   readArguments,
+  requireDistributorId,
   requireUid,
   resolveTarget,
   runAsScript,
 } from './admin-common.mjs';
 
-export const DELETED_ACCOUNT_NAME = 'Cuenta eliminada';
+export { DELETED_ACCOUNT_NAME };
+
+/** Writes per batch when renaming the author of stock adjustments (a batch takes 500). */
+const RENAME_BATCH_SIZE = 400;
 
 /** Ids of the distributors the account founded, from its profile and from its owner roles. */
 async function foundedDistributorIds(db, uid, profile, memberships) {
@@ -142,6 +183,35 @@ function clearInvitations({ batch, now }, invitations) {
   return { deleted, emptied, renamed: renamed.map((invite) => invite.ref.path) };
 }
 
+/** Adjustments of the plant stock made by the account that still carry its name. */
+async function namedStockMovementsOf(db, uid) {
+  const movements = await allDocuments(
+    db.collectionGroup('stockMovements').where('authorUid', '==', uid),
+  );
+  return movements.filter((movement) => movement.data().authorName !== DELETED_ACCOUNT_NAME);
+}
+
+/** Replaces the author's name in each movement, in batches: the movement itself stays. */
+async function renameStockMovementAuthor(db, movements) {
+  for (let start = 0; start < movements.length; start += RENAME_BATCH_SIZE) {
+    const batch = db.batch();
+    for (const movement of movements.slice(start, start + RENAME_BATCH_SIZE)) {
+      batch.update(movement.ref, { authorName: DELETED_ACCOUNT_NAME });
+    }
+    await batch.commit();
+  }
+}
+
+/** Applies the writes of the orders in batches of their own. */
+async function clearOrders(db, plan) {
+  await applyUpdates(db, plan.updates);
+  for (let start = 0; start < plan.deletes.length; start += RENAME_BATCH_SIZE) {
+    const batch = db.batch();
+    for (const ref of plan.deletes.slice(start, start + RENAME_BATCH_SIZE)) batch.delete(ref);
+    await batch.commit();
+  }
+}
+
 async function deleteAuthAccount(sdk, uid) {
   try {
     await sdk.getAuth().deleteUser(uid);
@@ -169,6 +239,14 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
   ]);
   const founded = await foundedDistributorIds(db, uid, profile, memberships);
   const invitations = await invitationsOf(db, uid, email);
+  const stockMovements = await namedStockMovementsOf(db, uid);
+  const orderPlan = await planCustomerOrders(db, uid, await ordersOfCustomer(db, uid));
+  const shiftRenames = driverNameUpdates(await shiftsOfDriver(db, uid));
+  const shiftPointers = await driverShiftPointersOf(
+    db,
+    uid,
+    memberships.docs.map((member) => member.ref.parent.parent.id),
+  );
 
   const batch = db.batch();
   const now = sdk.FieldValue.serverTimestamp();
@@ -193,12 +271,18 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
   for (const member of memberships.docs) {
     batch.update(member.ref, { displayName: DELETED_ACCOUNT_NAME, active: false, updatedAt: now });
   }
+  for (const pointer of shiftPointers) batch.delete(pointer.ref);
   for (const address of addresses.docs) batch.delete(address.ref);
   for (const acceptance of acceptances.docs) batch.delete(acceptance.ref);
   if (profile.exists) batch.delete(profileRef);
   if (adminGrant.exists) batch.delete(adminGrant.ref);
 
-  if (!dryRun) await batch.commit();
+  if (!dryRun) {
+    await batch.commit();
+    await renameStockMovementAuthor(db, stockMovements);
+    await clearOrders(db, orderPlan);
+    await applyUpdates(db, shiftRenames);
+  }
   return {
     uid,
     dryRun,
@@ -212,6 +296,12 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
     invitationsDeleted: invites.deleted,
     invitationsEmptied: invites.emptied,
     invitationsRenamed: invites.renamed,
+    stockMovementsRenamed: stockMovements.map((movement) => movement.ref.path),
+    orderContactsDeleted: orderPlan.contactsDeleted,
+    orderNotesRemoved: orderPlan.updates.length,
+    liveOrdersDeleted: orderPlan.liveOrders.map((ref) => ref.path),
+    shiftsRenamed: shiftRenames.map(({ ref }) => ref.path),
+    driverShiftPointersDeleted: shiftPointers.map((pointer) => pointer.ref.path),
     authAccount: dryRun ? 'not touched (dry run)' : await deleteAuthAccount(sdk, uid),
   };
 }
@@ -238,27 +328,54 @@ function describe(summary, label) {
     `  used or revoked invitations, e-mail emptied: ${summary.invitationsEmptied.length}`,
     ...summary.invitationsEmptied.map((path) => `    - ${path}`),
     `  invitations it created, its name replaced: ${summary.invitationsRenamed.length}`,
+    `  stock adjustments it made, its name replaced: ${summary.stockMovementsRenamed.length}`,
+    `  contacts of the orders it placed (name, phone, address, pin), deleted: ${summary.orderContactsDeleted}`,
+    `  notes removed from the logs of those orders: ${summary.orderNotesRemoved}`,
+    `  live-order pointers deleted: ${summary.liveOrdersDeleted.length}`,
+    `  shifts it drove, its name replaced: ${summary.shiftsRenamed.length}`,
+    `  shift pointers deleted: ${summary.driverShiftPointersDeleted.length}`,
     `  sign-in account: ${summary.authAccount}`,
   ];
   if (!summary.dryRun) {
     lines.push(
       'Run this script again after one hour: a session that was still open could have written',
-      'a new profile, address or acceptance meanwhile. It should then report nothing left to',
-      'delete.',
+      'a new profile, address, acceptance or stock adjustment meanwhile. It should then report',
+      'nothing left to delete.',
     );
   }
   return `${lines.join('\n')}\n`;
 }
 
+function describeHelper(summary, label) {
+  const verb = summary.dryRun ? 'WOULD BE' : 'was';
+  const done = summary.helperFound ? 'already done' : 'there is no such helper';
+  const lines = [
+    `${summary.dryRun ? 'DRY RUN — nothing was written. ' : ''}Helper ${summary.helperId} of ${summary.distributorId} on ${label}:`,
+    `  slot ${verb} renamed and switched off: ${summary.helperRenamed ? 'yes' : done}`,
+    `  shifts it went out on, its name replaced: ${summary.shiftsRenamed.length}`,
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
 async function main(argv) {
   const options = readArguments(argv, {
-    values: ['project', 'uid', 'email'],
+    values: ['project', 'uid', 'email', 'distributor', 'helper'],
     flags: ['dry-run', 'yes-real-project'],
   });
   const target = resolveTarget({
     project: options.project,
     confirmedReal: options['yes-real-project'],
   });
+  if (options.helper !== null) {
+    if (options.uid !== null) throw new Error('Pass --uid or --helper, not both.');
+    const distributorId = requireDistributorId(options.distributor);
+    const sdk = await loadAdminSdk(options.project);
+    const summary = await forgetHelper(sdk, distributorId, options.helper, {
+      dryRun: options['dry-run'],
+    });
+    process.stdout.write(describeHelper(summary, target.label));
+    return;
+  }
   // Never delete by an e-mail typed from memory: only a uid copied from the console passes.
   const uid = requireUid(options.uid);
   const sdk = await loadAdminSdk(options.project);

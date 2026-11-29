@@ -35,6 +35,7 @@ export type OrderPatch = Partial<
     Order,
     | 'status'
     | 'driverUid'
+    | 'shiftId'
     | 'assignedAt'
     | 'onTheWayAt'
     | 'arrivedAt'
@@ -47,11 +48,17 @@ export type OrderPatch = Partial<
 
 function patchFor(request: TransitionRequest, at: Date): OrderPatch {
   const { to } = request;
-  if (to === 'pending') return { status: to, driverUid: null, assignedAt: null };
+  if (to === 'pending') return { status: to, driverUid: null, shiftId: null, assignedAt: null };
   const patch: OrderPatch = { status: to, [STATUS_TIMESTAMP[to]]: at };
-  if (to === 'assigned') patch.driverUid = request.assignee?.uid ?? null;
+  if (to === 'assigned') {
+    patch.driverUid = request.assignee?.uid ?? null;
+    patch.shiftId = request.assignee?.readiness.shiftId ?? null;
+  }
   if (to === 'delivered') patch.payment = request.payment ?? null;
-  if (to === 'cancelled') patch.cancellation = request.cancellation ?? null;
+  // The reason alone: the note goes only to the log entry (noteOf).
+  if (to === 'cancelled' && request.cancellation) {
+    patch.cancellation = { reason: request.cancellation.reason };
+  }
   return patch;
 }
 

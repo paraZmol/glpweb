@@ -1,0 +1,385 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  where,
+} from 'firebase/firestore';
+import { SHIFTS_QUERY_LIMIT } from '../domain/shifts/constants';
+import {
+  approvalRefusal,
+  canDecideShifts,
+  departureMovementIdOf,
+  prepareRejectionNote,
+  rejectionRefusal,
+} from '../domain/shifts/decision';
+import {
+  ShiftDecisionError,
+  ShiftNotFoundError,
+  ShiftNotOpenedError,
+} from '../domain/shifts/errors';
+import { loadLines, plantShortfall } from '../domain/shifts/load';
+import {
+  openingRefusal,
+  prepareShiftOpening,
+  type ShiftOpeningInput,
+} from '../domain/shifts/opening';
+import type { Load, Shift } from '../domain/shifts/shift';
+import { OPEN_SHIFT_STATUSES } from '../domain/shifts/status';
+import { applyStockChange } from '../domain/stock/plant-stock';
+import { InvalidInputError, PermissionDeniedError } from '../domain/tenancy/errors';
+import type { MemberRole } from '../domain/tenancy/types';
+import { isWritable } from '../domain/tenancy/status';
+import {
+  controlConverter,
+  helperConverter,
+  memberConverter,
+  plantStockConverter,
+  vehicleConverter,
+} from './converters';
+import { guarded } from './errors';
+import { db } from './firebase';
+import { paths } from './paths';
+import { shiftConverter, shiftPointerConverter } from './shift-converters';
+
+// Shifts (PLAN 5.1–5.2, minimum brought forward on 2026-11-22): the driver opens one, the owner
+// or the dispatcher approves its departure (the plant stock goes down in the same transaction)
+// or rejects it. Pausing, closing and the settlement come with phase 5.
+
+type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
+
+/** Who acts, with the role its member holds. */
+export interface ShiftActor {
+  uid: string;
+  role: MemberRole;
+}
+
+// ------------------------------------------------------------------------------------ reads ----
+
+/** One shift, or null. The office, or its driver. Cost: 1 read, plus 1 by the rules. */
+export function getShift(d: string, shiftId: string): Promise<Shift | null> {
+  return guarded(async () => {
+    const shift = await getDoc(doc(db, paths.shift(d, shiftId)).withConverter(shiftConverter));
+    return shift.exists() ? shift.data() : null;
+  });
+}
+
+/** The id of the driver's latest shift there (open or not), or null when it never opened one. */
+export function latestShiftIdOf(d: string, driverUid: string): Promise<string | null> {
+  return guarded(async () => {
+    const pointer = await getDoc(
+      doc(db, paths.driverShift(d, driverUid)).withConverter(shiftPointerConverter),
+    );
+    return pointer.exists() ? pointer.data() : null;
+  });
+}
+
+/**
+ * The driver's latest shift there, or null. The driver itself or the office. Cost: 2 reads
+ * (pointer and shift), plus 1 by the rules for the office.
+ */
+export async function latestShiftOf(d: string, driverUid: string): Promise<Shift | null> {
+  const id = await latestShiftIdOf(d, driverUid);
+  return id === null ? null : getShift(d, id);
+}
+
+/**
+ * The shifts still open (requested, approved, paused), newest first: what the office has to
+ * decide and who is out (index `shifts (status, createdAt desc)`). Cost: one read per shift
+ * (one when there is none), plus 1 by the rules.
+ */
+export function listOpenShifts(d: string): Promise<Shift[]> {
+  return guarded(async () => {
+    const open = query(
+      collection(db, paths.shifts(d)).withConverter(shiftConverter),
+      where('status', 'in', [...OPEN_SHIFT_STATUSES]),
+      orderBy('createdAt', 'desc'),
+      limit(SHIFTS_QUERY_LIMIT),
+    );
+    return (await getDocs(open)).docs.map((shift) => shift.data());
+  });
+}
+
+/**
+ * A driver's own shifts, newest first (index `shifts (driverUid, createdAt desc)`; PLAN §11,
+ * 2026-10-16: the driver sees its own history). Cost: one read per shift, plus 1 by the rules.
+ */
+export function listDriverShifts(
+  d: string,
+  driverUid: string,
+  pageSize = SHIFTS_QUERY_LIMIT,
+): Promise<Shift[]> {
+  return guarded(async () => {
+    const own = query(
+      collection(db, paths.shifts(d)).withConverter(shiftConverter),
+      where('driverUid', '==', driverUid),
+      orderBy('createdAt', 'desc'),
+      limit(pageSize),
+    );
+    return (await getDocs(own)).docs.map((shift) => shift.data());
+  });
+}
+
+// ------------------------------------------------------------------------------------ open ----
+
+export interface ShiftOpeningRequest {
+  distributorId: string;
+  driverUid: string;
+  input: ShiftOpeningInput;
+}
+
+/**
+ * The driver opens its shift (PLAN 5.1): one transaction reads its member, the control
+ * document, its latest shift, the vehicle and the helper as they are now, and writes the shift
+ * (`requested`) and its pointer (one open shift per driver: the rules refuse the pointer while
+ * the previous shift is open). Returns the id. Throws `InvalidInputError` (the form against the
+ * fleet of the moment), `ShiftNotOpenedError` (`notDriver`, `readOnly`, `shiftOpen`),
+ * `PermissionDeniedError` or `OfflineError`. Cost: 5–6 reads and 2 writes; the rules add 5–6.
+ */
+export async function openShift(request: ShiftOpeningRequest): Promise<string> {
+  const { distributorId: d, driverUid, input } = request;
+  const shiftRef = doc(collection(db, paths.shifts(d)));
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const member = await tx.get(
+        doc(db, paths.member(d, driverUid)).withConverter(memberConverter),
+      );
+      if (!member.exists() || !member.data().active) throw new PermissionDeniedError();
+      const writable = await isWritableNow(tx, d);
+      const previous = await readLatestShift(tx, d, driverUid);
+      const refusal = openingRefusal({ role: member.data().role, writable, previous });
+      if (refusal) throw new ShiftNotOpenedError(refusal);
+      const prepared = prepareShiftOpening(input, await readFleet(tx, d, input));
+      if (!prepared.ok) throw new InvalidInputError(prepared.issues);
+      tx.set(shiftRef, {
+        driverUid,
+        driverName: member.data().displayName,
+        status: 'requested',
+        ...prepared.value,
+        approvedLoad: null,
+        decidedBy: null,
+        decidedAt: null,
+        rejectionNote: null,
+        currentOrderId: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      tx.set(doc(db, paths.driverShift(d, driverUid)), {
+        shiftId: shiftRef.id,
+        updatedAt: serverTimestamp(),
+      });
+    }),
+  );
+  return shiftRef.id;
+}
+
+async function readLatestShift(tx: Transaction, d: string, driverUid: string) {
+  const pointer = await tx.get(
+    doc(db, paths.driverShift(d, driverUid)).withConverter(shiftPointerConverter),
+  );
+  const id = pointer.exists() ? pointer.data() : null;
+  if (id === null) return null;
+  const shift = await tx.get(doc(db, paths.shift(d, id)).withConverter(shiftConverter));
+  return shift.exists() ? shift.data() : null;
+}
+
+/** The vehicle and the helper the form names, read in the transaction (copies of now). */
+async function readFleet(tx: Transaction, d: string, input: ShiftOpeningInput) {
+  const vehicle = await tx.get(
+    doc(db, paths.vehicle(d, input.vehicleId)).withConverter(vehicleConverter),
+  );
+  const helper =
+    input.helperId === null
+      ? null
+      : await tx.get(doc(db, paths.helper(d, input.helperId)).withConverter(helperConverter));
+  return {
+    vehicles: vehicle.exists() ? [vehicle.data()] : [],
+    helpers: helper?.exists() ? [helper.data()] : [],
+  };
+}
+
+async function isWritableNow(tx: Transaction, d: string): Promise<boolean> {
+  const control = await tx.get(
+    doc(db, paths.distributorControl(d)).withConverter(controlConverter),
+  );
+  return control.exists() && isWritable(control.data(), new Date());
+}
+
+// -------------------------------------------------------------------------------- decide ----
+
+export interface ShiftApproval {
+  distributorId: string;
+  shiftId: string;
+  actor: ShiftActor;
+  /** What the office counted; it may differ from the declared load (glp-domain §2). */
+  approvedLoad: Load;
+}
+
+/**
+ * The owner or the dispatcher approves a departure (PLAN 5.2). One transaction, in the order
+ * distributor → shift → stock, checks the shift still waits, that the load fits the copy of
+ * the vehicle and that the plant holds it, and writes the shift (`approved`, with the approved
+ * load apart from the declared one) and, per product, its stock minus the load with the
+ * movement `shiftOut` that tells it. The rules accept none of them without the others.
+ * Throws `ShiftDecisionError` (`notRequested` when someone else decided first,
+ * `notEnoughPlantStock` with the products, a load issue, `notAllowed`, `readOnly`),
+ * `ShiftNotFoundError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one per
+ * product and 1 + 2 per product writes; the rules add 2 + 5 per product. One more attempt when
+ * the plant stock moved meanwhile.
+ */
+export async function approveShift(approval: ShiftApproval): Promise<void> {
+  try {
+    await attemptApproval(approval);
+  } catch (error) {
+    // Someone else approved or rejected it first, or another movement of the plant stock
+    // committed first: the rules judge against the new values and answer permission-denied.
+    if (!(error instanceof PermissionDeniedError)) throw error;
+    await requireWaiting(approval.distributorId, approval.shiftId, error);
+    await attemptApproval(approval);
+  }
+}
+
+async function attemptApproval(approval: ShiftApproval): Promise<void> {
+  const { distributorId: d, shiftId, actor, approvedLoad } = approval;
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const author = await tx.get(
+        doc(db, paths.member(d, actor.uid)).withConverter(memberConverter),
+      );
+      if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
+      // The driver cannot even read the plant stock: refuse before reading it.
+      if (!canDecideShifts(author.data().role)) throw new ShiftDecisionError('notAllowed');
+      const writable = await isWritableNow(tx, d);
+      const shift = await readShift(tx, d, shiftId);
+      const stocks = await readPlantStock(tx, d, approvedLoad);
+      const plantFull = Object.fromEntries(
+        stocks.map(({ productId, stock }) => [productId, stock.full]),
+      );
+      const role = author.data().role;
+      const refusal = approvalRefusal({ role, writable, shift, approvedLoad, plantFull });
+      if (refusal) throw new ShiftDecisionError(refusal, plantShortfall(approvedLoad, plantFull));
+      tx.update(doc(db, paths.shift(d, shiftId)), {
+        status: 'approved',
+        approvedLoad,
+        decidedBy: actor.uid,
+        decidedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      const signer = { uid: actor.uid, name: author.data().displayName };
+      for (const { productId, stock } of stocks) {
+        writeDeparture(tx, { d, shiftId, productId, stock, author: signer, approvedLoad });
+      }
+    }),
+  );
+}
+
+/** The stock of each product of the load, read in the transaction (zero if never moved). */
+function readPlantStock(tx: Transaction, d: string, load: Load) {
+  return Promise.all(
+    loadLines(load).map(async ({ productId }) => {
+      const stock = await tx.get(
+        doc(db, paths.plantStockOf(d, productId)).withConverter(plantStockConverter),
+      );
+      return { productId, stock: stock.exists() ? stock.data() : { full: 0, empty: 0 } };
+    }),
+  );
+}
+
+interface Departure {
+  d: string;
+  shiftId: string;
+  productId: string;
+  stock: { full: number; empty: number };
+  author: { uid: string; name: string };
+  approvedLoad: Load;
+}
+
+/** One product leaving the plant with the shift: its stock and the `shiftOut` movement. */
+function writeDeparture(tx: Transaction, departure: Departure): void {
+  const { d, shiftId, productId, stock, author } = departure;
+  const quantity = departure.approvedLoad[productId] ?? 0;
+  const after = applyStockChange(stock, { fullDelta: -quantity, emptyDelta: 0 });
+  const movementId = departureMovementIdOf(shiftId, productId);
+  tx.set(doc(db, paths.plantStockOf(d, productId)), {
+    ...after,
+    lastMovementId: movementId,
+    updatedAt: serverTimestamp(),
+  });
+  tx.set(doc(db, paths.stockMovement(d, movementId)), {
+    kind: 'shiftOut',
+    productId,
+    reason: 'departure',
+    note: null,
+    shiftId,
+    fullDelta: -quantity,
+    emptyDelta: 0,
+    fullAfter: after.full,
+    emptyAfter: after.empty,
+    authorUid: author.uid,
+    authorName: author.name,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export interface ShiftRejection {
+  distributorId: string;
+  shiftId: string;
+  actor: ShiftActor;
+  /** Why the shift does not go out: visible text up to 200 (`prepareRejectionNote`). */
+  note: string;
+}
+
+/**
+ * The owner or the dispatcher rejects a departure with a reason (glp-domain §2); the driver may
+ * then open another shift. Throws `InvalidInputError` (the note), `ShiftDecisionError`,
+ * `ShiftNotFoundError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads and 1 write;
+ * the rules add 2.
+ */
+export async function rejectShift(rejection: ShiftRejection): Promise<void> {
+  const { distributorId: d, shiftId, actor } = rejection;
+  const note = prepareRejectionNote(rejection.note);
+  if (!note.ok) throw new InvalidInputError(note.issues);
+  try {
+    await guarded(() =>
+      runTransaction(db, async (tx) => {
+        const author = await tx.get(
+          doc(db, paths.member(d, actor.uid)).withConverter(memberConverter),
+        );
+        if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
+        const writable = await isWritableNow(tx, d);
+        const shift = await readShift(tx, d, shiftId);
+        const refusal = rejectionRefusal({ role: author.data().role, writable, shift });
+        if (refusal) throw new ShiftDecisionError(refusal);
+        tx.update(doc(db, paths.shift(d, shiftId)), {
+          status: 'rejected',
+          rejectionNote: note.value,
+          decidedBy: actor.uid,
+          decidedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }),
+    );
+  } catch (error) {
+    if (!(error instanceof PermissionDeniedError)) throw error;
+    await requireWaiting(d, shiftId, error);
+    throw error;
+  }
+}
+
+async function readShift(tx: Transaction, d: string, shiftId: string): Promise<Shift> {
+  const shift = await tx.get(doc(db, paths.shift(d, shiftId)).withConverter(shiftConverter));
+  if (!shift.exists()) throw new ShiftNotFoundError();
+  return shift.data();
+}
+
+/** After a refusal: `notRequested` when the shift was decided meanwhile, else the refusal. */
+async function requireWaiting(d: string, shiftId: string, refusal: Error): Promise<void> {
+  const now = await getShift(d, shiftId).catch(() => null);
+  if (now && now.status !== 'requested') throw new ShiftDecisionError('notRequested');
+  if (!now) throw refusal;
+}
