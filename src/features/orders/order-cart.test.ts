@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../../domain/catalog/product';
-import {
-  cartFromParam,
-  cartToParam,
-  cartTotalCents,
-  quantityOf,
-  withQuantity,
-} from './order-cart';
+import { cartFromParam, cartToParam, cartTotalCents, quantityOf, withQuantity } from './order-cart';
 
 const product = (id: string, refill: number, full: number | null, active = true): Product => ({
   id,

@@ -8,6 +8,7 @@ export { CustomerHomePage } from './home';
 export { JoinPage } from './join';
 export { JoinShell } from './join-switch';
 export { NewDistributorPage } from './new-distributor';
+export { OrderDetailPage } from './order-detail';
 export { CustomerOrdersPage } from './orders';
 
 export const CustomerGate = () => <RequireAccess gate="customer" />;

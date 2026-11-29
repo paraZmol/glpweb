@@ -4,7 +4,12 @@ import { Button, ButtonLink } from '@/components/common/button';
 import type { Product } from '@/domain/catalog/product';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import { useSession } from '@/features/auth/use-session';
-import { type Cart, cartFromParam, cartToParam, cartTotalCents } from '@/features/orders/order-cart';
+import {
+  type Cart,
+  cartFromParam,
+  cartToParam,
+  cartTotalCents,
+} from '@/features/orders/order-cart';
 import { CART_PARAM, signInPathFrom } from '@/lib/routes';
 import { type OrderBase, OrderLayout } from './order-layout';
 import { SignedInOrder } from './signed-in-order';

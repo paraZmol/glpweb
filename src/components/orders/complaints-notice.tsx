@@ -29,8 +29,8 @@ export function ComplaintsNotice({
       ) : (
         <span>{complaintsFallback(formatPhone(contactPhone))}</span>
       )}
-      . También puedes avisar a Hornilla (<TextLink to={ROUTES.contact}>Contacto y reclamos</TextLink>)
-      o acudir al Indecopi.
+      . También puedes avisar a Hornilla (
+      <TextLink to={ROUTES.contact}>Contacto y reclamos</TextLink>) o acudir al Indecopi.
     </p>
   );
 }

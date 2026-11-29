@@ -6,8 +6,7 @@ import { type ProfileErrors, validateProfile } from '../auth/auth-forms';
 const MISSING_PHONE = 'Escribe tu celular: la distribuidora lo usa para coordinar la entrega.';
 
 export type ContactCheck =
-  | { ok: true; contact: ContactDetails }
-  | { ok: false; errors: ProfileErrors };
+  { ok: true; contact: ContactDetails } | { ok: false; errors: ProfileErrors };
 
 /**
  * Who receives the order and where, as the repository takes it: the name and the mobile number

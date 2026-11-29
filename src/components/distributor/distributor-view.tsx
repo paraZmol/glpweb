@@ -103,7 +103,11 @@ export function DistributorView({ distributor, now }: DistributorViewProps) {
             </div>
           </div>
         </div>
-        {canOrder ? <OrderAside distributor={distributor} /> : <ContactAside distributor={distributor} />}
+        {canOrder ? (
+          <OrderAside distributor={distributor} />
+        ) : (
+          <ContactAside distributor={distributor} />
+        )}
       </div>
       {canOrder ? <OrderBar distributor={distributor} /> : <ContactBar distributor={distributor} />}
     </BrandTheme>

@@ -12,7 +12,8 @@ export const REFILL_NOTICE =
   'Recarga: entregas un balón vacío por cada balón que recibes. Sin balón vacío, la distribuidora puede no completar la entrega.';
 export const FULL_NOTICE =
   'Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.';
-export const CANCEL_NOTICE = 'Puedes cancelar sin costo mientras no te hayan asignado un repartidor.';
+export const CANCEL_NOTICE =
+  'Puedes cancelar sin costo mientras no te hayan asignado un repartidor.';
 export const ORDER_BUTTON = 'Hacer pedido';
 
 export const soldBy = (name: string) =>
@@ -61,7 +62,8 @@ export const CUSTOMER_REASON_LABELS: Record<CancelReason, string> = {
 /** The line shown for a cancelled order; `note` comes from the log, never from the order. */
 export function cancellationNotice(reason: CancelReason, name: string, note: string | null) {
   if (reason === 'customerRequest') return CANCELLED_BY_CUSTOMER;
-  const motive = reason === 'other' && note ? `Otro motivo: ${note}` : CUSTOMER_REASON_LABELS[reason];
+  const motive =
+    reason === 'other' && note ? `Otro motivo: ${note}` : CUSTOMER_REASON_LABELS[reason];
   return `${name} canceló tu pedido. Motivo: ${motive}`;
 }
 

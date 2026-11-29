@@ -34,7 +34,10 @@ export function OrdersClosed({ slug }: { slug: string }) {
 /** The shape of the form while the distributor and its prices arrive. */
 export function OrderSkeleton() {
   return (
-    <LoadingRegion label="Cargando tu pedido" className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8">
+    <LoadingRegion
+      label="Cargando tu pedido"
+      className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8"
+    >
       <Bone className="h-5 w-40" />
       <Bone className="mt-4 h-12 w-72 max-w-full" />
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">

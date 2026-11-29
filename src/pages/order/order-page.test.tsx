@@ -1,0 +1,117 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { publicDistributorOf } from '../../../tests/support/account-fixtures';
+import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
+import { PublicShell } from '../../components/layout/public-shell';
+import type { Product } from '../../domain/catalog/product';
+import { ROUTES } from '../../lib/routes';
+import { OrderPage } from './order-page';
+import { OrderScreen } from './order-screen';
+
+const NOW = new Date(0);
+const product = (id: string, refill: number, full: number | null): Product => ({
+  id,
+  brand: 'Marca Uno',
+  brandColor: '#1757d6',
+  weightKg: 10,
+  name: 'Balón 10 kg',
+  refillPriceCents: refill,
+  fullPriceCents: full,
+  currency: 'PEN',
+  active: true,
+  sortOrder: 0,
+  createdAt: NOW,
+  updatedAt: NOW,
+});
+const PRODUCTS = [product('p00', 4800, 17500), product('p01', 3800, null)];
+const AT = '/d/gas-demo-norte/pedir';
+
+function openPage(): string {
+  return renderStatic(<OrderPage />, { path: ROUTES.order, at: AT, shell: <PublicShell /> });
+}
+
+function screen(search = ''): string {
+  return renderStatic(<OrderScreen distributor={publicDistributorOf({})} products={PRODUCTS} />, {
+    path: ROUTES.order,
+    at: `${AT}${search}`,
+    shell: <PublicShell />,
+  });
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe('the order route while ordering is closed', () => {
+  it('says so in neutral words and shows no form, whatever the address typed', () => {
+    vi.stubEnv('VITE_ORDERS_OPEN', 'false');
+    const html = openPage();
+
+    expect(textOf(html)).toContain('Los pedidos todavía no están abiertos.');
+    expect(textOf(html)).toContain('se abre cuando se cumplan los requisitos de lanzamiento');
+    expect(count(html, /<h1\b/)).toBe(1);
+    expect(html).not.toContain('Hacer pedido');
+    expect(html).not.toContain('aria-label="Cargando tu pedido"');
+  });
+
+  it('stays closed for a build that is not the emulators one, even when asked', () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_USE_EMULATORS', 'false');
+    vi.stubEnv('VITE_ORDERS_OPEN', 'true');
+
+    expect(textOf(openPage())).toContain('Los pedidos todavía no están abiertos.');
+  });
+});
+
+describe('the order route while ordering is open', () => {
+  it('starts loading the distributor instead of closing', () => {
+    vi.stubEnv('VITE_USE_EMULATORS', 'true');
+    vi.stubEnv('VITE_ORDERS_OPEN', 'true');
+    const html = openPage();
+
+    expect(html).toContain('Cargando tu pedido');
+    expect(textOf(html)).not.toContain('todavía no están abiertos');
+  });
+});
+
+describe('the order form', () => {
+  it('says who sells, offers each product with its stepper and keeps one h1', () => {
+    const html = screen();
+    const text = textOf(html);
+
+    expect(count(html, /<h1\b/)).toBe(1);
+    expect(text).toContain('Haz tu pedido.');
+    expect(text).toContain('Vende y entrega Gas Demo Norte. Hornilla solo te conecta con ella.');
+    expect(count(text, /Agregar Balón 10 kg Marca Uno, recarga/)).toBe(2);
+    expect(text).toContain('Todavía no agregaste nada.');
+  });
+
+  it('reads what was chosen from the address and shows the total and the notices', () => {
+    const text = textOf(screen('?c=p00-refill-2.p00-full-1'));
+
+    expect(text).toContain('2 × Balón 10 kg · Marca Uno');
+    expect(text).toContain('S/ 271.00');
+    expect(text).toContain(
+      'Total a pagar: S/ 271.00. Precio final: incluye impuestos y el reparto dentro de la zona de Gas Demo Norte.',
+    );
+    expect(text).toContain(
+      'Pagas al recibir, directamente a Gas Demo Norte (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.',
+    );
+    expect(text).toContain('Recarga: entregas un balón vacío por cada balón que recibes.');
+    expect(text).toContain('Balón completo: incluye el envase.');
+    expect(text).toContain(
+      'Puedes cancelar sin costo mientras no te hayan asignado un repartidor.',
+    );
+    expect(text).toContain('Reclama a Gas Demo Norte:');
+  });
+
+  it('ignores whatever in the address is not on sale or does not make sense', () => {
+    const text = textOf(screen('?c=zz-refill-3.p01-full-1.basura'));
+
+    expect(text).toContain('Todavía no agregaste nada.');
+  });
+
+  it('does not offer the order to a visitor whose session is still loading', () => {
+    const html = screen('?c=p00-refill-1');
+
+    expect(tags(html, 'button').some((tag) => tag.includes('disabled'))).toBe(true);
+    expect(textOf(html)).toContain('Hacer pedido');
+  });
+});

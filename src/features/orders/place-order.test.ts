@@ -40,21 +40,31 @@ describe('placeCheckedOrder', () => {
     });
     expect(outcome).toEqual({ kind: 'placed', orderId: 'o1' });
     expect(place).toHaveBeenCalledWith(
-      expect.objectContaining({ distributorId: 'd1', customerUid: 'u1', customerName: 'Z. Prueba' }),
+      expect.objectContaining({
+        distributorId: 'd1',
+        customerUid: 'u1',
+        customerName: 'Z. Prueba',
+      }),
     );
   });
 
   it('sends nothing when a price moved, and hands back the new catalogue', async () => {
     const place = vi.fn();
     const fresh = [product(5000)];
-    const outcome = await placeCheckedOrder(ORDER, { readCatalog: () => Promise.resolve(fresh), place });
+    const outcome = await placeCheckedOrder(ORDER, {
+      readCatalog: () => Promise.resolve(fresh),
+      place,
+    });
     expect(outcome).toEqual({ kind: 'changed', products: fresh });
     expect(place).not.toHaveBeenCalled();
   });
 
   it('sends nothing when the product left the sale', async () => {
     const place = vi.fn();
-    const outcome = await placeCheckedOrder(ORDER, { readCatalog: () => Promise.resolve([]), place });
+    const outcome = await placeCheckedOrder(ORDER, {
+      readCatalog: () => Promise.resolve([]),
+      place,
+    });
     expect(outcome.kind).toBe('changed');
     expect(place).not.toHaveBeenCalled();
   });

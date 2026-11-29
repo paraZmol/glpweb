@@ -27,9 +27,7 @@ export interface OrderFormInput {
 
 /** Why the order did not go out, for the screen to say it. */
 export type OrderProblem =
-  | { kind: 'changed' }
-  | { kind: 'alive'; text: string }
-  | { kind: 'failed'; text: string };
+  { kind: 'changed' } | { kind: 'alive'; text: string } | { kind: 'failed'; text: string };
 
 /**
  * The state of the order form of a signed-in customer (PLAN 4.2): which address, who receives,

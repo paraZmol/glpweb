@@ -40,8 +40,7 @@ export function SubmitArea({
       {problem?.kind === 'failed' && <InlineAlert tone="error">{problem.text}</InlineAlert>}
       {problem?.kind === 'alive' && (
         <InlineAlert tone="info">
-          {problem.text}{' '}
-          <TextLink to={customerOrdersPath(slug)}>Ver mi pedido</TextLink>
+          {problem.text} <TextLink to={customerOrdersPath(slug)}>Ver mi pedido</TextLink>
         </InlineAlert>
       )}
       {!isOnline && <InlineAlert tone="info">{OFFLINE_TEXT}</InlineAlert>}

@@ -76,6 +76,7 @@ const accountRoutes: RouteObject = {
       [
         { path: ROUTES.customerHome, lazy: from('customer', (m) => m.CustomerHomePage) },
         { path: ROUTES.customerOrders, lazy: from('customer', (m) => m.CustomerOrdersPage) },
+        { path: ROUTES.customerOrder, lazy: from('customer', (m) => m.OrderDetailPage) },
         { path: ROUTES.customerAddresses, lazy: from('customer', (m) => m.AddressesPage) },
         { path: ROUTES.account, lazy: from('customer', (m) => m.AccountPage) },
       ],

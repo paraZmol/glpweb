@@ -28,7 +28,10 @@ export type OrderLayoutProps = {
 };
 
 /** What every state of the form shares: the distributor, what is on sale and what was chosen. */
-export type OrderBase = Pick<OrderLayoutProps, 'distributor' | 'products' | 'cart' | 'onCartChange'>;
+export type OrderBase = Pick<
+  OrderLayoutProps,
+  'distributor' | 'products' | 'cart' | 'onCartChange'
+>;
 
 /** A phone keeps the total in reach and one tap from the summary, where the button lives. */
 function TotalBar({ totalCents, currency }: { totalCents: number; currency: string }) {
@@ -66,7 +69,10 @@ export function OrderLayout({
   return (
     <BrandTheme color={distributor.brandColor} className="flex flex-1 flex-col pb-24 lg:pb-0">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-10">
-        <TextLink to={distributorPath(distributor.slug)} className="inline-flex items-center gap-1.5">
+        <TextLink
+          to={distributorPath(distributor.slug)}
+          className="inline-flex items-center gap-1.5"
+        >
           <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={ICON_STROKE} />
           {distributor.name}
         </TextLink>

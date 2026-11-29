@@ -25,7 +25,11 @@ export function AddressChoice({
 }: AddressChoiceProps) {
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Dirección de entrega" className="grid gap-3 lg:grid-cols-2">
+      <div
+        role="radiogroup"
+        aria-label="Dirección de entrega"
+        className="grid gap-3 lg:grid-cols-2"
+      >
         {addresses.map((address) => {
           const isChosen = address.id === selectedId;
           return (

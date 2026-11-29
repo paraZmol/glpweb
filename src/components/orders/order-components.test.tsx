@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest';
+import { publicDistributorOf } from '../../../tests/support/account-fixtures';
+import { count, renderStatic, textOf } from '../../../tests/support/render-static';
+import type { OrderContact } from '../../domain/orders/contact';
+import type { OrderLine } from '../../domain/orders/lines';
+import type { Order } from '../../domain/orders/order';
+import { CancelOrder } from './cancel-order';
+import { OrderReceipt } from './order-receipt';
+import { OrderRow, summaryOf } from './order-row';
+import { RateOrder } from './rate-order';
+import { StatusTimeline } from './status-timeline';
+
+const AT = new Date('2026-11-20T17:00:00Z');
+const LIMA = { name: 'Gas Demo Norte' } as const;
+const DISTRIBUTOR = publicDistributorOf({});
+
+const line = (patch: Partial<OrderLine> = {}): OrderLine => ({
+  productId: 'p00',
+  saleMode: 'refill',
+  quantity: 2,
+  brand: 'Marca Uno',
+  name: 'Balón 10 kg',
+  weightKg: 10,
+  listPriceCents: 4800,
+  unitPriceCents: 4800,
+  discountCents: 0,
+  promotionId: null,
+  ...patch,
+});
+
+function orderOf(patch: Partial<Order> = {}): Order {
+  return {
+    id: 'o1',
+    status: 'pending',
+    origin: 'app',
+    customerUid: 'u1',
+    zone: { lat: -12.04, lng: -77.04 },
+    lines: [line()],
+    currency: 'PEN',
+    totalCents: 9600,
+    outsideCoverage: false,
+    promisedMinutes: 25,
+    driverUid: null,
+    shiftId: null,
+    createdBy: 'u1',
+    createdAt: AT,
+    assignedAt: null,
+    onTheWayAt: null,
+    arrivedAt: null,
+    deliveredAt: null,
+    cancelledAt: null,
+    payment: null,
+    cancellation: null,
+    rating: null,
+    ...patch,
+  };
+}
+
+const CONTACT: OrderContact = {
+  orderId: 'o1',
+  customerUid: 'u1',
+  customerName: 'Z. Prueba',
+  customerPhone: '900000001',
+  address: {
+    point: { lat: -12.04, lng: -77.04 },
+    line: 'Calle Uno 123',
+    reference: 'Portón verde',
+  },
+  createdAt: AT,
+};
+
+const html = (element: React.ReactElement) => renderStatic(element, { path: '/' });
+
+describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
+  it('shows what was saved: lines, total, payment, time, who receives and where', () => {
+    const text = textOf(
+      html(<OrderReceipt order={orderOf()} contact={CONTACT} distributor={LIMA} />),
+    );
+
+    expect(text).toContain('2 × Balón 10 kg · Marca Uno');
+    expect(text).toContain('Recarga · 10 kg · S/ 48.00 c/u');
+    expect(text).toContain('S/ 96.00');
+    expect(text).toContain('Pago: al recibir, directamente a Gas Demo Norte');
+    expect(text).toContain('Tiempo estimado: unos 25 minutos (referencia, no garantía)');
+    expect(text).toContain('Z. Prueba · 900000001');
+    expect(text).toContain('Calle Uno 123');
+    expect(text).toContain('Portón verde');
+  });
+
+  it('uses the frozen total, not the sum of anything current', () => {
+    const order = orderOf({ totalCents: 12_345 });
+
+    expect(
+      textOf(html(<OrderReceipt order={order} contact={null} distributor={LIMA} />)),
+    ).toContain('S/ 123.45');
+  });
+
+  it('stops promising a time once the order is over', () => {
+    const order = orderOf({ status: 'delivered', deliveredAt: AT });
+
+    expect(
+      textOf(html(<OrderReceipt order={order} contact={null} distributor={LIMA} />)),
+    ).not.toContain('Tiempo estimado');
+  });
+});
+
+describe('where an order stands', () => {
+  it('marks the step it is in and the ones behind it', () => {
+    const out = html(<StatusTimeline order={orderOf({ status: 'onTheWay', onTheWayAt: AT })} />);
+
+    expect(count(out, /aria-current="step"/)).toBe(1);
+    expect(textOf(out)).toContain('En camino (ahora)');
+  });
+
+  it('closes the line when it is delivered', () => {
+    const out = html(<StatusTimeline order={orderOf({ status: 'delivered', deliveredAt: AT })} />);
+
+    expect(count(out, /aria-current="step"/)).toBe(0);
+    expect(textOf(out)).toContain('Entregado');
+  });
+});
+
+describe('cancelling', () => {
+  const view = (order: Order) =>
+    textOf(
+      html(<CancelOrder distributor={DISTRIBUTOR} order={order} uid="u1" onDone={() => {}} />),
+    );
+
+  it('offers it while nobody has the order', () => {
+    expect(view(orderOf())).toContain('Cancelar pedido');
+  });
+
+  it('sends the customer to the phone once there is a driver', () => {
+    const text = view(orderOf({ status: 'assigned', driverUid: 'd1' }));
+
+    expect(text).toContain(
+      'Tu pedido ya tiene repartidor. Para cancelarlo, llama a Gas Demo Norte:',
+    );
+    expect(text).not.toContain('Cancelar pedido');
+  });
+
+  it('offers nothing for an order that is over', () => {
+    const text = view(orderOf({ status: 'delivered' }));
+
+    expect(text).not.toContain('Cancelar');
+    expect(text).not.toContain('repartidor');
+  });
+});
+
+describe('rating', () => {
+  const view = (order: Order) =>
+    textOf(
+      html(
+        <RateOrder
+          distributorId="d1"
+          distributorName="Gas Demo Norte"
+          order={order}
+          uid="u1"
+          onRated={() => {}}
+        />,
+      ),
+    );
+
+  it('asks once, with the words of the notice, for a delivered order', () => {
+    const text = view(orderOf({ status: 'delivered' }));
+
+    expect(text).toContain(
+      '¿Cómo fue tu pedido con Gas Demo Norte? Califícalo de 1 a 5 (opcional).',
+    );
+    expect(text).toContain('Se da una sola vez y no se cambia.');
+  });
+
+  it('only thanks when it was rated already', () => {
+    const text = view(orderOf({ status: 'delivered', rating: 4 }));
+
+    expect(text).toContain('Gracias por calificar.');
+    expect(text).not.toContain('Enviar calificación');
+  });
+});
+
+describe('the list', () => {
+  it('summarises two lines and counts the rest', () => {
+    const three = orderOf({
+      lines: [line(), line({ productId: 'p01' }), line({ productId: 'p02' })],
+    });
+
+    expect(summaryOf(orderOf())).toBe('2 × Balón 10 kg · Marca Uno');
+    expect(summaryOf(three)).toBe(
+      '2 × Balón 10 kg · Marca Uno, 2 × Balón 10 kg · Marca Uno y 1 más',
+    );
+  });
+
+  it('offers to repeat only an order that is over', () => {
+    const row = (order: Order) =>
+      textOf(html(<OrderRow order={order} distributor={{ id: 'd1', slug: 'gas-demo-norte' }} />));
+
+    expect(row(orderOf({ status: 'delivered', deliveredAt: AT }))).toContain('Pedir lo mismo');
+    expect(row(orderOf({ status: 'cancelled', cancelledAt: AT }))).toContain('Pedir lo mismo');
+    expect(row(orderOf())).not.toContain('Pedir lo mismo');
+    expect(row(orderOf())).toContain('Ver seguimiento');
+  });
+});
