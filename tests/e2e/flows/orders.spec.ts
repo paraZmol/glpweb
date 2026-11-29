@@ -1,0 +1,324 @@
+// PLAN 4.2 and 4.6: the customer orders from the page of a distributor, follows the order, cancels
+// it, rates it and asks for the same again. The map tiles and the geocoder are answered locally.
+// Runs at 390 and 1440 px, against an emulator build that has ordering open (the closed build is
+// tested in orders-closed.spec.ts).
+import { expect, type Page, test } from '@playwright/test';
+import { createTestAccount, readDocument, uniqueTag } from '../support/emulator-admin';
+import {
+  NORTE,
+  NORTE_PATH,
+  OUTSIDE,
+  saveAddress,
+  stubMapServices,
+  writeFinishedOrder,
+} from '../support/order-fixtures';
+import { signInAs, signInHere } from '../support/sign-in';
+import { dismissStorageNotice } from '../support/storage-notice';
+
+test.skip(
+  process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
+  'Needs the seeded emulators with ordering open: run with E2E_EMULATORS=true',
+);
+test.slow();
+
+const ORDER_FORM = `${NORTE_PATH}/pedir`;
+const BUTTON = 'Hacer pedido';
+const NEW_ORDER_URL = /\/pedidos\/[^/?]+\?d=gas-demo-norte$/;
+
+const addRefill = (page: Page, times: number, product = 'Balón 10 kg Marca Uno') =>
+  page
+    .getByRole('button', { name: `Agregar ${product}, recarga`, exact: true })
+    .click()
+    .then(async () => {
+      const more = page
+        .getByRole('group', { name: `${product}, recarga` })
+        .getByRole('button', { name: 'Agregar uno' });
+      for (let count = 1; count < times; count += 1) await more.click();
+    });
+
+const summary = (page: Page) => page.getByRole('region', { name: 'Tu pedido' });
+const orderIdOf = (page: Page) => new URL(page.url()).pathname.split('/').pop() ?? '';
+
+/** A customer with an address near the plant, signed in and standing on the order form. */
+async function openForm(page: Page, testInfo: Parameters<typeof uniqueTag>[0], cart = '') {
+  await dismissStorageNotice(page);
+  await stubMapServices(page);
+  const account = await createTestAccount(uniqueTag(testInfo));
+  await saveAddress(account);
+  await signInAs(page, account, '/inicio');
+  await page.goto(cart ? `${ORDER_FORM}?c=${cart}` : ORDER_FORM);
+  await expect(page.getByRole('heading', { level: 1, name: 'Haz tu pedido.' })).toBeVisible();
+  return account;
+}
+
+async function placeOrder(page: Page) {
+  await page.getByRole('button', { name: BUTTON, exact: true }).click();
+  await expect(page).toHaveURL(NEW_ORDER_URL);
+  await expect(page.getByRole('heading', { level: 1, name: 'Pedido enviado.' })).toBeVisible();
+}
+
+test('a complete order from the page of the distributor is saved as it was shown', async ({
+  page,
+}, testInfo) => {
+  const account = await openForm(page, testInfo);
+  await page.goto(NORTE_PATH);
+  await page.getByRole('link', { name: 'Hacer un pedido' }).click();
+  await expect(page).toHaveURL(new RegExp(`${ORDER_FORM}$`));
+
+  await addRefill(page, 2);
+  await expect(summary(page).getByText('2 × Balón 10 kg · Marca Uno')).toBeVisible();
+  await expect(
+    summary(page).getByText(/^Total a pagar: S\/ 96\.00\. Precio final: incluye impuestos/),
+  ).toBeVisible();
+  await expect(summary(page).getByText('Vende y entrega Gas Demo Norte.')).toBeVisible();
+  await expect(
+    summary(page).getByText(
+      'Pagas al recibir, directamente a Gas Demo Norte (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.',
+    ),
+  ).toBeVisible();
+  await expect(summary(page).getByText(/Tiempo estimado: unos \d+ minutos\./)).toBeVisible();
+  await expect(page.getByLabel('Nombre de quien recibe')).toHaveValue(account.displayName);
+  await expect(page.getByLabel('Celular')).toHaveValue(account.phone);
+  await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
+
+  await placeOrder(page);
+  await expect(page.getByText('Tiempo estimado: unos', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Pago: al recibir, directamente a Gas Demo Norte')).toBeVisible();
+  await expect(page.getByText(/Si hueles a gas: no enciendas luces ni fuego/)).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Libro de Reclamaciones de Gas Demo Norte/ }),
+  ).toBeVisible();
+  await expect(page.getByText('2 × Balón 10 kg · Marca Uno')).toBeVisible();
+  await expect(page.getByText('S/ 96.00').first()).toBeVisible();
+
+  const id = orderIdOf(page);
+  expect(await readDocument(`distributors/${NORTE.id}/orders/${id}`)).toMatchObject({
+    status: 'pending',
+    customerUid: account.uid,
+    totalCents: 9600,
+    promisedMinutes: expect.any(Number),
+  });
+  expect(await readDocument(`distributors/${NORTE.id}/orderContacts/${id}`)).toMatchObject({
+    customerName: account.displayName,
+    customerPhone: account.phone,
+    address: { line: 'Calle Casa 123', reference: 'Portón verde' },
+  });
+});
+
+test('a visitor signs in and comes back to the same order, with nothing personal in the address or the storage', async ({
+  page,
+}, testInfo) => {
+  await dismissStorageNotice(page);
+  const account = await createTestAccount(uniqueTag(testInfo));
+  await saveAddress(account);
+  await page.goto(ORDER_FORM);
+  await addRefill(page, 2);
+  await addRefill(page, 1, 'Balón 10 kg Marca Dos');
+  await expect(summary(page).getByText('Ingresar para pedir', { exact: true })).toBeVisible();
+
+  await summary(page).getByRole('link', { name: 'Ingresar para pedir' }).click();
+  await expect(page).toHaveURL(/\/ingresar\?desde=/);
+  await signInHere(page, account);
+
+  await expect(page).toHaveURL(/\/d\/gas-demo-norte\/pedir\?c=/);
+  await expect(summary(page).getByText('2 × Balón 10 kg · Marca Uno')).toBeVisible();
+  await expect(summary(page).getByText('1 × Balón 10 kg · Marca Dos')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
+  const address = decodeURIComponent(page.url());
+  for (const personal of [account.email, account.uid, account.phone, account.displayName]) {
+    expect(address).not.toContain(personal);
+  }
+  const storage = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+  expect(storage).not.toContain(account.phone);
+  expect(storage).not.toContain('Calle Casa');
+});
+
+test('with no address yet it asks for one on the same screen and keeps the order', async ({
+  page,
+}, testInfo) => {
+  await dismissStorageNotice(page);
+  await stubMapServices(page);
+  const account = await createTestAccount(uniqueTag(testInfo));
+  await signInAs(page, account, '/inicio');
+  await page.goto(`${ORDER_FORM}?c=p00-refill-2`);
+
+  await expect(page.getByText('Todavía no tienes direcciones.')).toBeVisible();
+  await page.getByLabel('Buscar una dirección').fill('Parque Uno Lima');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.getByRole('button', { name: 'Parque Uno, Lima, Perú' }).click();
+  await page.getByLabel('Nombre', { exact: true }).fill('Casa');
+  await page.getByRole('button', { name: 'Guardar dirección' }).click();
+
+  await expect(page).toHaveURL(/\/d\/gas-demo-norte\/pedir\?c=p00-refill-2$/);
+  await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
+  await expect(summary(page).getByText('2 × Balón 10 kg · Marca Uno')).toBeVisible();
+  await expect(summary(page).getByText(/Tiempo estimado: unos \d+ minutos\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeEnabled();
+});
+
+test('an address outside the zone says so and cannot be sent', async ({ page }, testInfo) => {
+  const account = await openForm(page, testInfo, 'p00-refill-1');
+  await saveAddress(account, OUTSIDE, 'Lejos', 'a1');
+  await page.reload();
+
+  await page.getByRole('radio', { name: /Lejos/ }).click();
+  await expect(page.getByText('Fuera de la zona de reparto')).toBeVisible();
+  await expect(page.getByText('Gas Demo Norte no llega hasta esta dirección.')).toBeVisible();
+  await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeDisabled();
+  await page.getByRole('radio', { name: /Casa/ }).click();
+  await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeEnabled();
+});
+
+test('with an order in progress a second one is refused and only one exists', async ({
+  page,
+}, testInfo) => {
+  const account = await openForm(page, testInfo, 'p00-refill-1');
+  await placeOrder(page);
+  const first = orderIdOf(page);
+
+  await page.goto(`${ORDER_FORM}?c=p00-refill-2`);
+  await page.getByRole('button', { name: BUTTON, exact: true }).click();
+  await expect(
+    page.getByText(
+      'Ya tienes un pedido en curso con Gas Demo Norte. Podrás hacer otro cuando se entregue o se cancele.',
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/pedir\?c=/);
+
+  expect(await readDocument(`distributors/${NORTE.id}/liveOrders/${account.uid}`)).toMatchObject({
+    orderId: first,
+  });
+  await page.goto(`/pedidos?d=${NORTE.slug}`);
+  await expect(page.getByRole('heading', { name: 'Tu pedido en curso' })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('two taps on the button in the same instant create one order', async ({ page }, testInfo) => {
+  await openForm(page, testInfo, 'p00-refill-1');
+  await page
+    .getByRole('button', { name: BUTTON, exact: true })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(page).toHaveURL(NEW_ORDER_URL);
+
+  await page.goto(`/pedidos?d=${NORTE.slug}`);
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('the customer cancels a pending order after being asked, and it is recorded', async ({
+  page,
+}, testInfo) => {
+  await openForm(page, testInfo, 'p00-refill-1');
+  await placeOrder(page);
+  const id = orderIdOf(page);
+
+  await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+  await expect(page.getByText('¿Cancelar este pedido? No tiene costo.')).toBeVisible();
+  await page.getByRole('button', { name: 'Conservar mi pedido' }).click();
+  await expect(page.getByRole('button', { name: 'Cancelar pedido' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+  await page
+    .getByRole('group', { name: '¿Cancelar este pedido? No tiene costo.' })
+    .getByRole('button', { name: 'Cancelar pedido' })
+    .click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Pedido cancelado.' })).toBeVisible();
+  await expect(page.getByText('Cancelaste tu pedido.').first()).toBeVisible();
+  expect(await readDocument(`distributors/${NORTE.id}/orders/${id}`)).toMatchObject({
+    status: 'cancelled',
+    cancellation: { reason: 'customerRequest' },
+  });
+});
+
+test('an order the distributor cancelled shows its reason, and the note comes from the log', async ({
+  page,
+}, testInfo) => {
+  await dismissStorageNotice(page);
+  const account = await createTestAccount(uniqueTag(testInfo));
+  const id = `E2e${uniqueTag(testInfo).replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  await writeFinishedOrder(account, {
+    id,
+    status: 'cancelled',
+    reason: 'other',
+    note: 'Cerramos por hoy',
+    lines: [{ productId: 'p00', quantity: 1, unitPriceCents: 4800, name: 'Balón 10 kg' }],
+  });
+  await signInAs(page, account, '/inicio');
+  await page.goto(`/pedidos/${id}?d=${NORTE.slug}`);
+
+  await expect(
+    page.getByText('Gas Demo Norte canceló tu pedido. Motivo: Otro motivo: Cerramos por hoy'),
+  ).toBeVisible();
+});
+
+test('a delivered order is rated once, with the words of the notice', async ({
+  page,
+}, testInfo) => {
+  await dismissStorageNotice(page);
+  const account = await createTestAccount(uniqueTag(testInfo));
+  const id = `E2e${uniqueTag(testInfo).replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  await writeFinishedOrder(account, {
+    id,
+    status: 'delivered',
+    lines: [{ productId: 'p00', quantity: 2, unitPriceCents: 4800, name: 'Balón 10 kg' }],
+  });
+  await signInAs(page, account, '/inicio');
+  await page.goto(`/pedidos/${id}?d=${NORTE.slug}`);
+
+  await expect(
+    page.getByText('¿Cómo fue tu pedido con Gas Demo Norte? Califícalo de 1 a 5 (opcional).'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar calificación' })).toBeDisabled();
+  await page.getByRole('radio', { name: '4 estrellas' }).click();
+  await page.getByRole('button', { name: 'Enviar calificación' }).click();
+
+  await expect(page.getByText('Gracias por calificar.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar calificación' })).toHaveCount(0);
+  expect(await readDocument(`distributors/${NORTE.id}/orders/${id}`)).toMatchObject({ rating: 4 });
+});
+
+test('"Pedir lo mismo" opens the form with what is still sold and sends nothing by itself', async ({
+  page,
+}, testInfo) => {
+  await dismissStorageNotice(page);
+  const account = await createTestAccount(uniqueTag(testInfo));
+  await saveAddress(account);
+  const id = `E2e${uniqueTag(testInfo).replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  await writeFinishedOrder(account, {
+    id,
+    status: 'delivered',
+    lines: [
+      { productId: 'p00', quantity: 2, unitPriceCents: 4000, name: 'Balón 10 kg' },
+      { productId: 'p04', quantity: 1, unitPriceCents: 7000, name: 'Balón 15 kg' },
+    ],
+  });
+  await signInAs(page, account, '/inicio');
+  await page.goto(`/pedidos?d=${NORTE.slug}`);
+  await expect(page.getByRole('heading', { name: 'Pedidos anteriores' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pedir lo mismo' }).click();
+  await expect(page.getByText('Ya no se vende como la última vez:')).toBeVisible();
+  await expect(page.getByText(/Balón 15 kg · Marca Dos, recarga/)).toBeVisible();
+  await page.getByRole('button', { name: 'Seguir con lo demás' }).click();
+
+  await expect(page).toHaveURL(/\/d\/gas-demo-norte\/pedir\?c=p00-refill-2$/);
+  // Today's price, not the one of the old order (S/ 40.00 then, S/ 48.00 now).
+  await expect(summary(page).getByText('S/ 96.00').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeEnabled();
+  expect(await readDocument(`distributors/${NORTE.id}/liveOrders/${account.uid}`)).toBeNull();
+});
+
+test('without a connection the order cannot be sent and says why', async ({
+  page,
+  context,
+}, testInfo) => {
+  await openForm(page, testInfo, 'p00-refill-1');
+  await context.setOffline(true);
+
+  await expect(
+    page.getByText('Sin conexión: para hacer el pedido necesitas internet.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeDisabled();
+});

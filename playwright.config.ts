@@ -17,6 +17,10 @@ const outDir = `dist-e2e-${lane}`;
 const build = `npm run types && npx vite build --outDir ${outDir} --emptyOutDir`;
 const preview = `npx vite preview --outDir ${outDir} --port ${port} --strictPort --host 127.0.0.1`;
 const serve = `${build} && ${preview}`;
+// Ordering is closed to the public (PLAN 4.2, `src/lib/launch-switch.ts`). The build for the
+// emulators opens it so the order flows can be tested; E2E_ORDERS=closed builds it as every real
+// build is, to test what a visitor finds while it is closed.
+const ordersOpen = process.env.E2E_ORDERS !== 'closed';
 const serveWithEmulators = `node scripts/emulators.mjs exec --only auth,firestore,database -- "npm run seed && ${serve}"`;
 
 export default defineConfig({
@@ -48,7 +52,13 @@ export default defineConfig({
     // The launcher adds the emulator ports of the lane to the build's environment.
     // VITE_E2E_SIGN_IN puts the test-only sign-in entry in this build (PLAN 2.1): it only works
     // against the Auth emulator, and `scripts/check-dist.mjs` keeps it out of what is deployed.
-    env: withEmulators ? { VITE_USE_EMULATORS: 'true', VITE_E2E_SIGN_IN: 'true' } : {},
+    env: withEmulators
+      ? {
+          VITE_USE_EMULATORS: 'true',
+          VITE_E2E_SIGN_IN: 'true',
+          VITE_ORDERS_OPEN: ordersOpen ? 'true' : 'false',
+        }
+      : {},
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: withEmulators ? 240_000 : 120_000,
