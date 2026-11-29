@@ -4,7 +4,10 @@ import {
   AREA_HOME,
   destinationOf,
   destinationState,
+  customerOrderPath,
+  customerOrdersPath,
   distributorPath,
+  orderPath,
   platformListingPath,
   registerPathFrom,
   ROUTES,
@@ -187,5 +190,25 @@ describe('fragment carried through the sign-in', () => {
     const state = destinationState(withFragment(ROUTES.join, FRAGMENT));
 
     expect(destinationOf(state)).toBe(`/unirme${FRAGMENT}`);
+  });
+});
+
+describe('order paths', () => {
+  it('builds the form, the list and one order with the distributor in the query', () => {
+    expect(orderPath('gas-demo')).toBe('/d/gas-demo/pedir');
+    expect(orderPath('gas-demo', 'p00-refill-2')).toBe('/d/gas-demo/pedir?c=p00-refill-2');
+    expect(customerOrdersPath('gas-demo')).toBe('/pedidos?d=gas-demo');
+    expect(customerOrderPath('a b', 'gas-demo')).toBe('/pedidos/a%20b?d=gas-demo');
+  });
+
+  it('keeps the chosen products through sign-in', () => {
+    const form = orderPath('gas-demo', 'p00-refill-2.p01-full-1');
+    expect(safeReturnPath(form)).toBe(form);
+    expect(signInPathFrom(form)).toBe(`/ingresar?desde=${encodeURIComponent(form)}`);
+  });
+
+  it('slides from the public page into the form and back', () => {
+    expect(transitionDirection('/d/gas-demo', '/d/gas-demo/pedir')).toBe('forward');
+    expect(transitionDirection('/d/gas-demo/pedir', '/d/gas-demo')).toBe('back');
   });
 });

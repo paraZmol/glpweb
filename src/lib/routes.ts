@@ -14,11 +14,15 @@ export const ROUTES = {
   forDistributors: '/para-distribuidoras',
   /** Public page of one distributor; build a real path with `distributorPath`. */
   distributor: '/d/:slug',
+  /** The order form of one distributor (PLAN 4.2); only while ordering is open (`launch-switch`). */
+  order: '/d/:slug/pedir',
   /** Sends a signed-in account to the area of its role. */
   appEntry: '/app',
   acceptTerms: '/aceptar-terminos',
   customerHome: '/inicio',
   customerOrders: '/pedidos',
+  /** One order of the customer, with its confirmation and tracking (PLAN 4.2, 4.6). */
+  customerOrder: '/pedidos/:orderId',
   /** The delivery addresses of the customer, with their pin on a map (PLAN 4.1). */
   customerAddresses: '/direcciones',
   account: '/cuenta',
@@ -55,6 +59,29 @@ const DISTRIBUTOR_PREFIX = '/d/';
 /** Path of the public page of the distributor that owns `slug` (PLAN 2.5). */
 export function distributorPath(slug: string): string {
   return `${DISTRIBUTOR_PREFIX}${encodeURIComponent(slug)}`;
+}
+
+/** The distributor an order screen is about travels as `?d=slug`: it is public, never personal. */
+export const DISTRIBUTOR_PARAM = 'd';
+
+/** What was chosen on the order form: product, way of buying and quantity, nothing personal. */
+export const CART_PARAM = 'c';
+
+/** Path of the order form of the distributor that owns `slug`; `cart` is what was chosen. */
+export function orderPath(slug: string, cart?: string): string {
+  const base = `${distributorPath(slug)}/pedir`;
+  return cart ? `${base}?${CART_PARAM}=${encodeURIComponent(cart)}` : base;
+}
+
+/** Path of the list of the customer's orders at the distributor of `slug`. */
+export function customerOrdersPath(slug: string): string {
+  return `${ROUTES.customerOrders}?${DISTRIBUTOR_PARAM}=${encodeURIComponent(slug)}`;
+}
+
+/** Path of one order of the customer, at the distributor of `slug`. */
+export function customerOrderPath(orderId: string, slug: string): string {
+  const path = `${ROUTES.customerOrders}/${encodeURIComponent(orderId)}`;
+  return `${path}?${DISTRIBUTOR_PARAM}=${encodeURIComponent(slug)}`;
 }
 
 const LISTING_PREFIX = '/plataforma/altas/';
