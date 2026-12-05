@@ -11,7 +11,7 @@ import { OrderBanner } from '@/components/orders/order-banner';
 import { OrderReceipt } from '@/components/orders/order-receipt';
 import { OrderStatusPanel } from '@/components/orders/order-status-panel';
 import { PageHeader, Panel } from '@/components/layout/page-header';
-import { OfflineError } from '@/domain/tenancy/errors';
+import { OfflineError, PermissionDeniedError } from '@/domain/tenancy/errors';
 import { useAccount } from '@/features/account/account-context';
 import {
   recallOrderDistributor,
@@ -75,6 +75,9 @@ export function OrderDetailPage() {
   }, [slug]);
 
   const failed = found.status === 'error' ? found : order.status === 'error' ? order : null;
+  // The rules answer "denied" for an order that is somebody else's: to the person it is the
+  // same as one that does not exist, and retrying will never change it.
+  if (failed?.error instanceof PermissionDeniedError) return <Missing />;
   if (failed) {
     const isOffline = !isOnline || failed.error instanceof OfflineError;
     return (
@@ -88,7 +91,10 @@ export function OrderDetailPage() {
   }
   if (!slug || (found.status === 'ready' && !distributor)) return <Missing />;
   if (!distributor || order.status !== 'ready') return <Loading />;
-  if (!order.data) return <Missing />;
+  // This screen is the customer's own. The office and the drivers can read orders of their
+  // distributor (and they have their own screens for them), but here they would get the
+  // customer's buttons (cancel, rate, repeat) over somebody else's order.
+  if (!order.data || order.data.customerUid !== session.uid) return <Missing />;
 
   const { data: current } = order;
   const note =
