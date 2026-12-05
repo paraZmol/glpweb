@@ -23,7 +23,8 @@ export interface DriverOption {
 }
 
 /**
- * The drivers on an approved shift, free ones first. `orders` are the ones in progress;
+ * The drivers on an approved shift: the ones that can take the order now (free, with load for it)
+ * first, then the busy ones, then the ones whose load does not cover it. `orders` are the ones in progress;
  * `forOrder` is the order about to be given, to say who could not carry it.
  */
 export function driverOptions(
@@ -45,7 +46,7 @@ export function driverOptions(
         covers: forOrder ? loadCovers(shift, forOrder) : true,
       };
     })
-    .sort((a, b) => Number(a.carrying !== null) - Number(b.carrying !== null));
+    .sort((a, b) => unavailability(a) - unavailability(b));
 }
 
 /** Whether the approved load of the driver covers every product of the whole order, before any delivery. */
@@ -54,4 +55,21 @@ export function loadCovers(shift: Pick<Shift, 'approvedLoad'>, order: Pick<Order
   return [...cylindersByProduct(order.lines)].every(
     ([id, quantity]) => (load[id] ?? 0) >= quantity,
   );
+}
+
+/** 0 can take it now, 1 is carrying another order, 2 has no load for it. */
+function unavailability(option: DriverOption): 0 | 1 | 2 {
+  if (option.carrying === null && option.covers) return 0;
+  return option.covers ? 1 : 2;
+}
+
+/** Whether the order can be given to this driver now. */
+export const isAvailable = (option: DriverOption): boolean => unavailability(option) === 0;
+
+/** Why a driver cannot take the order now, in words; null when it can. */
+export function unavailableReason(option: DriverOption): string | null {
+  if (isAvailable(option)) return null;
+  return option.covers
+    ? 'Va con otro pedido y no puede tomar este hasta entregarlo.'
+    : 'Lo aprobado en su carga no alcanza para este pedido.';
 }

@@ -50,6 +50,7 @@ import {
 } from './converters';
 import { guarded } from './errors';
 import { db } from './firebase';
+import { type Unsubscribe, watchQuery } from './live';
 import { paths } from './paths';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
@@ -117,16 +118,38 @@ export function listPendingOrders(d: string, pageSize = ORDERS_QUERY_LIMIT): Pro
   return listOrders(d, [where('status', '==', 'pending')], pageSize);
 }
 
+function latestOrders(d: string, filters: ReturnType<typeof where>[], pageSize: number) {
+  const orders = collection(db, paths.orders(d)).withConverter(orderConverter);
+  return query(orders, ...filters, orderBy('createdAt', 'desc'), limit(pageSize));
+}
+
 function listOrders(
   d: string,
   filters: ReturnType<typeof where>[],
   pageSize: number,
 ): Promise<Order[]> {
-  return guarded(async () => {
-    const orders = collection(db, paths.orders(d)).withConverter(orderConverter);
-    const latest = query(orders, ...filters, orderBy('createdAt', 'desc'), limit(pageSize));
-    return (await getDocs(latest)).docs.map((order) => order.data());
-  });
+  return guarded(async () =>
+    (await getDocs(latestOrders(d, filters, pageSize))).docs.map((o) => o.data()),
+  );
+}
+
+/**
+ * `listAliveOrders` kept open: `onChange` runs with the whole list when it starts and each time
+ * an order enters, changes or leaves it. The same query (status filter, limit). The owner and
+ * the dispatcher. Cost: see `watchQuery`: up to 50 reads (+1 by the rules) when it starts, then
+ * one per order that changes. Stop it when the screen is hidden or leaves.
+ */
+export function watchAliveOrders(
+  d: string,
+  onChange: (orders: Order[]) => void,
+  onError: (error: unknown) => void,
+  pageSize = ORDERS_QUERY_LIMIT,
+): Unsubscribe {
+  return watchQuery(
+    latestOrders(d, [where('status', 'in', [...ALIVE])], pageSize),
+    onChange,
+    onError,
+  );
 }
 
 // ---------------------------------------------------------------------------------- contacts ----

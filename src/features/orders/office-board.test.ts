@@ -58,10 +58,11 @@ describe('the board of the central', () => {
     expect(ageMinutes(order({ createdAt: new Date(NOW.getTime() + 5000) }), NOW)).toBe(0);
   });
 
-  it('writes the age with hours once it passes the hour, and with days after a day', () => {
+  it('writes the age with hours once it passes the hour, and "más de un día" after a day', () => {
     expect(formatAge(7)).toBe('7 min');
     expect(formatAge(65)).toBe('1 h 05 min');
-    expect(formatAge(60 * 24 * 3 + 60 * 4 + 7)).toBe('3 d 4 h');
+    expect(formatAge(60 * 24 - 1)).toBe('23 h 59 min');
+    expect(formatAge(60 * 24 * 3 + 60 * 4 + 7)).toBe('más de un día');
   });
 
   it('calls an order late only after the minutes it promised', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderLogEntry } from '../../domain/orders/history';
-import { describeLogEntry } from './office-copy';
+import { describeLogEntry, driverLossWarning } from './office-copy';
 
 const AT = new Date('2026-12-05T15:00:00Z');
 const names = new Map([
@@ -44,5 +44,30 @@ describe('the log of an order in words', () => {
     expect(describeLogEntry(entry({ from: null, to: 'pending' }), names)).toBe('Pedido registrado');
     expect(describeLogEntry(entry({ from: 'assigned', to: 'onTheWay' }), names)).toBe('En camino');
     expect(describeLogEntry(entry({ driverUid: 'zz' }), names)).toBe('Asignado a otra persona');
+  });
+});
+
+describe('the warning before taking an order from its driver', () => {
+  it('asks to call first when the driver is already on the way or at the door', () => {
+    expect(driverLossWarning('onTheWay', 'C. Repartidor', 'cancel')).toBe(
+      'Va con C. Repartidor. Llama antes de cancelar.',
+    );
+    expect(driverLossWarning('arrived', 'C. Repartidor', 'reassign')).toBe(
+      'Va con C. Repartidor. Llama antes de cambiarlo.',
+    );
+  });
+
+  it('says who loses it when the driver has only been assigned', () => {
+    expect(driverLossWarning('assigned', 'C. Repartidor', 'reassign')).toBe(
+      'Se lo quitas a C. Repartidor.',
+    );
+    expect(driverLossWarning('assigned', 'C. Repartidor', 'cancel')).toBe(
+      'Se lo quitas a C. Repartidor.',
+    );
+  });
+
+  it('says nothing when there is no driver to warn', () => {
+    expect(driverLossWarning('pending', null, 'cancel')).toBeNull();
+    expect(driverLossWarning('pending', 'C. Repartidor', 'cancel')).toBeNull();
   });
 });

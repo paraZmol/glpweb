@@ -9,6 +9,7 @@ import { useOrderHistory } from '@/features/orders/use-orders';
 import { formatAge, ageMinutes, isLate, shortOrderId } from '@/features/orders/office-board';
 import type { DriverOption } from '@/features/shifts/dispatch-drivers';
 import { ICON_STROKE } from '@/lib/icons';
+import { AccountBlock } from './account-block';
 import { AssignPanel } from './assign-panel';
 import { CancelPanel } from './cancel-panel';
 import { OrderContactBlock } from './order-contact-block';
@@ -55,7 +56,7 @@ export function OrderDetail(props: OrderDetailProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Button variant="quiet" size="sm" className="self-start lg:hidden" onClick={props.onClose}>
+        <Button variant="quiet" className="self-start lg:hidden" onClick={props.onClose}>
           <ArrowLeft aria-hidden="true" strokeWidth={ICON_STROKE} />
           Volver al tablero
         </Button>
@@ -76,6 +77,7 @@ export function OrderDetail(props: OrderDetailProps) {
           distributorId={distributorId}
           order={order}
           actor={actor}
+          driverName={driverName}
           options={drivers}
           onCancel={back}
           onDone={done}
@@ -86,16 +88,15 @@ export function OrderDetail(props: OrderDetailProps) {
           distributorId={distributorId}
           order={order}
           actor={actor}
+          driverName={driverName}
           onBack={back}
           onDone={done}
         />
       )}
       {step === 'view' && (
         <>
-          <OrderContactBlock contact={props.contact} hasFailed={props.contactFailed} />
-          <OrderLines order={order} />
           {(canGive || canCancel) && (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex scroll-mb-[calc(var(--bottom-nav-height)+1rem)] flex-wrap gap-3">
               {canGive && (
                 <Button variant="primary" onClick={() => setStep('assign')}>
                   {order.status === 'assigned' ? 'Pasar a otra persona' : 'Asignar repartidor'}
@@ -108,6 +109,14 @@ export function OrderDetail(props: OrderDetailProps) {
               )}
             </div>
           )}
+          <OrderContactBlock contact={props.contact} hasFailed={props.contactFailed} />
+          <AccountBlock
+            distributorId={distributorId}
+            order={order}
+            actor={actor}
+            canWrite={canWrite}
+          />
+          <OrderLines order={order} />
           <section aria-labelledby="bitacora" className="flex flex-col gap-1">
             <h3 id="bitacora" className="font-heading text-lg font-bold">
               Bitácora

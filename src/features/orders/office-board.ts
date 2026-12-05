@@ -30,12 +30,11 @@ export function ageMinutes(order: Pick<Order, 'createdAt'>, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - order.createdAt.getTime()) / MS_PER_MINUTE));
 }
 
-/** "12 min", "1 h 05 min" or, for an order forgotten for days, "3 d 4 h". */
+/** "12 min", "1 h 05 min" or, for an order forgotten for a day or more, "más de un día". */
 export function formatAge(minutes: number): string {
   if (minutes < MINUTES_PER_HOUR) return `${minutes} min`;
   const hours = Math.floor(minutes / MINUTES_PER_HOUR);
-  if (hours >= HOURS_PER_DAY)
-    return `${Math.floor(hours / HOURS_PER_DAY)} d ${hours % HOURS_PER_DAY} h`;
+  if (hours >= HOURS_PER_DAY) return 'más de un día';
   const rest = String(minutes % MINUTES_PER_HOUR).padStart(2, '0');
   return `${hours} h ${rest} min`;
 }

@@ -9,7 +9,8 @@ import type { OrderActor } from '@/domain/orders/transitions';
 import { assignDriver } from '@/features/orders/order-actions';
 import { describeOrderError } from '@/features/orders/order-messages';
 import { shortOrderId } from '@/features/orders/office-board';
-import type { DriverOption } from '@/features/shifts/dispatch-drivers';
+import { driverLossWarning } from '@/features/orders/office-copy';
+import { type DriverOption, isAvailable } from '@/features/shifts/dispatch-drivers';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { DriverChoice } from './driver-choice';
@@ -19,6 +20,8 @@ type AssignPanelProps = {
   distributorId: string;
   order: Order;
   actor: OrderActor;
+  /** Who carries it now, by name; null when nobody does. */
+  driverName: string | null;
   /** Drivers on an approved shift, without the one that already has the order. */
   options: readonly DriverOption[];
   onCancel: () => void;
@@ -35,6 +38,7 @@ export function AssignPanel({
   distributorId,
   order,
   actor,
+  driverName,
   options,
   onCancel,
   onDone,
@@ -46,7 +50,17 @@ export function AssignPanel({
   const [problem, setProblem] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
+  const warning = driverLossWarning(order.status, driverName, 'reassign');
   const isNoteMissing = isReassignment && !isOrderNote(note.trim());
+  const missingId = useId();
+  const missing = !chosen
+    ? options.some(isAvailable)
+      ? 'Elige a quién asignar.'
+      : null
+    : isNoteMissing
+      ? 'Cuenta por qué lo cambias.'
+      : null;
+  const canConfirm = chosen !== null && !isNoteMissing && isOnline;
 
   const confirm = () =>
     void run(async () => {
@@ -76,6 +90,7 @@ export function AssignPanel({
       <h3 id={legend} className="font-heading text-lg font-bold">
         {isReassignment ? 'Pasar el pedido a otra persona' : `Asignar ${shortOrderId(order.id)}`}
       </h3>
+      {warning && <InlineAlert tone="error">{warning}</InlineAlert>}
       {options.length === 0 ? (
         <InlineAlert tone="info">{NO_DRIVERS}</InlineAlert>
       ) : (
@@ -97,7 +112,10 @@ export function AssignPanel({
           variant="primary"
           loading={isRunning}
           loadingLabel="Asignando…"
-          disabled={!chosen || isNoteMissing || !isOnline}
+          disabled={!canConfirm}
+          aria-describedby={missing ? missingId : undefined}
+          // A disabled button stays readable (AA) and says so: it is not "off", it is waiting.
+          className="data-disabled:bg-muted data-disabled:text-muted-foreground data-disabled:opacity-100 data-disabled:inset-ring-[1.5px] data-disabled:inset-ring-border"
           onClick={confirm}
         >
           {isReassignment ? 'Pasar el pedido' : 'Asignar pedido'}
@@ -105,6 +123,11 @@ export function AssignPanel({
         <Button variant="line" onClick={onCancel}>
           Volver
         </Button>
+        {missing && (
+          <p id={missingId} className="self-center text-sm text-muted-foreground">
+            {missing}
+          </p>
+        )}
       </div>
     </div>
   );

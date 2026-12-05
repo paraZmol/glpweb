@@ -108,6 +108,7 @@ describe('the cancellation', () => {
         distributorId="d"
         order={orderOf()}
         actor={ACTOR}
+        driverName={null}
         onBack={() => {}}
         onDone={() => {}}
       />,
@@ -118,6 +119,21 @@ describe('the cancellation', () => {
     );
     expect(textOf(out)).toContain('Nota (opcional)');
     expect(textOf(out)).toContain('0 de 200 caracteres');
+  });
+
+  it('asks to call the driver first when the order is already on the way', () => {
+    const out = html(
+      <CancelPanel
+        distributorId="d"
+        order={orderOf({ status: 'onTheWay', driverUid: 'busy' })}
+        actor={ACTOR}
+        driverName="B. Ocupado"
+        onBack={() => {}}
+        onDone={() => {}}
+      />,
+    );
+
+    expect(textOf(out)).toContain('Va con B. Ocupado. Llama antes de cancelar.');
   });
 });
 
@@ -135,6 +151,7 @@ describe('the assignment', () => {
         distributorId="d"
         order={orderOf()}
         actor={ACTOR}
+        driverName={null}
         options={options}
         onCancel={() => {}}
         onDone={() => {}}
@@ -153,6 +170,7 @@ describe('the assignment', () => {
         distributorId="d"
         order={busyOrder}
         actor={ACTOR}
+        driverName="B. Ocupado"
         options={[]}
         onCancel={() => {}}
         onDone={() => {}}

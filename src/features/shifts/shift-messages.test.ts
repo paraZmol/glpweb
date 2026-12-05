@@ -11,7 +11,7 @@ describe('describeShiftError', () => {
   it.each([
     [new ShiftNotOpenedError('shiftOpen'), /Ya tienes una jornada abierta/],
     [new ShiftDecisionError('notEnoughPlantStock', ['p01']), /En planta no hay/],
-    [new ShiftDecisionError('notRequested'), /ya se aprobó o se rechazó/],
+    [new ShiftDecisionError('notRequested'), /ya la resolvió otra persona\. Actualizamos la lista/],
     [new ShiftNotFoundError(), /ya no está en la lista/],
     [new InvalidInputError([{ field: 'load', code: 'outOfRange' }]), /caben en el vehículo/],
   ])('explains %s', (error, message) => {

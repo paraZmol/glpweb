@@ -1,7 +1,7 @@
 // PLAN 5.1–5.2 (minimum brought forward on 2026-11-22): shifts against the emulators, through the
 // rules. The seed gives A a driver out on the truck (approved by the dispatcher) and B a driver
 // whose shift on the motorcycle waits (p00: 3 declared; the plant of B holds 30 full of p00).
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEED_DISTRIBUTORS, SEED_SHIFT_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
 import { signInAs } from '../../tests/support/emulated-session';
@@ -18,6 +18,7 @@ import {
   listOpenShifts,
   openShift,
   rejectShift,
+  watchOpenShifts,
 } from './shifts-repo';
 
 const { a: A, b: B } = SEED_DISTRIBUTORS;
@@ -212,5 +213,28 @@ describe('isolation between distributors', () => {
       status: 'approved',
     });
     await expect(listOpenShifts(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
+
+describe('the live list of open shifts', () => {
+  it('shows a decision made by somebody else without being asked again, until it is stopped', async () => {
+    await signInAs(ownerB);
+    const seen: string[][] = [];
+    const stop = watchOpenShifts(
+      B.id,
+      (shifts) => seen.push(shifts.map((shift) => shift.id)),
+      () => {},
+    );
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([WAITING]), { timeout: 15_000 });
+
+    await rejectShift({
+      distributorId: B.id,
+      shiftId: WAITING,
+      actor: { uid: ownerB.uid, role: 'owner' },
+      note: 'Falta revisar la moto',
+    });
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([]), { timeout: 15_000 });
+
+    stop();
   });
 });

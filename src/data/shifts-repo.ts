@@ -44,6 +44,7 @@ import {
 } from './converters';
 import { guarded } from './errors';
 import { db } from './firebase';
+import { type Unsubscribe, watchQuery } from './live';
 import { paths } from './paths';
 import { shiftConverter, shiftPointerConverter } from './shift-converters';
 
@@ -94,15 +95,30 @@ export async function latestShiftOf(d: string, driverUid: string): Promise<Shift
  * (one when there is none), plus 1 by the rules.
  */
 export function listOpenShifts(d: string): Promise<Shift[]> {
-  return guarded(async () => {
-    const open = query(
-      collection(db, paths.shifts(d)).withConverter(shiftConverter),
-      where('status', 'in', [...OPEN_SHIFT_STATUSES]),
-      orderBy('createdAt', 'desc'),
-      limit(SHIFTS_QUERY_LIMIT),
-    );
-    return (await getDocs(open)).docs.map((shift) => shift.data());
-  });
+  return guarded(async () => (await getDocs(openShiftsQuery(d))).docs.map((shift) => shift.data()));
+}
+
+function openShiftsQuery(d: string) {
+  return query(
+    collection(db, paths.shifts(d)).withConverter(shiftConverter),
+    where('status', 'in', [...OPEN_SHIFT_STATUSES]),
+    orderBy('createdAt', 'desc'),
+    limit(SHIFTS_QUERY_LIMIT),
+  );
+}
+
+/**
+ * `listOpenShifts` kept open (same query, same limit): `onChange` runs with the whole list when
+ * it starts and each time a shift enters, changes or leaves it. Cost: see `watchQuery`: up to 50
+ * reads (+1 by the rules) when it starts, then one per shift that changes. Stop it when the
+ * screen is hidden or leaves.
+ */
+export function watchOpenShifts(
+  d: string,
+  onChange: (shifts: Shift[]) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  return watchQuery(openShiftsQuery(d), onChange, onError);
 }
 
 /**

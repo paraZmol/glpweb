@@ -38,4 +38,25 @@ describe('orders and shifts of the central', () => {
 
     expect(textOf(html)).toContain('Pedido por teléfono');
   });
+
+  it('offers the list of blocked accounts and says when the board was last seen', () => {
+    const html = renderStatic(<OrdersPage />, {
+      path: ROUTES.officeOrders,
+      shell: <AppShell area="office" />,
+      account: as('owner'),
+    });
+
+    expect(textOf(html)).toContain('Cuentas bloqueadas');
+    expect(textOf(html)).toContain('Actualizar');
+  });
+
+  it('shows the refresh line on the shifts too', () => {
+    const html = renderStatic(<ShiftsPage />, {
+      path: ROUTES.officeShifts,
+      shell: <AppShell area="office" />,
+      account: as('dispatcher'),
+    });
+
+    expect(textOf(html)).toContain('Actualizar');
+  });
 });

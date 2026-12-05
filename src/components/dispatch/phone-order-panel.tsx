@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useRef } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { FieldError, TextField } from '@/components/common/text-field';
@@ -9,7 +9,7 @@ import {
   ADDRESS_REFERENCE_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
 } from '@/domain/tenancy/constants';
-import { usePhoneOrder } from '@/features/orders/use-phone-order';
+import { type PhoneDraft, usePhoneOrder } from '@/features/orders/use-phone-order';
 import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { PhoneOrderPin } from './phone-order-pin';
@@ -24,7 +24,10 @@ type PhoneOrderPanelProps = {
   };
   authorUid: string;
   products: readonly Product[];
-  onCancel: () => void;
+  /** What was typed: it lives in the page, so it survives opening another order. */
+  draft: PhoneDraft;
+  /** Asks to throw the order away (the page asks first if something was typed). */
+  onDiscard: () => void;
   onPlaced: (orderId: string) => void;
 };
 
@@ -33,19 +36,26 @@ export function PhoneOrderPanel({
   distributor,
   authorUid,
   products,
-  onCancel,
+  draft,
+  onDiscard,
   onPlaced,
 }: PhoneOrderPanelProps) {
   const isOnline = useOnlineStatus();
   const formRef = useRef<HTMLFormElement>(null);
-  const order = usePhoneOrder({
-    distributorId: distributor.id,
-    authorUid,
-    plant: distributor.plant,
-    coverageRadiusKm: distributor.coverageRadiusKm,
-    products,
-    onPlaced,
-  });
+  const nameRef = useRef<HTMLInputElement>(null);
+  // The call is on: the first thing to type is the name.
+  useEffect(() => nameRef.current?.focus({ preventScroll: true }), []);
+  const order = usePhoneOrder(
+    {
+      distributorId: distributor.id,
+      authorUid,
+      plant: distributor.plant,
+      coverageRadiusKm: distributor.coverageRadiusKm,
+      products,
+      onPlaced,
+    },
+    draft,
+  );
   const { form, errors, change } = order;
   useFocusFirstInvalid(formRef, errors);
   const place = useCallback(
@@ -66,6 +76,7 @@ export function PhoneOrderPanel({
       <h2 className="text-xl font-extrabold">Pedido por teléfono</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
+          ref={nameRef}
           label="Nombre de quien llama"
           name="customerName"
           maxLength={DISPLAY_NAME_MAX_LENGTH}
@@ -102,7 +113,17 @@ export function PhoneOrderPanel({
         error={errors.reference}
         hint="Por ejemplo: portón verde, frente al parque."
       />
-      <PhoneOrderPin point={form.point} isOutside={order.isOutside} onPlace={place} />
+      <div
+        data-invalid={errors.point ? 'true' : undefined}
+        tabIndex={errors.point ? -1 : undefined}
+      >
+        <PhoneOrderPin
+          point={form.point}
+          isOutside={order.isOutside}
+          error={errors.point}
+          onPlace={place}
+        />
+      </div>
       <div
         className="flex flex-col gap-2"
         data-invalid={errors.cart ? 'true' : undefined}
@@ -137,8 +158,8 @@ export function PhoneOrderPanel({
         >
           Registrar pedido
         </Button>
-        <Button variant="line" onClick={onCancel}>
-          Cancelar
+        <Button variant="line" onClick={onDiscard}>
+          Descartar
         </Button>
       </div>
     </form>

@@ -9,6 +9,7 @@ import { Panel } from '@/components/layout/page-header';
 import type { Product } from '@/domain/catalog/product';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
+import type { PhoneDraft } from '@/features/orders/use-phone-order';
 import type { Distributor } from '@/domain/tenancy/types';
 import { driverOptions } from '@/features/shifts/dispatch-drivers';
 import { shortOrderId } from '@/features/orders/office-board';
@@ -22,9 +23,12 @@ type OrdersSideProps = {
   actor: OrderActor;
   canWrite: boolean;
   board: OrdersBoard;
+  draft: PhoneDraft;
   view: SideView;
   onOpen: (view: SideView) => void;
   onClose: () => void;
+  /** The phone order was registered: the draft is over and the board may let it in. */
+  onPlaced: (orderId: string) => void;
 };
 
 function Missing({ notice, onClose }: { notice: string | null; onClose: () => void }) {
@@ -50,9 +54,11 @@ export function OrdersSide({
   actor,
   canWrite,
   board,
+  draft,
   view,
   onOpen,
   onClose,
+  onPlaced,
 }: OrdersSideProps) {
   // Why the last change of an order was refused: kept here because the order may leave the board.
   const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
@@ -75,10 +81,11 @@ export function OrdersSide({
             distributor={distributor}
             authorUid={actor.uid}
             products={products}
-            onCancel={onClose}
+            draft={draft}
+            onDiscard={onClose}
             onPlaced={(orderId) => {
               toast.success(`Registraste el pedido ${shortOrderId(orderId)}.`);
-              board.reload();
+              onPlaced(orderId);
               onOpen({ kind: 'order', id: orderId });
             }}
           />
@@ -95,7 +102,7 @@ export function OrdersSide({
   const notice = refused?.id === view.id ? refused.text : null;
   return (
     <Panel dense>
-      {!board.orders && (
+      {(!board.orders || (!order && board.isRefreshing)) && (
         <LoadingRegion label="Cargando el pedido" className="flex flex-col gap-3">
           <Bone className="h-8 w-48" />
           <Bone className="h-40 rounded-lg" />
@@ -120,8 +127,8 @@ export function OrdersSide({
           now={board.now}
           onClose={onClose}
           onChanged={(problem) => {
+            // The board listens: whatever came of it shows by itself.
             setRefused(problem ? { id: order.id, text: problem } : null);
-            board.reload();
           }}
         />
       )}

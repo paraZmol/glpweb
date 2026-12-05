@@ -31,7 +31,9 @@ export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   cart: [],
 };
 
-export type PhoneOrderErrors = FormErrors<'name' | 'phone' | 'addressLine' | 'reference' | 'cart'>;
+export type PhoneOrderErrors = FormErrors<
+  'name' | 'phone' | 'addressLine' | 'reference' | 'point' | 'cart'
+>;
 
 const MESSAGES = {
   name: 'Escribe el nombre de quien llama, con letras o números.',
@@ -39,6 +41,8 @@ const MESSAGES = {
   addressLine: 'Escribe la dirección: calle, número y distrito.',
   addressLineLong: 'La dirección admite hasta 160 caracteres.',
   reference: 'La referencia admite hasta 160 caracteres.',
+  point:
+    'Marca dónde se entrega: busca la dirección o toca el mapa. Sin el punto, quien reparte iría a la planta.',
   cart: 'Agrega al menos un producto.',
   cartOver: `Un pedido por teléfono admite hasta ${MAX_PHONE_ORDER_CYLINDERS} balones.`,
   cartLines: 'Un pedido admite hasta 6 productos distintos.',
@@ -58,7 +62,6 @@ function cartMessage(cart: Cart, products: readonly Product[]): string | undefin
 /** What the repository takes, or the message of every field that is not ready. */
 export function preparePhoneOrder(
   form: PhoneOrderForm,
-  plant: GeoPoint,
   products: readonly Product[],
 ): PhoneOrderCheck {
   const profile = prepareUserProfile({ displayName: form.name, phone: form.phone });
@@ -67,7 +70,8 @@ export function preparePhoneOrder(
     label: 'Teléfono',
     addressLine: form.addressLine,
     reference: form.reference,
-    location: form.point ?? plant,
+    // Checked below: until the pin is placed the address is judged on its text alone.
+    location: form.point ?? { lat: 0, lng: 0 },
   });
   const failed = (field: string) =>
     (!profile.ok && profile.issues.some((i) => i.field === field)) ||
@@ -80,6 +84,7 @@ export function preparePhoneOrder(
       form.addressLine.trim() === '' ? MESSAGES.addressLine : MESSAGES.addressLineLong;
   }
   if (failed('reference')) errors.reference = MESSAGES.reference;
+  if (form.point === null) errors.point = MESSAGES.point;
   const cart = cartMessage(form.cart, products);
   if (cart) errors.cart = cart;
   if (Object.keys(errors).length > 0 || !profile.ok || !address.ok) return { ok: false, errors };
@@ -100,3 +105,12 @@ export function preparePhoneOrder(
 /** What the form shows as the total, or null while the cart is empty or cannot be sold. */
 export const phoneOrderTotal = (cart: Cart, products: readonly Product[]): number | null =>
   cartTotalCents(cart, products, MAX_PHONE_ORDER_CYLINDERS);
+
+/** Whether the person has typed or marked anything: what "Descartar" would lose. */
+export function isPhoneOrderStarted(form: PhoneOrderForm): boolean {
+  return (
+    [form.name, form.phone, form.addressLine, form.reference].some((text) => text.trim() !== '') ||
+    form.point !== null ||
+    form.cart.length > 0
+  );
+}

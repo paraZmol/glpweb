@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Product } from '../../domain/catalog/product';
 import type { GeoPoint } from '../../domain/geo/distance';
 import { isOutsideCoverage } from '../../domain/orders/creation';
@@ -9,6 +9,7 @@ import {
   EMPTY_PHONE_ORDER,
   type PhoneOrderErrors,
   type PhoneOrderForm,
+  isPhoneOrderStarted,
   phoneOrderTotal,
   preparePhoneOrder,
 } from './phone-order-form';
@@ -23,19 +24,15 @@ export interface PhoneOrderInput {
 }
 
 /**
- * The state of the form of an order taken by phone (PLAN 4.4): what was typed, what is wrong
- * with it and the one send. Once an order exists it never starts another: a double tap on
- * "Registrar" cannot take the same call twice.
+ * What was typed in the form of an order taken by phone and what is wrong with it. It lives in
+ * the page, not in the panel: opening another order or going back does not lose it until the
+ * person says "Descartar" (user 2026-12-05).
  */
-export function usePhoneOrder(input: PhoneOrderInput) {
-  const { plant, coverageRadiusKm, products } = input;
+export function usePhoneDraft() {
   const [form, setForm] = useState<PhoneOrderForm>(EMPTY_PHONE_ORDER);
   const [errors, setErrors] = useState<PhoneOrderErrors>({});
-  const [problem, setProblem] = useState<string | null>(null);
-  const { isRunning, run } = useAsyncAction();
-  const hasPlaced = useRef(false);
 
-  const change = (patch: Partial<PhoneOrderForm>) => {
+  const change = useCallback((patch: Partial<PhoneOrderForm>) => {
     setForm((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const cleared = { ...current };
@@ -44,11 +41,31 @@ export function usePhoneOrder(input: PhoneOrderInput) {
       }
       return cleared;
     });
-  };
+  }, []);
+  const reset = useCallback(() => {
+    setForm(EMPTY_PHONE_ORDER);
+    setErrors({});
+  }, []);
+
+  return { form, errors, setErrors, change, reset, isStarted: isPhoneOrderStarted(form) };
+}
+
+export type PhoneDraft = ReturnType<typeof usePhoneDraft>;
+
+/**
+ * The send of the form of an order taken by phone (PLAN 4.4). Once an order exists it never
+ * starts another: a double tap on "Registrar" cannot take the same call twice.
+ */
+export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
+  const { plant, coverageRadiusKm, products } = input;
+  const { form, errors, change, setErrors } = draft;
+  const [problem, setProblem] = useState<string | null>(null);
+  const { isRunning, run } = useAsyncAction();
+  const hasPlaced = useRef(false);
 
   const send = () => {
     if (hasPlaced.current) return;
-    const checked = preparePhoneOrder(form, plant, products);
+    const checked = preparePhoneOrder(form, products);
     setErrors(checked.ok ? {} : checked.errors);
     if (!checked.ok) return;
     setProblem(null);

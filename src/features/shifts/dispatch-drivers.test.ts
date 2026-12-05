@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Order } from '../../domain/orders/order';
 import { line } from '../../domain/orders/test-fixtures';
 import { shift } from '../../domain/shifts/test-fixtures';
-import { driverOptions, loadCovers } from './dispatch-drivers';
+import { driverOptions, isAvailable, loadCovers, unavailableReason } from './dispatch-drivers';
 
 const carried = { driverUid: 'busy', status: 'onTheWay' } as Order;
 const delivered = { driverUid: 'busy', status: 'delivered' } as Order;
@@ -48,5 +48,22 @@ describe('drivers the central can give an order to', () => {
     expect(loadCovers(own, { lines: [line({ quantity: 2 })] })).toBe(true);
     expect(loadCovers(own, { lines: [line({ quantity: 3 })] })).toBe(false);
     expect(loadCovers(own, { lines: [line({ productId: 'p01' })] })).toBe(false);
+  });
+
+  it('puts the ones that can take the order first, then the busy, then the ones without load', () => {
+    const mixed = [
+      shift({ id: 's1', driverUid: 'short', approvedLoad: { p00: 1 } }),
+      shift({ id: 's2', driverUid: 'busy', currentOrderId: 'o1', approvedLoad: { p00: 5 } }),
+      shift({ id: 's3', driverUid: 'free', approvedLoad: { p00: 5 } }),
+    ];
+    const options = driverOptions(mixed, [{ ...carried, id: 'o1' }], {
+      lines: [line({ quantity: 2 })],
+    });
+
+    expect(options.map((o) => o.driverUid)).toEqual(['free', 'busy', 'short']);
+    expect(options.map(isAvailable)).toEqual([true, false, false]);
+    expect(unavailableReason(options[0]!)).toBeNull();
+    expect(unavailableReason(options[1]!)).toMatch(/otro pedido/);
+    expect(unavailableReason(options[2]!)).toMatch(/no alcanza/);
   });
 });

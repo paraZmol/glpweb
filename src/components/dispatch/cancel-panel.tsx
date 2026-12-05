@@ -8,6 +8,7 @@ import type { Order } from '@/domain/orders/order';
 import { CANCEL_REASONS, type CancelReason, isOrderNote } from '@/domain/orders/reasons';
 import type { OrderActor } from '@/domain/orders/transitions';
 import { shortOrderId } from '@/features/orders/office-board';
+import { driverLossWarning } from '@/features/orders/office-copy';
 import { cancelOrder } from '@/features/orders/order-actions';
 import { CANCEL_REASON_LABELS, describeOrderError } from '@/features/orders/order-messages';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -19,6 +20,8 @@ type CancelPanelProps = {
   distributorId: string;
   order: Order;
   actor: OrderActor;
+  /** Who carries it now, by name; null when nobody does. */
+  driverName: string | null;
   onBack: () => void;
   /** The attempt is over; `problem` says why it did not go through (the board is read again). */
   onDone: (problem?: string) => void;
@@ -28,7 +31,15 @@ const NOTE_REQUIRED = 'Cuenta qué pasó: con "Otro motivo" la nota es obligator
 const NOTE_INVALID = `Escribe una nota de hasta ${ORDER_NOTE_MAX_LENGTH} caracteres, con letras o números.`;
 
 /** The reason of a cancellation, from the list of the domain, and a note that only the log keeps. */
-export function CancelPanel({ distributorId, order, actor, onBack, onDone }: CancelPanelProps) {
+export function CancelPanel({
+  distributorId,
+  order,
+  actor,
+  driverName,
+  onBack,
+  onDone,
+}: CancelPanelProps) {
+  const warning = driverLossWarning(order.status, driverName, 'cancel');
   const legend = useId();
   const [reason, setReason] = useState<CancelReason | null>(null);
   const [note, setNote] = useState('');
@@ -65,6 +76,7 @@ export function CancelPanel({ distributorId, order, actor, onBack, onDone }: Can
       <h3 id={legend} className="font-heading text-lg font-bold">
         Cancelar {shortOrderId(order.id)}
       </h3>
+      {warning && <InlineAlert tone="error">{warning}</InlineAlert>}
       <div role="radiogroup" aria-labelledby={legend} className="grid gap-2 sm:grid-cols-2">
         {CANCEL_REASONS.map((option) => (
           <button

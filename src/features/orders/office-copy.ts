@@ -45,3 +45,20 @@ export function describeLogEntry(
   }
   return OFFICE_STATUS_LABEL[entry.to];
 }
+
+/**
+ * What the central reads before it takes an order away from the driver that has it, so that
+ * nobody is left walking to an address that no longer has a customer. Null when there is no
+ * driver to warn: a pending order, or nobody known by name.
+ */
+export function driverLossWarning(
+  status: OrderStatus,
+  driverName: string | null,
+  action: 'cancel' | 'reassign',
+): string | null {
+  if (driverName === null) return null;
+  if (status === 'onTheWay' || status === 'arrived') {
+    return `Va con ${driverName}. Llama antes de ${action === 'cancel' ? 'cancelar' : 'cambiarlo'}.`;
+  }
+  return status === 'assigned' ? `Se lo quitas a ${driverName}.` : null;
+}

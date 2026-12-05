@@ -4,7 +4,7 @@
 // and a driver whose shift waits for approval.
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
 import {
   SEED_DISTRIBUTORS,
@@ -41,6 +41,7 @@ import {
   placeAppOrder,
   rateOrder,
   takePhoneOrder,
+  watchAliveOrders,
 } from './orders-repo';
 import { giveOrderToDriver } from './order-handover-repo';
 import { db } from './firebase';
@@ -575,5 +576,72 @@ describe('the driver', () => {
         cancellation: { reason: 'customerUnreachable', note: null },
       }),
     ).rejects.toEqual(new OrderTransitionError('notAllowed'));
+  });
+});
+
+describe('the live board of the office', () => {
+  const phoneOrder = (name: string) =>
+    takePhoneOrder({
+      distributorId: A.id,
+      authorUid: ownerA.uid,
+      customerName: name,
+      customerPhone: '900000054',
+      address: { point: NEAR, line: 'Calle 1', reference: null },
+      lines: [{ productId: 'p00', saleMode: 'refill', quantity: 1 }],
+    });
+
+  /** Resolves with the next list that satisfies `isWanted`. */
+  function waitFor(
+    watch: (onChange: (orders: { id: string }[]) => void) => () => void,
+    isWanted: (ids: string[]) => boolean,
+  ): Promise<{ ids: string[]; stop: () => void }> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('the list never arrived')), 15_000);
+      const stop = watch((orders) => {
+        const ids = orders.map((order) => order.id);
+        if (isWanted(ids)) {
+          clearTimeout(timer);
+          resolve({ ids, stop });
+        }
+      });
+    });
+  }
+
+  it('reports the orders in progress and the one that arrives, until it is stopped', async () => {
+    await signInAs(ownerA);
+    const seen: string[][] = [];
+    const first = await waitFor(
+      (onChange) =>
+        watchAliveOrders(
+          A.id,
+          (orders) => {
+            seen.push(orders.map((order) => order.id));
+            onChange(orders);
+          },
+          () => {},
+        ),
+      (ids) => ids.length === 2,
+    );
+    expect(first.ids.sort()).toEqual(
+      [SEED_ORDER_IDS.pendingPhoneA, SEED_ORDER_IDS.assignedA].sort(),
+    );
+
+    const created = await phoneOrder('T. Nuevo');
+    await vi.waitFor(() => expect(seen.at(-1)).toContain(created), { timeout: 15_000 });
+
+    first.stop();
+    const before = seen.length;
+    await phoneOrder('T. Otro');
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect(seen).toHaveLength(before);
+  });
+
+  it('tells a failure once and does not read what the account may not', async () => {
+    await signInAs(ownerB);
+    const error = await new Promise<unknown>((resolve) => {
+      watchAliveOrders(A.id, () => {}, resolve);
+    });
+
+    expect(error).toBeInstanceOf(PermissionDeniedError);
   });
 });
