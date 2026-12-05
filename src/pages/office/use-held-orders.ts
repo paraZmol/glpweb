@@ -10,15 +10,20 @@ import { sameIds, splitHeld } from '@/features/orders/held-orders';
 export function useHeldOrders(orders: readonly Order[] | null, isHolding: boolean) {
   // The ids the board drew last; null until the first list arrives.
   const [drawn, setDrawn] = useState<ReadonlySet<string> | null>(null);
+  // The orders the person took themself: kept apart, because the board may redraw with the old
+  // list (the new order has not reached the listener yet) and would forget them.
+  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
   if (orders && (drawn === null || (!isHolding && !sameIds(drawn, orders)))) {
     // Adjusting state while rendering (React's documented pattern): no extra effect pass.
     setDrawn(new Set(orders.map((order) => order.id)));
   }
-  const { shown, held } = orders ? splitHeld(orders, drawn ?? new Set()) : { shown: null, held: 0 };
+  const { shown, held } = orders
+    ? splitHeld(orders, new Set([...(drawn ?? []), ...taken]))
+    : { shown: null, held: 0 };
   return {
     shown,
     held,
     show: () => orders && setDrawn(new Set(orders.map((order) => order.id))),
-    accept: (id: string) => setDrawn((current) => new Set([...(current ?? []), id])),
+    accept: (id: string) => setTaken((current) => new Set([...current, id])),
   };
 }
