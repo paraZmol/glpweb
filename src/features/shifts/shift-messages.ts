@@ -62,6 +62,7 @@ const OPENING_MESSAGES: Record<OpeningRefusal, string> = {
 
 const DECISION_MESSAGES: Record<ApprovalRefusal, string> = {
   notAllowed: 'Solo la central o el titular aprueban la salida.',
+  ownShift: 'Nadie aprueba ni rechaza su propia jornada: pídeselo a otra persona de la central.',
   readOnly: 'La distribuidora está en solo lectura: la jornada no puede cambiar.',
   notRequested: 'Esta jornada ya se aprobó o se rechazó. Vuelve a cargar la lista.',
   empty: 'Indica al menos un balón lleno.',

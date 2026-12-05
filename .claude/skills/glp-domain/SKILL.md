@@ -82,7 +82,9 @@ Estados (`ShiftStatus`): `requested → approved ⇄ paused → closed`, o `requ
   se guardan por separado; lo declarado nunca se sobrescribe. Rechazar exige motivo.
 - Aprobar descuenta `plantStock.full` **en la misma transacción** y valida capacidad del vehículo.
 - Sin jornada `approved` el repartidor no ve ni acepta pedidos.
-- El repartidor **no puede** aprobar ni cerrar su propia jornada (regla de seguridad + test).
+- El repartidor **no puede** aprobar ni cerrar su propia jornada (regla de seguridad + test),
+  tampoco si le cambian el rol a central o titular mientras espera: nadie decide la jornada que
+  abrió (`ownShift`, PLAN §11 2026-12-05).
 - Pausa: no recibe pedidos nuevos; termina primero el que lleva.
 - Stock del repartidor = `approved` − items de sus pedidos `delivered` en esa jornada (se calcula, no se guarda aparte).
 - Un ayudante no puede estar en dos jornadas el mismo día (fase 5). Una
