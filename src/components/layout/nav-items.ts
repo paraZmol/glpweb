@@ -2,6 +2,7 @@ import {
   BadgePercent,
   Bike,
   Building2,
+  ClipboardCheck,
   ClipboardList,
   House,
   type LucideIcon,
@@ -52,11 +53,13 @@ const STAFF: NavItem = { to: ROUTES.officeStaff, label: 'Personal', icon: Users 
  * Destinations of a work area after its home (PLAN 3.1, 3.3–3.5). Each inner list is one
  * destination on a phone (the first screen, covering the others) and one each on a desktop:
  * the catalogue with its promotions, and the plant (stock and vehicles). The driver reads the
- * vehicles and never sees the plant stock (PLAN §11, 2026-10-16).
+ * vehicles, never the plant stock (PLAN §11, 2026-10-16), and has its shift (PLAN 5.1).
  */
 const navItem = (to: string, label: string, icon: LucideIcon): NavItem => ({ to, label, icon });
 const PROMOTIONS = (to: string) => navItem(to, 'Promociones', BadgePercent);
 const VEHICLES = (to: string) => navItem(to, 'Vehículos', Truck);
+const CATALOG = navItem(ROUTES.driverCatalog, 'Catálogo', Tags);
+const SHIFT = navItem(ROUTES.driverShift, 'Jornada', ClipboardCheck);
 
 const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: NavItem[] }[]> = {
   office: [
@@ -73,11 +76,8 @@ const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: NavItem[]
   ],
   // The driver's catalogue is read for its prices and promotions: on a phone it says so.
   driver: [
-    {
-      label: 'Precios',
-      icon: Tags,
-      items: [navItem(ROUTES.driverCatalog, 'Catálogo', Tags), PROMOTIONS(ROUTES.driverPromotions)],
-    },
+    { label: 'Jornada', icon: ClipboardCheck, items: [SHIFT] },
+    { label: 'Precios', icon: Tags, items: [CATALOG, PROMOTIONS(ROUTES.driverPromotions)] },
     { label: 'Vehículos', icon: Truck, items: [VEHICLES(ROUTES.driverVehicles)] },
   ],
   platform: [],

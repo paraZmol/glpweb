@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest';
+import { CONTACT, lineOf, orderOf } from '../../../tests/support/order-fixtures';
+import { count, renderStatic, textOf } from '../../../tests/support/render-static';
+import { HELPER, shift, TRUCK, MOTO } from '../../domain/shifts/test-fixtures';
+import { product } from '../../domain/orders/test-fixtures';
+import { AddressBlock } from './address-block';
+import { CustomerBlock } from './customer-block';
+import { DeliveryAction } from './delivery-action';
+import { HelperChoice } from './helper-choice';
+import { LoadFields } from './load-fields';
+import { PaymentPanel } from './payment-panel';
+import { PendingCard } from './pending-card';
+import { ShiftCard } from './shift-card';
+import { VehicleChoice } from './vehicle-choice';
+
+const html = (element: React.ReactElement) => renderStatic(element, { path: '/' });
+const NOW = new Date('2026-11-20T17:04:00Z');
+const PLANT = { lat: -12.05, lng: -77.04 };
+const PRODUCTS = [product('p00'), product('p01', { name: 'Balón 5 kg', brand: 'Marca Dos' })];
+
+describe('PendingCard (PLAN §11, user 2026-11-22 (d): no person before accepting)', () => {
+  const order = orderOf({
+    lines: [lineOf({ quantity: 2 }), lineOf({ productId: 'p01', saleMode: 'full' })],
+  });
+  const card = (onAccept: (() => void) | null = () => {}) =>
+    html(
+      <PendingCard
+        order={order}
+        plant={PLANT}
+        now={NOW}
+        onAccept={onAccept}
+        isAccepting={false}
+        isLocked={false}
+      />,
+    );
+
+  it('shows products, zone distance, promise, age and the total, and says where the address is', () => {
+    const text = textOf(card());
+    expect(text).toContain('2 × Balón 10 kg · Marca Uno');
+    expect(text).toContain('Zona a unos 1,1 km de la planta');
+    expect(text).toContain('La dirección exacta la ves cuando aceptes.');
+    expect(text).toContain('Prometido en 25 min · pedido hace 4 min');
+    expect(text).toContain('S/ 96.00');
+  });
+
+  it('never carries a name, a phone or an address', () => {
+    const markup = card();
+    expect(markup).not.toContain(CONTACT.customerName);
+    expect(markup).not.toContain(CONTACT.customerPhone);
+    expect(markup).not.toContain(CONTACT.address.line);
+  });
+
+  it('has an "Aceptar" button, and none when the distributor is read-only', () => {
+    expect(count(card(), /Aceptar/)).toBeGreaterThan(0);
+    expect(textOf(card(null))).not.toContain('Aceptar');
+  });
+});
+
+describe('what the driver reads of the order it carries', () => {
+  it('writes the address, the reference and a "Cómo llegar" link built from the pin only', () => {
+    const markup = html(<AddressBlock address={CONTACT.address} />);
+    expect(textOf(markup)).toContain('Calle Uno 123');
+    expect(textOf(markup)).toContain('Referencia: Portón verde');
+    expect(markup).toContain(
+      'href="https://www.google.com/maps/dir/?api=1&amp;destination=-12.040100,-77.040200&amp;travelmode=driving"',
+    );
+    expect(markup).toContain('rel="noopener noreferrer"');
+  });
+
+  it('offers to call and to write on WhatsApp with the validated number', () => {
+    const markup = html(<CustomerBlock contact={CONTACT} distributorName="Gas Demo Norte" />);
+    expect(textOf(markup)).toContain('900 000 001');
+    expect(markup).toContain('href="tel:+51900000001"');
+    expect(markup).toContain('href="https://wa.me/51900000001?text=');
+  });
+
+  it('links nothing from a phone that is not a mobile number', () => {
+    const markup = html(
+      <CustomerBlock
+        contact={{ customerName: 'Z. Prueba', customerPhone: 'no es un número' }}
+        distributorName="Gas"
+      />,
+    );
+    expect(markup).not.toContain('tel:');
+    expect(markup).not.toContain('wa.me');
+  });
+});
+
+describe('DeliveryAction', () => {
+  const action = (status: 'assigned' | 'onTheWay' | 'arrived', blockedBy: string | null = null) =>
+    html(
+      <DeliveryAction
+        order={orderOf({ status, driverUid: 'd1' })}
+        move={status === 'assigned' ? 'onTheWay' : status === 'onTheWay' ? 'arrived' : 'delivered'}
+        blockedBy={blockedBy}
+        isRunning={false}
+        error={null}
+        onAdvance={() => {}}
+        onDeliver={() => {}}
+      />,
+    );
+
+  it.each([
+    ['assigned', 'Voy en camino'],
+    ['onTheWay', 'Llegué'],
+    ['arrived', 'Entregado · S/ 96.00'],
+  ] as const)('after %s the one button says "%s"', (status, label) => {
+    expect(textOf(action(status))).toContain(label);
+  });
+
+  it('asks how it was paid before delivering, with the button waiting for a choice', () => {
+    const markup = action('arrived');
+    expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');
+    expect(count(markup, /role="radio"/)).toBe(3);
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
+  });
+
+  it('replaces the button with the reason when nothing can be pressed', () => {
+    const markup = action('onTheWay', 'Sin conexión: para avanzar el pedido necesitas internet.');
+    expect(textOf(markup)).toContain('Sin conexión: para avanzar');
+    expect(textOf(markup)).not.toContain('Llegué');
+  });
+});
+
+describe('PaymentPanel', () => {
+  const panel = (method: 'cash' | 'yape' | null, paidWith = '') =>
+    textOf(
+      html(
+        <PaymentPanel
+          totalCents={4800}
+          currency="PEN"
+          method={method}
+          paidWith={paidWith}
+          onMethod={() => {}}
+          onPaidWith={() => {}}
+        />,
+      ),
+    );
+
+  it('offers the total and the bills for cash, and the change it works out', () => {
+    const text = panel('cash', '50');
+    expect(text).toContain('Justo');
+    expect(text).toContain('S/ 100.00');
+    expect(text).toContain('Vuelto: S/ 2.00');
+  });
+
+  it('asks to check the customer screen for Yape and shows no cash fields', () => {
+    const text = panel('yape');
+    expect(text).toContain('Mira en la pantalla del cliente');
+    expect(text).not.toContain('¿Con cuánto pagó?');
+  });
+});
+
+describe('ShiftCard', () => {
+  it('says why a shift was not approved', () => {
+    const text = textOf(
+      html(
+        <ShiftCard
+          shift={shift({
+            status: 'rejected',
+            approvedLoad: null,
+            rejectionNote: 'Falta stock en planta',
+          })}
+          products={PRODUCTS}
+        />,
+      ),
+    );
+    expect(text).toContain('La central no aprobó tu salida.');
+    expect(text).toContain('Motivo Falta stock en planta');
+  });
+
+  it('shows the approved load, and says when the office counted another', () => {
+    const text = textOf(
+      html(
+        <ShiftCard
+          shift={shift({
+            approvedLoad: { p00: 5, p01: 2 },
+            helper: { helperId: 'h00', name: 'P. Ayudante' },
+          })}
+          products={PRODUCTS}
+        />,
+      ),
+    );
+    expect(text).toContain('Carga aprobada');
+    expect(text).toContain('Balón 10 kg · Marca Uno 5');
+    expect(text).toContain('con P. Ayudante');
+    expect(text).toContain('La central contó otras cantidades');
+  });
+
+  it('shows the declared load while it waits', () => {
+    const text = textOf(
+      html(
+        <ShiftCard
+          shift={shift({ status: 'requested', approvedLoad: null })}
+          products={PRODUCTS}
+        />,
+      ),
+    );
+    expect(text).toContain('Esperando que la central apruebe tu salida.');
+    expect(text).toContain('Carga que declaraste');
+  });
+});
+
+describe('the form that opens a shift', () => {
+  it('lists the vehicles as radios with what each carries', () => {
+    const markup = html(<VehicleChoice vehicles={[MOTO, TRUCK]} value="v00" onChange={() => {}} />);
+    expect(count(markup, /role="radio"/)).toBe(2);
+    expect(markup).toContain('aria-checked="true"');
+    expect(textOf(markup)).toContain('Lleva hasta 120 balones');
+  });
+
+  it('offers "Sin ayudante" first and one choice per helper', () => {
+    const markup = html(<HelperChoice helpers={[HELPER]} value={null} onChange={() => {}} />);
+    expect(textOf(markup)).toContain('Sin ayudante P. Ayudante');
+  });
+
+  it('counts what was typed against the capacity of the vehicle', () => {
+    const text = textOf(
+      html(
+        <LoadFields
+          products={PRODUCTS}
+          load={{ p00: '10', p01: '5' }}
+          capacity={120}
+          onChange={() => {}}
+        />,
+      ),
+    );
+    expect(text).toContain('15 balones de 2 productos · el vehículo lleva hasta 120');
+    expect(text).toContain('Hasta 6 productos');
+  });
+});

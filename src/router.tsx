@@ -102,6 +102,7 @@ const accountRoutes: RouteObject = {
       (m) => m.DriverShell,
       [
         { path: ROUTES.driverHome, lazy: from('driver', (m) => m.DriverHomePage) },
+        { path: ROUTES.driverShift, lazy: from('driver', (m) => m.DriverShiftPage) },
         { path: ROUTES.driverCatalog, lazy: from('driver', (m) => m.DriverCatalogPage) },
         { path: ROUTES.driverPromotions, lazy: from('driver', (m) => m.DriverPromotionsPage) },
         { path: ROUTES.driverVehicles, lazy: from('driver', (m) => m.DriverVehiclesPage) },

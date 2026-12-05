@@ -60,7 +60,7 @@ describe('navItemsFor', () => {
   // PLAN 3.1, 3.3–3.5: the catalogue, the promotions, the plant stock and the vehicles.
   it.each([
     ['office', ['Monitor', 'Catálogo', 'Promociones', 'Stock', 'Vehículos', 'Personal', 'Cuenta']],
-    ['driver', ['Reparto', 'Catálogo', 'Promociones', 'Vehículos', 'Cuenta']],
+    ['driver', ['Reparto', 'Jornada', 'Catálogo', 'Promociones', 'Vehículos', 'Cuenta']],
     ['platform', ['Distribuidoras', 'Cuenta']],
   ] as const)('lists every screen of the %s area on a desktop', (area, expected) => {
     expect(labels(area, { role: 'owner', isPlatformAdmin: true })).toEqual(expected);
@@ -68,7 +68,7 @@ describe('navItemsFor', () => {
 
   it.each([
     ['office', ['Monitor', 'Catálogo', 'Planta', 'Personal', 'Cuenta']],
-    ['driver', ['Reparto', 'Precios', 'Vehículos', 'Cuenta']],
+    ['driver', ['Reparto', 'Jornada', 'Precios', 'Vehículos', 'Cuenta']],
   ] as const)('groups the screens of the %s area on a phone', (area, expected) => {
     expect(labels(area, { role: 'owner', isPlatformAdmin: false }, 'phone')).toEqual(expected);
   });
