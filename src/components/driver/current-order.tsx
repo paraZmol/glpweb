@@ -44,7 +44,7 @@ export function CurrentOrder({ order, contact, distributor, action }: CurrentOrd
   const central = telHref(distributor.contactPhone);
   const data = contact.status === 'ready' ? contact.data : null;
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_34rem] lg:items-start lg:gap-6">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_34rem] lg:items-start lg:gap-6">
       <DriverPanel label="Pedido en curso" className="flex flex-col gap-6">
         <InkTag className="self-start">Pedido · {CARRYING_LABELS[order.status] ?? ''}</InkTag>
         {contact.status === 'error' ? (
