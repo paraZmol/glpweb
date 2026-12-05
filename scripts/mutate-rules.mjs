@@ -3676,14 +3676,14 @@ const MUTANTS = [
   [
     'T36',
     'the driver decides',
-    "&& after.decidedAt == request.time\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
-    '&& after.decidedAt == request.time\n            && isStaff(d)\n            && writable(d);',
+    "&& before.driverUid != request.auth.uid\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
+    '&& before.driverUid != request.auth.uid\n            && isStaff(d)\n            && writable(d);',
   ],
   [
     'T37',
     'a decision while read-only',
-    "&& after.decidedAt == request.time\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
-    "&& after.decidedAt == request.time\n            && hasRole(d, ['owner', 'dispatcher']);",
+    "&& before.driverUid != request.auth.uid\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
+    "&& before.driverUid != request.auth.uid\n            && hasRole(d, ['owner', 'dispatcher']);",
   ],
   [
     'T38',
@@ -3945,6 +3945,13 @@ const MUTANTS = [
     'a departure with any session',
     '            && signedInWithGoogle()\n            && writtenByAdjuster(member(d), data)',
     '            && writtenByAdjuster(member(d), data)',
+  ],
+  // Rules-breaker, 2026-12-05: a driver that became owner or dispatcher while its shift waited.
+  [
+    'T84',
+    'the driver of a shift decides it after a change of role',
+    '\n            && before.driverUid != request.auth.uid',
+    '',
   ],
   // PLAN 4.5: accepting and assigning on an approved shift.
   [

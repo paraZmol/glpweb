@@ -277,7 +277,14 @@ async function attemptApproval(approval: ShiftApproval): Promise<void> {
         stocks.map(({ productId, stock }) => [productId, stock.full]),
       );
       const role = author.data().role;
-      const refusal = approvalRefusal({ role, writable, shift, approvedLoad, plantFull });
+      const refusal = approvalRefusal({
+        deciderUid: actor.uid,
+        role,
+        writable,
+        shift,
+        approvedLoad,
+        plantFull,
+      });
       if (refusal) throw new ShiftDecisionError(refusal, plantShortfall(approvedLoad, plantFull));
       tx.update(doc(db, paths.shift(d, shiftId)), {
         status: 'approved',
@@ -369,7 +376,12 @@ export async function rejectShift(rejection: ShiftRejection): Promise<void> {
         if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
         const writable = await isWritableNow(tx, d);
         const shift = await readShift(tx, d, shiftId);
-        const refusal = rejectionRefusal({ role: author.data().role, writable, shift });
+        const refusal = rejectionRefusal({
+          deciderUid: actor.uid,
+          role: author.data().role,
+          writable,
+          shift,
+        });
         if (refusal) throw new ShiftDecisionError(refusal);
         tx.update(doc(db, paths.shift(d, shiftId)), {
           status: 'rejected',

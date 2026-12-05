@@ -7,6 +7,7 @@ import type { Load, Shift } from './shift';
 /**
  * Who approves or rejects a departure (glp-domain §2): the owner and the dispatcher, never the
  * driver (invariant 5). firebase/firestore.rules holds the same list in the rule of `shifts`.
+ * Nor the driver of that shift with another role now (`decisionRefusal`: `ownShift`).
  */
 export const SHIFT_DECIDER_ROLES = ['owner', 'dispatcher'] as const satisfies readonly MemberRole[];
 
@@ -17,6 +18,11 @@ export function canDecideShifts(role: MemberRole): boolean {
 export type DecisionRefusal =
   | 'notAllowed'
   | 'readOnly'
+  /**
+   * The caller opened that shift as a driver and changed role while it waited: nobody decides
+   * its own departure (rules-breaker, 2026-12-05).
+   */
+  | 'ownShift'
   /** Only a shift that waits is approved or rejected, once. */
   | 'notRequested';
 
@@ -27,13 +33,16 @@ export type ApprovalRefusal =
   | 'notEnoughPlantStock';
 
 interface DecisionRequest {
+  /** Who decides, with its role now. */
+  deciderUid: string;
   role: MemberRole;
   writable: boolean;
-  shift: Pick<Shift, 'status' | 'vehicle'>;
+  shift: Pick<Shift, 'status' | 'vehicle' | 'driverUid'>;
 }
 
 function decisionRefusal(request: DecisionRequest): DecisionRefusal | null {
   if (!canDecideShifts(request.role)) return 'notAllowed';
+  if (request.shift.driverUid === request.deciderUid) return 'ownShift';
   if (!request.writable) return 'readOnly';
   return request.shift.status === 'requested' ? null : 'notRequested';
 }

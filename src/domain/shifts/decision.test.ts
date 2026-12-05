@@ -20,6 +20,7 @@ const PLANT = { p00: 40, p01: 2 };
 
 const approval = (change: Partial<Parameters<typeof approvalRefusal>[0]> = {}) =>
   approvalRefusal({
+    deciderUid: 'owner-1',
     role: 'owner',
     writable: true,
     shift: WAITING,
@@ -47,6 +48,12 @@ describe('approvalRefusal', () => {
 
   it.each([
     ['by the driver', { role: 'driver' as const }, 'notAllowed'],
+    ['by its driver, now an owner', { deciderUid: WAITING.driverUid }, 'ownShift'],
+    [
+      'by its driver, now a dispatcher',
+      { deciderUid: WAITING.driverUid, role: 'dispatcher' as const },
+      'ownShift',
+    ],
     ['while read-only', { writable: false }, 'readOnly'],
     ['an approved shift again', { shift: shift() }, 'notRequested'],
     ['a rejected shift', { shift: shift({ status: 'rejected' }) }, 'notRequested'],
@@ -61,9 +68,15 @@ describe('approvalRefusal', () => {
 
 describe('rejecting', () => {
   it('only a waiting shift, by the office, while writable', () => {
-    const request = { role: 'dispatcher' as const, writable: true, shift: WAITING };
+    const request = {
+      deciderUid: 'dispatcher-1',
+      role: 'dispatcher' as const,
+      writable: true,
+      shift: WAITING,
+    };
     expect(rejectionRefusal(request)).toBeNull();
     expect(rejectionRefusal({ ...request, role: 'driver' })).toBe('notAllowed');
+    expect(rejectionRefusal({ ...request, deciderUid: WAITING.driverUid })).toBe('ownShift');
     expect(rejectionRefusal({ ...request, writable: false })).toBe('readOnly');
     expect(rejectionRefusal({ ...request, shift: shift() })).toBe('notRequested');
   });
