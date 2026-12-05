@@ -946,6 +946,23 @@ describe('6. shifts and taking an order', () => {
     );
     await assertSucceeds(rejectShift('dispatcher-a'));
   });
+
+  // With the check on the driver of the shift, only this case tells the role apart (T36).
+  it('a driver cannot approve nor reject the shift of another driver', async () => {
+    await seedShift(
+      env,
+      REQUESTED_SHIFT,
+      newShift('driver-a3', { createdAt: PAST, updatedAt: PAST }),
+    );
+    await assertFails(
+      approveShift(as('driver-a4'), {
+        id: REQUESTED_SHIFT,
+        load: { p00: 2 },
+        authorUid: 'driver-a4',
+      }),
+    );
+    await assertFails(rejectShift('driver-a4'));
+  });
 });
 
 // ======================================================================== 7. stock ====

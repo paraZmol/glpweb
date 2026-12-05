@@ -3676,14 +3676,14 @@ const MUTANTS = [
   [
     'T36',
     'the driver decides',
-    "&& after.decidedAt == request.time\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
-    '&& after.decidedAt == request.time\n            && isStaff(d)\n            && writable(d);',
+    "&& before.driverUid != request.auth.uid\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
+    '&& before.driverUid != request.auth.uid\n            && isStaff(d)\n            && writable(d);',
   ],
   [
     'T37',
     'a decision while read-only',
-    "&& after.decidedAt == request.time\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
-    "&& after.decidedAt == request.time\n            && hasRole(d, ['owner', 'dispatcher']);",
+    "&& before.driverUid != request.auth.uid\n            && hasRole(d, ['owner', 'dispatcher'])\n            && writable(d);",
+    "&& before.driverUid != request.auth.uid\n            && hasRole(d, ['owner', 'dispatcher']);",
   ],
   [
     'T38',
