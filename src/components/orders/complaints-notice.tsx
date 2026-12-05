@@ -22,7 +22,11 @@ export function ComplaintsNotice({
     <p>
       {complaintsNotice(name)}{' '}
       {complaintsBookUrl ? (
-        <OutsideLink href={complaintsBookUrl} title={complaintsBookHostOf(complaintsBookUrl)}>
+        <OutsideLink
+          inline
+          href={complaintsBookUrl}
+          title={complaintsBookHostOf(complaintsBookUrl)}
+        >
           Libro de Reclamaciones de {name}
         </OutsideLink>
       ) : (
