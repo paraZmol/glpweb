@@ -6,7 +6,7 @@ import type { OrderLine } from '../../domain/orders/lines';
 import type { Order } from '../../domain/orders/order';
 import { CancelOrder } from './cancel-order';
 import { OrderReceipt } from './order-receipt';
-import { OrderRow, summaryOf } from './order-row';
+import { lineText, OrderRow } from './order-row';
 import { RateOrder } from './rate-order';
 import { StatusTimeline } from './status-timeline';
 
@@ -184,10 +184,10 @@ describe('the list', () => {
       lines: [line(), line({ productId: 'p01' }), line({ productId: 'p02' })],
     });
 
-    expect(summaryOf(orderOf())).toBe('2 × Balón 10 kg · Marca Uno');
-    expect(summaryOf(three)).toBe(
-      '2 × Balón 10 kg · Marca Uno, 2 × Balón 10 kg · Marca Uno y 1 más',
-    );
+    expect(lineText(line())).toBe('2 × Balón 10 kg · Marca Uno');
+    expect(
+      textOf(html(<OrderRow order={three} distributor={{ id: 'd1', slug: 'g' }} />)),
+    ).toContain('y 1 más');
   });
 
   it('offers to repeat only an order that is over', () => {

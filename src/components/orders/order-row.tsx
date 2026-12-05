@@ -19,13 +19,27 @@ const CHIP_OF: Record<OrderStatus, SystemState> = {
 };
 const SHOWN_LINES = 2;
 
-/** "2 × Balón 10 kg · Marca Uno" and, when there are more lines, how many are left out. */
-export function summaryOf(order: Pick<Order, 'lines'>): string {
-  const shown = order.lines
-    .slice(0, SHOWN_LINES)
-    .map((line) => `${line.quantity} × ${line.name} · ${line.brand}`);
-  const more = order.lines.length - SHOWN_LINES;
-  return more > 0 ? `${shown.join(', ')} y ${more} más` : shown.join(', ');
+const MODE_NAME = { refill: 'recarga', full: 'balón completo' } as const;
+
+/** "2 × Balón 10 kg · Marca Uno" and, apart, whether it is a refill or the cylinder itself. */
+export function lineText(line: Order['lines'][number]): string {
+  return `${line.quantity} × ${line.name} · ${line.brand}`;
+}
+
+/** The first lines of the order, one per row, and how many are left out. */
+function OrderLines({ lines }: Pick<Order, 'lines'>) {
+  const more = lines.length - SHOWN_LINES;
+  return (
+    <ul className="flex flex-col gap-1">
+      {lines.slice(0, SHOWN_LINES).map((line) => (
+        <li key={`${line.productId}-${line.saleMode}`} className="wrap-anywhere">
+          <span className="font-semibold">{lineText(line)}</span>
+          <span className="text-sm text-muted-foreground"> · {MODE_NAME[line.saleMode]}</span>
+        </li>
+      ))}
+      {more > 0 && <li className="text-sm text-muted-foreground">y {more} más</li>}
+    </ul>
+  );
 }
 
 type OrderRowProps = {
@@ -43,7 +57,7 @@ export function OrderRow({ order, distributor }: OrderRowProps) {
           {formatDateTime(order.createdAt, DEFAULT_TIMEZONE)}
         </p>
       </div>
-      <p className="font-semibold wrap-anywhere">{summaryOf(order)}</p>
+      <OrderLines lines={order.lines} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-heading text-xl font-extrabold tabular-nums">
           {formatMoney(order.totalCents, order.currency)}
