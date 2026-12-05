@@ -29,7 +29,8 @@ type OrderDetailProps = {
   driverNames: ReadonlyMap<string, string>;
   now: Date;
   onClose: () => void;
-  onChanged: () => void;
+  /** Something was tried on the order: read the board again. `problem` is why it did not work. */
+  onChanged: (problem?: string) => void;
 };
 
 type Step = 'view' | 'assign' | 'cancel';
@@ -44,10 +45,11 @@ export function OrderDetail(props: OrderDetailProps) {
   const canCancel = canWrite && moves.includes('cancelled');
   const driverName = order.driverUid ? (driverNames.get(order.driverUid) ?? 'otra persona') : null;
   const back = () => setStep('view');
-  const done = () => {
-    back();
+  const done = (problem?: string) => {
+    // A refused change leaves the panel open with its message; the board reads again either way.
+    if (!problem) back();
     history.reload();
-    props.onChanged();
+    props.onChanged(problem);
   };
 
   return (

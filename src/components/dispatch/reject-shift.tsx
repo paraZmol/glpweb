@@ -16,7 +16,8 @@ type RejectShiftProps = {
   shift: Shift;
   actor: ShiftActor;
   onBack: () => void;
-  onDone: () => void;
+  /** The attempt is over; `problem` says why it did not go through (the list is read again). */
+  onDone: (problem?: string) => void;
 };
 
 /** Says no to a departure, with the reason the driver will read when it opens the app. */
@@ -38,8 +39,9 @@ export function RejectShift({ distributorId, shift, actor, onBack, onDone }: Rej
         toast.success(`Rechazaste la salida de ${shift.driverName}.`);
         onDone();
       } catch (failure) {
-        setProblem(describeShiftError(failure));
-        onDone();
+        const message = describeShiftError(failure);
+        setProblem(message);
+        onDone(message);
       }
     });
   };

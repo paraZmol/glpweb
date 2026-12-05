@@ -20,7 +20,8 @@ type CancelPanelProps = {
   order: Order;
   actor: OrderActor;
   onBack: () => void;
-  onDone: () => void;
+  /** The attempt is over; `problem` says why it did not go through (the board is read again). */
+  onDone: (problem?: string) => void;
 };
 
 const NOTE_REQUIRED = 'Cuenta qué pasó: con "Otro motivo" la nota es obligatoria.';
@@ -50,11 +51,12 @@ export function CancelPanel({ distributorId, order, actor, onBack, onDone }: Can
       try {
         await cancelOrder(distributorId, order, actor, reason, text === '' ? null : text);
         toast.success(`Cancelaste ${shortOrderId(order.id)}.`);
-      } catch (error) {
-        setProblem(describeOrderError(error));
-        setAsking(false);
-      } finally {
         onDone();
+      } catch (error) {
+        const message = describeOrderError(error);
+        setProblem(message);
+        setAsking(false);
+        onDone(message);
       }
     });
 

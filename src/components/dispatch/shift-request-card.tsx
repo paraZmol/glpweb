@@ -28,8 +28,8 @@ type ShiftRequestCardProps = {
   stock: readonly PlantStock[];
   /** False when the distributor is read-only: the request is shown, nobody decides it. */
   canDecide: boolean;
-  /** After the attempt, whatever came of it: the list is read again. */
-  onDecided: () => void;
+  /** After the attempt, whatever came of it: the list is read again. `problem` is why it failed. */
+  onDecided: (problem?: string) => void;
 };
 
 /** A departure that waits for the central: who, with what vehicle and what load, and the answer. */
@@ -52,10 +52,11 @@ export function ShiftRequestCard(props: ShiftRequestCardProps) {
       try {
         await approveShift(distributorId, shift.id, actor, load);
         toast.success(`Aprobaste la salida de ${shift.driverName}.`);
-      } catch (error) {
-        setProblem(describeShiftError(error));
-      } finally {
         onDecided();
+      } catch (error) {
+        const message = describeShiftError(error);
+        setProblem(message);
+        onDecided(message);
       }
     });
 

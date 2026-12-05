@@ -19,12 +19,19 @@ const OPEN_SCREENS = ['/ingresar', '/terminos'] as const;
 const SEEDED_PUBLIC_SCREENS = ['/', '/para-distribuidoras', '/d/gas-demo-norte'] as const;
 const OFFICE_SCREENS = [
   '/central',
+  '/central/pedidos',
+  '/central/jornadas',
   '/central/catalogo',
   '/central/personal',
   '/central/stock',
   '/central/promociones',
   '/central/vehiculos',
 ] as const;
+
+const LOADED_HEADING: Record<string, string> = {
+  '/central/pedidos': 'Por asignar',
+  '/central/jornadas': 'Por aprobar',
+};
 
 async function expectNoViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
@@ -103,6 +110,10 @@ for (const scheme of SCHEMES) {
           await signInAs(page, SEED_USERS.ownerA, '/central');
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          // The lists of the central load after the first paint: look at them with their data.
+          const loaded = LOADED_HEADING[path];
+          if (loaded)
+            await expect(page.getByRole('heading', { level: 2, name: loaded })).toBeVisible();
           await expectNoViolations(page);
         });
       }

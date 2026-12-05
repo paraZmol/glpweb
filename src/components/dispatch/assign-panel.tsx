@@ -23,7 +23,8 @@ type AssignPanelProps = {
   options: readonly DriverOption[];
   onCancel: () => void;
   /** After the attempt, whatever came of it: the board is read again. */
-  onDone: () => void;
+  /** The attempt is over; `problem` says why it did not go through (the board is read again). */
+  onDone: (problem?: string) => void;
 };
 
 const NO_DRIVERS =
@@ -64,8 +65,9 @@ export function AssignPanel({
         );
         onDone();
       } catch (error) {
-        setProblem(describeOrderError(error));
-        onDone();
+        const message = describeOrderError(error);
+        setProblem(message);
+        onDone(message);
       }
     });
 

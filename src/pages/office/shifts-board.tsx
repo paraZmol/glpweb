@@ -26,7 +26,7 @@ type ShiftsBoardProps = {
   products: readonly Product[];
   stock: readonly PlantStock[];
   canDecide: boolean;
-  onDecided: () => void;
+  onDecided: (problem?: string) => void;
 };
 
 /** The departures that wait for an answer, and the drivers that are out with their order. */

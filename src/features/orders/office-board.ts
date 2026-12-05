@@ -6,6 +6,7 @@ import { ALIVE, type OrderStatus } from '../../domain/orders/status';
 
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
 const ID_TAIL = 4;
 
 export interface BoardGroup {
@@ -29,11 +30,14 @@ export function ageMinutes(order: Pick<Order, 'createdAt'>, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - order.createdAt.getTime()) / MS_PER_MINUTE));
 }
 
-/** "12 min" or "1 h 05 min". */
+/** "12 min", "1 h 05 min" or, for an order forgotten for days, "3 d 4 h". */
 export function formatAge(minutes: number): string {
   if (minutes < MINUTES_PER_HOUR) return `${minutes} min`;
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  if (hours >= HOURS_PER_DAY)
+    return `${Math.floor(hours / HOURS_PER_DAY)} d ${hours % HOURS_PER_DAY} h`;
   const rest = String(minutes % MINUTES_PER_HOUR).padStart(2, '0');
-  return `${Math.floor(minutes / MINUTES_PER_HOUR)} h ${rest} min`;
+  return `${hours} h ${rest} min`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { ErrorState } from '@/components/common/state-views';
 import { PageHeader } from '@/components/layout/page-header';
@@ -25,6 +26,8 @@ export function ShiftsPage() {
   usePageTitle('Jornadas');
   const { current, session } = useAccount();
   const isOnline = useOnlineStatus();
+  // Why the last decision was refused: the shift may be gone from the list when it is read again.
+  const [refused, setRefused] = useState<string | null>(null);
   const distributorId = current.status === 'ready' ? current.distributor.id : null;
   const shifts = useOpenShifts(distributorId);
   const orders = useAliveOrders(distributorId);
@@ -57,6 +60,7 @@ export function ShiftsPage() {
           {isSuspended(distributor.status) ? <SuspendedNotice /> : PLAN_READ_ONLY}
         </InlineAlert>
       )}
+      {refused && <InlineAlert tone="error">{refused}</InlineAlert>}
       {failed && !(list && products && plant) ? (
         <ErrorState
           title={isOnline ? 'No pudimos cargar las jornadas.' : 'Sin conexión.'}
@@ -77,7 +81,10 @@ export function ShiftsPage() {
           products={products}
           stock={plant}
           canDecide={isWritable}
-          onDecided={reloadAll}
+          onDecided={(problem) => {
+            setRefused(problem ?? null);
+            reloadAll();
+          }}
         />
       ) : (
         <ShiftsSkeleton />

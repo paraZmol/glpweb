@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Button } from '@/components/common/button';
+import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { EmptyState } from '@/components/common/state-views';
 import { OrderDetail } from '@/components/dispatch/order-detail';
@@ -25,17 +27,20 @@ type OrdersSideProps = {
   onClose: () => void;
 };
 
-function Missing({ onClose }: { onClose: () => void }) {
+function Missing({ notice, onClose }: { notice: string | null; onClose: () => void }) {
   return (
-    <EmptyState
-      title="Este pedido ya no está en curso."
-      description="Se entregó, se canceló o alguien más lo cambió. El tablero ya se actualizó."
-      action={
-        <Button variant="line" onClick={onClose}>
-          Volver al tablero
-        </Button>
-      }
-    />
+    <div className="flex flex-col gap-4">
+      {notice && <InlineAlert tone="error">{notice}</InlineAlert>}
+      <EmptyState
+        title="Este pedido ya no está en curso."
+        description="Se entregó, se canceló o alguien más lo cambió. El tablero ya se actualizó."
+        action={
+          <Button variant="line" onClick={onClose}>
+            Volver al tablero
+          </Button>
+        }
+      />
+    </div>
   );
 }
 
@@ -49,6 +54,8 @@ export function OrdersSide({
   onOpen,
   onClose,
 }: OrdersSideProps) {
+  // Why the last change of an order was refused: kept here because the order may leave the board.
+  const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
   if (view === null) {
     return (
       <Panel dense className="max-lg:hidden">
@@ -85,6 +92,7 @@ export function OrdersSide({
     );
   }
   const order: Order | undefined = board.orders?.find((o) => o.id === view.id);
+  const notice = refused?.id === view.id ? refused.text : null;
   return (
     <Panel dense>
       {!board.orders && (
@@ -93,7 +101,9 @@ export function OrdersSide({
           <Bone className="h-40 rounded-lg" />
         </LoadingRegion>
       )}
-      {board.orders && !order && !board.isRefreshing && <Missing onClose={onClose} />}
+      {board.orders && !order && !board.isRefreshing && (
+        <Missing notice={notice} onClose={onClose} />
+      )}
       {order && (
         <OrderDetail
           key={order.id}
@@ -109,7 +119,10 @@ export function OrdersSide({
           driverNames={board.driverNames}
           now={board.now}
           onClose={onClose}
-          onChanged={board.reload}
+          onChanged={(problem) => {
+            setRefused(problem ? { id: order.id, text: problem } : null);
+            board.reload();
+          }}
         />
       )}
     </Panel>

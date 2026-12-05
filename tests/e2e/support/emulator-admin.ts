@@ -152,6 +152,30 @@ export async function readDocument(path: string): Promise<Record<string, unknown
   return decodeFields(fields);
 }
 
+/**
+ * The id of the first document of `collectionPath` (under a document, like `distributors/d/orderContacts`)
+ * whose `field` holds exactly `value`, or null: how a flow finds the order it just made on screen.
+ */
+export async function findDocumentId(
+  collectionPath: string,
+  field: string,
+  value: string,
+): Promise<string | null> {
+  const slash = collectionPath.lastIndexOf('/');
+  const url = `${documentUrl(collectionPath.slice(0, slash))}:runQuery`;
+  const response = await adminRequest(url, 'POST', {
+    structuredQuery: {
+      from: [{ collectionId: collectionPath.slice(slash + 1) }],
+      where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: encode(value) } },
+      limit: 1,
+    },
+  });
+  const rows = (await mustSucceed(response, `Firestore emulator query ${collectionPath}`)) as {
+    document?: { name: string };
+  }[];
+  return rows[0]?.document?.name.split('/').pop() ?? null;
+}
+
 // ----------------------------------------------------------------------------------- Auth ---
 
 export interface AuthAccount {
