@@ -118,7 +118,7 @@ Ayudante (campo opcional, solo si el vehículo es un camión). Quien anota o eli
 
 Junto a un pedido de la aplicación (nunca en uno telefónico: no hay cuenta). Textos en `BLOCK_COPY` de `src/features/customers/block-messages.ts`:
 - Pregunta: `¿Bloquear esta cuenta?` y debajo `Ya no podrá hacerte pedidos desde la aplicación. Puede seguir pidiéndote por teléfono, y la cuenta no recibe ningún aviso del bloqueo.`
-- Campo opcional: `Motivo (opcional, solo lo ve tu equipo)`, con la ayuda `Escribe solo lo que pasó con los pedidos. No anotes datos de la persona ni opiniones sobre ella.` (hasta 200 caracteres).
+- Campo opcional: `Motivo (opcional; no se muestra en la app, pero la persona puede pedir una copia)`, con la ayuda `Escribe solo lo que pasó con los pedidos. No anotes datos de la persona ni opiniones sobre ella.` (hasta 200 caracteres).
 - Botón `Bloquear cuenta`; después `Cuenta bloqueada.`
 - Para quitarlo: `¿Desbloquear esta cuenta?`, `Podrá volver a hacerte pedidos desde la aplicación.`, botón `Desbloquear`, después `Cuenta desbloqueada.` No se puede mientras la distribuidora está en solo lectura; bloquear sí.
 - En la lista de cuentas bloqueadas, una cuenta eliminada se muestra como `Cuenta eliminada` (su contacto ya no existe).

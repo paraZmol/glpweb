@@ -29,7 +29,7 @@ export const BLOCK_COPY = {
   question: '¿Bloquear esta cuenta?',
   effect:
     'Ya no podrá hacerte pedidos desde la aplicación. Puede seguir pidiéndote por teléfono, y la cuenta no recibe ningún aviso del bloqueo.',
-  reasonLabel: 'Motivo (opcional, solo lo ve tu equipo)',
+  reasonLabel: 'Motivo (opcional; no se muestra en la app, pero la persona puede pedir una copia)',
   reasonHint:
     'Escribe solo lo que pasó con los pedidos. No anotes datos de la persona ni opiniones sobre ella.',
   confirm: 'Bloquear cuenta',
