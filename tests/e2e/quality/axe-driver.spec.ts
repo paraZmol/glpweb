@@ -28,6 +28,8 @@ async function expectNoViolationsEverywhere(page: Page) {
   for (const { name, size, scheme } of LOOKS) {
     await page.setViewportSize(size);
     await page.emulateMedia({ colorScheme: scheme });
+    // The navigation recolours itself with a transition: measure it once it has settled.
+    await page.waitForTimeout(600);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(
       violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(' | ')}`),
