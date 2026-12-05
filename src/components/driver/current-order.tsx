@@ -1,16 +1,13 @@
-import { Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { buttonClassName } from '@/components/common/button';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
-import { telHref } from '@/domain/tenancy/contact-links';
 import type { Distributor } from '@/domain/tenancy/types';
 import { CARRYING_LABELS } from '@/features/orders/delivery-steps';
-import { ICON_STROKE } from '@/lib/icons';
 import type { ReloadableResource } from '@/lib/use-async-resource';
 import { AddressBlock } from './address-block';
+import { CallCentral } from './call-central';
 import { CustomerBlock } from './customer-block';
 import { DriverPanel } from './driver-panel';
 import { InkTag } from './ink-tag';
@@ -41,7 +38,6 @@ function ContactSkeleton() {
  * bottom. Desktop: details on the left, the button and the payment on the right.
  */
 export function CurrentOrder({ order, contact, distributor, action }: CurrentOrderProps) {
-  const central = telHref(distributor.contactPhone);
   const data = contact.status === 'ready' ? contact.data : null;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_34rem] lg:items-start lg:gap-6">
@@ -75,19 +71,7 @@ export function CurrentOrder({ order, contact, distributor, action }: CurrentOrd
       {/* Phone: the pieces join the grid, so the button can stay pinned while the order scrolls. */}
       <div className="contents lg:flex lg:flex-col lg:gap-5 lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]">
         {action}
-        {central && (
-          <a
-            href={central}
-            className={buttonClassName({
-              variant: 'line',
-              size: 'lg',
-              className: 'h-14 rounded-lg border-2 border-foreground inset-ring-0',
-            })}
-          >
-            <Phone aria-hidden="true" strokeWidth={ICON_STROKE} />
-            ¿Problemas? Llama a la central
-          </a>
-        )}
+        <CallCentral phone={distributor.contactPhone} label="¿Problemas? Llama a la central" />
       </div>
     </div>
   );

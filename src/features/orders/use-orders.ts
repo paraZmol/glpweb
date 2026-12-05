@@ -8,11 +8,14 @@ import {
   listOrderContacts,
   listOrderHistory,
   listPendingOrders,
+  watchDriverOrders,
+  watchPendingOrders,
 } from '../../data/orders-repo';
 import type { OrderContact } from '../../domain/orders/contact';
 import type { OrderLogEntry } from '../../domain/orders/history';
 import type { Order } from '../../domain/orders/order';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
+import { useVisibleLiveResource } from '../../lib/use-visible-live-resource';
 import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
 
 // Orders (PLAN 4.3, 4.5). Not live yet: read when the screen opens and each time the person comes
@@ -72,6 +75,38 @@ export function useDriverOrders(
   const orders = useAsyncResource(key, () => listDriverOrders(d ?? '', driverUid ?? ''));
   useRefreshOnReturn(orders.reload, key !== null);
   return orders;
+}
+
+/**
+ * `usePendingOrders` followed live while the tab is visible (PLAN 4.5): a new order, or one that
+ * another driver or the office took, shows by itself. Cost on the free plan (50 000 reads a day):
+ * one read per order shown when the tab opens or returns (at most 50), plus one per change
+ * while it is open, plus 3 by the rules per start. A driver who looks at it 10 times an hour
+ * for 10 hours with 10 orders waiting and 20 changes an hour: about 10 × 10 × (10 + 3) + 200 =
+ * 1 500 reads a day (a persistent cache makes returns cheaper still). Nothing is read in the
+ * background: the listener stops with the tab.
+ */
+export function useLivePendingOrders(d: string | null): ReloadableResource<Order[]> {
+  return useVisibleLiveResource(d && `livePending:${d}`, (onData, onError) =>
+    watchPendingOrders(d ?? '', onData, onError),
+  );
+}
+
+/**
+ * `useDriverOrders` followed live while the tab is visible: the central cancelling or
+ * reassigning the order in hand reaches the driver by itself. Cost: 1 read per start or
+ * return (the order in hand; none when it carries nothing), plus 1 per change, plus 1 by the
+ * rules. An 8-hour shift with 20 returns and about 6 changes (steps and the office's): about
+ * 40 reads a day per driver.
+ */
+export function useLiveDriverOrders(
+  d: string | null,
+  driverUid: string | null,
+): ReloadableResource<Order[]> {
+  const key = d && driverUid && `liveDriverOrders:${d}:${driverUid}`;
+  return useVisibleLiveResource(key, (onData, onError) =>
+    watchDriverOrders(d ?? '', driverUid ?? '', onData, onError),
+  );
 }
 
 // Contacts (user 2026-11-22 (d)): name, phone, address and pin of an order live apart. A driver

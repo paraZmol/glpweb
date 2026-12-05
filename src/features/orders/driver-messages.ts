@@ -1,4 +1,8 @@
-import { OrderAlreadyTakenError, OrderTransitionError } from '../../domain/orders/errors';
+import {
+  OrderAlreadyTakenError,
+  OrderChangedError,
+  OrderTransitionError,
+} from '../../domain/orders/errors';
 import type { OrderRefusal } from '../../domain/orders/guards';
 import { describeOrderError } from './order-messages';
 
@@ -28,4 +32,9 @@ export function isStalePendingError(error: unknown): boolean {
     (error instanceof OrderTransitionError &&
       (error.reason === 'notATransition' || error.reason === 'notAllowed'))
   );
+}
+
+/** Whether the order in hand was changed by someone else (read it again, it may not be theirs). */
+export function isStaleDeliveryError(error: unknown): boolean {
+  return error instanceof OrderChangedError || isStalePendingError(error);
 }

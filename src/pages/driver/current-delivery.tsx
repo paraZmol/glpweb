@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { DeliveryAction } from '@/components/driver/delivery-action';
 import { CurrentOrder } from '@/components/driver/current-order';
+import { RefreshLine } from '@/components/orders/refresh-line';
 import { formatMoney } from '@/domain/money/format';
 import type { Order } from '@/domain/orders/order';
 import type { Payment } from '@/domain/orders/payment';
 import type { OrderActor } from '@/domain/orders/transitions';
 import type { Distributor } from '@/domain/tenancy/types';
 import { driverMove } from '@/features/orders/delivery-steps';
-import { describeDriverOrderError } from '@/features/orders/driver-messages';
+import { describeDriverOrderError, isStaleDeliveryError } from '@/features/orders/driver-messages';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -19,10 +20,12 @@ type CurrentDeliveryProps = {
   distributor: Distributor;
   actor: OrderActor;
   isWritable: boolean;
-  /** The list is being read again after a write: nothing is pressed until it lands. */
+  /** The live read is starting again: nothing is pressed until it lands. */
   isRefreshing: boolean;
-  /** The order moved: the screen reads what the driver carries again. */
-  onChanged: () => void;
+  /** When the order in hand was last read live. */
+  seenAt: Date | null;
+  /** The order was changed behind our back, or "Actualizar": read what the driver carries again. */
+  onStale: () => void;
 };
 
 /** The order in hand: its contact, the next step the domain allows and the writes of it. */
@@ -32,7 +35,8 @@ export function CurrentDelivery({
   actor,
   isWritable,
   isRefreshing,
-  onChanged,
+  seenAt,
+  onStale,
 }: CurrentDeliveryProps) {
   const contact = useOrderContact(distributor.id, order.id);
   const isOnline = useOnlineStatus();
@@ -42,7 +46,7 @@ export function CurrentDelivery({
 
   let blockedBy: string | null = null;
   if (!isWritable) blockedBy = 'La distribuidora está en solo lectura: el pedido no puede avanzar.';
-  else if (!isOnline) blockedBy = 'Sin conexión: para avanzar el pedido necesitas internet.';
+  else if (!isOnline) blockedBy = 'Sin conexión: no se puede marcar todavía';
 
   const attempt = (write: () => Promise<void>, done: () => void) => {
     setError(null);
@@ -50,9 +54,9 @@ export function CurrentDelivery({
       try {
         await write();
         done();
-        onChanged();
       } catch (failure) {
         setError(describeDriverOrderError(failure));
+        if (isStaleDeliveryError(failure)) onStale();
       }
     });
   };
@@ -69,25 +73,28 @@ export function CurrentDelivery({
     );
 
   return (
-    <CurrentOrder
-      order={order}
-      contact={contact}
-      distributor={distributor}
-      action={
-        move && (
-          // A new step is a new payment form: the fields never carry over.
-          <DeliveryAction
-            key={order.status}
-            order={order}
-            move={move}
-            blockedBy={blockedBy}
-            isRunning={isRunning || isRefreshing}
-            error={error}
-            onAdvance={advance}
-            onDeliver={deliver}
-          />
-        )
-      }
-    />
+    <div className="flex flex-col gap-4">
+      <RefreshLine seenAt={seenAt} isOffline={!isOnline} onReload={onStale} />
+      <CurrentOrder
+        order={order}
+        contact={contact}
+        distributor={distributor}
+        action={
+          move && (
+            // A new step is a new payment form: the fields never carry over.
+            <DeliveryAction
+              key={order.status}
+              order={order}
+              move={move}
+              blockedBy={blockedBy}
+              isRunning={isRunning || isRefreshing}
+              error={error}
+              onAdvance={advance}
+              onDeliver={deliver}
+            />
+          )
+        }
+      />
+    </div>
   );
 }
