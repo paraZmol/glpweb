@@ -907,26 +907,45 @@ describe('6. shifts and taking an order', () => {
     );
   });
 
-  // A member that opened its shift as a driver and is now a dispatcher decides that same shift
-  // (glp-domain §2: the driver never approves its own departure). Found by rules-breaker on
-  // 2026-12-05; expected to be refused.
-  it.fails(
-    'a member cannot approve the shift it opened itself, after a change of role',
-    async () => {
-      await seedShift(
-        env,
-        REQUESTED_SHIFT,
-        newShift('dispatcher-a', { createdAt: PAST, updatedAt: PAST }),
-      );
+  // A member that opened its shift as a driver and is now a dispatcher or an owner (an owner
+  // changed its role while the shift waited) never decides that same shift (glp-domain §2: the
+  // driver never approves its own departure). Found by rules-breaker on 2026-12-05.
+  const rejectShift = (uid: string) =>
+    updateDoc(doc(as(uid), shiftPath(A, REQUESTED_SHIFT)), {
+      status: 'rejected',
+      rejectionNote: 'Falta un balón',
+      decidedBy: uid,
+      decidedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+  it.each(['dispatcher-a', 'owner-a'])(
+    '%s cannot approve nor reject the shift it opened itself, after a change of role',
+    async (uid) => {
+      await seedShift(env, REQUESTED_SHIFT, newShift(uid, { createdAt: PAST, updatedAt: PAST }));
       await assertFails(
-        approveShift(as('dispatcher-a'), {
-          id: REQUESTED_SHIFT,
-          load: { p00: 2 },
-          authorUid: 'dispatcher-a',
-        }),
+        approveShift(as(uid), { id: REQUESTED_SHIFT, load: { p00: 2 }, authorUid: uid }),
       );
+      await assertFails(rejectShift(uid));
     },
   );
+
+  it('control: another member of the office decides that shift', async () => {
+    await seedShift(
+      env,
+      REQUESTED_SHIFT,
+      newShift('dispatcher-a', { createdAt: PAST, updatedAt: PAST }),
+    );
+    await assertSucceeds(
+      approveShift(as('owner-a'), { id: REQUESTED_SHIFT, load: { p00: 2 }, authorUid: 'owner-a' }),
+    );
+    await seedShift(
+      env,
+      REQUESTED_SHIFT,
+      newShift('owner-a', { createdAt: PAST, updatedAt: PAST }),
+    );
+    await assertSucceeds(rejectShift('dispatcher-a'));
+  });
 });
 
 // ======================================================================== 7. stock ====

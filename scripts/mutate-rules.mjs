@@ -3946,6 +3946,13 @@ const MUTANTS = [
     '            && signedInWithGoogle()\n            && writtenByAdjuster(member(d), data)',
     '            && writtenByAdjuster(member(d), data)',
   ],
+  // Rules-breaker, 2026-12-05: a driver that became owner or dispatcher while its shift waited.
+  [
+    'T84',
+    'the driver of a shift decides it after a change of role',
+    '\n            && before.driverUid != request.auth.uid',
+    '',
+  ],
   // PLAN 4.5: accepting and assigning on an approved shift.
   [
     'B01',

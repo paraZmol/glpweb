@@ -2646,10 +2646,10 @@ service cloud.firestore {
         allow create: if isAutoId(shiftId)
           && isNewShift(request.resource.data);
 
-        // Approve or reject (owner or dispatcher, never the driver: glp-domain §6.5), or take
-        // an order. Reads added by rules: approve 2 + 1 per product (getAfter its movement);
-        // reject 2; take an order 4 (get member, get control, getAfter the order, get the order
-        // it named before).
+        // Approve or reject (owner or dispatcher, never the driver of the shift, whatever its
+        // role now: glp-domain §2 and §6.5), or take an order. Reads added by rules: approve
+        // 2 + 1 per product (getAfter its movement); reject 2; take an order 4 (get member, get
+        // control, getAfter the order, get the order it named before).
         allow update: if request.resource.data.updatedAt == request.time
           && (
             approves(resource.data, request.resource.data)
@@ -2727,7 +2727,7 @@ service cloud.firestore {
           return before.status == 'requested'
             && after.status == 'approved'
             && onlyChanges(['status', 'approvedLoad', 'decidedBy', 'decidedAt', 'updatedAt'])
-            && decidedNow(after)
+            && decidedNow(before, after)
             && isLoad(load, before.vehicle.capacityCylinders)
             && leavesThePlant(ids[0])
             && (n < 2 || leavesThePlant(ids[1]))
@@ -2748,14 +2748,17 @@ service cloud.firestore {
           return before.status == 'requested'
             && after.status == 'rejected'
             && onlyChanges(['status', 'rejectionNote', 'decidedBy', 'decidedAt', 'updatedAt'])
-            && decidedNow(after)
+            && decidedNow(before, after)
             && isVisibleText(after.rejectionNote, 1, 200);
         }
 
-        // Signed by the caller now, an owner or the dispatcher, while writable.
-        function decidedNow(after) {
+        // Signed by the caller now, an owner or the dispatcher, while writable, and never by
+        // the driver of the shift: a driver that became owner or dispatcher while its shift
+        // waited does not decide its own departure (glp-domain §2; rules-breaker, 2026-12-05).
+        function decidedNow(before, after) {
           return after.decidedBy == request.auth.uid
             && after.decidedAt == request.time
+            && before.driverUid != request.auth.uid
             && hasRole(d, ['owner', 'dispatcher'])
             && writable(d);
         }
