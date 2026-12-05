@@ -79,7 +79,7 @@ export function ShiftRequestCard(props: ShiftRequestCardProps) {
         Pidió salir a las {formatTime(shift.createdAt, DEFAULT_TIMEZONE)} · caben{' '}
         {shift.vehicle.capacityCylinders} balones · {shift.startOdometerKm.toLocaleString('en-US')}{' '}
         km
-        {shift.helper && ` · con ${shift.helper.name} de ayudante`}
+        {shift.helper && ` · ayudante: ${shift.helper.name}`}
       </p>
       <ShiftLoadEditor
         lines={lines}
