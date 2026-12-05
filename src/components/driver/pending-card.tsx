@@ -1,4 +1,5 @@
 import { Check, Clock, MapPin } from 'lucide-react';
+import { useId } from 'react';
 import { Button } from '@/components/common/button';
 import { distanceToZoneKm } from '@/domain/orders/contact';
 import { formatDistanceKm } from '@/domain/geo/coordinates';
@@ -19,6 +20,8 @@ type PendingCardProps = {
   isAccepting: boolean;
   /** Another order is being accepted: this one waits. */
   isLocked: boolean;
+  /** Why this order cannot be taken by this driver (their load falls short); null when it can. */
+  shortage?: string | null;
 };
 
 /**
@@ -33,7 +36,9 @@ export function PendingCard({
   onAccept,
   isAccepting,
   isLocked,
+  shortage = null,
 }: PendingCardProps) {
+  const reasonId = useId();
   const balloons = cylinderCount(order.lines);
   const distance = formatDistanceKm(distanceToZoneKm(plant, order.zone));
   return (
@@ -58,22 +63,33 @@ export function PendingCard({
         </li>
       </ul>
       {onAccept && (
-        <Button
-          variant="ink"
-          size="lg"
-          className="mt-auto h-14 w-full rounded-lg"
-          loading={isAccepting}
-          loadingLabel="Aceptando…"
-          disabled={isLocked}
-          onClick={onAccept}
-        >
-          <Check aria-hidden="true" strokeWidth={ICON_STROKE} />
-          Aceptar
-          <span className="sr-only">
-            {' '}
-            este pedido de {balloons} {balloons === 1 ? 'balón' : 'balones'}
-          </span>
-        </Button>
+        <div className="mt-auto flex flex-col gap-2">
+          <p className="text-[0.9375rem] font-semibold text-muted-foreground">
+            Al aceptar, el pedido es tuyo hasta entregarlo.
+          </p>
+          {shortage && (
+            <p id={reasonId} className="font-semibold">
+              {shortage}
+            </p>
+          )}
+          <Button
+            variant="ink"
+            size="lg"
+            className="h-14 w-full rounded-lg"
+            loading={isAccepting}
+            loadingLabel="Aceptando…"
+            disabled={isLocked || shortage !== null}
+            aria-describedby={shortage ? reasonId : undefined}
+            onClick={onAccept}
+          >
+            <Check aria-hidden="true" strokeWidth={ICON_STROKE} />
+            Aceptar
+            <span className="sr-only">
+              {' '}
+              este pedido de {balloons} {balloons === 1 ? 'balón' : 'balones'}
+            </span>
+          </Button>
+        </div>
       )}
     </article>
   );
