@@ -5,6 +5,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { defaultProductName, type Product } from '../domain/catalog/product';
+import type { BlockedCustomer } from '../domain/customers/blocking';
 import { SALE_MODES } from '../domain/catalog/sale-mode';
 import { PROMOTION_TYPES, type Promotion, type PromotionDeal } from '../domain/pricing/promotion';
 import type { Helper } from '../domain/staff/helper';
@@ -587,6 +588,17 @@ export const parseOrderLogEntry: Parser<OrderLogEntry> = (_id, path, data) => {
   };
 };
 
+export const parseBlockedCustomer: Parser<BlockedCustomer> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  return {
+    customerUid: id,
+    orderId: read.text('orderId'),
+    blockedBy: read.text('blockedBy'),
+    blockedAt: read.date('blockedAt'),
+    reason: read.textOrNull('reason'),
+  };
+};
+
 function aboveOrNull(value: number | null, floor: number): number | null {
   return value !== null && value > floor ? value : null;
 }
@@ -626,3 +638,4 @@ export const promotionConverter = readOnlyConverter(parsePromotion);
 export const orderConverter = readOnlyConverter(parseOrder);
 export const orderLogEntryConverter = readOnlyConverter(parseOrderLogEntry);
 export const orderContactConverter = readOnlyConverter(parseOrderContact);
+export const blockedCustomerConverter = readOnlyConverter(parseBlockedCustomer);

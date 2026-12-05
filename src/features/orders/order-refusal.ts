@@ -1,4 +1,5 @@
 import { OrderNotCreatedError } from '../../domain/orders/errors';
+import { PermissionDeniedError } from '../../domain/tenancy/errors';
 import { describeOrderError } from './order-messages';
 import { REFUSALS } from './order-copy';
 
@@ -8,8 +9,10 @@ export interface RefusalContext {
 }
 
 /**
- * What the order form says when the order was not created: the four cases of
+ * What the order form says when the order was not created: the five cases of
  * docs/legal/avisos-pedidos.md §1 in its own words, anything else as the shared messages say it.
+ * A refusal of the rules never reads "no tienes permiso": it may be a block of the distributor
+ * (PLAN 4.4), which the account is not told about.
  */
 export function describeOrderRefusal(error: unknown, { name, maxCylinders }: RefusalContext) {
   if (error instanceof OrderNotCreatedError) {
@@ -26,6 +29,7 @@ export function describeOrderRefusal(error: unknown, { name, maxCylinders }: Ref
         break;
     }
   }
+  if (error instanceof PermissionDeniedError) return REFUSALS.notSent(name);
   return describeOrderError(error);
 }
 

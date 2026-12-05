@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OrderNotCreatedError } from '../../domain/orders/errors';
-import { OfflineError } from '../../domain/tenancy/errors';
+import { OfflineError, PermissionDeniedError } from '../../domain/tenancy/errors';
 import { describeOrderRefusal, isAliveOrderRefusal } from './order-refusal';
 
 const CONTEXT = { name: 'Gas Demo Norte', maxCylinders: 3 };
@@ -15,6 +15,15 @@ describe('describeOrderRefusal', () => {
     expect(say('outOfCoverage')).toBe('Gas Demo Norte no llega hasta esta dirección.');
     expect(say('tooManyCylinders')).toBe('Gas Demo Norte atiende hasta 3 balones por pedido.');
     expect(say('notAcceptingOrders')).toBe('Gas Demo Norte no está recibiendo pedidos ahora.');
+  });
+
+  // PLAN 4.4: a blocked account is refused by the rules and is not told why.
+  it('says only that the order could not be sent when the rules refuse it', () => {
+    const said = describeOrderRefusal(new PermissionDeniedError(), CONTEXT);
+    expect(said).toBe(
+      'No pudimos enviar tu pedido a Gas Demo Norte. Si vuelve a pasar, pídelo por teléfono a la distribuidora.',
+    );
+    expect(said).not.toMatch(/permiso|bloque/i);
   });
 
   it('leaves the other refusals and errors to the shared messages', () => {

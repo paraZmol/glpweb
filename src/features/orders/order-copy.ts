@@ -57,6 +57,13 @@ export const REFUSALS = {
   tooManyCylinders: (name: string, max: number) =>
     `${name} atiende hasta ${max} balones por pedido.`,
   notAccepting: (name: string) => `${name} no está recibiendo pedidos ahora.`,
+  /**
+   * The rules refused it for a reason the form cannot know: a product that left the sale
+   * meanwhile, orders closed for launch, or an account the distributor blocked (PLAN 4.4). The
+   * account is not told which: the same words for all of them.
+   */
+  notSent: (name: string) =>
+    `No pudimos enviar tu pedido a ${name}. Si vuelve a pasar, pídelo por teléfono a la distribuidora.`,
 };
 
 export const CANCEL_QUESTION = '¿Cancelar este pedido? No tiene costo.';

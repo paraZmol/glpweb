@@ -52,6 +52,13 @@ export const paths = {
   orderContact: (d: string, orderId: string) => `distributors/${d}/orderContacts/${orderId}`,
   /** The customer's latest app order there: one live order per customer (glp-domain §1). */
   liveOrder: (d: string, customerUid: string) => `distributors/${d}/liveOrders/${customerUid}`,
+  /**
+   * Accounts the distributor no longer serves from the app (PLAN 4.4, user 2026-12-05). The id is
+   * the uid of the account; only the owner and the dispatcher read them.
+   */
+  blockedCustomers: (d: string) => `distributors/${d}/blockedCustomers`,
+  blockedCustomer: (d: string, customerUid: string) =>
+    `distributors/${d}/blockedCustomers/${customerUid}`,
   shifts: (d: string) => `distributors/${d}/shifts`,
   /** `id` is an automatic id (PLAN 5.1). */
   shift: (d: string, id: string) => `distributors/${d}/shifts/${id}`,
