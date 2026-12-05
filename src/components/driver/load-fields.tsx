@@ -27,7 +27,7 @@ export function LoadFields({ products, load, capacity, error, onChange }: LoadFi
       <p className="mb-3 text-muted-foreground">
         Hasta {MAX_LOAD_PRODUCTS} productos. Deja en blanco lo que no llevas.
       </p>
-      <ul className="flex flex-col gap-3">
+      <ul className="flex max-w-md flex-col gap-3">
         {products.map((product) => {
           const id = `${labelId}-${product.id}`;
           return (
@@ -50,7 +50,7 @@ export function LoadFields({ products, load, capacity, error, onChange }: LoadFi
           );
         })}
       </ul>
-      <p aria-live="polite" className="mt-3 font-bold tabular-nums">
+      <p aria-live="polite" className="mt-4 font-bold tabular-nums">
         {total} {total === 1 ? 'balón' : 'balones'} de {kinds}{' '}
         {kinds === 1 ? 'producto' : 'productos'}
         {capacity !== null && ` · el vehículo lleva hasta ${capacity}`}

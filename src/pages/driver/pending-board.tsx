@@ -77,7 +77,7 @@ export function PendingBoard({ distributor, actor, canAccept, onAccepted }: Pend
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-5">
+    <div className="flex max-w-2xl flex-col gap-5 lg:max-w-5xl">
       <RefreshLine seenAt={seenAt} isOffline={!isOnline} onReload={orders.reload} />
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {!isOnline && canAccept && (
@@ -92,7 +92,11 @@ export function PendingBoard({ distributor, actor, canAccept, onAccepted }: Pend
         />
       ) : (
         <section aria-label="Pedidos por tomar">
-          <Stagger as="ul" className="flex flex-col gap-4">
+          <Stagger
+            as="ul"
+            className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6"
+            itemClassName="flex"
+          >
             {data.map((order) => (
               <PendingCard
                 key={order.id}

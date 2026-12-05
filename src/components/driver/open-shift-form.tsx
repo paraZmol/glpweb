@@ -22,6 +22,14 @@ import { HelperChoice } from './helper-choice';
 import { LoadFields } from './load-fields';
 import { VehicleChoice } from './vehicle-choice';
 
+// The driver ambient asks 56 px fields with a 2 px ink contour, like the load boxes above.
+const ODOMETER_FIELD = [
+  'max-w-60',
+  '[&_label]:mb-2 [&_label]:text-lg [&_label]:font-bold',
+  '[&_input]:h-14 [&_input]:rounded-lg [&_input]:border-2 [&_input]:border-foreground',
+  '[&_input]:bg-card [&_input]:font-heading [&_input]:text-2xl [&_input]:font-extrabold',
+  '[&_input]:tabular-nums [&_p]:text-[0.9375rem]',
+].join(' ');
 const OFFLINE_TEXT = 'Sin conexión: para pedir la salida necesitas internet.';
 
 type OpenShiftFormProps = {
@@ -113,7 +121,7 @@ export function OpenShiftForm({
         inputMode="numeric"
         autoComplete="off"
         maxLength={String(MAX_ODOMETER_KM).length}
-        className="max-w-60"
+        className={ODOMETER_FIELD}
         hint="Los kilómetros que marca el tablero."
         value={form.odometer}
         error={errors.startOdometerKm}

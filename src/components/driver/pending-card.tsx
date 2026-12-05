@@ -37,7 +37,7 @@ export function PendingCard({
   const balloons = cylinderCount(order.lines);
   const distance = formatDistanceKm(distanceToZoneKm(plant, order.zone));
   return (
-    <article className="flex flex-col gap-4 rounded-lg border-2 border-foreground bg-card p-5">
+    <article className="flex w-full flex-col gap-4 rounded-lg border-2 border-foreground bg-card p-5 lg:p-6">
       <OrderLines order={order} />
       <ul className="flex flex-col gap-1.5 font-semibold">
         <li className="flex items-start gap-2">
@@ -61,7 +61,7 @@ export function PendingCard({
         <Button
           variant="ink"
           size="lg"
-          className="h-14 w-full rounded-lg"
+          className="mt-auto h-14 w-full rounded-lg"
           loading={isAccepting}
           loadingLabel="Aceptando…"
           disabled={isLocked}
