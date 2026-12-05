@@ -5,6 +5,7 @@ import {
   ADDRESS_REFERENCE_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
 } from '@/domain/tenancy/constants';
+import { PhoneOrderInformed } from './phone-order-notices';
 import type { PhoneOrderErrors, PhoneOrderForm } from '@/features/orders/phone-order-form';
 
 type PhoneOrderFieldsProps = {
@@ -57,6 +58,11 @@ export function PhoneOrderFields({ form, errors, change, nameRef }: PhoneOrderFi
         onChange={(event) => change({ reference: event.target.value })}
         error={errors.reference}
         hint="Por ejemplo: portón verde, frente al parque."
+      />
+      <PhoneOrderInformed
+        checked={form.informed}
+        error={errors.informed}
+        onChange={(informed) => change({ informed })}
       />
     </>
   );

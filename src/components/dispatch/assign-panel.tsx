@@ -103,6 +103,7 @@ export function AssignPanel({
           onChange={setNote}
           maxLength={ORDER_NOTE_MAX_LENGTH}
           hint="Queda en la bitácora del pedido."
+          readers
         />
       )}
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}

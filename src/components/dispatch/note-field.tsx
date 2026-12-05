@@ -8,12 +8,29 @@ type NoteFieldProps = {
   maxLength: number;
   error?: string;
   hint?: string;
+  /** The note of an order: the customer and whoever carries it can read it (avisos §4). */
+  readers?: boolean;
 };
 
+export const NOTE_READERS_NOTICE =
+  'El cliente y quien lleve el pedido pueden leer esta nota. No escribas teléfonos, direcciones ni datos de otras personas.';
+
 /** A short free text with its counter: the note of a cancellation, a reassignment or a rejection. */
-export function NoteField({ label, value, onChange, maxLength, error, hint }: NoteFieldProps) {
+export function NoteField({
+  label,
+  value,
+  onChange,
+  maxLength,
+  error,
+  hint,
+  readers,
+}: NoteFieldProps) {
   const id = useId();
-  const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : `${id}-count`]
+  const describedBy = [
+    hint ? `${id}-hint` : null,
+    readers ? `${id}-readers` : null,
+    error ? `${id}-error` : `${id}-count`,
+  ]
     .filter(Boolean)
     .join(' ');
   return (
@@ -24,6 +41,11 @@ export function NoteField({ label, value, onChange, maxLength, error, hint }: No
       {hint && (
         <p id={`${id}-hint`} className="mb-1.5 text-sm text-muted-foreground">
           {hint}
+        </p>
+      )}
+      {readers && (
+        <p id={`${id}-readers`} className="mb-1.5 text-sm text-muted-foreground">
+          {NOTE_READERS_NOTICE}
         </p>
       )}
       <textarea

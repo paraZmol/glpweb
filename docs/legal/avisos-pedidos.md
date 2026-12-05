@@ -59,7 +59,7 @@ Guion corto para la llamada (la central puede leerlo tal cual; son 20 segundos):
 2. `Los verá [Distribuidora] y el repartidor que te lo lleve, solo para esta entrega.`
 3. `Si quieres corregirlos o que los borremos, se lo pides a [Distribuidora]: [teléfono].`
 4. `¿Estás de acuerdo?` Si la persona no quiere dar sus datos, no se anota el pedido por teléfono con ellos (sin nombre, celular y dirección no hay entrega); no se insiste ni se anotan datos inventados.
-Solo después se marca la casilla de arriba. Estado en el código (2026-12-05): **el aviso, la casilla y el texto bajo los campos aún no están en la pantalla del pedido por teléfono** (`src/components/dispatch/phone-order-panel.tsx`); la privacidad (§2) dice que la pantalla se lo recuerda al personal, así que deben añadirse antes de usarla con personas reales.
+Solo después se marca la casilla de arriba. Hecho en la pantalla el 2026-12-05.
 
 ## 4. Cancelar y sus motivos
 

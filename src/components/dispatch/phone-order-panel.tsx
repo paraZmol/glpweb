@@ -3,17 +3,21 @@ import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { FieldError } from '@/components/common/text-field';
 import type { Product } from '@/domain/catalog/product';
+import { promisedMinutesFor } from '@/domain/orders/creation';
 import { formatMoney } from '@/domain/money/format';
 import { type PhoneDraft, usePhoneOrder } from '@/features/orders/use-phone-order';
 import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { PhoneOrderFields } from './phone-order-fields';
+import { PhoneOrderIntro, PhoneOrderTotalNotice } from './phone-order-notices';
 import { PhoneOrderPin } from './phone-order-pin';
 import { PhoneOrderProducts } from './phone-order-products';
 
 type PhoneOrderPanelProps = {
   distributor: {
     id: string;
+    name: string;
+    contactPhone: string;
     plant: { lat: number; lng: number };
     coverageRadiusKm: number;
     currency: string;
@@ -64,6 +68,9 @@ export function PhoneOrderPanel({
       }),
     [change, form.addressLine],
   );
+  const total =
+    order.totalCents === null ? '' : formatMoney(order.totalCents, distributor.currency);
+  const minutes = form.point ? promisedMinutesFor(distributor.plant, form.point) : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (isOnline) order.send();
@@ -74,6 +81,7 @@ export function PhoneOrderPanel({
       <h2 className="text-xl font-extrabold">Pedido por teléfono</h2>
       {/* The search and the coordinates of the pin are forms of their own, and a form cannot hold
           another one: only the fields are this form, and "Registrar pedido" points at it by id. */}
+      <PhoneOrderIntro name={distributor.name} phone={distributor.contactPhone} />
       <form id={FORM_ID} noValidate onSubmit={submit} className="flex flex-col gap-5">
         <PhoneOrderFields form={form} errors={errors} change={change} nameRef={nameRef} />
       </form>
@@ -102,12 +110,13 @@ export function PhoneOrderPanel({
         {errors.cart && <FieldError id="phone-cart-error">{errors.cart}</FieldError>}
       </div>
       {order.totalCents !== null && (
-        <p className="flex items-baseline justify-between font-heading text-2xl font-extrabold">
-          <span>Total</span>
-          <span className="tabular-nums">
-            {formatMoney(order.totalCents, distributor.currency)}
-          </span>
-        </p>
+        <div className="flex flex-col gap-1">
+          <p className="flex items-baseline justify-between font-heading text-2xl font-extrabold">
+            <span>Total</span>
+            <span className="tabular-nums">{total}</span>
+          </p>
+          <PhoneOrderTotalNotice total={total} minutes={minutes} name={distributor.name} />
+        </div>
       )}
       {order.problem && <InlineAlert tone="error">{order.problem}</InlineAlert>}
       {!isOnline && (

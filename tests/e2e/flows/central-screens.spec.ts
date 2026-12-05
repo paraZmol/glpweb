@@ -38,6 +38,9 @@ const heading = (page: Page, name: string | RegExp, level = 1) =>
 const row = (page: Page, text: string) =>
   page.getByRole('button', { name: new RegExp(text) }).first();
 
+const INFORMED = 'Ya le avisé a la persona que sus datos se anotan.';
+const INFORMED_ERROR = 'Marca que ya le avisaste a la persona antes de registrar.';
+
 async function noViolations(page: Page) {
   const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
   const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
@@ -68,6 +71,7 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
     page.getByText('Escribe el nombre de quien llama, con letras o números.'),
   ).toBeVisible();
   await expect(page.getByText('Agrega al menos un producto.')).toBeVisible();
+  await expect(page.getByText(INFORMED_ERROR)).toBeVisible();
   await page.getByLabel('Nombre de quien llama').fill(caller);
   await page.getByLabel('Celular').fill('900 000 071');
   await page.getByLabel('Dirección', { exact: true }).fill('Calle Falsa 123');
@@ -87,6 +91,15 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   ).toBeNull();
   await placePin(page);
   await expect(page.getByText(/Marca dónde se entrega/)).toHaveCount(0);
+  // Without the box (the caller was warned) it does not go either, and says so in its field.
+  await expect(page.getByLabel(INFORMED)).not.toBeChecked();
+  await button(page, 'Registrar pedido').click();
+  await expect(page.getByLabel(INFORMED)).toBeFocused();
+  expect(
+    await findDocumentId(`distributors/${NORTE.id}/orderContacts`, 'customerName', caller),
+  ).toBeNull();
+  await page.getByLabel(INFORMED).check();
+  await expect(page.getByText(INFORMED_ERROR)).toHaveCount(0);
   await noViolations(page);
   await button(page, 'Registrar pedido').click();
   await expect(page.getByText(/^Registraste el pedido #/)).toBeVisible();
@@ -226,6 +239,7 @@ test('a second central sees the order somebody else cancelled without reloading,
   await one.page.getByLabel('Celular').fill('900000072');
   await one.page.getByLabel('Dirección', { exact: true }).fill('Jr. Carrera 5');
   await placePin(one.page);
+  await one.page.getByLabel(INFORMED).check();
   await button(one.page, 'Agregar Balón 10 kg Marca Uno, recarga').click();
   await button(one.page, 'Registrar pedido').click();
   await expect(heading(one.page, /^Pedido #/, 2)).toBeVisible();

@@ -6,6 +6,7 @@ import { lineRequestsIssue } from '../../domain/orders/lines';
 import { prepareAddress, prepareUserProfile } from '../../domain/tenancy/account-input';
 import { normalizePeruvianMobile } from '../../domain/tenancy/contact';
 import type { FormErrors } from '../auth/auth-forms';
+import { PHONE_INFORMED_ERROR } from './phone-order-copy';
 import { type Cart, cartTotalCents } from './order-cart';
 
 // The form of the order the central takes by phone (PLAN 4.4): who calls, where to, what they
@@ -20,6 +21,8 @@ export interface PhoneOrderForm {
   /** Null until the pin is placed. */
   point: GeoPoint | null;
   cart: Cart;
+  /** The staff warned the caller that the data is noted. A reminder: it is not saved. */
+  informed: boolean;
 }
 
 export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
@@ -29,10 +32,11 @@ export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   reference: '',
   point: null,
   cart: [],
+  informed: false,
 };
 
 export type PhoneOrderErrors = FormErrors<
-  'name' | 'phone' | 'addressLine' | 'reference' | 'point' | 'cart'
+  'name' | 'phone' | 'addressLine' | 'reference' | 'point' | 'cart' | 'informed'
 >;
 
 const MESSAGES = {
@@ -87,6 +91,7 @@ export function preparePhoneOrder(
   if (form.point === null) errors.point = MESSAGES.point;
   const cart = cartMessage(form.cart, products);
   if (cart) errors.cart = cart;
+  if (!form.informed) errors.informed = PHONE_INFORMED_ERROR;
   if (Object.keys(errors).length > 0 || !profile.ok || !address.ok) return { ok: false, errors };
   return {
     ok: true,
@@ -111,6 +116,7 @@ export function isPhoneOrderStarted(form: PhoneOrderForm): boolean {
   return (
     [form.name, form.phone, form.addressLine, form.reference].some((text) => text.trim() !== '') ||
     form.point !== null ||
+    form.informed ||
     form.cart.length > 0
   );
 }

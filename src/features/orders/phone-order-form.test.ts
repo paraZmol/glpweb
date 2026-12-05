@@ -17,6 +17,7 @@ const FILLED = {
   reference: '',
   point: PIN,
   cart: [{ productId: 'p00', saleMode: 'refill' as const, quantity: 2 }],
+  informed: true,
 };
 
 describe('the form of an order taken by phone', () => {
@@ -37,6 +38,15 @@ describe('the form of an order taken by phone', () => {
     expect(check).toMatchObject({
       ok: false,
       errors: { point: expect.stringContaining('quien reparte iría a la planta') },
+    });
+  });
+
+  it('does not take an order until the staff ticks that the caller was warned', () => {
+    const check = preparePhoneOrder({ ...FILLED, informed: false }, PRODUCTS);
+
+    expect(check).toMatchObject({
+      ok: false,
+      errors: { informed: expect.stringContaining('avisaste') },
     });
   });
 

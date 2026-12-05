@@ -101,7 +101,8 @@ export function CancelPanel({
         value={note}
         onChange={setNote}
         maxLength={ORDER_NOTE_MAX_LENGTH}
-        hint="El cliente ve el motivo en su pedido; con «Otro motivo» ve también esta nota. No pongas datos personales."
+        hint="El cliente ve el motivo en su pedido; con «Otro motivo» ve también esta nota."
+        readers
         {...(noteError && note !== '' ? { error: noteError } : {})}
       />
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}

@@ -1,8 +1,8 @@
 import { MapPin } from 'lucide-react';
-import { InlineAlert } from '@/components/common/inline-alert';
 import { PinPicker } from '@/components/map/pin-picker';
 import type { GeoPoint } from '@/domain/geo/distance';
 import { ICON_STROKE } from '@/lib/icons';
+import { PhoneOrderOutside } from './phone-order-notices';
 
 type PhoneOrderPinProps = {
   point: GeoPoint | null;
@@ -28,12 +28,7 @@ export function PhoneOrderPin({ point, isOutside, error, onPlace }: PhoneOrderPi
         mapa: sin el punto iría a la planta.
       </p>
       <PinPicker point={point} onChange={onPlace} canLocate={false} {...(error ? { error } : {})} />
-      {isOutside && (
-        <InlineAlert tone="info">
-          Esta dirección queda fuera de tu zona de reparto. El pedido se registra y dice «Fuera de
-          tu zona».
-        </InlineAlert>
-      )}
+      {isOutside && <PhoneOrderOutside />}
     </div>
   );
 }
