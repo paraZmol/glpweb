@@ -29,6 +29,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { CATALOG_QUERY_LIMIT } from '../../src/domain/catalog/constants';
+import { BLOCKED_CUSTOMERS_QUERY_LIMIT } from '../../src/domain/customers/blocking';
 import { PROMOTIONS_QUERY_LIMIT } from '../../src/domain/pricing/constants';
 import { HELPERS_QUERY_LIMIT, INVITES_QUERY_LIMIT } from '../../src/domain/staff/constants';
 import { MOVEMENTS_QUERY_LIMIT } from '../../src/domain/stock/constants';
@@ -641,7 +642,64 @@ const SHIFTS: Case[] = [
   ],
 ];
 
-const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM, ...ORDERS, ...SHIFTS];
+/** PLAN 4.4 (user, 2026-12-05): an account the distributor no longer serves from the app. */
+const BLOCK_PATH = `distributors/${A}/blockedCustomers/${CUSTOMER_UID}`;
+const BLOCKED_FROM = orderId('blockedFrom');
+const seedBlock = async () => {
+  await seedOrder(env, BLOCKED_FROM, storedOrder('delivered'));
+  await seedDoc(env, BLOCK_PATH, {
+    orderId: BLOCKED_FROM,
+    blockedBy: OWNER,
+    blockedAt: AT,
+    reason: null,
+  });
+};
+const BLOCKS: Case[] = [
+  [
+    'block an account (the owner)',
+    OWNER,
+    async (db) => {
+      await seedOrder(env, BLOCKED_FROM, storedOrder('delivered'));
+      return setDoc(doc(db, BLOCK_PATH), {
+        orderId: BLOCKED_FROM,
+        blockedBy: OWNER,
+        blockedAt: serverTimestamp(),
+        reason: 'Pedidos falsos',
+      });
+    },
+  ],
+  [
+    'read a block (the owner)',
+    OWNER,
+    async (db) => {
+      await seedBlock();
+      return getDoc(doc(db, BLOCK_PATH));
+    },
+  ],
+  [
+    'list the blocks (the owner)',
+    OWNER,
+    async (db) => {
+      await seedBlock();
+      return getDocs(
+        query(
+          collection(db, `distributors/${A}/blockedCustomers`),
+          limit(BLOCKED_CUSTOMERS_QUERY_LIMIT),
+        ),
+      );
+    },
+  ],
+  [
+    'lift a block (the owner)',
+    OWNER,
+    async (db) => {
+      await seedBlock();
+      return deleteDoc(doc(db, BLOCK_PATH));
+    },
+  ],
+];
+
+const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM, ...ORDERS, ...SHIFTS, ...BLOCKS];
 
 /** Every way to hold a session on that account that is not Google with a verified e-mail. */
 const OTHER_SESSIONS: [string, (uid: string) => Db][] = [

@@ -4026,6 +4026,117 @@ const MUTANTS = [
     'data.driverUid, data.shiftId, data.assignedAt',
     'data.driverUid, data.assignedAt',
   ],
+  // PLAN 4.4 (user, 2026-12-05): an account the distributor no longer serves from the app.
+  [
+    'BC01',
+    'an app order from an account the distributor blocked',
+    '            && !exists(/databases/$(database)/documents/distributors/$(d)/blockedCustomers/$(request.auth.uid))\n',
+    '',
+  ],
+  [
+    'BC02',
+    'any account reads whether it is blocked',
+    "// Also while read-only. Reads added by rules: 1 (get member).\n        allow get: if hasRole(d, ['owner', 'dispatcher']);",
+    '// Also while read-only. Reads added by rules: 1 (get member).\n        allow get: if signedInWithGoogle();',
+  ],
+  [
+    'BC03',
+    'the blocked account reads its own block',
+    "// Also while read-only. Reads added by rules: 1 (get member).\n        allow get: if hasRole(d, ['owner', 'dispatcher']);",
+    "// Also while read-only. Reads added by rules: 1 (get member).\n        allow get: if isSelf(customerUid) || hasRole(d, ['owner', 'dispatcher']);",
+  ],
+  [
+    'BC04',
+    'a driver reads the blocks',
+    "// Also while read-only. Reads added by rules: 1 (get member).\n        allow get: if hasRole(d, ['owner', 'dispatcher']);",
+    "// Also while read-only. Reads added by rules: 1 (get member).\n        allow get: if hasRole(d, ['owner', 'dispatcher', 'driver']);",
+  ],
+  [
+    'BC05',
+    'a list of blocks without a cap',
+    "allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 50;",
+    "allow list: if hasRole(d, ['owner', 'dispatcher']);",
+  ],
+  [
+    'BC06',
+    'a driver lists the blocks',
+    "allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 50;",
+    "allow list: if hasRole(d, ['owner', 'dispatcher', 'driver']) && request.query.limit <= 50;",
+  ],
+  [
+    'BC07',
+    'a driver blocks an account',
+    "allow create: if hasRole(d, ['owner', 'dispatcher'])\n          && isNewBlock(",
+    "allow create: if hasRole(d, ['owner', 'dispatcher', 'driver'])\n          && isNewBlock(",
+  ],
+  [
+    'BC08',
+    'blocking refused while read-only',
+    "allow create: if hasRole(d, ['owner', 'dispatcher'])\n          && isNewBlock(",
+    "allow create: if hasRole(d, ['owner', 'dispatcher']) && writable(d)\n          && isNewBlock(",
+  ],
+  ['BC09', 'a block signed by another', '            && data.blockedBy == request.auth.uid\n', ''],
+  ['BC10', 'a block dated by the client', '            && data.blockedAt == request.time\n', ''],
+  [
+    'BC11',
+    'a block with any reason',
+    '            && (data.reason == null || isVisibleText(data.reason, 1, 200))\n',
+    '',
+  ],
+  [
+    'BC12',
+    'a reason past 200 characters',
+    '(data.reason == null || isVisibleText(data.reason, 1, 200))',
+    '(data.reason == null || isVisibleText(data.reason, 1, 201))',
+  ],
+  [
+    'BC13',
+    'an empty reason',
+    '(data.reason == null || isVisibleText(data.reason, 1, 200))',
+    "(data.reason == null || data.reason == '' || isVisibleText(data.reason, 1, 200))",
+  ],
+  [
+    'BC14',
+    'a block with extra fields',
+    "return hasExactly(data, ['orderId', 'blockedBy', 'blockedAt', 'reason'])",
+    "return data.keys().hasAll(['orderId', 'blockedBy', 'blockedAt', 'reason'])",
+  ],
+  [
+    'BC15',
+    'a block naming any order id',
+    '&& isAutoId(data.orderId) && orderOfTheAccount(data.orderId);',
+    '&& orderOfTheAccount(data.orderId);',
+  ],
+  [
+    'BC16',
+    'a block from an order of another account',
+    '/orders/$(orderId)).data.customerUid == customerUid;',
+    '/orders/$(orderId)).data.customerUid != null;',
+  ],
+  [
+    'BC17',
+    'a block of an account that never ordered there',
+    '&& isAutoId(data.orderId) && orderOfTheAccount(data.orderId);',
+    '&& isAutoId(data.orderId);',
+  ],
+  [
+    'BC18',
+    'a block lifted while read-only',
+    "allow delete: if hasRole(d, ['owner', 'dispatcher']) && writable(d);",
+    "allow delete: if hasRole(d, ['owner', 'dispatcher']);",
+  ],
+  [
+    'BC19',
+    'a driver lifts a block',
+    "allow delete: if hasRole(d, ['owner', 'dispatcher']) && writable(d);",
+    "allow delete: if hasRole(d, ['owner', 'dispatcher', 'driver']) && writable(d);",
+  ],
+  [
+    'BC20',
+    'a block rewritten',
+    '        // No update: a new reason is a new block (lift it, then block again).\n',
+    "        allow update: if hasRole(d, ['owner', 'dispatcher']);\n",
+  ],
 ];
 
 /**
@@ -4132,6 +4243,7 @@ const EQUIVALENT = {
   O54: `${ORDER_ENTRY_PAIR}: an entry by the customer role needs after.customerUid == request.auth.uid (E05)`,
   O58: `${ORDER_ENTRY_PAIR}: the entry needs the role it names held by an active member (holdsRole), and the driver role is the only one a carrying driver can name`,
   E02: 'the order of the same request is only written by isOwnOrder(), hasRole() or the app or phone branch, all of which demand a session of Google with a verified e-mail',
+  BC15: 'the block reads the order it names with get() and demands its customerUid: an id that is not an automatic id names no order (orders are only created under one, O05), which fails to evaluate and denies; the shape is a second lock',
   L04: 'the order it names must be created now (L07) under that id, and an order is only created under an automatic id (isAutoId(orderId), O05)',
   L07: 'replacing a live order needs the order it named to be over, and the app order of the same request demands that liveOrders names it: pointing it at an old order gains no second live order',
   // PLAN 4.5 and the minimum of 5.1–5.2: the shift and what is written with it vouch for each

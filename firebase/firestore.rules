@@ -281,6 +281,16 @@ rules_version = '2';
 //                                  updatedAt }. Replaced only once that order is delivered or
 //                                  cancelled (one live order per customer). The customer only.
 //
+// /distributors/{d}/blockedCustomers/{uid}   an account this distributor no longer serves from the
+//                                  app (PLAN 4.4, user's decision of 2026-12-05): while it exists,
+//                                  that account places no app order here. Phone orders, cancelling
+//                                  and rating are untouched. Created by the owner or the dispatcher
+//                                  (also while read-only), deleted by them while writable, read
+//                                  only by them: not by the account itself, nor a driver.
+//   orderId: an app order of that account at this distributor, where it was decided (its contact
+//     says who it is) · blockedBy: the caller · blockedAt: request.time
+//   reason: null | visible text 1..200, for the staff only
+//
 // /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.2, minimum brought forward on
 //                                  2026-11-22; glp-domain §2). {id} is an automatic id. Opened
 //                                  by the driver itself, approved or rejected by the owner or the
@@ -2027,10 +2037,11 @@ service cloud.firestore {
         // The customer from the app, or the owner or the dispatcher taking a call (PLAN 4.2,
         // 4.4). The prices of the lines are checked by the rule of the creation entry, and the
         // coverage, the promised time and the zone by the rule of the contact, both written in
-        // the same request. An app order also needs the launch switch open (appOrdersOpen); a
-        // phone order does not (user, 2026-12-05). Reads added by rules: app 5 (get
-        // platform/launch, get control, getAfter liveOrders, getAfter entry, existsAfter
-        // contact); phone 4 (get member, get control, getAfter entry, existsAfter contact).
+        // the same request. An app order also needs the launch switch open (appOrdersOpen) and an
+        // account this distributor has not blocked; a phone order needs neither (user,
+        // 2026-12-05). Reads added by rules: app 6 (get platform/launch, get control, exists
+        // blockedCustomers, getAfter liveOrders, getAfter entry, existsAfter contact); phone 4
+        // (get member, get control, getAfter entry, existsAfter contact).
         allow create: if isAutoId(orderId)
           && isNewOrder(request.resource.data)
           && (placesAppOrder(request.resource.data) || takesPhoneOrder(request.resource.data));
@@ -2111,6 +2122,8 @@ service cloud.firestore {
             && data.customerUid == request.auth.uid
             && data.outsideCoverage == false
             && appOrdersOpen()
+            // Not an account this distributor blocked (PLAN 4.4, user's decision of 2026-12-05).
+            && !exists(/databases/$(database)/documents/distributors/$(d)/blockedCustomers/$(request.auth.uid))
             && isOpenData(get(controlPath(d)).data)
             // One live order per customer and distributor (liveOrders names this one).
             && getAfter(/databases/$(database)/documents/distributors/$(d)/liveOrders/$(request.auth.uid)).data.orderId == orderId;
@@ -2574,6 +2587,42 @@ service cloud.firestore {
             && order.customerUid == customerUid
             && order.createdAt == request.time
             && exists(/databases/$(database)/documents/users/$(customerUid));
+        }
+      }
+
+      // -------------------------------------------------------------- blocked customers ----
+      // An account this distributor no longer serves from the app (PLAN 4.4, user's decision of
+      // 2026-12-05; blockRefusal and unblockRefusal in src/domain/customers/blocking.ts). The id
+      // is the uid, so the app order finds it with one exists. Only the owner and the dispatcher
+      // read it: the account is not told (the order is refused like any other refusal).
+      match /blockedCustomers/{customerUid} {
+        // Also while read-only. Reads added by rules: 1 (get member).
+        allow get: if hasRole(d, ['owner', 'dispatcher']);
+        allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 50;
+
+        // Blocking protects the distributor, so it goes also while read-only, like withdrawing an
+        // invitation. Only an account that ordered here from the app: the order it was decided
+        // from must be one of that account. Reads added by rules: 2 (get member, get the order).
+        allow create: if hasRole(d, ['owner', 'dispatcher'])
+          && isNewBlock(request.resource.data);
+
+        // Lifting it opens the app to that account again: a business write, so only while
+        // writable. Reads added by rules: 2 (get member, get control).
+        allow delete: if hasRole(d, ['owner', 'dispatcher']) && writable(d);
+
+        // No update: a new reason is a new block (lift it, then block again).
+
+        function isNewBlock(data) {
+          return hasExactly(data, ['orderId', 'blockedBy', 'blockedAt', 'reason'])
+            && data.blockedBy == request.auth.uid
+            && data.blockedAt == request.time
+            && (data.reason == null || isVisibleText(data.reason, 1, 200))
+            && isAutoId(data.orderId) && orderOfTheAccount(data.orderId);
+        }
+
+        // An app order of this account here: a phone order has no account, a missing one denies.
+        function orderOfTheAccount(orderId) {
+          return get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data.customerUid == customerUid;
         }
       }
 
