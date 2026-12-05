@@ -348,6 +348,12 @@ correos.
   **entera** (una sola comparación de mapa) con lo que el pedido pasó a ser (`get` antes,
   `getAfter` después). Lee su cliente, titular y central todo, el repartidor lo que lleva (y los
   pendientes con jornada aprobada); el pedido telefónico va sin cuenta (`customerUid: null`).
+- **Interruptor de lanzamiento en reglas** (PLAN §11, 2026-12-05): `/platform/launch`
+  (`{ ordersOpen, updatedAt }`) solo lo escribe `scripts/set-orders-open.mjs` (Admin SDK); desde
+  la app nadie lo lee ni lo escribe. `placesAppOrder` exige `ordersOpen == true` (sin documento =
+  cerrado; +1 lectura); el pedido telefónico, cancelar y calificar no lo miran. La semilla y
+  `seedWorld` lo dejan abierto. Patrón: **un interruptor de la interfaz se respalda con un
+  documento de plataforma que solo escribe el Admin SDK**.
 - **Contacto del pedido aparte** (PLAN §11 2026-11-22, decisión (d) del usuario). Las reglas no
   ocultan campos: lo que un lector no debe ver va en **otro documento**. Nombre, teléfono,
   dirección, referencia y pin viven en `orderContacts/{orderId}` (mismo id); el pedido lleva solo
