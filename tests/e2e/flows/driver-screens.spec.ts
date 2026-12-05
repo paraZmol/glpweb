@@ -104,9 +104,14 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   await expect(page.getByText('Portón verde')).toBeVisible();
   await expect(page.getByText(customerAccount.displayName, { exact: true })).toBeVisible();
   const route = await page.getByRole('link', { name: /Cómo llegar/ }).getAttribute('href');
+  // Android hands the pin to the maps app the driver chose; elsewhere the Google Maps route.
+  const android = /Android/.test(await page.evaluate(() => navigator.userAgent));
   expect(route).toMatch(
-    /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-12\.04\d+,-77\.04\d+&/,
+    android
+      ? /^geo:-12\.04\d+,-77\.04\d+\?q=-12\.04\d+,-77\.04\d+$/
+      : /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-12\.04\d+,-77\.04\d+&/,
   );
+  await expect(page.getByText(/Úsalos solo para entregar este pedido/)).toBeVisible();
   await expect(page.getByRole('link', { name: /Llamar a/ })).toHaveAttribute('href', /^tel:\+51/);
   expect(await readDocument(ORDER_PATH(orderId))).toMatchObject({
     status: 'assigned',

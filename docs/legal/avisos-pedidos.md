@@ -94,7 +94,7 @@ Pendientes (el repartidor con jornada aprobada; no ve nombre, celular ni direcci
 - Sin jornada aprobada: `Para ver y aceptar pedidos necesitas una jornada aprobada por [Distribuidora].`
 
 Pedido que ya es suyo (asignado, en camino o llegó):
-- Junto al botón `Cómo llegar` (y a `Llamar` y `WhatsApp`): `Cómo llegar abre Google Maps con el punto de entrega; Llamar y WhatsApp usan el celular del cliente. Úsalos solo para entregar este pedido.` Cierto mientras el enlace sea el de Google (privacidad §5); si cambia, se cambia este texto.
+- Junto al botón `Cómo llegar` (y a `Llamar` y `WhatsApp`): `Cómo llegar abre la app de mapas de tu celular (en iPhone, Google Maps) con el punto de entrega; Llamar y WhatsApp usan el celular del cliente. Úsalos solo para entregar este pedido.` En Android el enlace es `geo:` (la app que el repartidor eligió); en iPhone y computadoras, la ruta de Google Maps (privacidad §5). Si cambia, se cambia este texto. Hecho en la pantalla el 2026-12-05, junto con el aviso siguiente.
 - Al abrir el pedido, bajo el nombre y la dirección: `Los datos del cliente son solo para entregar este pedido. No los uses para otra cosa ni los guardes fuera de Hornilla.`
 - Al entregarlo o cancelarse (o si se lo quitan o se lo dan a otro): `Este pedido ya no está contigo: dejas de ver los datos del cliente. En tu historial quedan los productos, el total y la zona.` Si la aplicación aún tiene una copia del contacto en el dispositivo (caché), **no la muestra**: `readsContact` decide qué se enseña.
 - Al cerrar sesión, si hay contactos de pedidos en el dispositivo: sin aviso especial; el aviso general de cerrar sesión ya dice que se borra la copia local.

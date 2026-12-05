@@ -165,16 +165,18 @@ das al aceptar los términos y esta política y al conceder permisos (ubicación
     las coordenadas. Si no quieres que el mapa se cargue, no abras el formulario de una
     dirección; el mapa se carga al abrirlo.
 - **Rutas**: todavía no se usan. Cuando existan, se actualizará esta política antes de activarlas.
-- **Google Maps, en el enlace "Cómo llegar" del repartidor**: cuando un repartidor tiene un pedido
-  suyo (asignado, en camino o llegó), su pantalla ofrece "Cómo llegar". **Solo si lo toca**, su
-  celular abre Google Maps (la aplicación o la página de Google) con el punto exacto de entrega
-  como destino. Hornilla no envía nada: lo envía el celular del repartidor, y Google recibe ese
-  punto (la ubicación de tu casa, con una precisión de un metro), su dirección IP y los datos
-  normales de su navegador, y, si el repartidor tiene la sesión de Google abierta en ese celular,
-  puede asociarlo a su cuenta de Google según la política de Google. No lleva tu nombre, tu
-  celular ni tu dirección escrita. Los servidores de Google están fuera del Perú. Es un paso que
-  decide el repartidor para llegar a tu puerta; no se usa antes de que el pedido sea suyo ni
-  después de entregarlo.
+- **La app de mapas del repartidor, en el enlace "Cómo llegar"**: cuando un repartidor tiene un
+  pedido suyo (asignado, en camino o llegó), su pantalla ofrece "Cómo llegar". **Solo si lo toca**,
+  su celular abre una app de mapas con el punto exacto de entrega como destino. En Android abre la
+  app de mapas que el repartidor tenga elegida en su celular (por ejemplo Google Maps, Waze u
+  OsmAnd): Hornilla no decide cuál. En iPhone y en computadoras abre Google Maps (la aplicación o
+  la página de Google). Hornilla no envía nada: lo envía el celular del repartidor, y la app que
+  se abra recibe ese punto (la ubicación de tu casa, con una precisión de un metro) y, si se
+  conecta a internet, su dirección IP y los datos normales del dispositivo; cada app lo trata según
+  su propia política (Google, si es Google Maps, puede asociarlo a la cuenta de Google del
+  repartidor si tiene la sesión abierta, y sus servidores están fuera del Perú). No lleva tu
+  nombre, tu celular ni tu dirección escrita. Es un paso que decide el repartidor para llegar a tu
+  puerta; no se usa antes de que el pedido sea suyo ni después de entregarlo.
 - **WhatsApp y llamadas**: Hornilla no les envía datos. Si tocas un enlace para escribir a una
   distribuidora, o para avisarle a la tuya de que Hornilla existe, se abre WhatsApp con un mensaje
   ya escrito que tú decides enviar o no. Lo mismo vale para el repartidor que tiene tu pedido: sus
@@ -340,8 +342,9 @@ Los cambios importantes se avisan en la aplicación.
 
 ## Historial de cambios
 - 0.8, pantallas del repartidor y la central (paso 4.5 del plan; la 0.8 no se había publicado: se
-  corrige otra vez, sin abrir una 0.9): se declara que el botón "Cómo llegar" del repartidor abre
-  Google Maps con el punto exacto de entrega solo si lo toca, qué recibe Google y que está fuera
+  corrige otra vez, sin abrir una 0.9): se declara que el botón "Cómo llegar" del repartidor abre,
+  solo si lo toca, una app de mapas con el punto exacto de entrega (en Android la que tenga elegida
+  en su celular; en iPhone y computadoras, Google Maps), qué recibe esa app y que Google está fuera
   del Perú; que los botones "Llamar" y "WhatsApp" del repartidor usan el celular del cliente; y
   qué ve el repartidor mientras el pedido es suyo y que anota la forma de pago (secciones 2 y 5).
 - 0.8 (2026-11-22): paso 4.1 del plan, pantalla "Tus direcciones". La tabla de hoy añade las

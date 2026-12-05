@@ -5,6 +5,7 @@ import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
 import type { Distributor } from '@/domain/tenancy/types';
 import { CARRYING_LABELS } from '@/features/orders/delivery-steps';
+import { CONTACT_TOOLS_NOTICE, CONTACT_USE_NOTICE } from '@/features/orders/driver-contact-copy';
 import type { ReloadableResource } from '@/lib/use-async-resource';
 import { AddressBlock } from './address-block';
 import { CallCentral } from './call-central';
@@ -59,6 +60,10 @@ export function CurrentOrder({ order, contact, distributor, action }: CurrentOrd
             <section aria-label="Cliente">
               <h2 className={SECTION_TITLE}>Cliente</h2>
               <CustomerBlock contact={data} distributorName={distributor.name} />
+              <div className="mt-4 flex flex-col gap-1 text-base text-muted-foreground">
+                <p>{CONTACT_USE_NOTICE}</p>
+                <p>{CONTACT_TOOLS_NOTICE}</p>
+              </div>
             </section>
           </>
         ) : (

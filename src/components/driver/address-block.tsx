@@ -1,16 +1,19 @@
 import { Navigation } from 'lucide-react';
 import { buttonClassName } from '@/components/common/button';
 import type { DeliveryAddress } from '@/domain/orders/contact';
-import { directionsHref } from '@/lib/directions';
+import { directionsHrefHere } from '@/lib/directions';
 import { ICON_STROKE } from '@/lib/icons';
 
 /**
  * Where it goes: the address big, the reference (in Peru the address is not enough) and "Cómo
- * llegar", a link to the maps app with the pin (tracking-pwa §4). Only for an order the driver
- * carries: the rules hand out the pin no sooner.
+ * llegar", a link to the maps app with the pin (tracking-pwa §4): the one the phone chose on
+ * Android, Google Maps elsewhere. Only for an order the driver carries: the rules hand out the
+ * pin no sooner.
  */
 export function AddressBlock({ address }: { address: DeliveryAddress }) {
-  const href = directionsHref(address.point);
+  const href = directionsHrefHere(address.point);
+  // A geo: link is handed to the app by the page itself: a new tab would stay blank behind it.
+  const newTab = href?.startsWith('https:') ?? false;
   return (
     <div className="flex flex-col gap-3">
       <p className="font-heading text-[2rem] leading-tight font-extrabold text-balance wrap-anywhere">
@@ -25,7 +28,7 @@ export function AddressBlock({ address }: { address: DeliveryAddress }) {
       {href && (
         <a
           href={href}
-          target="_blank"
+          target={newTab ? '_blank' : undefined}
           rel="noopener noreferrer"
           className={buttonClassName({
             variant: 'line',
