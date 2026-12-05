@@ -21,7 +21,7 @@ test.slow();
 
 const STAFF_PATH = '/central/personal';
 const A = SEED_DISTRIBUTORS.a;
-const DENIED_NOTICE = 'Esa sección no está disponible para tu cuenta. Te llevamos a la tuya.';
+const OWNERS_ONLY = 'Esta parte es solo para quien es titular de la distribuidora.';
 const TERMS_BOX = /Acepto los Términos y condiciones/;
 const PRIVACY_BOX = /Leí la Política de privacidad/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -203,8 +203,12 @@ test('an invitation tied to an address refuses another account and lets that one
   // The central does not manage the staff: no link, and the address sends it back.
   await expect(right.page.getByRole('link', { name: 'Personal' })).toHaveCount(0);
   await right.page.goto(STAFF_PATH);
-  await expect(right.page).toHaveURL(/\/central$/);
-  await expect(right.page.getByText(DENIED_NOTICE)).toBeVisible();
+  await expect(right.page).toHaveURL(new RegExp(`${STAFF_PATH}$`));
+  await expect(right.page.getByRole('heading', { level: 1 })).toHaveText(
+    'Esta parte no es para tu cuenta.',
+  );
+  await expect(right.page.getByText(OWNERS_ONLY)).toBeVisible();
+  await expect(button(right.page, 'Crear invitación')).toHaveCount(0);
 });
 
 test('expired, withdrawn, used and broken invitations say so; a member is told it already is one', async ({

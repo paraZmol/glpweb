@@ -8,6 +8,6 @@ const MARKER = 'hornilla-e2e-forced-failure';
 
 export function Component(): ReactNode {
   const { kind } = useParams();
-  if (kind === 'busy') throw new ServiceBusyError();
+  if (kind === 'ocupado') throw new ServiceBusyError();
   throw new Error(`${MARKER}: technical detail that nobody should read`);
 }

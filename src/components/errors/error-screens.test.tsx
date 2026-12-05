@@ -63,12 +63,13 @@ describe('the failure screens', () => {
   });
 
   it('every screen has one h1, one main landmark and the small symbol for a phone', () => {
-    for (const screen of [
-      <ServerErrorScreen />,
-      <NewVersionScreen />,
-      <OfflineScreen />,
-      <BusyScreen />,
-    ]) {
+    const screens = {
+      server: <ServerErrorScreen />,
+      version: <NewVersionScreen />,
+      offline: <OfflineScreen />,
+      busy: <BusyScreen />,
+    };
+    for (const screen of Object.values(screens)) {
       const html = show(screen);
 
       expect(count(html, /<h1\b/)).toBe(1);

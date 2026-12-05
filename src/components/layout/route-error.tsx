@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useRouteError } from 'react-router';
 import { ErrorFrame } from '@/components/errors/error-frame';
 import {
@@ -32,13 +33,26 @@ function DevDetails({ error }: { error: unknown }) {
 }
 
 /**
+ * The kind is decided by the connection at the moment of the failure and kept: when the signal
+ * comes back, "Sin conexión" must stay as it is (its button retries), not turn into a new version.
+ */
+function useKindWhenItFailed(error: unknown): ErrorKind {
+  const isOnline = useOnlineStatus();
+  const [decided, setDecided] = useState({ error, kind: errorKindOf(error, isOnline) });
+  if (decided.error === error) return decided.kind;
+  const next = { error, kind: errorKindOf(error, isOnline) };
+  setDecided(next);
+  return next.kind;
+}
+
+/**
  * Shown when a screen cannot be drawn (PLAN 4.7): a part of the app that did not download (a new
  * version, or no connection), a service with no room left, or a plain failure. Each has its own
  * words; none shows the technical message to the person.
  */
 export function RouteError() {
   const error = useRouteError();
-  const kind = errorKindOf(error, useOnlineStatus());
+  const kind = useKindWhenItFailed(error);
   return (
     <ErrorFrame>
       <ScreenFor kind={kind} />

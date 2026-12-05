@@ -13,7 +13,26 @@ runOncePerActorDevices();
 // all the workers doing the same, two actors do not fit in the budget of one screen.
 test.slow();
 
-const DENIED_NOTICE = 'Esa sección no está disponible para tu cuenta. Te llevamos a la tuya.';
+const FORBIDDEN = 'Esta parte no es para tu cuenta.';
+// Says for whom the zone is, in general words: nothing of any distributor shows (PLAN 4.7).
+const AUDIENCE_OF = (path: string) =>
+  path.startsWith('/reparto')
+    ? 'Esta parte es para el reparto de la distribuidora.'
+    : path.startsWith('/plataforma')
+      ? 'Esta parte es para el equipo de Hornilla.'
+      : 'Esta parte es para la central de la distribuidora.';
+
+/** The 403 screen: it stays on the address, names the zone's audience and shows nothing of it. */
+async function expectForbidden(page: Page, path: string, home: string) {
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(heading(page)).toHaveText(FORBIDDEN);
+  await expect(page.getByText(AUDIENCE_OF(path))).toBeVisible();
+  await expect(page.getByText('Error 403')).toBeVisible();
+  // Nothing of the zone: no navigation bar, no panel, no other heading.
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+  await expect(page.getByRole('heading')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Ir a mi inicio' })).toHaveAttribute('href', home);
+}
 const { a, b } = SEED_DISTRIBUTORS;
 const { ownerB, dispatcherB, driverB } = SEED_USERS;
 
@@ -40,14 +59,16 @@ const FOREIGN_AREAS: [SeedUserKey, string][] = [
 ];
 
 for (const [key, path] of FOREIGN_AREAS) {
-  test(`${key} typing ${path} lands on its own area with a notice`, async ({ actors }) => {
+  test(`${key} typing ${path} gets the 403 screen and a way to its own area`, async ({
+    actors,
+  }) => {
     const { page, errors } = await actors.openSeed(key);
 
     await page.goto(path);
 
+    await expectForbidden(page, path, SEED_HOME_PATH[key]);
+    await page.getByRole('link', { name: 'Ir a mi inicio' }).click();
     await expect(page).toHaveURL(new RegExp(`${SEED_HOME_PATH[key]}$`));
-    await expect(page.getByText(DENIED_NOTICE)).toBeVisible();
-    await expect(heading(page)).toBeVisible();
     expect(errors).toEqual([]);
   });
 }
@@ -63,7 +84,7 @@ test('the platform admin opens the platform panel, and nobody else is offered it
 
   await expect(admin.page).toHaveURL(/\/plataforma$/);
   await expect(heading(admin.page)).toHaveText('Altas pendientes.');
-  await expect(admin.page.getByText(DENIED_NOTICE)).toHaveCount(0);
+  await expect(admin.page.getByText(FORBIDDEN)).toHaveCount(0);
   await expect(heading(owner.page)).toHaveText('Tu cuenta.');
   await expect(owner.page.getByRole('link', { name: 'Abrir Central' })).toBeVisible();
   await expect(owner.page.getByRole('link', { name: /Plataforma/ })).toHaveCount(0);
@@ -78,8 +99,7 @@ test('a visitor typing /central signs in first and is still kept out of it', asy
   await expect(page).toHaveURL(/\/ingresar\?desde=%2Fcentral$/);
   await expect(page.getByText('Ingresa para continuar.')).toBeVisible();
   await signInHere(page, SEED_USERS.customer);
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByText(DENIED_NOTICE)).toBeVisible();
+  await expectForbidden(page, '/central', '/inicio');
   expect(errors).toEqual([]);
 });
 

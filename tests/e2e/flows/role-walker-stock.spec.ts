@@ -35,10 +35,18 @@ test.describe('holds', () => {
     await expect(bar.getByRole('link', { name: 'Vehículos' })).toBeVisible();
     await expect(bar.getByRole('link', { name: /Planta|Stock/ })).toHaveCount(0);
     await driver.page.goto('/central/stock');
-    await expect(driver.page).toHaveURL(/\/reparto$/);
+    // The stock is the office's: the driver gets the 403 screen, and nothing of the plant shows.
+    await expect(driver.page).toHaveURL(/\/central\/stock$/);
+    await expect(driver.page.getByRole('heading', { level: 1 })).toHaveText(
+      'Esta parte no es para tu cuenta.',
+    );
     await expect(
-      driver.page.getByText('Esa sección no está disponible para tu cuenta.'),
+      driver.page.getByText('Esta parte es para la central de la distribuidora.'),
     ).toBeVisible();
+    await expect(driver.page.getByRole('link', { name: 'Ir a mi inicio' })).toHaveAttribute(
+      'href',
+      '/reparto',
+    );
     await driver.page.goto('/reparto/stock');
     await expect(driver.page.getByRole('heading', { level: 1 })).toHaveText(
       'Esta página no existe.',

@@ -62,8 +62,10 @@ Una sola puerta (PLAN §11, 2026-10-14): el encabezado público ofrece "Ingresar
 ## 1. Rutas
 
 `→ ingresar` significa `/ingresar?desde=<ruta>` con "Ingresa para continuar". `→ su área` es
-`/inicio` (CL), `/reparto` (RE), `/central` (CE, DU, DO, DS) o `/plataforma` (SA), con el aviso
-"Esa sección no está disponible para tu cuenta".
+`/inicio` (CL), `/reparto` (RE), `/central` (CE, DU, DO, DS) o `/plataforma` (SA). Desde el
+paso 4.7 no es una redirección: la cuenta se queda en la dirección y ve la pantalla "Esta parte no
+es para tu cuenta" (403), que dice para quién es la zona y ofrece "Ir a mi inicio" hacia su área.
+Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su aviso.
 
 | Ruta | VI | SV | ST | CL | RE | CE | DU | DO | DS | SA |
 |---|---|---|---|---|---|---|---|---|---|---|
