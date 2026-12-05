@@ -72,6 +72,7 @@ Hornilla no usa herramientas de analítica ni de registro de errores de terceros
 | Pedido por teléfono, anotado por la central o un titular para alguien que llama, **tenga o no cuenta**: el contacto (nombre, celular y dirección con su referencia y punto que esa persona dicta), los productos y el total, y lo mismo que en las dos filas anteriores salvo la calificación, que solo puede dar quien tiene cuenta | Personas que piden por teléfono a una distribuidora; lo anota su personal | Que la distribuidora atienda y entregue el pedido | Titulares y central de esa distribuidora y el repartidor, con las mismas reglas de arriba. Hornilla no se comunica con esa persona |
 | Jornada de un repartidor en una distribuidora: su nombre (una copia del de su perfil al abrirla), el vehículo (una copia de su tipo, nombre, placa y capacidad), el ayudante si sale uno (su casilla y una copia de su nombre; solo en camión), los balones que declara llevar y los que se aprueban, por producto, el kilometraje de salida, su estado (pedida, aprobada o rechazada), quién decidió (identificador interno), cuándo, la nota si se rechaza, el último pedido que se le dio y las fechas. Además, un puntero con el identificador de su última jornada y su fecha | Repartidores, que abren su jornada; titulares y central, que la aprueban o rechazan | Que la distribuidora sepa con qué sale cada repartidor, con quién y qué stock de planta salió, y aceptar pedidos solo con una jornada aprobada | Titulares y central de esa distribuidora, y el repartidor de esa jornada. No es público ni lo ven los demás repartidores. Para el ayudante, ver la fila de ayudantes: sus datos los ven esas mismas personas |
 | Registro "último pedido" de tu cuenta en cada distribuidora (solo el identificador del pedido y la fecha) | Clientes con cuenta | Permitir un pedido en curso por distribuidora | Tú |
+| Bloqueo de tu cuenta por una distribuidora: el identificador interno de tu cuenta, el del pedido desde el que se decidió, el identificador interno de quien lo decidió (un código, no su nombre), la fecha y hora y, si lo escribió, un motivo de hasta 200 caracteres. No guarda tu nombre, tu celular ni tu dirección | Clientes con cuenta a los que una distribuidora decide no atender más por la aplicación | Que la distribuidora pueda dejar de recibir pedidos de esa cuenta por la aplicación, por ejemplo tras pedidos que nunca se pudieron entregar. Mientras exista, esa cuenta no puede hacerle pedidos desde la aplicación; sí a las demás distribuidoras, y puede seguir pidiéndole por teléfono, cancelar sus pedidos pendientes y calificar los entregados. La aplicación no avisa del bloqueo: al intentar pedir, solo dice que el pedido no se pudo enviar | Titulares y central de esa distribuidora. No lo ven sus repartidores, las demás distribuidoras ni tu cuenta desde la aplicación; puedes pedir saber si existe y una copia (sección 7) |
 | Ubicación en vivo | Repartidores | Asignar pedidos y mostrar el avance | Su distribuidora, y el cliente del pedido en curso mientras dura |
 | Identificador del dispositivo para avisos | Quien permita los avisos | Enviar el estado del pedido | El servicio de avisos de Google |
 
@@ -84,6 +85,8 @@ debe usarlo para otra cosa ni guardarlo fuera de Hornilla.
 Cuando la central anota un pedido por teléfono, quien lo anota es la distribuidora, y es ella
 quien debe avisar a quien llama de que sus datos se anotan y para qué: la pantalla se lo
 recuerda a su personal, pero Hornilla no participa en esa llamada ni conoce a esa persona.
+Bloquear una cuenta también lo decide la distribuidora, que responde por esa decisión y por el
+motivo que anota; Hornilla guarda el registro para que la aplicación lo cumpla, pero no lo revisa.
 
 No vendemos datos personales ni los usamos para publicidad de terceros.
 
@@ -183,6 +186,8 @@ Al eliminar la cuenta de un cliente:
 - queda en el pedido la zona de entrega, el cuadro de unos 1 000 metros de lado que contenía la
   dirección: ya no dice dónde vivías, pero no desaparece;
 - se borra el registro "último pedido" de esa cuenta en cada distribuidora;
+- se borra el bloqueo de esa cuenta en cada distribuidora que la haya bloqueado, con su motivo: una
+  cuenta nueva tiene otro identificador interno, así que el bloqueo ya no serviría para nada;
 - se conservan los productos, cantidades, precios y total, la forma de pago, las fechas y los
   estados, el motivo de cancelación, la calificación y el identificador interno de la cuenta
   eliminada. Ese código ya no corresponde a ninguna cuenta, pero hace que los pedidos de una misma
@@ -231,6 +236,9 @@ reemplaza entera.
 Las direcciones guardadas se conservan hasta que las borres tú en "Tus direcciones" o elimines la
 cuenta, y con ella se borran.
 
+El bloqueo de una cuenta se conserva hasta que la distribuidora que lo puso lo quite o se elimine
+la cuenta.
+
 El punto desde el que buscas distribuidoras no lo conserva Hornilla: solo está en tu dispositivo,
 hasta que lo olvides, busques desde otro punto, cierres sesión o pasen 30 días desde que se
 guardó.
@@ -263,8 +271,8 @@ Acceso, rectificación, cancelación y oposición.
   se atiende a mano a partir de tu solicitud. La página "Contacto y reclamos" mostrará ese correo
   en cuanto exista.
 - Tus pedidos: los ves en la aplicación y puedes pedir una copia a [correo de contacto]: incluye
-  cada pedido con su contacto (nombre, celular, dirección, referencia y punto), su bitácora y tu
-  registro "último pedido". Si eres personal de una distribuidora, tu copia incluye las
+  cada pedido con su contacto (nombre, celular, dirección, referencia y punto), su bitácora, tu
+  registro "último pedido" y, si una distribuidora bloqueó tu cuenta, ese bloqueo con su motivo. Si eres personal de una distribuidora, tu copia incluye las
   anotaciones de bitácora que hiciste (estado, fecha y hora, tu rol y la nota si la hay) pero no
   los pedidos, porque contienen datos de los clientes. Si eres repartidor, incluye además tus
   jornadas (con tu nombre, el vehículo, el ayudante, la carga, el kilometraje y la decisión) y
@@ -278,6 +286,9 @@ Acceso, rectificación, cancelación y oposición.
   eliminada", y también en esas jornadas.
 - El nombre de un repartidor en sus jornadas es una copia del de su perfil al abrirlas y no cambia
   con "Tu cuenta": pide el cambio a [correo de contacto].
+- Si una distribuidora bloqueó tu cuenta, la aplicación no te lo dice, pero puedes preguntar a
+  [correo de contacto] si existe un bloqueo y pedir su copia, o pedir a esa distribuidora que lo
+  revise o lo quite. Quitarlo lo decide ella, no Hornilla.
 - Si te anotaron un pedido por teléfono sin que tuvieras cuenta, puedes pedir a la distribuidora
   o a [correo de contacto] que se corrija o se quite tu nombre, celular y dirección de ese
   pedido, indicando la distribuidora, el celular y la fecha. Hoy se atiende a mano.
@@ -340,6 +351,13 @@ Los cambios importantes se avisan en la aplicación.
   lee y qué pasa con ellas al eliminar una cuenta o a pedido de un ayudante (secciones 2, 6 y 7).
   La copia de la cuenta incluye el contacto y, para un repartidor, sus jornadas. Se avisa del
   límite de la copia local del dispositivo (sección 9).
+  Bloqueo de cuentas por una distribuidora (paso 4.4 del plan; la 0.8 no se había publicado: se
+  corrige otra vez, sin abrir una 0.9): qué guarda el bloqueo (identificadores de la cuenta, del
+  pedido y de quien lo decidió, fecha y motivo opcional), que la cuenta no puede pedir a esa
+  distribuidora desde la aplicación pero sí por teléfono y a las demás, que la aplicación no lo
+  avisa, quién lo ve y que lo decide y responde la distribuidora (sección 2); se conserva hasta que
+  ella lo quite y se borra al eliminar la cuenta (sección 6); la copia de tus datos lo incluye y
+  cómo preguntar por él (sección 7).
 - 0.7 (2026-11-15): cuarta revisión de cumplimiento, pasos 3.3 a 3.5 del plan. La tabla añade los
   vehículos (con la placa, que puede identificar a su dueño), la bitácora de stock con el nombre
   de quien hizo cada ajuste, que solo ven titulares y central, y las promociones, que Hornilla aún

@@ -35,6 +35,7 @@ Si el pedido no se puede hacer:
 - Fuera de la zona: `[Distribuidora] no llega hasta esta dirección.`
 - Más del tope: `[Distribuidora] atiende hasta [N] balones por pedido.`
 - No recibe pedidos: `[Distribuidora] no está recibiendo pedidos ahora.`
+- Cualquier otro rechazo del servidor (un producto que salió de la venta mientras tanto, los pedidos todavía cerrados al público o una cuenta que esa distribuidora bloqueó, paso 4.4): `No pudimos enviar tu pedido a [Distribuidora]. Si vuelve a pasar, pídelo por teléfono a la distribuidora.` Es el mismo texto para todos: la aplicación no le dice a nadie que su cuenta está bloqueada (privacidad §2 y §7 explican el bloqueo y cómo preguntar por él).
 
 Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a gas: no enciendas luces ni fuego, ventila, cierra la válvula y llama a los bomberos (116).`
 
@@ -105,11 +106,21 @@ Ayudante (campo opcional, solo si el vehículo es un camión). Quien anota o eli
 - Al elegir al ayudante al abrir la jornada: `[Nombre] saldrá contigo y su nombre quedará en esta jornada.`
 - Solo el nombre: `Anota solo el nombre. No escribas DNI, teléfono ni otros datos del ayudante.`
 
+## 7b. Bloquear una cuenta (central y titular, paso 4.4)
+
+Junto a un pedido de la aplicación (nunca en uno telefónico: no hay cuenta). Textos en `BLOCK_COPY` de `src/features/customers/block-messages.ts`:
+- Pregunta: `¿Bloquear esta cuenta?` y debajo `Ya no podrá hacerte pedidos desde la aplicación. Puede seguir pidiéndote por teléfono, y la cuenta no recibe ningún aviso del bloqueo.`
+- Campo opcional: `Motivo (opcional, solo lo ve tu equipo)`, con la ayuda `Escribe solo lo que pasó con los pedidos. No anotes datos de la persona ni opiniones sobre ella.` (hasta 200 caracteres).
+- Botón `Bloquear cuenta`; después `Cuenta bloqueada.`
+- Para quitarlo: `¿Desbloquear esta cuenta?`, `Podrá volver a hacerte pedidos desde la aplicación.`, botón `Desbloquear`, después `Cuenta desbloqueada.` No se puede mientras la distribuidora está en solo lectura; bloquear sí.
+- En la lista de cuentas bloqueadas, una cuenta eliminada se muestra como `Cuenta eliminada` (su contacto ya no existe).
+
 ## 8. Eliminar la cuenta (cuando exista el botón, 10.2b)
 
 Cliente:
 - `Al eliminar tu cuenta se borra el contacto de tus pedidos (tu nombre, tu celular y tu dirección con su referencia y su punto exacto) y las notas de su historial. En el pedido queda solo una zona de unos 1 000 metros. Se conservan los productos, el total, la forma de pago, las fechas, la calificación y un código interno que ya no corresponde a ninguna cuenta, para el historial de la distribuidora.`
 - `Una copia que tu dispositivo ya tenga no se borra al instante: se borra al cerrar sesión.`
+- Si una distribuidora la bloqueó, el bloqueo se borra con la cuenta. No se dice en este texto: la cuenta no sabe que lo está (privacidad §6 lo cuenta para todos).
 
 Repartidor:
 - `Al eliminar tu cuenta tu nombre queda como «Cuenta eliminada» en tus jornadas y se borran los punteros a tu última jornada. Las jornadas se conservan, con el vehículo, la carga, el kilometraje y un código interno que ya no corresponde a ninguna cuenta, como constancia del stock que salió de la planta.`
