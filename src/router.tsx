@@ -148,7 +148,12 @@ const accountRoutes: RouteObject = {
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
-    errorElement: <RouteError />,
+    // Only when the frame itself fails (the areas have their own boundary, inside the frame).
+    errorElement: (
+      <div className="flex min-h-dvh flex-col">
+        <RouteError />
+      </div>
+    ),
     hydrateFallbackElement: (
       <div className="flex min-h-dvh flex-col">
         <AreaLoading />
