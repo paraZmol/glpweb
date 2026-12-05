@@ -4,20 +4,41 @@ import { TextLink } from '@/components/common/text-link';
 import { complaintsBookHostOf } from '@/domain/tenancy/complaints-book';
 import { formatPhone } from '@/domain/tenancy/contact-links';
 import type { PublicDistributor } from '@/domain/tenancy/types';
-import { complaintsFallback, complaintsNotice, SAFETY_NOTICE } from '@/features/orders/order-copy';
+import {
+  complaintsFallback,
+  complaintsNotice,
+  SAFETY_NOTICE,
+  UNLISTED_COMPLAINTS,
+} from '@/features/orders/order-copy';
 import { ICON_STROKE } from '@/lib/icons';
 import { ROUTES } from '@/lib/routes';
 
 /**
  * Where to complain about an order (docs/legal/avisos-pedidos.md §1): the distributor's own
- * book when it gave a link, its phone otherwise, then Hornilla and Indecopi.
+ * book when it gave a link, its phone otherwise, then Hornilla and Indecopi. An unlisted
+ * distributor gives no link nor phone: only Hornilla and Indecopi remain.
  */
 export function ComplaintsNotice({
   distributor,
+  isListed = true,
 }: {
   distributor: Pick<PublicDistributor, 'name' | 'complaintsBookUrl' | 'contactPhone'>;
+  isListed?: boolean;
 }) {
   const { name, complaintsBookUrl, contactPhone } = distributor;
+  const platformWays = (
+    <>
+      avisar a Hornilla (<TextLink to={ROUTES.contact}>Contacto y reclamos</TextLink>) o acudir al
+      Indecopi.
+    </>
+  );
+  if (!isListed) {
+    return (
+      <p>
+        {UNLISTED_COMPLAINTS} Puedes {platformWays}
+      </p>
+    );
+  }
   return (
     <p>
       {complaintsNotice(name)}{' '}
@@ -32,8 +53,7 @@ export function ComplaintsNotice({
       ) : (
         <span>{complaintsFallback(formatPhone(contactPhone))}</span>
       )}
-      . También puedes avisar a Hornilla (
-      <TextLink to={ROUTES.contact}>Contacto y reclamos</TextLink>) o acudir al Indecopi.
+      . También puedes {platformWays}
     </p>
   );
 }

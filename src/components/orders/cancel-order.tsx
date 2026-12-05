@@ -9,6 +9,7 @@ import { formatPhone } from '@/domain/tenancy/contact-links';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import { cancelMyOrder } from '@/features/orders/order-actions';
 import {
+  ASSIGNED_CANCEL_NO_PHONE,
   assignedCancelNotice,
   CANCEL_QUESTION,
   CANCELLED_BY_CUSTOMER,
@@ -38,7 +39,9 @@ export function CancelOrder({ distributor, order, uid, onDone }: CancelOrderProp
   if (isWithDriver(order.status)) {
     return (
       <InlineAlert tone="info">
-        {assignedCancelNotice(distributor.name, formatPhone(distributor.contactPhone))}
+        {distributor.contactPhone
+          ? assignedCancelNotice(distributor.name, formatPhone(distributor.contactPhone))
+          : ASSIGNED_CANCEL_NO_PHONE}
       </InlineAlert>
     );
   }

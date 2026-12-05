@@ -45,10 +45,12 @@ function OrderLines({ lines }: Pick<Order, 'lines'>) {
 type OrderRowProps = {
   order: Order;
   distributor: { id: string; slug: string };
+  /** False for a distributor no longer listed: there is nothing to order again from. */
+  canRepeat?: boolean;
 };
 
 /** One order of the list: when, how it ended or where it is, what, how much, and its ways on. */
-export function OrderRow({ order, distributor }: OrderRowProps) {
+export function OrderRow({ order, distributor, canRepeat = true }: OrderRowProps) {
   return (
     <article className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,7 +75,7 @@ export function OrderRow({ order, distributor }: OrderRowProps) {
               del {formatDateTime(order.createdAt, DEFAULT_TIMEZONE)}
             </span>
           </TextLink>
-          {!isAlive(order.status) && (
+          {canRepeat && !isAlive(order.status) && (
             <RepeatOrderButton distributor={distributor} lines={order.lines} />
           )}
         </div>

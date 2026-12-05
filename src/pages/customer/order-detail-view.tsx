@@ -14,6 +14,8 @@ import { customerOrdersPath } from '@/lib/routes';
 
 type OrderDetailViewProps = {
   distributor: PublicDistributor;
+  /** False when the distributor stopped being listed: its name and phones are not shown. */
+  isListed: boolean;
   order: Order;
   contact: OrderContact | null;
   uid: string;
@@ -32,6 +34,7 @@ type OrderDetailViewProps = {
  */
 export function OrderDetailView({
   distributor,
+  isListed,
   order,
   contact,
   uid,
@@ -62,6 +65,7 @@ export function OrderDetailView({
         <Panel>
           <OrderStatusPanel
             distributor={distributor}
+            isListed={isListed}
             order={order}
             uid={uid}
             seenAt={seenAt}
@@ -74,7 +78,7 @@ export function OrderDetailView({
             <OrderReceipt order={order} contact={contact} distributor={distributor} />
           </Panel>
           <Panel>
-            <OrderComplaints distributor={distributor} />
+            <OrderComplaints distributor={distributor} isListed={isListed} />
           </Panel>
         </div>
       </div>

@@ -9,7 +9,7 @@ import {
   recallOrderDistributor,
   rememberOrderDistributor,
 } from '@/features/orders/last-distributor';
-import { useDistributorBySlug } from '@/features/tenancy/use-distributor-by-slug';
+import { distributorOfLink, useDistributorLink } from '@/features/tenancy/use-distributor-link';
 import { usePageTitle } from '@/lib/page-title';
 import { DISTRIBUTOR_PARAM } from '@/lib/routes';
 
@@ -23,9 +23,11 @@ export function CustomerOrdersPage() {
   const { session } = useAccount();
   const [params] = useSearchParams();
   const slug = params.get(DISTRIBUTOR_PARAM) ?? recallOrderDistributor() ?? '';
-  const found = useDistributorBySlug(slug);
-  const distributor = found.status === 'ready' ? found.data : null;
-  const knownSlug = distributor?.slug;
+  const found = useDistributorLink(slug);
+  const resolved = found.status === 'ready' ? distributorOfLink(found.data, slug) : null;
+  const distributor = resolved?.distributor ?? null;
+  // An unlisted distributor is not remembered: its stand-in is not worth coming back to.
+  const knownSlug = resolved?.isListed ? distributor?.slug : undefined;
   useEffect(() => {
     if (knownSlug) rememberOrderDistributor(knownSlug);
   }, [knownSlug]);
@@ -46,7 +48,7 @@ export function CustomerOrdersPage() {
           className="rounded-lg"
         />
       ) : distributor ? (
-        <OrdersOf distributor={distributor} uid={session.uid} />
+        <OrdersOf distributor={distributor} uid={session.uid} isListed={resolved?.isListed} />
       ) : found.status === 'loading' ? (
         <LoadingRegion label="Cargando tus pedidos">
           <Bone className="h-40 rounded-xl" />

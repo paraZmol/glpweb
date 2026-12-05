@@ -43,6 +43,9 @@ export const underButtonNotice = (name: string) =>
   `Al hacer el pedido pides a ${name} lo que ves aquí, a ese precio.`;
 export const complaintsNotice = (name: string) =>
   `¿Algo no está bien con este pedido o su precio? Reclama a ${name}:`;
+/** An order whose distributor is no longer listed (suspended, trial over): no phones to give. */
+export const UNLISTED_NOTICE = 'Esta distribuidora no está atendiendo por Hornilla ahora.';
+export const UNLISTED_COMPLAINTS = `${UNLISTED_NOTICE} No tenemos un contacto suyo para darte.`;
 export const complaintsFallback = (phone: string) =>
   `Pídele su Libro de Reclamaciones por su teléfono: ${phone}`;
 
@@ -58,6 +61,8 @@ export const REFUSALS = {
 
 export const CANCEL_QUESTION = '¿Cancelar este pedido? No tiene costo.';
 export const CANCELLED_BY_CUSTOMER = 'Cancelaste tu pedido.';
+export const ASSIGNED_CANCEL_NO_PHONE =
+  'Tu pedido ya tiene repartidor, así que ya no se puede cancelar desde aquí.';
 export const assignedCancelNotice = (name: string, phone: string) =>
   `Tu pedido ya tiene repartidor. Para cancelarlo, llama a ${name}: ${phone}.`;
 
@@ -77,7 +82,7 @@ export function cancellationNotice(reason: CancelReason, name: string, note: str
   if (reason === 'customerRequest') return CANCELLED_BY_CUSTOMER;
   const motive =
     reason === 'other' && note ? `Otro motivo: ${note}` : CUSTOMER_REASON_LABELS[reason];
-  return `${name} canceló tu pedido. Motivo: ${motive}`;
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} canceló tu pedido. Motivo: ${motive}`;
 }
 
 export const rateQuestion = (name: string) =>

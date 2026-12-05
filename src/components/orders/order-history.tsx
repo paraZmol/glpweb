@@ -35,7 +35,16 @@ export function NoOrders() {
 }
 
 /** The orders of the customer at one distributor: the one in progress first, then the history. */
-export function OrdersOf({ distributor, uid }: { distributor: PublicDistributor; uid: string }) {
+export function OrdersOf({
+  distributor,
+  uid,
+  isListed = true,
+}: {
+  distributor: PublicDistributor;
+  uid: string;
+  /** False when the distributor stopped being listed: the orders stay, "Pedir lo mismo" goes. */
+  isListed?: boolean;
+}) {
   const orders = useCustomerOrders(distributor.id, uid);
   const isOnline = useOnlineStatus();
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -70,7 +79,7 @@ export function OrdersOf({ distributor, uid }: { distributor: PublicDistributor;
             Tu pedido en curso
           </h2>
           <Panel>
-            <OrderRow order={current} distributor={distributor} />
+            <OrderRow order={current} distributor={distributor} canRepeat={isListed} />
           </Panel>
         </section>
       )}
@@ -81,7 +90,12 @@ export function OrdersOf({ distributor, uid }: { distributor: PublicDistributor;
           </h2>
           <Panel className="divide-y">
             {history.slice(0, shown).map((order) => (
-              <OrderRow key={order.id} order={order} distributor={distributor} />
+              <OrderRow
+                key={order.id}
+                order={order}
+                distributor={distributor}
+                canRepeat={isListed}
+              />
             ))}
           </Panel>
           {history.length > shown && (

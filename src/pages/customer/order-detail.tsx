@@ -11,7 +11,7 @@ import {
   rememberOrderDistributor,
 } from '@/features/orders/last-distributor';
 import { useOrder, useOrderContact, useOrderHistory } from '@/features/orders/use-orders';
-import { useDistributorBySlug } from '@/features/tenancy/use-distributor-by-slug';
+import { distributorOfLink, useDistributorLink } from '@/features/tenancy/use-distributor-link';
 import { usePageTitle } from '@/lib/page-title';
 import { DISTRIBUTOR_PARAM, ROUTES } from '@/lib/routes';
 import { useLastSeen } from '@/lib/use-last-seen';
@@ -57,8 +57,9 @@ export function OrderDetailPage() {
   const justPlaced = (useLocation().state as { justPlaced?: boolean } | null)?.justPlaced === true;
   const { session } = useAccount();
   const isOnline = useOnlineStatus();
-  const found = useDistributorBySlug(slug);
-  const distributor = found.status === 'ready' ? found.data : null;
+  const found = useDistributorLink(slug);
+  const resolved = found.status === 'ready' ? distributorOfLink(found.data, slug) : null;
+  const distributor = resolved?.distributor ?? null;
   const order = useOrder(distributor?.id ?? null, orderId);
   const contact = useOrderContact(distributor?.id ?? null, orderId);
   const key = distributor ? `${distributor.id}:${orderId}` : null;
@@ -87,7 +88,7 @@ export function OrderDetailPage() {
       />
     );
   }
-  if (!slug || (found.status === 'ready' && !distributor)) return <Missing />;
+  if (!slug || (found.status === 'ready' && !resolved)) return <Missing />;
   if (!distributor || seen.data === undefined) return <Loading />;
   // This screen is the customer's own. The office and the drivers can read orders of their
   // distributor (and they have their own screens for them), but here they would get the
@@ -101,6 +102,7 @@ export function OrderDetailPage() {
   return (
     <OrderDetailView
       distributor={distributor}
+      isListed={resolved?.isListed ?? true}
       order={seen.data}
       contact={seenContact.data ?? null}
       uid={session.uid}

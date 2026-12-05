@@ -4,6 +4,8 @@ import { count, renderStatic, textOf } from '../../../tests/support/render-stati
 import type { OrderContact } from '../../domain/orders/contact';
 import type { OrderLine } from '../../domain/orders/lines';
 import type { Order } from '../../domain/orders/order';
+import { unlistedDistributor } from '../../domain/tenancy/unlisted';
+import { OrderComplaints, DistributorContact } from './distributor-card';
 import { CancelOrder } from './cancel-order';
 import { OrderReceipt } from './order-receipt';
 import { lineText, OrderRow } from './order-row';
@@ -240,5 +242,43 @@ describe('refreshing the follow-up', () => {
     expect(online).toMatch(/Actualizar\s*Actualizado 12:00/);
     expect(online).not.toContain('Sin conexión');
     expect(offline).toContain('Sin conexión: mostrando lo último que vimos');
+  });
+});
+
+describe('an order whose distributor stopped being listed', () => {
+  const stand = unlistedDistributor('d1', 'gas-x');
+
+  it('gives no phone nor book, only Hornilla and Indecopi, and says it is not serving', () => {
+    const complaints = textOf(html(<OrderComplaints distributor={stand} isListed={false} />));
+    const contact = textOf(html(<DistributorContact distributor={stand} isListed={false} />));
+
+    expect(contact).toContain('Esta distribuidora no está atendiendo por Hornilla ahora.');
+    expect(contact).not.toMatch(/WhatsApp|Llamar/);
+    expect(complaints).toContain('Contacto y reclamos');
+    expect(complaints).toContain('Indecopi');
+    expect(complaints).not.toContain('Libro de Reclamaciones de');
+  });
+
+  it('still lets a pending order be cancelled', () => {
+    const cancel = textOf(
+      html(<CancelOrder distributor={stand} order={orderOf()} uid="u1" onDone={() => {}} />),
+    );
+
+    expect(cancel).toContain('Cancelar pedido');
+  });
+
+  it('does not send the customer to call nobody for an order with a driver', () => {
+    const assigned = textOf(
+      html(
+        <CancelOrder
+          distributor={stand}
+          order={orderOf({ status: 'assigned', driverUid: 'd1' })}
+          uid="u1"
+          onDone={() => {}}
+        />,
+      ),
+    );
+
+    expect(assigned).toContain('ya no se puede cancelar desde aquí');
   });
 });
