@@ -10,9 +10,9 @@ import {
 
 describe('the notices of the phone order screen', () => {
   it('shows the notice with the distributor and the script closed in a details', () => {
-    const out = renderStatic(<PhoneOrderIntro name="Gas Norte" phone="900000000" />);
+    const out = renderStatic(<PhoneOrderIntro name="Gas Demo Norte" phone="900000000" />);
 
-    expect(textOf(out)).toContain('Los ven Gas Norte y el repartidor.');
+    expect(textOf(out)).toContain('Los ven Gas Demo Norte y el repartidor.');
     expect(out).toContain('<details');
     expect(out).not.toContain('<details open');
     expect(textOf(out)).toContain('Guion para la llamada');
@@ -31,10 +31,10 @@ describe('the notices of the phone order screen', () => {
 
   it('tells the total and the estimate, and says nothing without a time', () => {
     const shown = renderStatic(
-      <PhoneOrderTotalNotice total="S/ 96.00" minutes={9} name="Gas Norte" />,
+      <PhoneOrderTotalNotice total="S/ 96.00" minutes={9} name="Gas Demo Norte" />,
     );
     const hidden = renderStatic(
-      <PhoneOrderTotalNotice total="S/ 96.00" minutes={null} name="Gas Norte" />,
+      <PhoneOrderTotalNotice total="S/ 96.00" minutes={null} name="Gas Demo Norte" />,
     );
 
     expect(textOf(shown)).toContain('el total (S/ 96.00) y que los 9 minutos son un estimado');
