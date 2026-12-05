@@ -106,6 +106,9 @@ test('the central blocks the account of an app order, the account is refused wit
   expect([...customer.errors, ...office.errors]).toEqual([]);
 });
 
+// The seed distributor is shared: other specs may order there meanwhile, so the count may be more.
+const NEW_ORDERS = /Hay \d+ pedidos? nuevos?\./;
+
 test('the board shows a new order by itself, holds it behind a notice while another is open, and sleeps with the tab', async ({
   actors,
 }, testInfo) => {
@@ -133,11 +136,10 @@ test('the board shows a new order by itself, holds it behind a notice while anot
   const second = await actors.open(PHONE);
   const two = await signInNewCustomer(second.page, testInfo);
   await sendOrder(second.page);
-  await expect(page.getByText('Hay 1 pedido nuevo.')).toBeVisible();
+  await expect(page.getByText(NEW_ORDERS)).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(two.displayName) })).toHaveCount(0);
   await button(page, 'Mostrar').click();
   await expect(row(page, two.displayName)).toBeVisible();
-  await expect(page.getByText('Hay 1 pedido nuevo.')).toHaveCount(0);
 
   // A tab that is not looked at listens to nothing: it learns of the order when it is back.
   await setVisibility(page, 'hidden');
@@ -148,7 +150,7 @@ test('the board shows a new order by itself, holds it behind a notice while anot
   await expect(page.getByRole('button', { name: new RegExp(three.displayName) })).toHaveCount(0);
   await setVisibility(page, 'visible');
   // Order one is still open, so the newcomer waits behind the notice again.
-  await expect(page.getByText('Hay 1 pedido nuevo.')).toBeVisible();
+  await expect(page.getByText(NEW_ORDERS)).toBeVisible();
   await button(page, 'Mostrar').click();
   await expect(row(page, three.displayName)).toBeVisible();
   expect([first, second, third].flatMap((phone) => phone.errors).concat(office.errors)).toEqual([]);
