@@ -149,7 +149,8 @@ test('the driver never sees the plant stock: no link, no route', async ({ actors
     await expect(nav.getByRole('link', { name: 'Vehículos' })).toBeVisible();
     await expect(nav.getByRole('link', { name: /Stock|Planta/ })).toHaveCount(0);
     await driver.page.goto('/central/stock');
-    await expect(driver.page).toHaveURL(/\/reparto$/);
+    await expect(driver.page.getByText('Error 403')).toBeVisible();
+    await expect(driver.page.getByText(/En planta/)).toHaveCount(0);
     await driver.page.goto('/reparto/stock');
     await expect(driver.page.getByText('Error 404')).toBeVisible();
     expect(driver.errors).toEqual([]);
