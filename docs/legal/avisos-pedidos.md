@@ -4,7 +4,7 @@
 > acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
 > `docs/legal/privacidad.md` (0.8) y `docs/legal/terminos.md` (0.7). Si cambia uno de esos, se
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
-> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas).
+> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -13,16 +13,22 @@
 Encabezado, siempre visible junto al precio:
 - `Vende y entrega [Nombre de la distribuidora]. Hornilla solo te conecta con ella.`
 
-Resumen antes del botón:
-- `Total a pagar: S/ [total]. Precio final: incluye impuestos y el reparto dentro de la zona de [Distribuidora].`
-- `Pagas al recibir, directamente a [Distribuidora] (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.`
-- `Tiempo estimado: unos [N] minutos. Es una referencia, no una garantía.`
-- Recarga: `Recarga: entregas un balón vacío por cada balón que recibes. Sin balón vacío, la distribuidora puede no completar la entrega.`
-- Balón completo: `Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.`
-- Cancelación: `Puedes cancelar sin costo mientras no te hayan asignado un repartidor.`
-- Datos: `[Distribuidora] verá tu nombre, tu celular y tu dirección para entregarte el pedido. Su repartidor los verá solo cuando el pedido pase a ser suyo y deja de verlos al entregarlo. Antes de eso solo ve los productos y una zona de unos 1 000 metros, no tu casa. Más en la Política de privacidad.` (enlace a `/privacidad`)
+Antes del botón, a la vista y en este orden:
+- `Total a pagar: S/ [total]. Precio final, con impuestos y reparto.`
+- `Pagas al recibir, directo a [Distribuidora].` No dice qué medios acepta: la aplicación no lo sabe.
+- `Tiempo estimado: unos [N] minutos (referencia, no garantía).`
+- Solo si el carrito tiene alguna recarga: `Recarga: entregas un balón vacío por cada balón que recibes. Sin vacío, la entrega puede no completarse.`
+- `Puedes cancelar sin costo mientras no tengan repartidor.`
+- `[Distribuidora] y su repartidor verán tu nombre, celular y dirección para entregarte el pedido. Más en la Política de privacidad.` (enlace a `/privacidad`)
+
+Plegado en un `<details>` cerrado (se abre con teclado; el texto está en la página). Su título dice qué contiene: `Condiciones del pedido: balón completo y tus datos`, o `Condiciones del pedido y tus datos` si el carrito no tiene balón completo:
+- Solo con balón completo: `Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.` La línea del producto dice `Balón completo (incluye envase)`.
+- `Hornilla solo te conecta con la distribuidora: no cobra ni guarda tu dinero.`
+- `Su repartidor ve tus datos solo cuando el pedido pasa a ser suyo y deja de verlos al entregarlo. Antes solo ve los productos y una zona de unos 1 000 metros, no tu casa.`
+
+Botón: `Hacer pedido`. Sin casilla de aceptación: los términos ya se aceptaron al crear la cuenta. Después del botón, en este orden:
+- `Al hacer el pedido pides a [Distribuidora] lo que ves aquí, a ese precio.`
 - Reclamos: `¿Algo no está bien con este pedido o su precio? Reclama a [Distribuidora]: [enlace a su Libro de Reclamaciones]. Si no hay enlace: «Pídele su Libro de Reclamaciones por su teléfono: [teléfono]». También puedes avisar a Hornilla (Contacto y reclamos) o acudir al Indecopi.`
-- Botón: `Hacer pedido`. Sin casilla de aceptación: los términos ya se aceptaron al crear la cuenta. Bajo el botón: `Al hacer el pedido pides a [Distribuidora] lo que ves aquí, a ese precio.`
 
 Si el pedido no se puede hacer:
 - Ya tiene uno en curso: `Ya tienes un pedido en curso con [Distribuidora]. Podrás hacer otro cuando se entregue o se cancele.`
@@ -34,7 +40,7 @@ Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a 
 
 ## 2. Confirmación del pedido (pantalla tras crearlo)
 
-Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo), cantidad y precio; el total en soles; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
+Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); el total en soles; según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
 
 ## 3. Pedido por teléfono (central y titular)
 
@@ -119,8 +125,8 @@ Ayudante (no tiene cuenta; se atiende a mano a su pedido o al de la distribuidor
 |---|---|---|
 | Quién vende (nombre y datos de la distribuidora) | No: el pedido no copia su nombre, solo está en su ruta | La pantalla lo lee de la ficha actual; si la distribuidora cambia de nombre, los pedidos viejos mostrarían el nuevo |
 | Productos, cantidades, forma de venta, precio de cada línea | Sí, congelados (`lines`) | Mostrarlos todos |
-| Precio total a pagar | Sí, `totalCents`, sin otros cargos | Decir «precio final, con impuestos y reparto dentro de la zona». No existe campo para un cargo de envío: un recargo aparte sería un cobro no mostrado antes |
-| Forma de pago | No se elige al pedir: se anota al entregar | Decir «Pagas al recibir: efectivo, Yape o Plin». No hay campo que diga qué acepta cada distribuidora |
+| Precio total a pagar | Sí, `totalCents`, sin otros cargos | Decir «precio final, con impuestos y reparto». No existe campo para un cargo de envío: un recargo aparte sería un cobro no mostrado antes |
+| Forma de pago | No se elige al pedir: se anota al entregar | Decir «Pagas al recibir, directo a [Distribuidora]», sin nombrar medios. No hay campo que diga qué acepta cada distribuidora |
 | Tiempo estimado | Sí, `promisedMinutes` (distancia a 20 km/h más 5 min, calculado por Hornilla, no por la distribuidora) | Llamarlo «estimado», nunca «prometido» ni «garantizado» |
 | Libro de Reclamaciones | Solo si la distribuidora dio el enlace (`complaintsBookUrl`, opcional) | Mostrarlo; si falta, el texto alterno de la sección 1. El de Hornilla no existe todavía |
 | Comprobante de pago | No: Hornilla no emite ni guarda boleta o factura | `Pide tu comprobante a [Distribuidora]` |
