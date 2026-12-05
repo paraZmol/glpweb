@@ -12,7 +12,8 @@ const TOKENS = {
 } as CSSProperties;
 
 const OFFSET = '1rem';
-const ABOVE_BOTTOM_NAV = 'calc(var(--bottom-nav-height) + 0.75rem)';
+// Above the bottom nav and, on the driver's order, above its pinned button (`useToastLift`).
+const ABOVE_BOTTOM_NAV = 'calc(var(--bottom-nav-height) + var(--toast-lift, 0px) + 0.75rem)';
 const BELOW_TOP_CHROME = 'calc(var(--top-inset) + 1rem)';
 
 /**

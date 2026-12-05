@@ -1,5 +1,5 @@
 import { Bike, MapPinCheck, PackageCheck } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { CriticalButton } from '@/components/common/critical-button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { formatMoney } from '@/domain/money/format';
@@ -7,6 +7,7 @@ import type { Order } from '@/domain/orders/order';
 import type { Payment, PaymentMethod } from '@/domain/orders/payment';
 import { type DeliveryMove, MOVE_LABELS } from '@/features/orders/delivery-steps';
 import { isPaymentReady, readPayment } from '@/features/orders/delivery-payment';
+import { useToastLift } from '@/lib/use-toast-lift';
 import { cn } from '@/lib/utils';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
@@ -38,6 +39,9 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const [paidWith, setPaidWith] = useState('');
   const [paymentError, setPaymentError] = useState<string | undefined>();
   const [isTyping, setIsTyping] = useState(false);
+  // The pinned button stays clear: on a phone the toasts rise above it (motion-system §5).
+  const pinnedRef = useRef<HTMLDivElement>(null);
+  useToastLift(pinnedRef, !isTyping);
   const hintId = useId();
   const isDelivery = move === 'delivered';
   const needsPayment = isDelivery && !isPaymentReady(method, order.totalCents, paidWith);
@@ -79,6 +83,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {/* With the number pad open the button stops following the screen, so the change stays in view. */}
       <div
+        ref={pinnedRef}
         className={cn(
           'z-10 flex flex-col gap-2 lg:static',
           !isTyping &&

@@ -747,12 +747,7 @@ test('the board and the driver without a connection say so in Spanish and recove
 test('the board does not say "No hay pedidos en curso" beside the phone order the central just registered', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'MEDIO (2026-12-05): registering a phone order opens it in the panel, but the list keeps ' +
-      'saying "No hay pedidos en curso." and offers "Hay 1 pedido nuevo. Mostrar" for the order ' +
-      'the same person just made',
-  );
+  // MEDIO found on 2026-12-05: the order just registered was held as if it were someone else's.
   const own = await plant(uniqueTag(testInfo));
   const office = await actors.open(DESKTOP);
   await stubMapServices(office.page);
@@ -770,6 +765,7 @@ test('the board does not say "No hay pedidos en curso" beside the phone order th
   await expect(page.getByText(/^Registraste el pedido #/)).toBeVisible();
   await expect(page.getByText('No hay pedidos en curso.')).toHaveCount(0);
   await expect(page.getByText('Hay 1 pedido nuevo.')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^Por asignar\s*1$/ })).toBeVisible();
 });
 
 // ------------------------------------------------------------------------------------- helpers ---
