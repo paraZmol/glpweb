@@ -419,8 +419,8 @@ describe('the office taking an order by phone (PLAN 4.4)', () => {
     const slots = ['p00', 'p03', 'p04', 'p05', 'p06', 'p07'];
     const six = slots.map((productId) => line({ productId, quantity: 1 }));
     const seventh = line({ productId: 'p08', quantity: 1, listPriceCents: 1, unitPriceCents: 1 });
-    const order = phoneOrder('owner-a', { lines: [...six, seventh], totalCents: 6 * 5200 });
-    await assertFails(placeOrder(owner(), { id: orderId('free'), order }));
+    const sevenLines = phoneOrder('owner-a', { lines: [...six, seventh], totalCents: 6 * 5200 });
+    await assertFails(placeOrder(owner(), { id: orderId('free'), order: sevenLines }));
   });
 
   it('ties no customer account to it', async () => {
