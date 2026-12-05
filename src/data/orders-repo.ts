@@ -53,7 +53,6 @@ import { guarded, toDataError } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchQuery } from './live';
 import { paths } from './paths';
-import type { Unsubscribe } from './live';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 
