@@ -82,6 +82,11 @@ los usa por su cuenta: entregar, atender reclamos y cumplir sus obligaciones. En
 decide y responde ante ti; Hornilla no ve ni controla lo que su personal hace con esos datos
 fuera de la aplicación (por ejemplo, anotarlos en otro lado), y no se los da para otro fin. El repartidor recibe el contacto solo para entregar ese pedido y no
 debe usarlo para otra cosa ni guardarlo fuera de Hornilla.
+Mientras el pedido es suyo, el repartidor ve en su pantalla tu nombre, tu celular, tu dirección con
+su referencia y el punto exacto, y desde ahí puede llamarte, escribirte por WhatsApp o abrir el
+punto en una aplicación de mapas (sección 5, que dice qué recibe cada servicio). Al entregar,
+anota la forma de pago (efectivo con el billete y el vuelto, o Yape o Plin): es el dato "forma de
+pago anotada" de la tabla y lo ven quienes ven el pedido; Hornilla no cobra ni custodia ese dinero.
 Cuando la central anota un pedido por teléfono, quien lo anota es la distribuidora, y es ella
 quien debe avisar a quien llama de que sus datos se anotan y para qué: la pantalla se lo
 recuerda a su personal, pero Hornilla no participa en esa llamada ni conoce a esa persona.
@@ -160,9 +165,21 @@ das al aceptar los términos y esta política y al conceder permisos (ubicación
     las coordenadas. Si no quieres que el mapa se cargue, no abras el formulario de una
     dirección; el mapa se carga al abrirlo.
 - **Rutas**: todavía no se usan. Cuando existan, se actualizará esta política antes de activarlas.
-- **WhatsApp**: Hornilla no le envía datos. Si tocas un enlace para escribir a una distribuidora,
-  o para avisarle a la tuya de que Hornilla existe, se abre WhatsApp con un mensaje ya escrito que
-  tú decides enviar o no, y se aplican sus propias condiciones.
+- **Google Maps, en el enlace "Cómo llegar" del repartidor**: cuando un repartidor tiene un pedido
+  suyo (asignado, en camino o llegó), su pantalla ofrece "Cómo llegar". **Solo si lo toca**, su
+  celular abre Google Maps (la aplicación o la página de Google) con el punto exacto de entrega
+  como destino. Hornilla no envía nada: lo envía el celular del repartidor, y Google recibe ese
+  punto (la ubicación de tu casa, con una precisión de un metro), su dirección IP y los datos
+  normales de su navegador, y, si el repartidor tiene la sesión de Google abierta en ese celular,
+  puede asociarlo a su cuenta de Google según la política de Google. No lleva tu nombre, tu
+  celular ni tu dirección escrita. Los servidores de Google están fuera del Perú. Es un paso que
+  decide el repartidor para llegar a tu puerta; no se usa antes de que el pedido sea suyo ni
+  después de entregarlo.
+- **WhatsApp y llamadas**: Hornilla no les envía datos. Si tocas un enlace para escribir a una
+  distribuidora, o para avisarle a la tuya de que Hornilla existe, se abre WhatsApp con un mensaje
+  ya escrito que tú decides enviar o no. Lo mismo vale para el repartidor que tiene tu pedido: sus
+  botones "Llamar" y "WhatsApp" abren la llamada o el chat con tu celular, y si los toca, tu
+  celular lo recibe el servicio que use (la operadora, o WhatsApp con sus propias condiciones).
 - **Compartir una invitación**: el titular que invita la comparte con el menú de compartir de su
   teléfono (la aplicación que elija ahí) o, si su equipo no lo tiene, abriendo WhatsApp. Hornilla
   no envía nada: el mensaje lleva el nombre de la distribuidora, el rol y el enlace, y quien opera
@@ -322,6 +339,11 @@ Por eso, en un dispositivo compartido o prestado, cierra sesión al terminar.
 Los cambios importantes se avisan en la aplicación.
 
 ## Historial de cambios
+- 0.8, pantallas del repartidor y la central (paso 4.5 del plan; la 0.8 no se había publicado: se
+  corrige otra vez, sin abrir una 0.9): se declara que el botón "Cómo llegar" del repartidor abre
+  Google Maps con el punto exacto de entrega solo si lo toca, qué recibe Google y que está fuera
+  del Perú; que los botones "Llamar" y "WhatsApp" del repartidor usan el celular del cliente; y
+  qué ve el repartidor mientras el pedido es suyo y que anota la forma de pago (secciones 2 y 5).
 - 0.8 (2026-11-22): paso 4.1 del plan, pantalla "Tus direcciones". La tabla de hoy añade las
   direcciones guardadas (nombre, dirección, referencia y punto exacto, hasta 10, solo visibles
   para tu cuenta) y la de después deja solo su uso en un pedido (sección 2). Se declara

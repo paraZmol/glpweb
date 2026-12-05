@@ -54,6 +54,13 @@ Aviso fijo sobre el formulario (la central lo lee a quien llama):
 
 El pedido telefónico no pide ni guarda DNI, correo ni aceptación de la persona.
 
+Guion corto para la llamada (la central puede leerlo tal cual; son 20 segundos):
+1. `Para entregarte el pedido voy a anotar tu nombre, tu celular y tu dirección.`
+2. `Los verá [Distribuidora] y el repartidor que te lo lleve, solo para esta entrega.`
+3. `Si quieres corregirlos o que los borremos, se lo pides a [Distribuidora]: [teléfono].`
+4. `¿Estás de acuerdo?` Si la persona no quiere dar sus datos, no se anota el pedido por teléfono con ellos (sin nombre, celular y dirección no hay entrega); no se insiste ni se anotan datos inventados.
+Solo después se marca la casilla de arriba. Estado en el código (2026-12-05): **el aviso, la casilla y el texto bajo los campos aún no están en la pantalla del pedido por teléfono** (`src/components/dispatch/phone-order-panel.tsx`); la privacidad (§2) dice que la pantalla se lo recuerda al personal, así que deben añadirse antes de usarla con personas reales.
+
 ## 4. Cancelar y sus motivos
 
 Cliente: botón `Cancelar pedido`; confirmación `¿Cancelar este pedido? No tiene costo.`; después `Cancelaste tu pedido.` Solo puede mientras no esté asignado. Si ya lo está: `Tu pedido ya tiene repartidor. Para cancelarlo, llama a [Distribuidora]: [teléfono].`
@@ -87,6 +94,7 @@ Pendientes (el repartidor con jornada aprobada; no ve nombre, celular ni direcci
 - Sin jornada aprobada: `Para ver y aceptar pedidos necesitas una jornada aprobada por [Distribuidora].`
 
 Pedido que ya es suyo (asignado, en camino o llegó):
+- Junto al botón `Cómo llegar` (y a `Llamar` y `WhatsApp`): `Cómo llegar abre Google Maps con el punto de entrega; Llamar y WhatsApp usan el celular del cliente. Úsalos solo para entregar este pedido.` Cierto mientras el enlace sea el de Google (privacidad §5); si cambia, se cambia este texto.
 - Al abrir el pedido, bajo el nombre y la dirección: `Los datos del cliente son solo para entregar este pedido. No los uses para otra cosa ni los guardes fuera de Hornilla.`
 - Al entregarlo o cancelarse (o si se lo quitan o se lo dan a otro): `Este pedido ya no está contigo: dejas de ver los datos del cliente. En tu historial quedan los productos, el total y la zona.` Si la aplicación aún tiene una copia del contacto en el dispositivo (caché), **no la muestra**: `readsContact` decide qué se enseña.
 - Al cerrar sesión, si hay contactos de pedidos en el dispositivo: sin aviso especial; el aviso general de cerrar sesión ya dice que se borra la copia local.

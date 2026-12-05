@@ -29,8 +29,13 @@ es un tercero que recibe esas peticiones, no una herramienta de seguimiento de H
 política de privacidad, sección 5). Hornilla no guarda tu último mapa ni tus búsquedas de
 direcciones.
 
-Técnicamente se usan el almacenamiento local y la base de datos interna del navegador. Hornilla
-no crea cookies propias ni guarda nada suyo en el almacenamiento de sesión de la pestaña. El servicio de Google que aloja las cuentas y los datos (Firebase) guarda en
+Si la aplicación no puede cargar una parte de sí misma porque salió una versión nueva, ofrece un
+botón para actualizar y, al tocarlo, guarda en el almacenamiento de sesión de la pestaña la hora
+de ese intento (no te identifica ni contiene datos tuyos). Sirve para no ofrecer la misma
+actualización en bucle si falla; se borra al cerrar la pestaña y nunca sale del dispositivo.
+
+Técnicamente se usan el almacenamiento local, la base de datos interna del navegador y, solo para
+esa marca, el almacenamiento de sesión de la pestaña. Hornilla no crea cookies propias. El servicio de Google que aloja las cuentas y los datos (Firebase) guarda en
 esas mismas áreas sus propios registros técnicos, por ejemplo para coordinar varias pestañas
 abiertas o para terminar el ingreso con Google cuando el navegador no deja abrir una ventana;
 Hornilla no los usa para publicidad ni para seguirte. Al tocar "Continuar con Google", que es la
@@ -73,6 +78,10 @@ con enlace a esta página, y no un panel de consentimiento. **Si en el futuro se
 publicidad, antes se pedirá tu consentimiento expreso** y esta página se actualizará.
 
 ## Historial de cambios
+- 0.6, pantallas de error (paso 4.7 del plan; la 0.6 no se había publicado, por eso se amplía en
+  lugar de abrir una 0.7): se declara la marca de la hora del último intento de actualizar la
+  aplicación, que se guarda en el almacenamiento de sesión de la pestaña y desaparece al cerrarla.
+  No hay nada nuevo de otro tipo.
 - 0.6 (2026-11-22): se aclara que el mapa de "Tus direcciones" (paso 4.1 del plan) no guarda cookies
   ni almacenamiento de Hornilla, y que sus imágenes, pedidas a OpenStreetMap, quedan en la caché
   normal de imágenes del navegador. La copia local ya nombraba las direcciones. Paso 4.3 del plan
