@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashShortcuts, readPayment } from './delivery-payment';
+import { cashShortcuts, isPaymentReady, readPayment } from './delivery-payment';
 
 describe('cashShortcuts', () => {
   it('offers the exact total and the bills that cover it', () => {
@@ -33,5 +33,24 @@ describe('readPayment', () => {
     const read = readPayment('cash', 4800, typed);
     expect(read.ok).toBe(false);
     expect(read.ok === false && read.message.length).toBeGreaterThan(0);
+  });
+});
+
+describe('isPaymentReady (Entregado needs a counted payment)', () => {
+  it('is not ready without a way of paying', () => {
+    expect(isPaymentReady(null, 4800, '')).toBe(false);
+  });
+
+  it('is ready with Yape or Plin', () => {
+    expect(isPaymentReady('yape', 4800, '')).toBe(true);
+    expect(isPaymentReady('plin', 4800, '')).toBe(true);
+  });
+
+  it('needs an amount that covers the total for cash', () => {
+    expect(isPaymentReady('cash', 4800, '')).toBe(false);
+    expect(isPaymentReady('cash', 4800, '40')).toBe(false);
+    expect(isPaymentReady('cash', 4800, 'abc')).toBe(false);
+    expect(isPaymentReady('cash', 4800, '48')).toBe(true);
+    expect(isPaymentReady('cash', 4800, '50.00')).toBe(true);
   });
 });

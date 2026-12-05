@@ -57,3 +57,16 @@ export function readPayment(
   if (issue) return { ok: false, message: describeOrderError(new OrderTransitionError(issue)) };
   return { ok: true, payment };
 }
+
+/**
+ * Whether "Entregado" may be pressed: a way of paying was chosen and, for cash, an amount that
+ * covers the total was written or tapped (nothing is filled in beforehand, so a hurried tap
+ * never records a payment nobody counted).
+ */
+export function isPaymentReady(
+  method: PaymentMethod | null,
+  totalCents: number,
+  paidWithText: string,
+): boolean {
+  return method !== null && readPayment(method, totalCents, paidWithText).ok;
+}
