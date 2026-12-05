@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Order } from '@/domain/orders/order';
 import { useCatalog } from '@/features/catalog/use-catalog';
 import { useIncrementalContacts, useLiveAliveOrders } from '@/features/orders/use-live-orders';
@@ -8,6 +8,9 @@ import { useLastSeen } from '@/lib/use-last-seen';
 import { useNow } from '@/lib/use-now';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { useSyncedAt } from '@/lib/use-synced-at';
+
+/** How long a just-placed order may take to show on the list before it counts as gone. */
+const PLACED_WAIT_MS = 8_000;
 
 /**
  * Everything the board of orders needs, read for one distributor: the orders in progress and the
@@ -28,7 +31,16 @@ export function useOrdersBoard(distributorId: string | null) {
   const contacts = useIncrementalContacts(distributorId, ids);
   // The order the person just took: the list shows it a moment later, not "gone".
   const [placedId, setPlacedId] = useState<string | null>(null);
-  const isWaitingForPlaced = placedId !== null && !orders?.some((order) => order.id === placedId);
+  if (placedId !== null && orders?.some((order) => order.id === placedId)) {
+    // It arrived: from now on, if it is not on the list it is gone, not late.
+    setPlacedId(null);
+  }
+  useEffect(() => {
+    if (placedId === null) return undefined;
+    const timer = setTimeout(() => setPlacedId(null), PLACED_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [placedId]);
+  const isWaitingForPlaced = placedId !== null;
   const driverNames = useMemo(
     () => new Map((openShifts ?? []).map((shift) => [shift.driverUid, shift.driverName])),
     [openShifts],

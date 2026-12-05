@@ -27,6 +27,8 @@ type PhoneOrderPanelProps = {
   onPlaced: (orderId: string) => void;
 };
 
+const FORM_ID = 'phone-order-form';
+
 /** The order of somebody who calls (PLAN 4.4): quick to fill with the phone at the ear. */
 export function PhoneOrderPanel({
   distributor,
@@ -37,7 +39,7 @@ export function PhoneOrderPanel({
   onPlaced,
 }: PhoneOrderPanelProps) {
   const isOnline = useOnlineStatus();
-  const formRef = useRef<HTMLFormElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   // The call is on: the first thing to type is the name.
   useEffect(() => nameRef.current?.focus({ preventScroll: true }), []);
@@ -53,7 +55,7 @@ export function PhoneOrderPanel({
     draft,
   );
   const { form, errors, change } = order;
-  useFocusFirstInvalid(formRef, errors);
+  useFocusFirstInvalid(rootRef, errors);
   const place = useCallback(
     (point: { lat: number; lng: number }, label?: string) =>
       change({
@@ -68,9 +70,13 @@ export function PhoneOrderPanel({
   };
 
   return (
-    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <div ref={rootRef} className="flex flex-col gap-5">
       <h2 className="text-xl font-extrabold">Pedido por teléfono</h2>
-      <PhoneOrderFields form={form} errors={errors} change={change} nameRef={nameRef} />
+      {/* The search and the coordinates of the pin are forms of their own, and a form cannot hold
+          another one: only the fields are this form, and "Registrar pedido" points at it by id. */}
+      <form id={FORM_ID} noValidate onSubmit={submit} className="flex flex-col gap-5">
+        <PhoneOrderFields form={form} errors={errors} change={change} nameRef={nameRef} />
+      </form>
       <div
         data-invalid={errors.point ? 'true' : undefined}
         tabIndex={errors.point ? -1 : undefined}
@@ -110,6 +116,7 @@ export function PhoneOrderPanel({
       <div className="flex flex-wrap gap-3">
         <Button
           type="submit"
+          form={FORM_ID}
           loading={order.isSending}
           loadingLabel="Registrando…"
           disabled={!isOnline}
@@ -120,6 +127,6 @@ export function PhoneOrderPanel({
           Descartar
         </Button>
       </div>
-    </form>
+    </div>
   );
 }

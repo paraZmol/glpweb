@@ -147,6 +147,9 @@ test('the board shows a new order by itself, holds it behind a notice while anot
   await page.waitForTimeout(2_000);
   await expect(page.getByRole('button', { name: new RegExp(three.displayName) })).toHaveCount(0);
   await setVisibility(page, 'visible');
+  // Order one is still open, so the newcomer waits behind the notice again.
+  await expect(page.getByText('Hay 1 pedido nuevo.')).toBeVisible();
+  await button(page, 'Mostrar').click();
   await expect(row(page, three.displayName)).toBeVisible();
   expect([first, second, third].flatMap((phone) => phone.errors).concat(office.errors)).toEqual([]);
 });
