@@ -18,7 +18,7 @@ export type WorkArea = Exclude<AppArea, 'customer'>;
  * Destinations of a work area after its home (PLAN 3.1, 3.3–3.5). Each inner list is one
  * destination on a phone (the first screen, covering the others) and one each on a desktop:
  * the catalogue with its promotions, and the plant (stock and vehicles). The driver reads the
- * vehicles and never sees the plant stock (PLAN §11, 2026-10-16).
+ * vehicles and never sees the plant stock (PLAN §11, 2026-10-16), and has its shift (PLAN 5.1).
  */
 const navItem = (to: string, label: string, icon: LucideIcon): NavItem => ({ to, label, icon });
 const PROMOTIONS = (to: string) => navItem(to, 'Promociones', BadgePercent);
@@ -47,10 +47,15 @@ export const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: Na
       items: [navItem(ROUTES.officeStock, 'Stock', Warehouse), VEHICLES(ROUTES.officeVehicles)],
     },
   ],
-  // The driver's catalogue is read for its prices and promotions: on a phone it says so.
+  // The driver's catalogue is read for its prices and promotions; it is called the same everywhere.
   driver: [
     {
-      label: 'Precios',
+      label: 'Jornada',
+      icon: ClipboardCheck,
+      items: [navItem(ROUTES.driverShift, 'Jornada', ClipboardCheck)],
+    },
+    {
+      label: 'Catálogo',
       icon: Tags,
       items: [navItem(ROUTES.driverCatalog, 'Catálogo', Tags), PROMOTIONS(ROUTES.driverPromotions)],
     },

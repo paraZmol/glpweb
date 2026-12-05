@@ -28,6 +28,8 @@ export const ROUTES = {
   account: '/cuenta',
   newDistributor: '/distribuidora/nueva',
   driverHome: '/reparto',
+  /** The shift of the driver: open it, wait for the office, see the load it took (PLAN 5.1). */
+  driverShift: '/reparto/jornada',
   /** The catalogue, read-only, for the driver (PLAN 3.1). */
   driverCatalog: '/reparto/catalogo',
   /** The promotions alive and scheduled, read-only, for the driver (PLAN 3.5). */
@@ -203,6 +205,7 @@ const TAB_SCREENS: readonly string[] = [
   ROUTES.officeCatalog,
   ROUTES.officeStaff,
   ROUTES.driverCatalog,
+  ROUTES.driverShift,
 ];
 
 function isDetailOf(child: string, parent: string): boolean {

@@ -5,6 +5,7 @@ import { useLiveDistributor } from '@/features/tenancy/live-distributor';
 export { DriverCatalogPage } from './catalog';
 export { DriverHomePage } from './home';
 export { DriverPromotionsPage } from './promotions';
+export { DriverShiftPage } from './shift';
 export { DriverVehiclesPage } from './vehicles';
 
 export const DriverGate = () => <RequireAccess gate="driver" />;

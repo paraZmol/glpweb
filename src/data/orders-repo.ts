@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -48,10 +49,11 @@ import {
   productConverter,
   publicDistributorConverter,
 } from './converters';
-import { guarded } from './errors';
+import { guarded, toDataError } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchQuery } from './live';
 import { paths } from './paths';
+import type { Unsubscribe } from './live';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 
@@ -150,6 +152,59 @@ export function watchAliveOrders(
     onChange,
     onError,
   );
+}
+
+/** Most orders a driver's live query holds: one is carried at a time, the rest is margin. */
+const DRIVER_WATCH_LIMIT = 3;
+
+/**
+ * Follows one filtered, limited query live (never a whole collection). Cost: one read per order
+ * when it starts and one per order that changes after, plus the rules' reads once at the start.
+ * An empty answer from the local cache is not reported while online: it may only be stale.
+ * Call the returned function to stop; a listener left open keeps being billed.
+ */
+function watchOrders(
+  d: string,
+  filters: ReturnType<typeof where>[],
+  pageSize: number,
+  onChange: (orders: Order[]) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  const orders = collection(db, paths.orders(d)).withConverter(orderConverter);
+  const latest = query(orders, ...filters, orderBy('createdAt', 'desc'), limit(pageSize));
+  return onSnapshot(
+    latest,
+    (snapshot) => {
+      if (snapshot.empty && snapshot.metadata.fromCache && navigator.onLine) return;
+      try {
+        onChange(snapshot.docs.map((order) => order.data()));
+      } catch (error) {
+        onError(toDataError(error));
+      }
+    },
+    (error) => onError(toDataError(error)),
+  );
+}
+
+/** `listPendingOrders`, followed live: what a driver on an approved shift may accept. */
+export function watchPendingOrders(
+  d: string,
+  onChange: (orders: Order[]) => void,
+  onError: (error: unknown) => void,
+  pageSize = ORDERS_QUERY_LIMIT,
+): Unsubscribe {
+  return watchOrders(d, [where('status', '==', 'pending')], pageSize, onChange, onError);
+}
+
+/** `listDriverOrders` (by default in `WITH_DRIVER`), followed live: the order in hand. */
+export function watchDriverOrders(
+  d: string,
+  driverUid: string,
+  onChange: (orders: Order[]) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  const filters = [where('driverUid', '==', driverUid), where('status', 'in', [...WITH_DRIVER])];
+  return watchOrders(d, filters, DRIVER_WATCH_LIMIT, onChange, onError);
 }
 
 // ---------------------------------------------------------------------------------- contacts ----

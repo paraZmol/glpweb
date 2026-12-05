@@ -87,6 +87,11 @@ export function staffActions(page: Page, who: Who, distributorId: string = NORTE
     contact: (orderId: string) => run('readContact', distributorId, orderId),
     history: (orderId: string) => run('readHistory', distributorId, orderId),
     pending: () => run('listPending', distributorId),
+    /** The office lets a shift out with the cylinders it counted (PLAN 5.2). */
+    approveShift: (shiftId: string, approvedLoad: Record<string, number>) =>
+      run('approveShift', { distributorId, shiftId, actor: who, approvedLoad }),
+    rejectShift: (shiftId: string, note: string) =>
+      run('rejectShift', { distributorId, shiftId, actor: who, note }),
   };
 }
 
@@ -98,6 +103,26 @@ const SHIFT_VEHICLE = {
   capacityCylinders: 3,
 };
 
+/** A driver of Norte only this test uses, who never opened a shift. */
+export async function createDriverWithoutShift(
+  tag: string,
+  distributorId = NORTE.id,
+): Promise<SeedUser> {
+  const account = await createTestAccount(tag);
+  const now = new Date();
+  await writeDocument(`distributors/${distributorId}/members/${account.uid}`, {
+    uid: account.uid,
+    distributorId,
+    role: 'driver',
+    active: true,
+    displayName: account.displayName,
+    distributorName: NORTE.name,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return account;
+}
+
 /**
  * A driver of Norte only this test uses, with an approved shift that carries `load` (full
  * cylinders by product slot), so the seeded driver (busy with its own order) stays untouched.
@@ -107,18 +132,9 @@ export async function createTestDriver(
   load: Record<string, number> = { p00: 6 },
   distributorId = NORTE.id,
 ): Promise<{ account: SeedUser; shiftId: string }> {
-  const account = await createTestAccount(tag);
+  const account = await createDriverWithoutShift(tag, distributorId);
   const now = new Date();
   const stamps = { createdAt: now, updatedAt: now };
-  await writeDocument(`distributors/${distributorId}/members/${account.uid}`, {
-    uid: account.uid,
-    distributorId,
-    role: 'driver',
-    active: true,
-    displayName: account.displayName,
-    distributorName: NORTE.name,
-    ...stamps,
-  });
   const shiftId = `E2eShift${tag.replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
   await writeDocument(`distributors/${distributorId}/shifts/${shiftId}`, {
     driverUid: account.uid,
