@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { OrderContact } from '@/domain/orders/contact';
@@ -41,6 +41,16 @@ export function OrderDetail(props: OrderDetailProps) {
   const { distributorId, order, actor, canWrite, drivers, driverNames, now } = props;
   const [step, setStep] = useState<Step>('view');
   const history = useOrderHistory(distributorId, order.id);
+  // The order is followed live and its log is read once: when somebody else moves the order
+  // (the driver on the way, another person of the office), the log is read again.
+  const { reload: reloadHistory } = history;
+  const version = `${order.status}:${order.driverUid ?? ''}`;
+  const seenVersion = useRef(version);
+  useEffect(() => {
+    if (seenVersion.current === version) return;
+    seenVersion.current = version;
+    reloadHistory();
+  }, [version, reloadHistory]);
   const moves = nextStatusesFor(order, actor);
   const canGive = canWrite && moves.includes('assigned');
   const canCancel = canWrite && moves.includes('cancelled');
