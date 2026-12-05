@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTime, relativeDayOf } from './format-date';
+import { formatDayTime, formatTime, relativeDayOf } from './format-date';
 
 const LIMA = 'America/Lima';
 // 21 nov 2026, 8:00 p. m. in Lima (UTC−5).
@@ -26,5 +26,17 @@ describe('formatTime', () => {
   it('writes the hour the way the screens do', () => {
     // Intl separates "p. m." with no-break spaces.
     expect(formatTime(new Date('2026-11-21T23:29:00Z'), LIMA)).toMatch(/^6:29\sp\.\sm\.$/);
+  });
+});
+
+describe('formatDayTime', () => {
+  it('starts with "Hoy," or "Ayer," for the last two days and the date before that', () => {
+    expect(formatDayTime(new Date('2026-11-21T23:29:00Z'), LIMA, NOW)).toMatch(
+      /^Hoy, 6:29\sp\.\sm\.$/,
+    );
+    expect(formatDayTime(new Date('2026-11-20T14:05:00Z'), LIMA, NOW)).toMatch(
+      /^Ayer, 9:05\sa\.\sm\.$/,
+    );
+    expect(formatDayTime(new Date('2026-11-10T14:05:00Z'), LIMA, NOW)).toContain('2026');
   });
 });

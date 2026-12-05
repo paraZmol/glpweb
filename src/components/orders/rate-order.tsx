@@ -2,6 +2,7 @@ import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
+import { InlineAlert } from '@/components/common/inline-alert';
 import { RATING_MAX, RATING_MIN } from '@/domain/orders/constants';
 import type { Order } from '@/domain/orders/order';
 import { describeOrderError } from '@/features/orders/order-messages';
@@ -63,6 +64,7 @@ type RateOrderProps = {
 /** Rating of a delivered order: once, 1 to 5, and it is said it cannot be changed (§5). */
 export function RateOrder({ distributorId, distributorName, order, uid, onRated }: RateOrderProps) {
   const [stars, setStars] = useState(0);
+  const [failure, setFailure] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
 
@@ -70,17 +72,20 @@ export function RateOrder({ distributorId, distributorName, order, uid, onRated 
     return (
       <div className="flex flex-col gap-2">
         <Stars value={order.rating} />
-        <p className="font-semibold">{RATED_THANKS}</p>
+        <p role="status" className="font-semibold">
+          {RATED_THANKS}
+        </p>
       </div>
     );
   }
   const send = () =>
     void run(async () => {
+      setFailure(null);
       try {
         await rateOrder(distributorId, order, { uid, role: 'customer' }, stars);
         toast.success(RATED_THANKS);
       } catch (error) {
-        toast.error(describeOrderError(error));
+        setFailure(describeOrderError(error));
       } finally {
         onRated();
       }
@@ -89,6 +94,7 @@ export function RateOrder({ distributorId, distributorName, order, uid, onRated 
     <div className="flex flex-col gap-3">
       <p className="text-lg font-bold">{rateQuestion(distributorName)}</p>
       <Stars value={stars} onPick={setStars} />
+      {failure && <InlineAlert tone="error">{failure}</InlineAlert>}
       <p className="text-sm text-muted-foreground">{RATING_NOTICE(distributorName)}</p>
       <Button
         variant="ink"

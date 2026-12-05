@@ -5,7 +5,7 @@ import type { Order } from '@/domain/orders/order';
 import { isAlive, type OrderStatus } from '@/domain/orders/status';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { STATUS_COPY } from '@/features/orders/order-copy';
-import { formatDateTime } from '@/lib/format-date';
+import { formatDateTime, formatDayTime } from '@/lib/format-date';
 import { customerOrderPath } from '@/lib/routes';
 import { RepeatOrderButton } from './repeat-order-button';
 
@@ -54,7 +54,7 @@ export function OrderRow({ order, distributor }: OrderRowProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StateChip state={CHIP_OF[order.status]}>{STATUS_COPY[order.status].headline}</StateChip>
         <p className="text-sm text-muted-foreground tabular-nums">
-          {formatDateTime(order.createdAt, DEFAULT_TIMEZONE)}
+          {formatDayTime(order.createdAt, DEFAULT_TIMEZONE)}
         </p>
       </div>
       <OrderLines lines={order.lines} />
@@ -63,7 +63,10 @@ export function OrderRow({ order, distributor }: OrderRowProps) {
           {formatMoney(order.totalCents, order.currency)}
         </p>
         <div className="flex flex-wrap items-center gap-4">
-          <TextLink to={customerOrderPath(order.id, distributor.slug)}>
+          <TextLink
+            to={customerOrderPath(order.id, distributor.slug)}
+            className="inline-flex min-h-11 items-center"
+          >
             {isAlive(order.status) ? 'Ver seguimiento' : 'Ver pedido'}
             <span className="sr-only">
               {' '}

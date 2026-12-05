@@ -8,6 +8,7 @@ import { CancelOrder } from './cancel-order';
 import { OrderReceipt } from './order-receipt';
 import { lineText, OrderRow } from './order-row';
 import { RateOrder } from './rate-order';
+import { RefreshLine } from './refresh-line';
 import { StatusTimeline } from './status-timeline';
 
 const AT = new Date('2026-11-20T17:00:00Z');
@@ -78,13 +79,34 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     );
 
     expect(text).toContain('2 × Balón 10 kg · Marca Uno');
-    expect(text).toContain('Recarga · 10 kg · S/ 48.00 c/u');
+    expect(text).toContain('Recarga · 10 kg · S/ 48.00 cada uno');
     expect(text).toContain('S/ 96.00');
     expect(text).toContain('Pago: al recibir, directamente a Gas Demo Norte');
     expect(text).toContain('Tiempo estimado: unos 25 minutos (referencia, no garantía)');
-    expect(text).toContain('Z. Prueba · 900000001');
+    expect(text).toContain('Z. Prueba · 900 000 001');
     expect(text).toContain('Calle Uno 123');
     expect(text).toContain('Portón verde');
+  });
+
+  it('repeats the notice of the refill and of the full cylinder according to the lines', () => {
+    const refill = textOf(
+      html(<OrderReceipt order={orderOf()} contact={null} distributor={LIMA} />),
+    );
+    const full = textOf(
+      html(
+        <OrderReceipt
+          order={orderOf({ lines: [line({ saleMode: 'full', unitPriceCents: 17_500 })] })}
+          contact={null}
+          distributor={LIMA}
+        />,
+      ),
+    );
+
+    expect(refill).toContain('Recarga: entregas un balón vacío');
+    expect(refill).not.toContain('Balón completo: incluye el envase.');
+    expect(full).toContain('Balón completo: incluye el envase.');
+    expect(full).toContain('Balón completo (incluye envase) · 10 kg');
+    expect(full).not.toContain('Recarga: entregas un balón vacío');
   });
 
   it('uses the frozen total, not the sum of anything current', () => {
@@ -190,6 +212,15 @@ describe('the list', () => {
     ).toContain('y 1 más');
   });
 
+  it('writes the date of an order of today as "Hoy," and gives its link a finger-sized area', () => {
+    const out = html(
+      <OrderRow order={orderOf({ createdAt: new Date() })} distributor={{ id: 'd1', slug: 'g' }} />,
+    );
+
+    expect(textOf(out)).toMatch(/Hoy, \d{1,2}:\d{2}/);
+    expect(out).toContain('min-h-11');
+  });
+
   it('offers to repeat only an order that is over', () => {
     const row = (order: Order) =>
       textOf(html(<OrderRow order={order} distributor={{ id: 'd1', slug: 'gas-demo-norte' }} />));
@@ -198,5 +229,16 @@ describe('the list', () => {
     expect(row(orderOf({ status: 'cancelled', cancelledAt: AT }))).toContain('Pedir lo mismo');
     expect(row(orderOf())).not.toContain('Pedir lo mismo');
     expect(row(orderOf())).toContain('Ver seguimiento');
+  });
+});
+
+describe('refreshing the follow-up', () => {
+  it('says when it was last read and, offline, that it is an old copy', () => {
+    const online = textOf(html(<RefreshLine seenAt={AT} isOffline={false} onReload={() => {}} />));
+    const offline = textOf(html(<RefreshLine seenAt={AT} isOffline onReload={() => {}} />));
+
+    expect(online).toMatch(/Actualizar\s*Actualizado 12:00/);
+    expect(online).not.toContain('Sin conexión');
+    expect(offline).toContain('Sin conexión: mostrando lo último que vimos');
   });
 });

@@ -1,28 +1,22 @@
-import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router';
-import { BrandTheme } from '@/components/brand/brand-theme';
+import { PageHeader } from '@/components/layout/page-header';
 import { ButtonLink } from '@/components/common/button';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
-import { TextLink } from '@/components/common/text-link';
-import { DistributorCard } from '@/components/orders/distributor-card';
-import { OrderBanner } from '@/components/orders/order-banner';
-import { OrderReceipt } from '@/components/orders/order-receipt';
-import { OrderStatusPanel } from '@/components/orders/order-status-panel';
-import { PageHeader, Panel } from '@/components/layout/page-header';
 import { OfflineError, PermissionDeniedError } from '@/domain/tenancy/errors';
 import { useAccount } from '@/features/account/account-context';
 import {
   recallOrderDistributor,
   rememberOrderDistributor,
 } from '@/features/orders/last-distributor';
-import { cancellationNotice, STATUS_COPY } from '@/features/orders/order-copy';
 import { useOrder, useOrderContact, useOrderHistory } from '@/features/orders/use-orders';
 import { useDistributorBySlug } from '@/features/tenancy/use-distributor-by-slug';
 import { usePageTitle } from '@/lib/page-title';
-import { customerOrdersPath, DISTRIBUTOR_PARAM, ROUTES } from '@/lib/routes';
+import { DISTRIBUTOR_PARAM, ROUTES } from '@/lib/routes';
+import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { OrderDetailView } from './order-detail-view';
 
 function Missing() {
   return (
@@ -67,7 +61,10 @@ export function OrderDetailPage() {
   const distributor = found.status === 'ready' ? found.data : null;
   const order = useOrder(distributor?.id ?? null, orderId);
   const contact = useOrderContact(distributor?.id ?? null, orderId);
-  const status = order.status === 'ready' ? order.data?.status : undefined;
+  const key = distributor ? `${distributor.id}:${orderId}` : null;
+  const seen = useLastSeen(order, key);
+  const seenContact = useLastSeen(contact, key);
+  const status = seen.data?.status;
   const log = useOrderHistory(status === 'cancelled' ? (distributor?.id ?? null) : null, orderId);
   usePageTitle('Tu pedido');
   useEffect(() => {
@@ -78,7 +75,8 @@ export function OrderDetailPage() {
   // The rules answer "denied" for an order that is somebody else's: to the person it is the
   // same as one that does not exist, and retrying will never change it.
   if (failed?.error instanceof PermissionDeniedError) return <Missing />;
-  if (failed) {
+  // A failed read keeps the last copy on screen (it says so); only a first read fails the page.
+  if (failed && seen.data === undefined) {
     const isOffline = !isOnline || failed.error instanceof OfflineError;
     return (
       <ErrorState
@@ -90,60 +88,30 @@ export function OrderDetailPage() {
     );
   }
   if (!slug || (found.status === 'ready' && !distributor)) return <Missing />;
-  if (!distributor || order.status !== 'ready') return <Loading />;
+  if (!distributor || seen.data === undefined) return <Loading />;
   // This screen is the customer's own. The office and the drivers can read orders of their
   // distributor (and they have their own screens for them), but here they would get the
   // customer's buttons (cancel, rate, repeat) over somebody else's order.
-  if (!order.data || order.data.customerUid !== session.uid) return <Missing />;
+  if (!seen.data || seen.data.customerUid !== session.uid) return <Missing />;
 
-  const { data: current } = order;
   const note =
     log.status === 'ready'
       ? (log.data.find((entry) => entry.to === 'cancelled')?.note ?? null)
       : null;
-  const reason = current.cancellation?.reason;
-  const reload = () => {
-    order.reload();
-    contact.reload();
-  };
   return (
-    <BrandTheme color={distributor.brandColor} className="flex flex-col gap-8">
-      <div className="flex flex-col gap-4">
-        <TextLink
-          to={customerOrdersPath(slug)}
-          className="inline-flex items-center gap-1.5 self-start"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Tus pedidos
-        </TextLink>
-        <OrderBanner
-          isNew={justPlaced && current.status === 'pending'}
-          headline={STATUS_COPY[current.status].headline}
-          detail={reason ? cancellationNotice(reason, distributor.name, note) : undefined}
-        />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[26rem_minmax(0,1fr)] lg:items-start">
-        <Panel>
-          <OrderStatusPanel
-            distributor={distributor}
-            order={current}
-            uid={session.uid}
-            onReload={reload}
-          />
-        </Panel>
-        <div className="flex flex-col gap-6">
-          <Panel>
-            <OrderReceipt
-              order={current}
-              contact={contact.status === 'ready' ? contact.data : null}
-              distributor={distributor}
-            />
-          </Panel>
-          <Panel>
-            <DistributorCard distributor={distributor} />
-          </Panel>
-        </div>
-      </div>
-    </BrandTheme>
+    <OrderDetailView
+      distributor={distributor}
+      order={seen.data}
+      contact={seenContact.data ?? null}
+      uid={session.uid}
+      note={note}
+      seenAt={seen.seenAt}
+      isOffline={!isOnline || order.status === 'error'}
+      isNew={justPlaced}
+      onReload={() => {
+        order.reload();
+        contact.reload();
+      }}
+    />
   );
 }

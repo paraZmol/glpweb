@@ -1,11 +1,12 @@
 import { formatMoney } from '@/domain/money/format';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
+import { SALE_MODE_LABEL } from '@/features/orders/order-copy';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import type { PublicDistributor } from '@/domain/tenancy/types';
-import { formatDateTime } from '@/lib/format-date';
-
-const MODE_NAME = { refill: 'Recarga', full: 'Balón completo' } as const;
+import { formatPhone } from '@/domain/tenancy/contact-links';
+import { formatDayTime } from '@/lib/format-date';
+import { OrderLineNotices } from './order-notices';
 
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -42,8 +43,8 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
                 {line.quantity} × {line.name} · {line.brand}
               </p>
               <p className="text-sm text-muted-foreground">
-                {MODE_NAME[line.saleMode]} · {line.weightKg} kg ·{' '}
-                {formatMoney(line.unitPriceCents, order.currency)} c/u
+                {SALE_MODE_LABEL[line.saleMode]} · {line.weightKg} kg ·{' '}
+                {formatMoney(line.unitPriceCents, order.currency)} cada uno
               </p>
             </div>
             <p className="font-heading font-bold tabular-nums">
@@ -63,11 +64,11 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
         )}
       </ul>
       <dl className="mt-2 divide-y">
-        <Fact term="Hecho el">{formatDateTime(order.createdAt, DEFAULT_TIMEZONE)}</Fact>
+        <Fact term="Hecho">{formatDayTime(order.createdAt, DEFAULT_TIMEZONE)}</Fact>
         {contact && (
           <>
             <Fact term="Recibe">
-              {contact.customerName} · {contact.customerPhone}
+              {contact.customerName} · {formatPhone(contact.customerPhone)}
             </Fact>
             <Fact term="Dirección">
               {contact.address.line}
@@ -78,6 +79,10 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
           </>
         )}
       </dl>
+      <OrderLineNotices
+        hasRefill={order.lines.some((line) => line.saleMode === 'refill')}
+        hasFull={order.lines.some((line) => line.saleMode === 'full')}
+      />
     </div>
   );
 }

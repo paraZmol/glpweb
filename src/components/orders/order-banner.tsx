@@ -46,7 +46,7 @@ export function OrderBanner({ isNew, headline, detail }: OrderBannerProps) {
           {isNew ? 'Pedido enviado.' : `${headline}.`}
         </h1>
         {(isNew || detail) && (
-          <p className="mt-1 text-lg text-muted-foreground">
+          <p role="status" className="mt-1 text-lg text-muted-foreground">
             {isNew ? `${headline}. ${detail ?? ''}` : detail}
           </p>
         )}

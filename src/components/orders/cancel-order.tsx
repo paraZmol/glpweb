@@ -31,6 +31,7 @@ type CancelOrderProps = {
  */
 export function CancelOrder({ distributor, order, uid, onDone }: CancelOrderProps) {
   const [isAsking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
 
@@ -44,9 +45,19 @@ export function CancelOrder({ distributor, order, uid, onDone }: CancelOrderProp
   if (order.status !== 'pending') return null;
   if (!isAsking) {
     return (
-      <Button variant="line" className="self-start" onClick={() => setAsking(true)}>
-        Cancelar pedido
-      </Button>
+      <div className="flex flex-col gap-3 border-t pt-6">
+        {failure && <InlineAlert tone="error">{failure}</InlineAlert>}
+        <Button
+          variant="line"
+          className="self-start"
+          onClick={() => {
+            setFailure(null);
+            setAsking(true);
+          }}
+        >
+          Cancelar pedido
+        </Button>
+      </div>
     );
   }
   const confirm = () =>
@@ -55,7 +66,7 @@ export function CancelOrder({ distributor, order, uid, onDone }: CancelOrderProp
         await cancelMyOrder(distributor.id, order, { uid, role: 'customer' });
         toast.success(CANCELLED_BY_CUSTOMER);
       } catch (error) {
-        toast.error(describeOrderError(error));
+        setFailure(describeOrderError(error));
       } finally {
         setAsking(false);
         onDone();

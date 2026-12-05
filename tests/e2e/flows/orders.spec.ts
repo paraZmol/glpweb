@@ -68,21 +68,27 @@ test('a complete order from the page of the distributor is saved as it was shown
   await addRefill(page, 2);
   await expect(summary(page).getByText('2 × Balón 10 kg · Marca Uno')).toBeVisible();
   await expect(
-    summary(page).getByText(/^Total a pagar: S\/ 96\.00\. Precio final: incluye impuestos/),
+    summary(page).getByText('Total a pagar: S/ 96.00. Precio final, con impuestos y reparto.'),
   ).toBeVisible();
-  await expect(summary(page).getByText('Vende y entrega Gas Demo Norte.')).toBeVisible();
   await expect(
-    summary(page).getByText(
-      'Pagas al recibir, directamente a Gas Demo Norte (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.',
-    ),
+    summary(page).getByText('Pagas al recibir, directo a Gas Demo Norte.'),
   ).toBeVisible();
-  await expect(summary(page).getByText(/Tiempo estimado: unos \d+ minutos\./)).toBeVisible();
+  await expect(
+    summary(page).getByText(/Tiempo estimado: unos \d+ minutos \(referencia, no garantía\)\./),
+  ).toBeVisible();
+  await expect(summary(page).getByText(/^Recarga: entregas un balón vacío/)).toBeVisible();
+  await expect(summary(page).getByText('Hacer pedido', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Nombre de quien recibe')).toHaveValue(account.displayName);
   await expect(page.getByLabel('Celular')).toHaveValue(account.phone);
   await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
 
   await placeOrder(page);
   await expect(page.getByText('Tiempo estimado: unos', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(/^Recarga: entregas un balón vacío/)).toBeVisible();
+  await expect(page.getByText(/Hoy, \d{1,2}:\d{2}/).first()).toBeVisible();
+  await expect(page.getByText(/^Actualizado \d{1,2}:\d{2}/)).toBeVisible();
+  await expect(page.getByText('S/ 48.00 cada uno')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Actualizar' })).toBeVisible();
   await expect(page.getByText('Pago: al recibir, directamente a Gas Demo Norte')).toBeVisible();
   await expect(page.getByText(/Si hueles a gas: no enciendas luces ni fuego/)).toBeVisible();
   await expect(
@@ -103,6 +109,47 @@ test('a complete order from the page of the distributor is saved as it was shown
     customerPhone: account.phone,
     address: { line: 'Calle Casa 123', reference: 'Portón verde' },
   });
+});
+
+test('the conditions are folded and closed but in the page; the refill notice follows the cart', async ({
+  page,
+}, testInfo) => {
+  await openForm(page, testInfo, 'p00-full-1');
+  const conditions = summary(page).locator('details');
+  await expect(conditions).not.toHaveAttribute('open', '');
+  await expect(conditions.locator('summary')).toHaveText(
+    'Condiciones del pedido: balón completo y tus datos',
+  );
+  await expect(conditions.getByText(/^Balón completo: incluye el envase\./)).toBeHidden();
+  await expect(conditions.getByText(/^Balón completo: incluye el envase\./)).toHaveCount(1);
+  await expect(summary(page).getByText(/^Recarga: entregas un balón vacío/)).toHaveCount(0);
+
+  await conditions.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(conditions.getByText(/^Balón completo: incluye el envase\./)).toBeVisible();
+  await expect(
+    conditions.getByText(/^Hornilla solo te conecta con la distribuidora/),
+  ).toBeVisible();
+  await expect(conditions.getByText(/^Su repartidor ve tus datos solo cuando/)).toBeVisible();
+
+  const claims = summary(page).getByRole('link', { name: /Contacto y reclamos/ });
+  const button = summary(page).getByRole('button', { name: BUTTON, exact: true });
+  expect((await button.boundingBox())!.y).toBeLessThan((await claims.boundingBox())!.y);
+});
+
+test('at the limit of cylinders the form says so, and the total bar only leads to the summary', async ({
+  page,
+}, testInfo) => {
+  await openForm(page, testInfo, 'p00-refill-2');
+  await expect(page.getByText(/Llegaste al máximo/)).toHaveCount(0);
+  const more = page
+    .getByRole('group', { name: 'Balón 10 kg Marca Uno, recarga' })
+    .getByRole('button', { name: 'Agregar uno' });
+  while (await more.isEnabled()) await more.click();
+
+  await expect(page.getByText(/^Llegaste al máximo \(\d+ balones por pedido\)$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hacer pedido', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Revisar y pedir' })).toHaveCount(0);
 });
 
 test('a visitor signs in and comes back to the same order, with nothing personal in the address or the storage', async ({
@@ -152,7 +199,7 @@ test('with no address yet it asks for one on the same screen and keeps the order
   await expect(page).toHaveURL(/\/d\/gas-demo-norte\/pedir\?c=p00-refill-2$/);
   await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
   await expect(summary(page).getByText('2 × Balón 10 kg · Marca Uno')).toBeVisible();
-  await expect(summary(page).getByText(/Tiempo estimado: unos \d+ minutos\./)).toBeVisible();
+  await expect(summary(page).getByText(/Tiempo estimado: unos \d+ minutos/)).toBeVisible();
   await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeEnabled();
 });
 
@@ -206,6 +253,31 @@ test('two taps on the button in the same instant create one order', async ({ pag
 
   await page.goto(`/pedidos?d=${NORTE.slug}`);
   await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('the follow-up keeps the last copy offline and says so; its buttons are finger-sized and apart', async ({
+  page,
+  context,
+}, testInfo) => {
+  await openForm(page, testInfo, 'p00-refill-1');
+  await placeOrder(page);
+  const refresh = page.getByRole('button', { name: 'Actualizar' });
+  const cancel = page.getByRole('button', { name: 'Cancelar pedido' });
+  expect((await refresh.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const [refreshBox, cancelBox] = [await refresh.boundingBox(), await cancel.boundingBox()];
+  expect(cancelBox!.y - (refreshBox!.y + refreshBox!.height)).toBeGreaterThan(48);
+  // On a phone the contact of the distributor stands between the line of progress and the detail.
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    const call = page.getByRole('link', { name: /Llamar/ });
+    const detail = page.getByRole('list', { name: 'Productos del pedido' });
+    expect((await call.boundingBox())!.y).toBeLessThan((await detail.boundingBox())!.y);
+  }
+
+  await context.setOffline(true);
+  await refresh.click();
+  await expect(page.getByText('Sin conexión: mostrando lo último que vimos')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pedido enviado.' })).toBeVisible();
+  await context.setOffline(false);
 });
 
 test('the customer cancels a pending order after being asked, and it is recorded', async ({
