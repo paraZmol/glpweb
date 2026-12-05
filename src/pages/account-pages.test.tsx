@@ -237,7 +237,7 @@ describe('home of each area: an empty state that says what is going on', () => {
   it.each([
     ['customer', <CustomerHomePage key="c" />, accountOf(), 'Dinos dónde y vemos quién llega.'],
     ['driver', <DriverHomePage key="d" />, DRIVER, 'Sin jornada abierta.'],
-    ['office', <OfficeHomePage key="o" />, OWNER, 'Todavía no entra ningún pedido.'],
+    ['office', <OfficeHomePage key="o" />, OWNER, 'Para atender hoy'],
     // Its list needs the database: the first HTML holds its place (platform-pages.test.tsx).
     ['platform', <PlatformHomePage key="p" />, accountOf(), 'Cargando la lista'],
   ] as const)('%s', (area, page, account, sentence) => {

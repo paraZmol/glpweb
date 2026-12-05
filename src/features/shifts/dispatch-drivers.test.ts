@@ -34,6 +34,14 @@ describe('drivers the central can give an order to', () => {
     expect(first).toMatchObject({ loadCylinders: 6, vehicleName: 'Camión 1' });
   });
 
+  it('says who could not carry the order that is being given', () => {
+    const small = shift({ driverUid: 'small', approvedLoad: { p00: 1 } });
+    const [option] = driverOptions([small], [], { lines: [line({ quantity: 2 })] });
+
+    expect(option?.covers).toBe(false);
+    expect(driverOptions([small], [])[0]?.covers).toBe(true);
+  });
+
   it('checks the load against the whole order, product by product', () => {
     const own = shift({ approvedLoad: { p00: 2 } });
 

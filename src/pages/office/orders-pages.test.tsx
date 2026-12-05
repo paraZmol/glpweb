@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { accountOf, memberOf, workingAs } from '../../../tests/support/account-fixtures';
+import { renderStatic, textOf } from '../../../tests/support/render-static';
+import { AppShell } from '../../components/layout/app-shell';
+import { ROUTES } from '../../lib/routes';
+import { OrdersPage } from './orders';
+import { ShiftsPage } from './shifts';
+
+const as = (role: 'owner' | 'dispatcher') => accountOf({ current: workingAs([memberOf(role)]) });
+
+// PLAN 4.4, 4.5, 5.2: the orders and the shifts of the central draw their place while they load.
+describe('orders and shifts of the central', () => {
+  it.each([
+    ['owner', OrdersPage, ROUTES.officeOrders, 'Pedidos.', 'Cargando los pedidos'],
+    ['dispatcher', OrdersPage, ROUTES.officeOrders, 'Pedidos.', 'Cargando los pedidos'],
+    ['owner', ShiftsPage, ROUTES.officeShifts, 'Jornadas.', 'Cargando las jornadas'],
+    ['dispatcher', ShiftsPage, ROUTES.officeShifts, 'Jornadas.', 'Cargando las jornadas'],
+  ] as const)(
+    'the %s opens %s with its title and its skeleton',
+    (role, Page, path, title, loading) => {
+      const html = renderStatic(<Page />, {
+        path,
+        shell: <AppShell area="office" />,
+        account: as(role),
+      });
+
+      expect(textOf(html)).toContain(title);
+      expect(textOf(html)).toContain(loading);
+    },
+  );
+
+  it('offers the phone order to a writable distributor', () => {
+    const html = renderStatic(<OrdersPage />, {
+      path: ROUTES.officeOrders,
+      shell: <AppShell area="office" />,
+      account: as('dispatcher'),
+    });
+
+    expect(textOf(html)).toContain('Pedido por teléfono');
+  });
+});

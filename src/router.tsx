@@ -113,6 +113,8 @@ const accountRoutes: RouteObject = {
       (m) => m.OfficeShell,
       [
         { path: ROUTES.officeHome, lazy: from('office', (m) => m.OfficeHomePage) },
+        { path: ROUTES.officeOrders, lazy: from('office', (m) => m.OrdersPage) },
+        { path: ROUTES.officeShifts, lazy: from('office', (m) => m.ShiftsPage) },
         { path: ROUTES.officeProfile, lazy: from('office', (m) => m.EditProfilePage) },
         { path: ROUTES.officeCatalog, lazy: from('office', (m) => m.CatalogPage) },
         { path: ROUTES.officePromotions, lazy: from('office', (m) => m.PromotionsPage) },

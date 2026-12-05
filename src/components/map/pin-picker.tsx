@@ -24,6 +24,11 @@ type PinPickerProps = {
   /** Message of the form when no pin was placed. */
   error?: string;
   search?: AddressSearch;
+  /**
+   * Offers "Usar mi ubicación". Off for whoever places the pin of somebody else's address, as the
+   * central does for a call: its own position says nothing about where the caller lives.
+   */
+  canLocate?: boolean;
 };
 
 /**
@@ -32,7 +37,13 @@ type PinPickerProps = {
  * map is an extra, so a denied permission, a failed search or a map that never loads still
  * leave a way to give the point.
  */
-export function PinPicker({ point, onChange, error, search = addressSearch }: PinPickerProps) {
+export function PinPicker({
+  point,
+  onChange,
+  error,
+  search = addressSearch,
+  canLocate = true,
+}: PinPickerProps) {
   const { state, locate } = useLocate(onChange);
   const isLocating = state.status === 'locating';
   const showsSearching = useDelayedFlag(isLocating);
@@ -49,27 +60,29 @@ export function PinPicker({ point, onChange, error, search = addressSearch }: Pi
   return (
     <div className="flex flex-col gap-4">
       <AddressSearchBox search={search} onChoose={choose} />
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{WHY}</p>
-        {state.status === 'failed' && <InlineAlert tone="info">{state.message}</InlineAlert>}
-        <Button
-          variant="line"
-          className="self-start"
-          aria-busy={isLocating || undefined}
-          onClick={isLocating ? undefined : locate}
-        >
-          {showsSearching ? (
-            <LoaderCircle
-              aria-hidden="true"
-              strokeWidth={ICON_STROKE}
-              className="motion-safe:animate-spin"
-            />
-          ) : (
-            <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
-          )}
-          {showsSearching ? 'Buscando…' : 'Usar mi ubicación'}
-        </Button>
-      </div>
+      {canLocate && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{WHY}</p>
+          {state.status === 'failed' && <InlineAlert tone="info">{state.message}</InlineAlert>}
+          <Button
+            variant="line"
+            className="self-start"
+            aria-busy={isLocating || undefined}
+            onClick={isLocating ? undefined : locate}
+          >
+            {showsSearching ? (
+              <LoaderCircle
+                aria-hidden="true"
+                strokeWidth={ICON_STROKE}
+                className="motion-safe:animate-spin"
+              />
+            ) : (
+              <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
+            )}
+            {showsSearching ? 'Buscando…' : 'Usar mi ubicación'}
+          </Button>
+        </div>
+      )}
       <PinMap point={point} onPick={onChange} />
       <p aria-live="polite" className="text-sm tabular-nums">
         {point ? (

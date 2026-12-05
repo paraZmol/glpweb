@@ -35,6 +35,10 @@ export const ROUTES = {
   /** The vehicles and their capacity, read-only, for the driver (PLAN 3.3). */
   driverVehicles: '/reparto/vehiculos',
   officeHome: '/central',
+  /** The orders in progress, the open order and the phone order: owner and dispatcher (PLAN 4.4, 4.5). */
+  officeOrders: '/central/pedidos',
+  /** The shifts waiting for approval and the drivers that are out (PLAN 5.1–5.2). */
+  officeShifts: '/central/jornadas',
   /** The owner edits the public profile of the distributor (PLAN 2.11). */
   officeProfile: '/central/ficha',
   /** Products and prices: the owner edits them, the dispatcher reads them (PLAN 3.1). */
@@ -194,6 +198,8 @@ const FINDER_SCREENS: readonly string[] = [ROUTES.home, ROUTES.customerHome];
 
 /** Destinations of the navigation bar under an area home: siblings of it, not its details. */
 const TAB_SCREENS: readonly string[] = [
+  ROUTES.officeOrders,
+  ROUTES.officeShifts,
   ROUTES.officeCatalog,
   ROUTES.officeStaff,
   ROUTES.driverCatalog,

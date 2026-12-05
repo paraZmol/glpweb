@@ -59,7 +59,20 @@ describe('navItemsFor', () => {
 
   // PLAN 3.1, 3.3–3.5: the catalogue, the promotions, the plant stock and the vehicles.
   it.each([
-    ['office', ['Monitor', 'Catálogo', 'Promociones', 'Stock', 'Vehículos', 'Personal', 'Cuenta']],
+    [
+      'office',
+      [
+        'Monitor',
+        'Pedidos',
+        'Jornadas',
+        'Catálogo',
+        'Promociones',
+        'Stock',
+        'Vehículos',
+        'Personal',
+        'Cuenta',
+      ],
+    ],
     ['driver', ['Reparto', 'Catálogo', 'Promociones', 'Vehículos', 'Cuenta']],
     ['platform', ['Distribuidoras', 'Cuenta']],
   ] as const)('lists every screen of the %s area on a desktop', (area, expected) => {
@@ -85,6 +98,15 @@ describe('navItemsFor', () => {
 });
 
 describe('sectionTabsFor', () => {
+  it('shows the monitor, the orders and the shifts as tabs of one destination', () => {
+    expect(sectionTabsFor('office', ROUTES.officeOrders)?.map((item) => item.label)).toEqual([
+      'Monitor',
+      'Pedidos',
+      'Jornadas',
+    ]);
+    expect(sectionTabsFor('office', ROUTES.officeHome)?.length).toBe(3);
+  });
+
   it('shows the catalogue and its promotions as tabs of one destination', () => {
     expect(sectionTabsFor('office', ROUTES.officePromotions)?.map((item) => item.label)).toEqual([
       'Catálogo',

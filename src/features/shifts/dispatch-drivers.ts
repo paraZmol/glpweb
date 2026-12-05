@@ -18,10 +18,19 @@ export interface DriverOption {
   loadCylinders: number;
   /** The order it carries now, or null when it is free. */
   carrying: string | null;
+  /** False when the approved load cannot cover the whole order that is being given. */
+  covers: boolean;
 }
 
-/** The drivers on an approved shift, free ones first. `orders` are the ones in progress. */
-export function driverOptions(shifts: readonly Shift[], orders: readonly Order[]): DriverOption[] {
+/**
+ * The drivers on an approved shift, free ones first. `orders` are the ones in progress;
+ * `forOrder` is the order about to be given, to say who could not carry it.
+ */
+export function driverOptions(
+  shifts: readonly Shift[],
+  orders: readonly Order[],
+  forOrder?: Pick<Order, 'lines'>,
+): DriverOption[] {
   return shifts
     .filter((shift) => takesOrders(shift.status))
     .map((shift) => {
@@ -33,6 +42,7 @@ export function driverOptions(shifts: readonly Shift[], orders: readonly Order[]
         vehicleName: shift.vehicle.name,
         loadCylinders: loadLines(shift.approvedLoad ?? {}).reduce((s, l) => s + l.quantity, 0),
         carrying: isCarrying(shift.driverUid, current) ? shift.currentOrderId : null,
+        covers: forOrder ? loadCovers(shift, forOrder) : true,
       };
     })
     .sort((a, b) => Number(a.carrying !== null) - Number(b.carrying !== null));
