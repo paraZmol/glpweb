@@ -4,10 +4,9 @@ import { formatMoney } from '@/domain/money/format';
 import { listPriceOf } from '@/domain/orders/lines';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import type { Cart } from '@/features/orders/order-cart';
-import { soldBy, totalNotice } from '@/features/orders/order-copy';
+import { SALE_MODE_LABEL, totalNotice } from '@/features/orders/order-copy';
+import { ComplaintsNotice } from './complaints-notice';
 import { OrderNotices } from './order-notices';
-
-const MODE_NAME = { refill: 'Recarga', full: 'Balón completo' } as const;
 
 type OrderSummaryProps = {
   distributor: PublicDistributor;
@@ -29,7 +28,7 @@ export function OrderSummary({
   minutes,
   children,
 }: OrderSummaryProps) {
-  const { name, currency } = distributor;
+  const { currency } = distributor;
   return (
     <section
       id="resumen"
@@ -39,7 +38,6 @@ export function OrderSummary({
       <h2 id="resumen-titulo" className="text-2xl font-extrabold">
         Tu pedido
       </h2>
-      <p className="mt-1 text-[0.9375rem] font-semibold">{soldBy(name)}</p>
       {cart.length === 0 ? (
         <p className="mt-4 rounded-lg bg-muted p-4 text-muted-foreground">
           Todavía no agregaste nada. Elige tus balones y aquí ves cuánto pagas.
@@ -55,7 +53,7 @@ export function OrderSummary({
                   <p className="font-semibold wrap-anywhere">
                     {line.quantity} × {product?.name} · {product?.brand}
                   </p>
-                  <p className="text-sm text-muted-foreground">{MODE_NAME[line.saleMode]}</p>
+                  <p className="text-sm text-muted-foreground">{SALE_MODE_LABEL[line.saleMode]}</p>
                 </div>
                 <p className="font-heading font-bold tabular-nums">
                   {unit === null ? '' : formatMoney(unit * line.quantity, currency)}
@@ -72,7 +70,7 @@ export function OrderSummary({
             <span className="tabular-nums">{formatMoney(totalCents, currency)}</span>
           </p>
           <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-            {totalNotice(formatMoney(totalCents, currency), name)}
+            {totalNotice(formatMoney(totalCents, currency))}
           </p>
         </div>
       )}
@@ -85,6 +83,9 @@ export function OrderSummary({
         />
       </div>
       <div className="mt-5 flex flex-col gap-3">{children}</div>
+      <div className="mt-5 border-t pt-4 text-[0.9375rem] text-muted-foreground">
+        <ComplaintsNotice distributor={distributor} />
+      </div>
     </section>
   );
 }

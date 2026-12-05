@@ -9,23 +9,36 @@ export const SAFETY_NOTICE =
   'Si hueles a gas: no enciendas luces ni fuego, ventila, cierra la válvula y llama a los bomberos (116).';
 
 export const REFILL_NOTICE =
-  'Recarga: entregas un balón vacío por cada balón que recibes. Sin balón vacío, la distribuidora puede no completar la entrega.';
+  'Recarga: entregas un balón vacío por cada balón que recibes. Sin vacío, la entrega puede no completarse.';
 export const FULL_NOTICE =
   'Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.';
-export const CANCEL_NOTICE =
-  'Puedes cancelar sin costo mientras no te hayan asignado un repartidor.';
+export const CANCEL_NOTICE = 'Puedes cancelar sin costo mientras no tengan repartidor.';
+export const CONNECT_NOTICE =
+  'Hornilla solo te conecta con la distribuidora: no cobra ni guarda tu dinero.';
+export const DRIVER_DATA_NOTICE =
+  'Su repartidor ve tus datos solo cuando el pedido pasa a ser suyo y deja de verlos al entregarlo. Antes solo ve los productos y una zona de unos 1 000 metros, no tu casa.';
 export const ORDER_BUTTON = 'Hacer pedido';
+
+/** What each way of buying is called on the screens; the full cylinder says it has its container. */
+export const SALE_MODE_LABEL = {
+  refill: 'Recarga',
+  full: 'Balón completo (incluye envase)',
+} as const;
 
 export const soldBy = (name: string) =>
   `Vende y entrega ${name}. Hornilla solo te conecta con ella.`;
-export const totalNotice = (total: string, name: string) =>
-  `Total a pagar: ${total}. Precio final: incluye impuestos y el reparto dentro de la zona de ${name}.`;
-export const paymentNotice = (name: string) =>
-  `Pagas al recibir, directamente a ${name} (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.`;
+export const totalNotice = (total: string) =>
+  `Total a pagar: ${total}. Precio final, con impuestos y reparto.`;
+export const paymentNotice = (name: string) => `Pagas al recibir, directo a ${name}.`;
 export const estimateNotice = (minutes: number) =>
-  `Tiempo estimado: unos ${minutes} minutos. Es una referencia, no una garantía.`;
+  `Tiempo estimado: unos ${minutes} minutos (referencia, no garantía).`;
 export const dataNotice = (name: string) =>
-  `${name} verá tu nombre, tu celular y tu dirección para entregarte el pedido. Su repartidor los verá solo cuando el pedido pase a ser suyo y deja de verlos al entregarlo. Antes de eso solo ve los productos y una zona de unos 1 000 metros, no tu casa.`;
+  `${name} y su repartidor verán tu nombre, celular y dirección para entregarte el pedido.`;
+export const conditionsSummary = (hasFull: boolean) =>
+  hasFull
+    ? 'Condiciones del pedido: balón completo y tus datos'
+    : 'Condiciones del pedido y tus datos';
+export const limitReached = (max: number) => `Llegaste al máximo (${max} balones por pedido)`;
 export const underButtonNotice = (name: string) =>
   `Al hacer el pedido pides a ${name} lo que ves aquí, a ese precio.`;
 export const complaintsNotice = (name: string) =>

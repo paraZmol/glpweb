@@ -87,19 +87,67 @@ describe('the order form', () => {
     const text = textOf(screen('?c=p00-refill-2.p00-full-1'));
 
     expect(text).toContain('2 × Balón 10 kg · Marca Uno');
+    expect(text).toContain('1 × Balón 10 kg · Marca Uno Balón completo (incluye envase)');
     expect(text).toContain('S/ 271.00');
+    expect(text).toContain('Total a pagar: S/ 271.00. Precio final, con impuestos y reparto.');
+    expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
+    expect(text).not.toContain('Yape');
     expect(text).toContain(
-      'Total a pagar: S/ 271.00. Precio final: incluye impuestos y el reparto dentro de la zona de Gas Demo Norte.',
+      'Recarga: entregas un balón vacío por cada balón que recibes. Sin vacío, la entrega puede no completarse.',
     );
+    expect(text).toContain('Puedes cancelar sin costo mientras no tengan repartidor.');
     expect(text).toContain(
-      'Pagas al recibir, directamente a Gas Demo Norte (efectivo, Yape o Plin). Hornilla no cobra ni guarda tu dinero.',
-    );
-    expect(text).toContain('Recarga: entregas un balón vacío por cada balón que recibes.');
-    expect(text).toContain('Balón completo: incluye el envase.');
-    expect(text).toContain(
-      'Puedes cancelar sin costo mientras no te hayan asignado un repartidor.',
+      'Gas Demo Norte y su repartidor verán tu nombre, celular y dirección para entregarte el pedido.',
     );
     expect(text).toContain('Reclama a Gas Demo Norte:');
+  });
+
+  it('says that Hornilla only connects once in the open and once in the conditions', () => {
+    const text = textOf(screen('?c=p00-refill-1'));
+
+    expect(count(text, /Hornilla solo te conecta/g)).toBe(2);
+  });
+
+  it('shows the refill notice only when the order has a refill', () => {
+    expect(textOf(screen('?c=p00-refill-1'))).toContain('Recarga: entregas un balón vacío');
+    expect(textOf(screen('?c=p00-full-1'))).not.toContain('Recarga: entregas un balón vacío');
+    expect(textOf(screen())).not.toContain('Recarga: entregas un balón vacío');
+  });
+
+  it('folds the conditions in a closed native details, with their text in the page', () => {
+    const html = screen('?c=p00-full-1');
+    const details = tags(html, 'details')[0] ?? '';
+
+    expect(details).not.toBe('');
+    expect(details).not.toContain('open');
+    expect(textOf(html)).toContain('Condiciones del pedido: balón completo y tus datos');
+    expect(textOf(html)).toContain('Balón completo: incluye el envase.');
+    expect(textOf(html)).toContain(
+      'Su repartidor ve tus datos solo cuando el pedido pasa a ser suyo',
+    );
+    expect(textOf(html)).toContain('Hornilla solo te conecta con la distribuidora: no cobra');
+  });
+
+  it('names the conditions without the full cylinder when there is none', () => {
+    const text = textOf(screen('?c=p00-refill-1'));
+
+    expect(text).toContain('Condiciones del pedido y tus datos');
+    expect(text).not.toContain('Balón completo: incluye el envase.');
+  });
+
+  it('puts the claims after the button and the total bar leads to the summary', () => {
+    const text = textOf(screen('?c=p00-refill-1'));
+
+    expect(text.indexOf('Hacer pedido')).toBeLessThan(text.indexOf('Reclama a Gas Demo Norte:'));
+    expect(text).toContain('Ver resumen');
+    expect(text).not.toContain('Revisar y pedir');
+  });
+
+  it('says it when the cylinders of the order reach the limit, and not before', () => {
+    expect(textOf(screen('?c=p00-refill-3'))).toContain(
+      'Llegaste al máximo (3 balones por pedido)',
+    );
+    expect(textOf(screen('?c=p00-refill-2'))).not.toContain('Llegaste al máximo');
   });
 
   it('ignores whatever in the address is not on sale or does not make sense', () => {

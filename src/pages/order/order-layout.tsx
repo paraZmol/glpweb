@@ -1,18 +1,17 @@
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandTheme } from '@/components/brand/brand-theme';
-import { buttonClassName } from '@/components/common/button';
 import { TextLink } from '@/components/common/text-link';
 import { OrderProducts } from '@/components/orders/order-products';
 import { OrderSummary } from '@/components/orders/order-summary';
 import type { Product } from '@/domain/catalog/product';
-import { formatMoney } from '@/domain/money/format';
 import { cylinderCount } from '@/domain/orders/lines';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import type { Cart } from '@/features/orders/order-cart';
-import { REFUSALS, soldBy } from '@/features/orders/order-copy';
+import { limitReached, soldBy } from '@/features/orders/order-copy';
 import { ICON_STROKE } from '@/lib/icons';
 import { distributorPath } from '@/lib/routes';
+import { TotalBar } from './total-bar';
 
 export type OrderLayoutProps = {
   distributor: PublicDistributor;
@@ -32,24 +31,6 @@ export type OrderBase = Pick<
   OrderLayoutProps,
   'distributor' | 'products' | 'cart' | 'onCartChange'
 >;
-
-/** A phone keeps the total in reach and one tap from the summary, where the button lives. */
-function TotalBar({ totalCents, currency }: { totalCents: number; currency: string }) {
-  return (
-    <div
-      data-bottom-nav=""
-      className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 bg-card px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-raised lg:hidden"
-    >
-      <p className="flex-1 font-heading text-xl font-extrabold tabular-nums">
-        <span className="block text-sm font-semibold text-muted-foreground">Total</span>
-        {formatMoney(totalCents, currency)}
-      </p>
-      <a href="#resumen" className={buttonClassName({ variant: 'primary' })}>
-        Revisar y pedir
-      </a>
-    </div>
-  );
-}
 
 /**
  * The order form in two columns on a desktop, products and delivery on the left and the summary
@@ -92,9 +73,11 @@ export function OrderLayout({
                 maxCylinders={max}
                 onCartChange={onCartChange}
               />
-              {cylinderCount(cart) >= max && (
-                <p className="font-semibold">{REFUSALS.tooManyCylinders(distributor.name, max)}</p>
-              )}
+              <div aria-live="polite" className="-mt-4">
+                {cylinderCount(cart) >= max && (
+                  <p className="pt-4 font-semibold">{limitReached(max)}</p>
+                )}
+              </div>
             </section>
             {delivery}
           </div>
