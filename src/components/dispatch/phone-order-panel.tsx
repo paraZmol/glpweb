@@ -1,17 +1,13 @@
 import { type FormEvent, useCallback, useEffect, useRef } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
-import { FieldError, TextField } from '@/components/common/text-field';
+import { FieldError } from '@/components/common/text-field';
 import type { Product } from '@/domain/catalog/product';
 import { formatMoney } from '@/domain/money/format';
-import {
-  ADDRESS_LINE_MAX_LENGTH,
-  ADDRESS_REFERENCE_MAX_LENGTH,
-  DISPLAY_NAME_MAX_LENGTH,
-} from '@/domain/tenancy/constants';
 import { type PhoneDraft, usePhoneOrder } from '@/features/orders/use-phone-order';
 import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { PhoneOrderFields } from './phone-order-fields';
 import { PhoneOrderPin } from './phone-order-pin';
 import { PhoneOrderProducts } from './phone-order-products';
 
@@ -74,45 +70,7 @@ export function PhoneOrderPanel({
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
       <h2 className="text-xl font-extrabold">Pedido por teléfono</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          ref={nameRef}
-          label="Nombre de quien llama"
-          name="customerName"
-          maxLength={DISPLAY_NAME_MAX_LENGTH}
-          value={form.name}
-          onChange={(event) => change({ name: event.target.value })}
-          error={errors.name}
-        />
-        <TextField
-          label="Celular"
-          name="customerPhone"
-          type="tel"
-          inputMode="tel"
-          value={form.phone}
-          onChange={(event) => change({ phone: event.target.value })}
-          error={errors.phone}
-          hint="Nueve dígitos, empieza con 9."
-        />
-      </div>
-      <TextField
-        label="Dirección"
-        name="addressLine"
-        maxLength={ADDRESS_LINE_MAX_LENGTH}
-        value={form.addressLine}
-        onChange={(event) => change({ addressLine: event.target.value })}
-        error={errors.addressLine}
-        hint="Calle, número y distrito."
-      />
-      <TextField
-        label="Referencia (opcional)"
-        name="reference"
-        maxLength={ADDRESS_REFERENCE_MAX_LENGTH}
-        value={form.reference}
-        onChange={(event) => change({ reference: event.target.value })}
-        error={errors.reference}
-        hint="Por ejemplo: portón verde, frente al parque."
-      />
+      <PhoneOrderFields form={form} errors={errors} change={change} nameRef={nameRef} />
       <div
         data-invalid={errors.point ? 'true' : undefined}
         tabIndex={errors.point ? -1 : undefined}

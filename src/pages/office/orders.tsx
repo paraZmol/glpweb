@@ -5,7 +5,6 @@ import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import { BlockedAccountsList } from '@/components/dispatch/blocked-accounts-list';
-import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { RefreshLine } from '@/components/orders/refresh-line';
 import { PageHeader } from '@/components/layout/page-header';
 import { OfflineError } from '@/domain/tenancy/errors';
@@ -14,6 +13,7 @@ import { ICON_STROKE } from '@/lib/icons';
 import { usePageTitle } from '@/lib/page-title';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { usePhoneDraft } from '@/features/orders/use-phone-order';
+import { DiscardPhoneOrder } from './discard-phone-order';
 import { OrdersBody } from './orders-body';
 import { OrdersTabs, type OrdersTab } from './orders-tabs';
 import type { SideView } from './orders-side';
@@ -98,23 +98,7 @@ export function OrdersPage() {
         </InlineAlert>
       )}
       {guard.isAsking && (
-        <ConfirmPanel
-          title="¿Descartar este pedido?"
-          actions={
-            <>
-              <Button variant="line" onClick={guard.keep}>
-                Seguir con el pedido
-              </Button>
-              <Button variant="ink" onClick={() => guard.discard(draft.reset)}>
-                Descartar
-              </Button>
-            </>
-          }
-        >
-          <p className="mt-1 text-sm text-muted-foreground">
-            Lo que escribiste del pedido por teléfono se pierde.
-          </p>
-        </ConfirmPanel>
+        <DiscardPhoneOrder onKeep={guard.keep} onDiscard={() => guard.discard(draft.reset)} />
       )}
       <OrdersTabs value={tab} onChange={setTab} />
       {tab === 'blocked' ? (

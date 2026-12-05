@@ -10,7 +10,8 @@ import {
   readDocument,
   writeDocument,
 } from '../support/emulator-admin';
-import { NORTE } from '../support/order-fixtures';
+import { NORTE, stubMapServices } from '../support/order-fixtures';
+import { placePin } from '../support/central-pin';
 import { plant } from '../support/plant-walk';
 import { signInAs } from '../support/sign-in';
 import { createTestDriver } from '../support/staff-actions';
@@ -53,12 +54,15 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   const second = await createTestDriver(`${randomTag()}-d2`);
   const office = await actors.openSeed('dispatcherA');
   const { page } = office;
+  await stubMapServices(page);
   await page.goto(ORDERS);
   await expect(heading(page, 'Pedidos.')).toBeVisible();
 
   // The order of a call: name, mobile, address with its reference, and two refills.
   await button(page, 'Pedido por teléfono').click();
   await expect(heading(page, 'Pedido por teléfono', 2)).toBeVisible();
+  await expect(page.getByLabel('Nombre de quien llama')).toBeFocused();
+  await expect(button(page, 'Descartar')).toBeVisible();
   await button(page, 'Registrar pedido').click();
   await expect(
     page.getByText('Escribe el nombre de quien llama, con letras o números.'),
@@ -68,13 +72,22 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   await page.getByLabel('Celular').fill('900 000 071');
   await page.getByLabel('Dirección', { exact: true }).fill('Calle Falsa 123');
   await page.getByLabel('Referencia (opcional)').fill('Frente al parque');
-  await noViolations(page);
   await button(page, 'Agregar Balón 10 kg Marca Uno, recarga').click();
   await page
     .getByRole('group', { name: 'Balón 10 kg Marca Uno, recarga' })
     .getByRole('button', { name: 'Agregar uno' })
     .click();
   await expect(page.getByText('S/ 96.00').last()).toBeVisible();
+
+  // Without the pin it does not go: the driver would be sent to the plant, and it says so.
+  await button(page, 'Registrar pedido').click();
+  await expect(page.getByText(/Marca dónde se entrega/)).toBeVisible();
+  expect(
+    await findDocumentId(`distributors/${NORTE.id}/orderContacts`, 'customerName', caller),
+  ).toBeNull();
+  await placePin(page);
+  await expect(page.getByText(/Marca dónde se entrega/)).toHaveCount(0);
+  await noViolations(page);
   await button(page, 'Registrar pedido').click();
   await expect(page.getByText(/^Registraste el pedido #/)).toBeVisible();
   await expect(heading(page, /^Pedido #/, 2)).toBeVisible();
@@ -94,7 +107,16 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   // Gives it to the first driver: only the ones on an approved shift appear, and the seeded
   // driver that is busy is there, told apart and not choosable.
   await button(page, 'Asignar repartidor').click();
-  await expect(page.getByRole('radio', { name: /Con pedido/ }).first()).toBeDisabled();
+  await expect(page.getByText('Elige a quién asignar.')).toBeVisible();
+  await expect(button(page, 'Asignar pedido')).toBeDisabled();
+  // The ones that can take it come first; the busy one comes after, with its reason.
+  const radios = page.getByRole('radio');
+  await expect(radios.first()).toBeEnabled();
+  await expect(radios.last()).toBeDisabled();
+  await expect(radios.last()).toContainText('Con pedido');
+  await expect(page.getByText('No disponibles ahora')).toBeVisible();
+  await expect(page.getByText(/Va con otro pedido/)).toBeVisible();
+  await noViolations(page);
   await page.getByRole('radio', { name: new RegExp(first.account.displayName) }).click();
   await button(page, 'Asignar pedido').click();
   await expect(page.getByText('Asignaste el pedido.')).toBeVisible();
@@ -107,6 +129,7 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
 
   // Passes it to the second: it needs a reason, and the first driver is not offered again.
   await button(page, 'Pasar a otra persona').click();
+  await expect(page.getByText(`Se lo quitas a ${first.account.displayName}.`)).toBeVisible();
   await expect(
     page.getByRole('radio', { name: new RegExp(first.account.displayName) }),
   ).toHaveCount(0);
@@ -190,26 +213,27 @@ test('an order the customer made is cancelled by the central and the customer re
   expect([...customer.errors, ...office.errors]).toEqual([]);
 });
 
-test('a second central that acts on an order somebody else already changed is told and the board is read again', async ({
+test('a second central sees the order somebody else cancelled without reloading, and the notice says so', async ({
   actors,
 }) => {
-  const first = await createTestDriver(`${randomTag()}-d1`);
   const one = await actors.openSeed('dispatcherA');
   const two = await actors.openSeed('ownerA');
+  await stubMapServices(one.page);
   const caller = `Z. Carrera ${randomTag()}`;
   await one.page.goto(ORDERS);
   await button(one.page, 'Pedido por teléfono').click();
   await one.page.getByLabel('Nombre de quien llama').fill(caller);
   await one.page.getByLabel('Celular').fill('900000072');
   await one.page.getByLabel('Dirección', { exact: true }).fill('Jr. Carrera 5');
+  await placePin(one.page);
   await button(one.page, 'Agregar Balón 10 kg Marca Uno, recarga').click();
   await button(one.page, 'Registrar pedido').click();
   await expect(heading(one.page, /^Pedido #/, 2)).toBeVisible();
+
+  // The owner finds it without being told and cancels it.
   await two.page.goto(ORDERS);
   await row(two.page, caller).click();
   await button(two.page, 'Cancelar pedido').click();
-
-  // The owner cancels it first; the dispatcher still has it open as pending and tries to give it.
   await two.page.getByRole('radio', { name: 'Pedido repetido' }).click();
   await button(two.page, 'Cancelar pedido').click();
   await two.page
@@ -217,16 +241,10 @@ test('a second central that acts on an order somebody else already changed is to
     .getByRole('button', { name: 'Cancelar pedido' })
     .click();
   await expect(two.page.getByText(/^Cancelaste #/)).toBeVisible();
-  await button(one.page, 'Asignar repartidor').click();
-  await one.page.getByRole('radio', { name: new RegExp(first.account.displayName) }).click();
-  await button(one.page, 'Asignar pedido').click();
 
-  await expect(
-    one.page.getByText(
-      /ya no está en un estado que permita ese cambio|cambió mientras lo mirabas|Alguien tomó/,
-    ),
-  ).toBeVisible();
+  // The dispatcher still had it open: the board listens, so it already knows.
   await expect(one.page.getByText('Este pedido ya no está en curso.')).toBeVisible();
+  await expect(one.page.getByRole('button', { name: 'Asignar repartidor' })).toHaveCount(0);
   expect([...one.errors, ...two.errors]).toEqual([]);
 });
 
