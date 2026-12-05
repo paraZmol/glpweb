@@ -3,6 +3,7 @@ import { Button } from '@/components/common/button';
 import { distanceToZoneKm } from '@/domain/orders/contact';
 import { formatDistanceKm } from '@/domain/geo/coordinates';
 import type { GeoPoint } from '@/domain/geo/distance';
+import { cylinderCount } from '@/domain/orders/lines';
 import type { Order } from '@/domain/orders/order';
 import { ageLabel } from '@/features/orders/order-age';
 import { ICON_STROKE } from '@/lib/icons';
@@ -33,6 +34,7 @@ export function PendingCard({
   isAccepting,
   isLocked,
 }: PendingCardProps) {
+  const balloons = cylinderCount(order.lines);
   const distance = formatDistanceKm(distanceToZoneKm(plant, order.zone));
   return (
     <article className="flex flex-col gap-4 rounded-lg border-2 border-foreground bg-card p-5">
@@ -67,7 +69,10 @@ export function PendingCard({
         >
           <Check aria-hidden="true" strokeWidth={ICON_STROKE} />
           Aceptar
-          <span className="sr-only"> el pedido de {order.lines.length} productos</span>
+          <span className="sr-only">
+            {' '}
+            este pedido de {balloons} {balloons === 1 ? 'balón' : 'balones'}
+          </span>
         </Button>
       )}
     </article>
