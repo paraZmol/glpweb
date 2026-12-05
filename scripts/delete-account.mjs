@@ -53,7 +53,9 @@
 //      deleted, and so is every note in its log (also that of a cancellation). The order keeps
 //      only the zone of the address (a cell of about a kilometre), the lines, amounts, payment,
 //      dates, states and the uid (reports count them). Its `liveOrders/{uid}` pointers are
-//      deleted. A phone order has no account and is not touched. The log entries a member of
+//      deleted, and so are its blocks (`blockedCustomers/{uid}`, PLAN 4.4): the uid never signs
+//      in again, so they protect nothing, and their reason is a note about the person. A phone
+//      order has no account and is not touched. The log entries a member of
 //      staff wrote hold only its uid and role (no name), so there is nothing to replace in them.
 //   8. Shifts (PLAN 5.1–5.2): in every shift the account opened as a driver, in any distributor,
 //      the copy of its name (`driverName`) becomes "Cuenta eliminada"; the shift stays, as the
@@ -300,6 +302,7 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
     orderContactsDeleted: orderPlan.contactsDeleted,
     orderNotesRemoved: orderPlan.updates.length,
     liveOrdersDeleted: orderPlan.liveOrders.map((ref) => ref.path),
+    blocksDeleted: orderPlan.blocks.map((ref) => ref.path),
     shiftsRenamed: shiftRenames.map(({ ref }) => ref.path),
     driverShiftPointersDeleted: shiftPointers.map((pointer) => pointer.ref.path),
     authAccount: dryRun ? 'not touched (dry run)' : await deleteAuthAccount(sdk, uid),
@@ -332,6 +335,7 @@ function describe(summary, label) {
     `  contacts of the orders it placed (name, phone, address, pin), deleted: ${summary.orderContactsDeleted}`,
     `  notes removed from the logs of those orders: ${summary.orderNotesRemoved}`,
     `  live-order pointers deleted: ${summary.liveOrdersDeleted.length}`,
+    `  blocks of the account by a distributor, deleted: ${summary.blocksDeleted.length}`,
     `  shifts it drove, its name replaced: ${summary.shiftsRenamed.length}`,
     `  shift pointers deleted: ${summary.driverShiftPointersDeleted.length}`,
     `  sign-in account: ${summary.authAccount}`,

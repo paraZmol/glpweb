@@ -57,6 +57,10 @@ const zoneOf = (point: { lat: number; lng: number }) => ({
   lng: (Math.floor(point.lng * 100) + 0.5) / 100,
 });
 const LIVE_ORDER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/liveOrders/${SEED_USERS.customer.uid}`;
+/** PLAN 4.4: A blocked the customer from its delivered order, and another account too. */
+const BLOCK_OF_CUSTOMER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/blockedCustomers/${SEED_USERS.customer.uid}`;
+const BLOCK_OF_ANOTHER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/blockedCustomers/some-other-account`;
+const BLOCK_REASON = 'Tres pedidos que nunca se recibieron';
 const ENTRY_NOTE = 'Tocar el timbre fuerte';
 const entryOf = (orderPath: string, index: number) =>
   `${orderPath}/history/${orderPath.split('/').pop()?.slice(0, 18)}E${index}`;
@@ -183,6 +187,14 @@ beforeAll(async () => {
       authorName: SEED_USERS.dispatcherA.displayName,
       createdAt: AT,
     });
+    const block = {
+      orderId: SEED_ORDER_IDS.deliveredA,
+      blockedBy: SEED_USERS.dispatcherA.uid,
+      blockedAt: AT,
+      reason: BLOCK_REASON,
+    };
+    await setDoc(doc(context.firestore(), BLOCK_OF_CUSTOMER_A), block);
+    await setDoc(doc(context.firestore(), BLOCK_OF_ANOTHER_A), { ...block, reason: null });
     // A note the customer wrote in the log of its order (a cancellation note, say).
     await setDoc(
       doc(context.firestore(), firstEntryOf(ORDER_DELIVERED_A)),
@@ -322,8 +334,19 @@ describe('export-account.mjs', () => {
         history: { id: string }[];
       }[];
       liveOrders: { path: string; orderId: string }[];
+      blocks: unknown[];
       orderLogEntriesAsStaff: unknown[];
     };
+    // PLAN 4.4: the app never shows a block to the account; the right of access does.
+    expect(exported.blocks).toEqual([
+      {
+        path: BLOCK_OF_CUSTOMER_A,
+        orderId: SEED_ORDER_IDS.deliveredA,
+        blockedBy: SEED_USERS.dispatcherA.uid,
+        blockedAt: AT.toDate().toISOString(),
+        reason: BLOCK_REASON,
+      },
+    ]);
     expect(exported.orders.map((order) => order.path).sort()).toEqual(
       [ORDER_DELIVERED_A, ORDER_PENDING_B].sort(),
     );
@@ -407,6 +430,7 @@ describe('export-account.mjs', () => {
       stockAdjustments: [],
       orders: [],
       liveOrders: [],
+      blocks: [],
       orderLogEntriesAsStaff: [],
       shifts: [],
       driverShiftPointers: [],
@@ -429,6 +453,8 @@ describe('delete-account.mjs', () => {
       'contacts of the orders it placed (name, phone, address, pin), deleted: 2',
     );
     expect(result.stdout).toContain('live-order pointers deleted: 2');
+    expect(result.stdout).toContain('blocks of the account by a distributor, deleted: 1');
+    expect(await stored(BLOCK_OF_CUSTOMER_A)).toBeDefined();
     expect(await stored(contactOf(ORDER_DELIVERED_A))).toMatchObject({
       customerName: customer.displayName,
     });
@@ -489,6 +515,12 @@ describe('delete-account.mjs', () => {
     });
     // Privacy §6: every note in the customer's orders goes, also one staff wrote.
     expect(await stored(entryOf(ORDER_DELIVERED_A, 1))).toMatchObject({ note: null });
+  });
+
+  // PLAN 4.4, privacy §6: the uid never signs in again, so its block protects nothing.
+  it('deletes the blocks of the customer and leaves those of other accounts', async () => {
+    expect(await stored(BLOCK_OF_CUSTOMER_A)).toBeUndefined();
+    expect(await stored(BLOCK_OF_ANOTHER_A)).toMatchObject({ reason: null });
   });
 
   it('leaves the phone orders of the distributor, with their customers, alone', async () => {
@@ -684,6 +716,7 @@ describe('delete-account.mjs', () => {
     );
     expect(result.stdout).toContain('notes removed from the logs of those orders: 0');
     expect(result.stdout).toContain('live-order pointers deleted: 0');
+    expect(result.stdout).toContain('blocks of the account by a distributor, deleted: 0');
   });
 
   it('leaves every other account alone', async () => {

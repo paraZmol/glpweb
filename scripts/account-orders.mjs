@@ -5,7 +5,10 @@
 //     of each (`orderContacts/{orderId}`: name, phone, address, reference and pin, apart from the
 //     order since 2026-11-22) and its `liveOrders/{uid}` pointer in each distributor. The order
 //     itself carries only the zone of the address (a cell of about a kilometre); every note,
-//     also that of a cancellation, is in the log and may name the person.
+//     also that of a cancellation, is in the log and may name the person. And the blocks of
+//     that account (`blockedCustomers/{uid}`, PLAN 4.4): the rules only take one that names an
+//     app order of the account in that distributor, and orders are never deleted, so the
+//     distributors of its orders are all the places a block can be (no query, no index).
 //   - Staff (owner, dispatcher, driver): the log entries it wrote (`byUid`). They carry its uid,
 //     role, the status change, the time and, sometimes, a note. The order itself belongs to its
 //     customer and to the distributor, so a former employee gets no order, and with it no other
@@ -35,6 +38,19 @@ export async function staffEntriesOf(db, uid) {
 
 export const distributorIdOf = (orderDoc) => orderDoc.ref.parent.parent.id;
 
+/**
+ * The blocks of an account (PLAN 4.4): one per distributor at most, by its uid, and only where it
+ * placed an app order.
+ */
+export async function blocksOfCustomer(db, uid, orders) {
+  const blocks = [];
+  for (const distributorId of new Set(orders.map(distributorIdOf))) {
+    const block = await db.doc(`distributors/${distributorId}/blockedCustomers/${uid}`).get();
+    if (block.exists) blocks.push(block);
+  }
+  return blocks;
+}
+
 /** The contact of an order: same id, in `orderContacts` of its distributor. */
 export const contactRefOf = (db, orderDoc) =>
   db.doc(`distributors/${distributorIdOf(orderDoc)}/orderContacts/${orderDoc.id}`);
@@ -43,7 +59,10 @@ export const contactRefOf = (db, orderDoc) =>
  * What to write to clear one customer's orders: the contact of each order is deleted (name,
  * phone, address, reference and pin; the order keeps its zone of about a kilometre), and every
  * note in their logs is removed (also a staff member's: any note may name the customer; privacy
- * §6 promises notes go). Notes live only in the logs. Its `liveOrders` pointers are deleted.
+ * §6 promises notes go). Notes live only in the logs. Its `liveOrders` pointers are deleted,
+ * and so are its blocks (PLAN 4.4, privacy §6): a deleted account never signs in again with that
+ * uid (a new one gets another), so a block of it protects nothing, and its reason is a note
+ * about a person.
  */
 export async function planCustomerOrders(db, uid, orders) {
   const updates = [];
@@ -54,6 +73,8 @@ export async function planCustomerOrders(db, uid, orders) {
     if ((await live.get()).exists) deletes.push(live);
   }
   const liveOrders = [...deletes];
+  const blocks = (await blocksOfCustomer(db, uid, orders)).map((block) => block.ref);
+  deletes.push(...blocks);
   for (const order of orders) {
     const contact = contactRefOf(db, order);
     if ((await contact.get()).exists) {
@@ -67,7 +88,7 @@ export async function planCustomerOrders(db, uid, orders) {
       }
     }
   }
-  return { updates, deletes, liveOrders, contactsDeleted };
+  return { updates, deletes, liveOrders, blocks, contactsDeleted };
 }
 
 /** An order with its contact and its log, for the export of the customer it belongs to. */
