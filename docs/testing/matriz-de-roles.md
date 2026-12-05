@@ -170,7 +170,7 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 | "Ingresar con otra cuenta de Google" desde "Esta invitación no es para esta cuenta." (antes "Cerrar sesión"), o "Cambiar de cuenta" en la cabecera o bajo "Entras como" de una invitación vigente | — | — | — | vuelve a `/ingresar?desde=%2Funirme#…` con el enlace, para entrar con la cuenta correcta | igual | igual | igual | igual | igual | igual |
 | Ver "Cambios pedidos" en `/central` cuando hay nota | — | — | — | — | — | ve el estado y "La nota de Hornilla con el detalle la ve quien registró la distribuidora…" | quien fundó ve la nota; un co-titular, el mismo aviso que la central | — | — | — |
 | Ver que la distribuidora quedó suspendida, con el panel abierto | — | — | — | — | ve, sin recargar (aviso: no depende de quien reparte, que avise a su titular) | ve, sin recargar | ve, sin recargar | — | — | — |
-| Perder el rol con el panel abierto (cambia de rol, se desactiva o baja de titular) | — | — | — | — | → su área nueva, con aviso | → su área nueva, con aviso | la ficha pasa a "la edita quien es titular" | — | — | — |
+| Perder el rol con el panel abierto (cambia de rol, se desactiva o baja de titular; desde la 4.7, en `/central/pedidos` y demás pantallas la dirección no cambia y se lee la 403) | — | — | — | — | → su área nueva, con aviso | → su área nueva, con aviso (o la 403 en su dirección) | la ficha pasa a "la edita quien es titular" | — | — | — |
 | Corregir RUC, razón social o registro tras una nota | — | — | — | — | — | no ve | puede (quien fundó) | — | rechaza | — |
 | Abrir las listas y la ficha de revisión | — | — | — | no ve | no ve | no ve | no ve | no ve | no ve | puede |
 | Aprobar · Pedir cambios (nota) · Suspender · Reactivar | — | — | — | no ve | no ve | no ve | no ve | no ve | no ve | puede |
@@ -210,6 +210,10 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 | Actuar sobre un pedido que otra persona ya cambió | — | — | — | — | — | ve el aviso en español, el tablero se lee otra vez y el pedido sale del panel | igual | — | — | — |
 | Jornadas (5.2 adelantado, 2026-12-05): aprobar una salida (puede contar menos de lo pedido; descuenta el stock de planta en la misma operación) o rechazarla con motivo | — | — | — | — | no ve (no ve la ruta) | puede | puede | rechaza en A | no ve (solo lectura bajo el aviso) | — |
 | Jornadas: aprobar una carga que la planta no cubre | — | — | — | — | — | ve "En planta faltan N." y el botón queda deshabilitado | igual | — | — | — |
+| Cerrar sesión en una pestaña con el tablero (`/central/pedidos`) o `/reparto/jornada` abiertos en otra (2026-12-05) | — | — | — | — | la otra pestaña sale sola a `/ingresar?desde=…` ("Ingresa para continuar"), sin dato del pedido y sin error crudo | igual | igual | — | — | — |
+| Sin conexión con el tablero o `/reparto` abiertos (2026-12-05) | — | — | — | — | "Actualizar" lo dice en español; "Entregado" espera con su aviso | "Actualizar" lo dice en español; "Pedido por teléfono" queda deshabilitado | igual | — | — | — |
+| Pulsar dos veces "Pedir salida", "Aprobar salida", "Registrar pedido", "Asignar pedido", "Cancelar pedido", "Bloquear cuenta", "Aceptar", "Voy en camino", "Llegué" o "Entregado" (2026-12-05) | — | — | — | — | una sola jornada, aceptación, paso o entrega | una sola aprobación (el stock sale una vez), un solo pedido, una sola asignación o cancelación | igual | — | — | — |
+| Perder el rol de central con `/central/pedidos` abierto, sin recargar (2026-12-05) | — | — | — | — | — | se queda en la dirección y lee "Esta parte no es para tu cuenta." (403) con "Ir a mi inicio", sin botones del tablero | igual | — | — | — |
 | Leer el aviso de almacenamiento de la primera visita (franja arriba; no tapa ningún control) | ve | ve | ve | ve | ve | ve | ve | ve | ve | ve |
 | Cambiar de tema claro/oscuro | sigue al dispositivo | igual | igual | igual | igual | igual | igual | igual | igual | igual |
 
@@ -333,6 +337,14 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Séptima pasada (2026-12-05, pantallas de la central y del reparto), con `test.fail` en
+`tests/e2e/flows/role-walker-staff-orders.spec.ts`:
+
+- **MEDIO** — Tras registrar un pedido por teléfono, el tablero sigue diciendo "No hay pedidos en
+  curso." y ofrece "Hay 1 pedido nuevo. Mostrar" por el pedido que la misma persona acaba de hacer
+  (lo mismo tras asignarlo).
+
+
 Cada una tiene su test con `test.fail` en `tests/e2e/flows/role-walker.spec.ts`. Del alta de
 distribuidora quedan dos, las dos a la espera de una decisión sobre almacenamiento
 (guardar el borrador o la marca de "alta terminada" fuera de la memoria pasa por
@@ -402,3 +414,4 @@ reactivar, volver a revisión, eliminar la cuenta) se responde con un doble clic
 | 2026-11-21 | No es una pasada: mejoras de UX del personal (3.2). `/unirme` con otra cuenta: "Esta invitación no es para esta cuenta." (mismo texto si no existe), "Ingresar con otra cuenta de Google" como botón principal; la cabecera dice "Cambiar de cuenta" en lugar de "Salir"; el foco empieza en el título y "Saltar al contenido" ya no pierde el enlace. `/central/personal`: "Creada …" en cada invitación, "Sin correo: la puede usar quien tenga el enlace", botones de fila de 44 px en celular y qué pasa con la sesión abierta al cambiar el rol. **Falta la pasada de `role-walker`** | `fase-3/ux-personal` |
 | 2026-12-05 | Sexta pasada, sobre las pantallas de pedido del cliente (4.2, 4.6: `/d/{slug}/pedir`, `/pedidos`, `/pedidos/{id}`), a 390 y 1440 px: visitante, sin términos, sin correo confirmado, cliente, otra cuenta, repartidor, central, titular, dueño de B, suspendida, prueba vencida y plataforma contra el pedido de otra persona, el de otra distribuidora y el que no existe; intento directo contra las reglas (leer pedido, contacto y bitácora, listar, cancelar y calificar ajenos); distribuidora suspendida a mitad del formulario; dos pestañas, cierre de sesión en una y cambio de cuenta; formulario vacío, con espacios, 400 letras y emojis; Recarga y Atrás. Filas nuevas en §1, §2 y §3. Un ALTO arreglado (§4b) | `fase-4/pantallas-pedido` |
 | 2026-12-05 | No es una pasada: filas de `/reparto`, `/reparto/jornada` y de las acciones del repartidor (jornada, pedidos por tomar, aceptar, pedido en curso, cobro) en §1 y §2 (pantallas de 4.5 y del mínimo de 5.1–5.2). Las filas de la central y del titular sobre estos pasos (aprobar, asignar, cancelar) llegan con sus pantallas (paso 4.4 y 5.2). Sin recorrer todavía con `role-walker` | `fase-4/pantallas-reparto` |
+| 2026-12-05 | Séptima pasada, sobre las pantallas de la central (`/central/pedidos`, `/central/jornadas`, pedido por teléfono, asignar, pasar, cancelar con nota, bloquear y desbloquear) y del repartidor (`/reparto`, `/reparto/jornada`, aceptar, "Cómo llegar" `geo:` en Android y Google Maps en escritorio, avisos de uso de datos, cobro, entregado), a 390 y 1440 px: las cuatro rutas nuevas contra visitante, sin correo, sin términos, cliente, repartidor, central, titulares de A, B y C y plataforma (403 propia, nunca en blanco; 404 dentro de cada área); jornada de punta a punta con doble clic, recarga y Atrás; dos pestañas con cierre de sesión; cambio de cuenta en el mismo navegador; suspensión y pérdida del rol con el tablero abierto; cuenta bloqueada que pide y lee "No pudimos enviar tu pedido…"; intento directo contra `blockedCustomers` (crear, leer, listar y borrar con titular de B, repartidor, plataforma y la propia cuenta: todo rechazado) y contra pedidos, contactos, jornadas y stock de otra distribuidora; sin conexión. Un MEDIO (§4b); el aviso "Es tuyo" se dibuja sobre la barra fija a 390 px en la captura, sin impedir el toque | `fase-4/personal` |
