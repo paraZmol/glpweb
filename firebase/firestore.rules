@@ -38,6 +38,12 @@ rules_version = '2';
 //
 // /platformAdmins/{uid}            written only by a local Admin SDK script
 //
+// /platform/launch                 written only by scripts/set-orders-open.mjs (Admin SDK);
+//                                  no read or write from the app. The rules read it.
+//   ordersOpen: bool — true lets customers order from the app (PLAN §11, 2026-12-05); false or
+//     a missing document refuses every app order. Phone orders do not look at it.
+//   updatedAt: timestamp of the last switch (informative; the rules do not read it)
+//
 // /slugs/{slug}                    public get, no list; immutable
 //   distributorId: string · createdAt
 //
@@ -343,6 +349,13 @@ service cloud.firestore {
     function isPlatformAdmin() {
       return signedInWithGoogle()
         && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid));
+    }
+
+    // The launch switch of ordering from the app (PLAN §11, 2026-12-05), the server side of
+    // src/lib/launch-switch.ts: a build switch alone stops no one calling the SDK. A missing
+    // document fails to evaluate, so it counts as closed.
+    function appOrdersOpen() {
+      return get(/databases/$(database)/documents/platform/launch).data.ordersOpen == true;
     }
 
     // ------------------------------------------------------------------------- tenant state ----
@@ -1092,6 +1105,14 @@ service cloud.firestore {
           return held.version == entry.version && held.acceptedAt == request.time;
         }
       }
+    }
+
+    // ============================================================================= platform ====
+    // Switches of the whole platform, written only with a local Admin SDK script
+    // (scripts/set-orders-open.mjs). The app neither reads nor writes them, not even a platform
+    // admin; the rules read them with get() (appOrdersOpen).
+    match /platform/{document} {
+      allow read, write: if false;
     }
 
     // ======================================================================= platformAdmins ====
@@ -2006,9 +2027,10 @@ service cloud.firestore {
         // The customer from the app, or the owner or the dispatcher taking a call (PLAN 4.2,
         // 4.4). The prices of the lines are checked by the rule of the creation entry, and the
         // coverage, the promised time and the zone by the rule of the contact, both written in
-        // the same request. Reads added by rules: app 4 (get control, getAfter liveOrders,
-        // getAfter entry, existsAfter contact); phone 4 (get member, get control, getAfter entry,
-        // existsAfter contact).
+        // the same request. An app order also needs the launch switch open (appOrdersOpen); a
+        // phone order does not (user, 2026-12-05). Reads added by rules: app 5 (get
+        // platform/launch, get control, getAfter liveOrders, getAfter entry, existsAfter
+        // contact); phone 4 (get member, get control, getAfter entry, existsAfter contact).
         allow create: if isAutoId(orderId)
           && isNewOrder(request.resource.data)
           && (placesAppOrder(request.resource.data) || takesPhoneOrder(request.resource.data));
@@ -2088,6 +2110,7 @@ service cloud.firestore {
             && data.origin == 'app'
             && data.customerUid == request.auth.uid
             && data.outsideCoverage == false
+            && appOrdersOpen()
             && isOpenData(get(controlPath(d)).data)
             // One live order per customer and distributor (liveOrders names this one).
             && getAfter(/databases/$(database)/documents/distributors/$(d)/liveOrders/$(request.auth.uid)).data.orderId == orderId;

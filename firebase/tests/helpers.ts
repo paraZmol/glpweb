@@ -811,6 +811,8 @@ export const WORLD = {
 } satisfies Record<string, SeededDistributor>;
 
 export const ADMIN_UID = 'admin';
+/** The launch switch of ordering from the app (PLAN §11, 2026-12-05). */
+export const LAUNCH_PATH = 'platform/launch';
 export const CUSTOMER_UID = 'customer';
 
 const founderOf = (seeded: SeededDistributor) => Object.keys(seeded.members)[0] ?? '';
@@ -869,6 +871,8 @@ export async function seedWorld(env: RulesTestEnvironment): Promise<void> {
     batch.set(doc(db, `users/${CUSTOMER_UID}`), userDoc(stamps));
     batch.set(doc(db, `users/${ADMIN_UID}`), userDoc(stamps));
     batch.set(doc(db, `platformAdmins/${ADMIN_UID}`), { createdAt: at });
+    // Orders open, as after the launch: order-launch.rules.test.ts closes them.
+    batch.set(doc(db, LAUNCH_PATH), { ordersOpen: true, updatedAt: at });
     await batch.commit();
   });
 }

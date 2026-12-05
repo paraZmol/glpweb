@@ -3159,6 +3159,38 @@ const MUTANTS = [
     'allow update: if request.resource.data.updatedAt == request.time\n          && (changesStatus',
     'allow update: if (changesStatus',
   ],
+  // PLAN §11, 2026-12-05: the launch switch of ordering from the app (platform/launch).
+  ['O94', 'an app order while orders are not open', '            && appOrdersOpen()\n', ''],
+  [
+    'O95',
+    'the launch switch open unless it says no',
+    '/platform/launch).data.ordersOpen == true;',
+    '/platform/launch).data.ordersOpen != false;',
+  ],
+  [
+    'O96',
+    'a phone order stopped by the launch switch',
+    "&& data.customerUid == null\n            && hasRole(d, ['owner', 'dispatcher'])",
+    "&& data.customerUid == null\n            && appOrdersOpen()\n            && hasRole(d, ['owner', 'dispatcher'])",
+  ],
+  [
+    'O97',
+    'a platform admin opens or closes orders from the app',
+    'match /platform/{document} {\n      allow read, write: if false;',
+    'match /platform/{document} {\n      allow read: if false;\n      allow write: if isPlatformAdmin();',
+  ],
+  [
+    'O98',
+    'any account opens or closes orders from the app',
+    'match /platform/{document} {\n      allow read, write: if false;',
+    'match /platform/{document} {\n      allow read: if false;\n      allow write: if signedInWithGoogle();',
+  ],
+  [
+    'O99',
+    'any account reads the launch switch',
+    'match /platform/{document} {\n      allow read, write: if false;',
+    'match /platform/{document} {\n      allow read: if signedInWithGoogle();\n      allow write: if false;',
+  ],
   [
     'E01',
     'an entry id chosen by the client',

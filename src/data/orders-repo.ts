@@ -221,7 +221,7 @@ export interface AppOrderRequest extends ContactDetails {
  * another order is alive, outside the circle, the lines), `PermissionDeniedError` (a product
  * left the sale meanwhile, no profile) or `OfflineError`. Promotions are not applied yet: the
  * rules refuse them until PLAN 4.2 checks them. Cost: 3 reads + one per product (+1 with a
- * previous order) and 4 writes; the rules add 4 + 2 + 3 + one per product.
+ * previous order) and 4 writes; the rules add 5 + 2 + 3 + one per product.
  */
 export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
   const { distributorId: d, customerUid } = request;

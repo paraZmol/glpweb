@@ -3,6 +3,8 @@
 // talks to the local emulators (`npm run dev` or the E2E build) and asks for it explicitly with
 // `VITE_ORDERS_OPEN=true`. A build for the real project is never both at once, so no deployment
 // can turn it on by accident. Lifting the switch for everyone is a decision of the plan (§11).
+// This only hides the screens: the rules refuse every app order until /platform/launch says
+// `ordersOpen: true` (scripts/set-orders-open.mjs, PLAN §11 2026-12-05). Opening needs both.
 
 interface LaunchEnv {
   DEV?: boolean;

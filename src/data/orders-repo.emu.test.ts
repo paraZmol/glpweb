@@ -2,8 +2,10 @@
 // delivered app order of the customer, a pending phone order and an assigned one (its driver
 // has it, on its approved shift: p00 6, p01 2, p03 2), and B the customer's live pending order
 // and a driver whose shift waits for approval.
-import { doc, getDoc } from 'firebase/firestore';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
 import {
   SEED_DISTRIBUTORS,
   SEED_ORDER_IDS,
@@ -64,6 +66,21 @@ const appOrder = (change: Partial<AppOrderRequest> = {}): AppOrderRequest => ({
   ...change,
 });
 
+/** Closes ordering from the app as scripts/set-orders-open.mjs would, past the rules. */
+async function closeOrders(): Promise<void> {
+  const env = await initializeTestEnvironment({
+    projectId: EMULATOR_PROJECT_ID,
+    firestore: { host: EMULATOR_HOST, port: emulatorPorts().firestore },
+  });
+  try {
+    await env.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), 'platform/launch'), { ordersOpen: false }),
+    );
+  } finally {
+    await env.cleanup();
+  }
+}
+
 beforeEach(async () => {
   await signOutSession();
   await seedEmulators();
@@ -118,6 +135,13 @@ describe('a customer ordering from the app', () => {
     ]);
     const mine = await listCustomerOrders(A.id, customer.uid);
     expect(mine.map((o) => o.id)).toEqual([id, SEED_ORDER_IDS.deliveredA]);
+  });
+
+  it('is refused while the platform has not opened orders (PLAN §11, 2026-12-05)', async () => {
+    await closeOrders();
+    await signInAs(customer);
+
+    await expect(placeAppOrder(appOrder())).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it('refuses a second live order, and takes it after cancelling the first', async () => {

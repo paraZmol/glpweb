@@ -442,6 +442,14 @@ function writeProfiles(batch: Batch, db: Db, distributors: SeedDistributor[]) {
   batch.set(doc(db, `platformAdmins/${SEED_USERS.admin.uid}`), { createdAt });
 }
 
+/**
+ * The launch switch of the rules (PLAN §11, 2026-12-05), open in the emulators so the order flows
+ * can be tried; the real project opens it only with scripts/set-orders-open.mjs.
+ */
+function writePlatform(batch: Batch, db: Db) {
+  batch.set(doc(db, 'platform/launch'), { ordersOpen: true, updatedAt: createdAt });
+}
+
 async function authRequest(authPort: number, method: string, path: string, body?: unknown) {
   const response = await fetch(`http://${EMULATOR_HOST}:${authPort}${path}`, {
     method,
@@ -506,6 +514,7 @@ export async function seedEmulators(options: SeedOptions = {}): Promise<SeedSumm
         writeShifts(batch, db, distributor);
       }
       writeProfiles(batch, db, distributors);
+      writePlatform(batch, db);
       await batch.commit();
     });
   } finally {
