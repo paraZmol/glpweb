@@ -44,6 +44,7 @@ const EMULATOR_MARKERS = [
  */
 const TEST_ENTRY_MARKERS = [
   [/hornillaE2eSignIn/, 'carries the test-only sign-in entry (window.hornillaE2eSignIn)'],
+  [/hornillaE2eStaff/, 'carries the test-only staff actions (window.hornillaE2eStaff)'],
   [/hornilla-emulated-google-sign-in/, 'carries the emulator-only Google sign-in'],
 ];
 
