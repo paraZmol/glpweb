@@ -354,6 +354,7 @@ correos.
   cerrado; +1 lectura); el pedido telefónico, cancelar y calificar no lo miran. La semilla y
   `seedWorld` lo dejan abierto. Patrón: **un interruptor de la interfaz se respalda con un
   documento de plataforma que solo escribe el Admin SDK**.
+- **Bloqueo de cuentas** (PLAN 4.4, §11 2026-12-05): `blockedCustomers/{uid}` = `{ orderId, blockedBy, blockedAt, reason }`; lo crean titular y central (también en solo lectura), lo borran con la distribuidora escribible, lo leen solo ellos. `placesAppOrder` exige que no exista (+1 lectura). La cuenta no lo lee: su pedido se rechaza con el mensaje genérico. Borrar la cuenta borra sus bloqueos; la copia de datos los incluye.
 - **Contacto del pedido aparte** (PLAN §11 2026-11-22, decisión (d) del usuario). Las reglas no
   ocultan campos: lo que un lector no debe ver va en **otro documento**. Nombre, teléfono,
   dirección, referencia y pin viven en `orderContacts/{orderId}` (mismo id); el pedido lleva solo
