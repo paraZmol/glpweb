@@ -64,6 +64,7 @@ export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: Pe
         title="No pudimos cargar los pedidos."
         description="Revisa la señal y vuelve a intentar."
         onRetry={orders.reload}
+        error={orders.error}
         className="max-w-2xl rounded-lg"
       />
     );

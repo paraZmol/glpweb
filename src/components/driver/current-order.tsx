@@ -48,6 +48,7 @@ export function CurrentOrder({ order, contact, distributor, action }: CurrentOrd
             title="No pudimos cargar la dirección."
             description="Revisa la señal y vuelve a intentar."
             onRetry={contact.reload}
+            error={contact.error}
             className="rounded-lg border-2 border-foreground shadow-none"
           />
         ) : data ? (

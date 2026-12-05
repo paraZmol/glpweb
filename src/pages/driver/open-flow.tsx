@@ -30,6 +30,7 @@ export function OpenFlow({ distributorId, driverUid, catalog, onOpened }: OpenFl
         title="No pudimos cargar tus opciones."
         description="Revisa la señal y vuelve a intentar."
         onRetry={failed.reload}
+        error={failed.error}
         className="rounded-lg"
       />
     );

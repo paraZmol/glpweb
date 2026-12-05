@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router';
-import { PageHeader } from '@/components/layout/page-header';
 import { ButtonLink } from '@/components/common/button';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
@@ -16,19 +15,26 @@ import { usePageTitle } from '@/lib/page-title';
 import { DISTRIBUTOR_PARAM, ROUTES } from '@/lib/routes';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { ErrorScreen } from '@/components/errors/error-screen';
+import { Highlight } from '@/components/brand/highlight';
 import { OrderDetailView } from './order-detail-view';
 
 function Missing() {
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="No encontramos este pedido."
-        lead="Puede que el enlace esté incompleto o que el pedido no sea tuyo."
-      />
-      <ButtonLink to={ROUTES.customerOrders} variant="ink" className="self-start">
-        Ver mis pedidos
-      </ButtonLink>
-    </div>
+    <ErrorScreen
+      code="Error 404"
+      title={
+        <>
+          No encontramos <Highlight>este pedido.</Highlight>
+        </>
+      }
+      description="Puede que el enlace esté incompleto o que el pedido no sea tuyo."
+      actions={
+        <ButtonLink to={ROUTES.customerOrders} variant="primary" size="lg">
+          Ver mis pedidos
+        </ButtonLink>
+      }
+    />
   );
 }
 
@@ -84,6 +90,7 @@ export function OrderDetailPage() {
         title={isOffline ? 'Sin conexión.' : 'No pudimos cargar tu pedido.'}
         description="Vuelve a intentar en un momento."
         onRetry={failed.reload}
+        error={failed.error}
         className="rounded-lg"
       />
     );

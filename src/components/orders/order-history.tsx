@@ -56,6 +56,7 @@ export function OrdersOf({
         title={isOffline ? 'Sin conexión.' : 'No pudimos cargar tus pedidos.'}
         description="Vuelve a intentar en un momento."
         onRetry={orders.reload}
+        error={orders.error}
         className="rounded-lg"
       />
     );

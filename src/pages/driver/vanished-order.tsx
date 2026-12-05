@@ -39,6 +39,7 @@ export function VanishedOrder({ distributor, uid, orderId, onBack, whenDone }: V
         title="No pudimos confirmar qué pasó con tu pedido."
         description="Revisa la señal y vuelve a intentar."
         onRetry={order.reload}
+        error={order.error}
         className="max-w-2xl rounded-lg"
       />
     );

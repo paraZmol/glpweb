@@ -3,14 +3,13 @@ import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import { PageHeader } from '@/components/layout/page-header';
-import { DeniedRedirect } from '@/components/layout/require-access';
+import { ForbiddenScreen } from '@/components/errors/forbidden-screen';
 import { canAdjustPlantStock, canReadPlantStock } from '@/domain/stock/permissions';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { useAccount } from '@/features/account/account-context';
 import { useCatalog } from '@/features/catalog/use-catalog';
 import { usePlantStock, useStockMovements } from '@/features/stock/use-plant-stock';
 import { usePageTitle } from '@/lib/page-title';
-import { AREA_HOME } from '@/lib/routes';
 import { useLastReady } from '@/lib/use-last-ready';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { COSTLY_RETURN_REFRESH_GAP_MS } from '@/lib/use-refresh-on-return';
@@ -57,7 +56,8 @@ export function PlantStockPage() {
   const history = useLastReady(movements, `${distributorId}:${historyOf ?? '*'}`).data;
   if (current.status !== 'ready') return <StockPageSkeleton />;
   const { distributor, membership, isWritable } = current;
-  if (!canReadPlantStock(membership.role)) return <DeniedRedirect to={AREA_HOME.office} />;
+  if (!canReadPlantStock(membership.role))
+    return <ForbiddenScreen audience="office" homeArea="office" />;
 
   const canAdjust = canAdjustPlantStock(membership.role) && isWritable;
   const failed = catalog.status === 'error' ? catalog : stock.status === 'error' ? stock : null;

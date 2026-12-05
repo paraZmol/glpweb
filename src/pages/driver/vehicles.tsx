@@ -46,6 +46,7 @@ export function DriverVehiclesPage() {
           title="No pudimos cargar los vehículos."
           description="Revisa la señal y vuelve a intentar."
           onRetry={resource.reload}
+          error={resource.error}
           className="max-w-4xl rounded-lg"
         />
       ) : (

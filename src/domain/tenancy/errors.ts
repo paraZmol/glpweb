@@ -111,6 +111,16 @@ export class OfflineError extends DomainError {
   }
 }
 
+/**
+ * The service answered that it has no room left right now (the free daily quota is spent):
+ * nothing is wrong with the request, and trying again later works (PLAN 4.7).
+ */
+export class ServiceBusyError extends DomainError {
+  constructor(options?: ErrorOptions) {
+    super('The service is too busy right now', options);
+  }
+}
+
 /** A stored document does not have the shape the app expects. */
 export class CorruptDocumentError extends DomainError {
   constructor(path: string, detail: string) {

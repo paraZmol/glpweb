@@ -45,6 +45,7 @@ export function CustomerOrdersPage() {
           title="No pudimos cargar tus pedidos."
           description="Vuelve a intentar en un momento."
           onRetry={found.reload}
+          error={found.error}
           className="rounded-lg"
         />
       ) : distributor ? (

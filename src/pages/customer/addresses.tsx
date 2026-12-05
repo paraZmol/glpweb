@@ -71,6 +71,7 @@ export function AddressesPage() {
               : 'Algo falló de nuestro lado o en la conexión. Vuelve a intentar en un momento.'
           }
           onRetry={resource.reload}
+          error={resource.error}
           className="rounded-lg"
         />
       ) : !addresses ? (

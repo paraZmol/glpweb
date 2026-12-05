@@ -4,6 +4,7 @@ import { Highlight } from '@/components/brand/highlight';
 import { ButtonLink } from '@/components/common/button';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
+import { ErrorScreen } from '@/components/errors/error-screen';
 import { DistributorView } from '@/components/distributor/distributor-view';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { describeDays, formatTimeOfDay } from '@/domain/tenancy/schedule';
@@ -39,19 +40,20 @@ function DistributorSkeleton() {
 /** A link that belongs to no distributor: the page's own 404 (PLAN 2.5). */
 export function DistributorNotFound() {
   return (
-    <div className="mx-auto w-full max-w-7xl flex-1 content-center px-4 py-14 lg:px-8 lg:py-24">
-      <p className="font-heading text-lg font-bold text-muted-foreground tabular-nums">Error 404</p>
-      <h1 className="mt-2 max-w-3xl text-[2.625rem] font-extrabold text-balance lg:text-7xl">
-        Esta distribuidora <Highlight>no existe.</Highlight>
-      </h1>
-      <p className="mt-5 max-w-120 text-lg text-muted-foreground lg:text-xl">
-        Puede que el enlace esté mal escrito o que la distribuidora haya cambiado el suyo. Busca
-        quién llega a tu puerta desde el inicio.
-      </p>
-      <ButtonLink to={ROUTES.home} variant="primary" size="lg" className="mt-8">
-        Buscar distribuidoras
-      </ButtonLink>
-    </div>
+    <ErrorScreen
+      code="Error 404"
+      title={
+        <>
+          Esta distribuidora <Highlight>no existe.</Highlight>
+        </>
+      }
+      description="Puede que el enlace esté mal escrito o que la distribuidora haya cambiado el suyo. Busca quién llega a tu puerta desde el inicio."
+      actions={
+        <ButtonLink to={ROUTES.home} variant="primary" size="lg">
+          Buscar distribuidoras
+        </ButtonLink>
+      }
+    />
   );
 }
 

@@ -91,6 +91,7 @@ export function StaffInvites(props: StaffInvitesProps) {
         title="No pudimos cargar las invitaciones."
         description="Puede ser la conexión. Vuelve a intentar en un momento."
         onRetry={invites.reload}
+        error={invites.error}
         className="rounded-lg"
       />
     );

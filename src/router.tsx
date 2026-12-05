@@ -43,6 +43,7 @@ function guarded<Area extends keyof Areas>(
 
 const publicRoutes: RouteObject = {
   element: <PublicShell />,
+  errorElement: <RouteError />,
   children: [
     { index: true, element: <HomePage /> },
     { path: ROUTES.signIn, lazy: from('public', (m) => m.SignInPage) },
@@ -59,8 +60,16 @@ const publicRoutes: RouteObject = {
   ],
 };
 
+// Screens that fail on purpose so a browser test can see the error screens (PLAN 4.7). Like the
+// test-only sign-in, they exist only in a build made with that switch; check-dist refuses them.
+const forcedFailures: RouteObject[] =
+  import.meta.env.VITE_E2E_SIGN_IN === 'true'
+    ? [{ path: '/__e2e/fallo/:kind', lazy: async () => import('./pages/e2e-failures') }]
+    : [];
+
 const accountRoutes: RouteObject = {
   lazy: from('account', (m) => m.AccountLayout),
+  errorElement: <RouteError />,
   children: [
     { path: ROUTES.appEntry, lazy: from('account', (m) => m.HomeGate) },
     guarded(
@@ -145,6 +154,6 @@ export const router = createBrowserRouter([
         <AreaLoading />
       </div>
     ),
-    children: [publicRoutes, accountRoutes],
+    children: [publicRoutes, accountRoutes, ...forcedFailures],
   },
 ]);

@@ -113,6 +113,7 @@ export function OrdersPage() {
               : 'Algo falló de nuestro lado o en la conexión. Vuelve a intentar en un momento.'
           }
           onRetry={board.reload}
+          error={board.alive.status === 'error' ? board.alive.error : undefined}
           className="rounded-lg"
         />
       ) : (

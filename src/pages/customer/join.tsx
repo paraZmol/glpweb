@@ -81,6 +81,7 @@ export function JoinPage() {
           title={isOnline ? 'No pudimos abrir la invitación.' : 'Sin conexión.'}
           description="Para ver la invitación necesitas internet. Vuelve a intentar en un momento."
           onRetry={invite.reload}
+          error={invite.error}
         />
       </JoinFrame>
     );

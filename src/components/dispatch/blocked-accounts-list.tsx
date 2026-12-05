@@ -31,6 +31,7 @@ export function BlockedAccountsList({ distributorId, actor, canWrite }: BlockedA
             : 'Algo falló de nuestro lado o en la conexión. Vuelve a intentar en un momento.'
         }
         onRetry={blocked.reload}
+        error={blocked.error}
         className="rounded-lg"
       />
     );

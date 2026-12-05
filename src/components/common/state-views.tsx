@@ -1,11 +1,15 @@
 import { RefreshCw, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { HornillaLogo } from '@/components/brand/hornilla-logo';
+import { isServiceBusy } from '@/lib/error-kind';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 
 const EMPTY_SYMBOL_PX = 64;
+/** What every failed read says when the service is full (PLAN 4.7). */
+export const BUSY_TITLE = 'Hornilla está muy ocupado ahora.';
+export const BUSY_DESCRIPTION = 'Vuelve a intentar en unos minutos.';
 
 type EmptyStateProps = {
   /** One sentence that says what is going on. */
@@ -39,6 +43,8 @@ type ErrorStateProps = {
   title: string;
   description?: ReactNode;
   onRetry?: () => void;
+  /** What failed: when the service has no room left, the common "muy ocupado" words replace the text. */
+  error?: unknown;
   /** Extra way out next to "Reintentar". */
   secondaryAction?: ReactNode;
   /** `h1` when the error is the whole screen; `h2` (default) when it is part of one. */
@@ -51,10 +57,12 @@ export function ErrorState({
   title,
   description,
   onRetry,
+  error,
   secondaryAction,
   titleLevel = 2,
   className,
 }: ErrorStateProps) {
+  const isBusy = isServiceBusy(error);
   const Title = titleLevel === 1 ? 'h1' : 'h2';
   return (
     <div role="alert" className={cn('rounded-xl bg-card p-6 shadow-card', className)}>
@@ -63,8 +71,12 @@ export function ErrorState({
         className="size-8 text-state-danger-text"
         strokeWidth={ICON_STROKE}
       />
-      <Title className="mt-3 text-xl font-bold">{title}</Title>
-      {description && <p className="mt-1.5 max-w-prose text-muted-foreground">{description}</p>}
+      <Title className="mt-3 text-xl font-bold">{isBusy ? BUSY_TITLE : title}</Title>
+      {(isBusy || description) && (
+        <p className="mt-1.5 max-w-prose text-muted-foreground">
+          {isBusy ? BUSY_DESCRIPTION : description}
+        </p>
+      )}
       <div className="mt-5 flex flex-wrap gap-3">
         {onRetry && (
           <Button variant="ink" onClick={onRetry}>

@@ -77,6 +77,7 @@ export function ReviewPane({ distributorId, filter, onDecided }: ReviewPaneProps
         title="No pudimos cargar esta ficha."
         description="Puede ser la conexión. Vuelve a intentar en un momento."
         onRetry={review.reload}
+        error={review.error}
       />
     );
   }

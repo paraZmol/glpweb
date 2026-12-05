@@ -34,6 +34,7 @@ export function DeliveryDesk({ distributor, uid, isWritable, approvedLoad }: Del
         title="No pudimos cargar tu pedido."
         description="Revisa la señal y vuelve a intentar."
         onRetry={carried.reload}
+        error={carried.error}
         className="max-w-2xl rounded-lg"
       />
     );

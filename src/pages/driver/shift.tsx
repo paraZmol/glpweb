@@ -62,6 +62,7 @@ export function DriverShiftPage() {
           title="No pudimos cargar tu jornada."
           description="Revisa la señal y vuelve a intentar."
           onRetry={shiftResource.reload}
+          error={shiftResource.error}
           className="max-w-2xl rounded-lg"
         />
       ) : shift === undefined ? (
