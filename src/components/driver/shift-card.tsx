@@ -66,7 +66,7 @@ export function ShiftCard({
         {shift.helper && <span> · con {shift.helper.name}</span>}
         <span className="block text-muted-foreground">
           Salida con{' '}
-          <span className="tabular-nums">{shift.startOdometerKm.toLocaleString('en-US')}</span> km
+          <span className="tabular-nums">{shift.startOdometerKm.toLocaleString('es-PE')}</span> km
         </span>
       </p>
       <div>

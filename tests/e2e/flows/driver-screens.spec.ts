@@ -3,6 +3,7 @@ import { SEED_USERS } from '../../seed/data';
 import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { sendOrder, signInNewCustomer } from '../support/customer-order';
 import { readDocument, uniqueTag, writeDocument } from '../support/emulator-admin';
+import { driverWorld } from '../support/driver-world';
 import { NORTE } from '../support/order-fixtures';
 import {
   createDriverWithoutShift,
@@ -121,8 +122,12 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
   await expect(deliver).toBeDisabled();
   await page.getByRole('radio', { name: 'Efectivo' }).click();
+  // Nothing is filled in beforehand, and an amount that falls short does not enable the button.
+  await expect(page.getByLabel('¿Con cuánto pagó?')).toHaveValue('');
+  await expect(page.getByText('Elige cómo pagó para entregar')).toBeVisible();
   await page.getByLabel('¿Con cuánto pagó?').fill('30');
-  await deliver.click();
+  await expect(deliver).toBeDisabled();
+  await page.getByLabel('¿Con cuánto pagó?').blur();
   await expect(page.getByText('Revisa con cuánto pagó')).toBeVisible();
   await page.getByRole('button', { name: 'S/ 50.00' }).click();
   await expect(page.getByText('Vuelto: S/ 2.00')).toBeVisible();
@@ -263,5 +268,100 @@ test('a rejected shift tells why and lets the driver ask again', async ({ actors
   await expect(driver.page.getByText('Falta stock en planta')).toBeVisible();
   await expect(driver.page.getByRole('heading', { name: 'Pide otra salida.' })).toBeVisible();
   await expect(driver.page.getByRole('button', { name: 'Pedir salida' })).toBeVisible();
+  expect(driver.errors).toEqual([]);
+});
+
+test('cash is never filled in beforehand: "Entregado" waits for "Justo", a bill or an amount', async ({
+  actors,
+}, testInfo) => {
+  // Review of the driver screens, item 6
+  const { driver, actions, orderId } = await driverWorld(actors, testInfo);
+  const page = driver.page;
+  expect(await actions.accept(orderId)).toMatchObject({ ok: true });
+  expect(await actions.start(orderId)).toMatchObject({ ok: true });
+  expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
+  await expect(carrying(page, 'Llegaste')).toBeVisible();
+  const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
+  await expect(deliver).toBeDisabled();
+  await page.getByRole('radio', { name: 'Efectivo' }).click();
+  await expect(page.getByLabel('¿Con cuánto pagó?')).toHaveValue('');
+  await expect(deliver).toBeDisabled();
+  await page.getByRole('button', { name: 'Justo' }).click();
+  await expect(page.getByLabel('¿Con cuánto pagó?')).toHaveValue('48.00');
+  await expect(deliver).toBeEnabled();
+  await page.getByLabel('¿Con cuánto pagó?').fill('');
+  await expect(deliver).toBeDisabled();
+  await page.getByLabel('¿Con cuánto pagó?').fill('60');
+  await expect(deliver).toBeEnabled();
+  await expect(page.getByText('Vuelto: S/ 12.00')).toBeVisible();
+  expect(driver.errors).toEqual([]);
+});
+
+test('without a connection the payment and the total stay, and the button says why it waits', async ({
+  actors,
+}, testInfo) => {
+  // Review of the driver screens, item 1: nothing is queued
+  const { driver, actions, orderId } = await driverWorld(actors, testInfo);
+  const page = driver.page;
+  expect(await actions.accept(orderId)).toMatchObject({ ok: true });
+  expect(await actions.start(orderId)).toMatchObject({ ok: true });
+  expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
+  await expect(carrying(page, 'Llegaste')).toBeVisible();
+  await page.getByRole('radio', { name: 'Efectivo' }).click();
+  await page.getByRole('button', { name: 'Justo' }).click();
+  await page.context().setOffline(true);
+  const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
+  await expect(page.getByText('Sin conexión: no se puede marcar todavía')).toBeVisible();
+  await expect(page.getByText('¿Cómo pagó S/ 48.00?')).toBeVisible();
+  await expect(deliver).toBeDisabled();
+  await expect(deliver).toHaveAccessibleDescription(/Sin conexión/);
+  await expect(page.getByText('Vuelto: S/ 0.00')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(deliver).toBeEnabled();
+});
+
+test('the central cancels the order in hand: the driver is told by itself and goes back to the list', async ({
+  actors,
+}, testInfo) => {
+  // Review of the driver screens, item 2: live, no reload, no "Actualizar"
+  const { driver, actions, orderId } = await driverWorld(actors, testInfo);
+  const page = driver.page;
+  expect(await actions.accept(orderId)).toMatchObject({ ok: true });
+  await expect(carrying(page, 'Por salir')).toBeVisible();
+  await expect(page.getByText(/^Actualizado /)).toBeVisible();
+  const office = await actors.openSeed('dispatcherA');
+  const dispatcher = staffActions(office.page, { uid: office.user.uid, role: 'dispatcher' });
+  expect(await dispatcher.cancel(orderId, 'assigned', 'other', 'Prueba')).toMatchObject({
+    ok: true,
+  });
+  await expect(page.getByText('Este pedido ya no es tuyo: la central lo cambió.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Llamar a la central' })).toHaveAttribute(
+    'href',
+    /^tel:\+51/,
+  );
+  await page.getByRole('button', { name: 'Volver a los pendientes' }).click();
+  await expect(carrying(page, 'Por salir')).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('region', { name: 'Pedidos por tomar' })
+      .or(page.getByText('No hay pedidos por tomar.')),
+  ).toBeVisible();
+  expect([...driver.errors, ...office.errors]).toEqual([]);
+});
+
+test('a new order shows up in the pending list without reloading', async ({ actors }, testInfo) => {
+  // Review of the driver screens, item 2: the list follows the tab while it is visible
+  const { driver } = await driverWorld(actors, testInfo);
+  const page = driver.page;
+  await expect(pendingCards(page).first()).toContainText(TOTAL);
+  const before = await pendingCards(page).count();
+  // Another customer: each one may have a single order open.
+  const another = await actors.open(PHONE);
+  await signInNewCustomer(another.page, testInfo);
+  await sendOrder(another.page);
+  await expect(pendingCards(page)).toHaveCount(before + 1);
+  await expect(
+    page.getByText('Al aceptar, el pedido es tuyo hasta entregarlo.').first(),
+  ).toBeVisible();
   expect(driver.errors).toEqual([]);
 });

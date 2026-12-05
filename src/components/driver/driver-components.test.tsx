@@ -4,7 +4,9 @@ import { count, renderStatic, textOf } from '../../../tests/support/render-stati
 import { HELPER, shift, TRUCK, MOTO } from '../../domain/shifts/test-fixtures';
 import { product } from '../../domain/orders/test-fixtures';
 import { AddressBlock } from './address-block';
+import { CallCentral } from './call-central';
 import { CustomerBlock } from './customer-block';
+import { LostOrder } from './lost-order';
 import { DeliveryAction } from './delivery-action';
 import { HelperChoice } from './helper-choice';
 import { LoadFields } from './load-fields';
@@ -48,6 +50,27 @@ describe('PendingCard (PLAN §11, user 2026-11-22 (d): no person before acceptin
     expect(markup).not.toContain(CONTACT.customerName);
     expect(markup).not.toContain(CONTACT.customerPhone);
     expect(markup).not.toContain(CONTACT.address.line);
+  });
+
+  it('says the order is theirs until delivered, next to the button', () => {
+    expect(textOf(card())).toContain('Al aceptar, el pedido es tuyo hasta entregarlo.');
+    expect(textOf(card(null))).not.toContain('Al aceptar');
+  });
+
+  it('disables "Aceptar" with the reason when the load cannot cover the order', () => {
+    const markup = html(
+      <PendingCard
+        order={order}
+        plant={PLANT}
+        now={NOW}
+        onAccept={() => {}}
+        isAccepting={false}
+        isLocked={false}
+        shortage="Te faltan 1 balón de Balón 10 kg: tu carga no alcanza para todo el pedido."
+      />,
+    );
+    expect(textOf(markup)).toContain('Te faltan 1 balón de Balón 10 kg');
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*aria-describedby="[^"]+"[^>]*>[^]*Aceptar/);
   });
 
   it('has an "Aceptar" button, and none when the distributor is read-only', () => {
@@ -115,10 +138,27 @@ describe('DeliveryAction', () => {
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
   });
 
-  it('replaces the button with the reason when nothing can be pressed', () => {
-    const markup = action('onTheWay', 'Sin conexión: para avanzar el pedido necesitas internet.');
-    expect(textOf(markup)).toContain('Sin conexión: para avanzar');
-    expect(textOf(markup)).not.toContain('Llegué');
+  it('keeps the button, disabled, with the reason next to it and described by it', () => {
+    const markup = action('onTheWay', 'Sin conexión: no se puede marcar todavía');
+    expect(textOf(markup)).toContain('Sin conexión: no se puede marcar todavía');
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*aria-describedby="[^"]+"[^>]*>[^]*Llegué/);
+  });
+
+  it('shows the payment, the total and the button offline, with the reason', () => {
+    const markup = action('arrived', 'Sin conexión: no se puede marcar todavía');
+    expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');
+    expect(textOf(markup)).toContain('Sin conexión: no se puede marcar todavía');
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
+  });
+
+  it('says what is missing to deliver, tied to the button', () => {
+    const markup = action('arrived');
+    expect(textOf(markup)).toContain('Elige cómo pagó para entregar');
+    expect(markup).toMatch(/aria-describedby="[^"]+"/);
+  });
+
+  it('writes no hint on the steps that need no payment', () => {
+    expect(textOf(action('assigned'))).not.toContain('Elige cómo pagó');
   });
 });
 
@@ -142,6 +182,21 @@ describe('PaymentPanel', () => {
     expect(text).toContain('Justo');
     expect(text).toContain('S/ 100.00');
     expect(text).toContain('Vuelto: S/ 2.00');
+  });
+
+  it('does not fill the amount in beforehand and writes the "S/" in the field', () => {
+    const markup = html(
+      <PaymentPanel
+        totalCents={4800}
+        currency="PEN"
+        method="cash"
+        paidWith=""
+        onMethod={() => {}}
+        onPaidWith={() => {}}
+      />,
+    );
+    expect(markup).toMatch(/<input[^>]*value=""/);
+    expect(textOf(markup).trimEnd().endsWith('S/')).toBe(true);
   });
 
   it('asks to check the customer screen for Yape and shows no cash fields', () => {
@@ -227,5 +282,20 @@ describe('the form that opens a shift', () => {
     );
     expect(text).toContain('15 balones de 2 productos · el vehículo lleva hasta 120');
     expect(text).toContain('Hasta 6 productos');
+  });
+});
+
+describe('CallCentral and LostOrder', () => {
+  it('links the public phone of the distributor, and nothing for one that is not valid', () => {
+    expect(html(<CallCentral phone="900000011" />)).toContain('href="tel:+51900000011"');
+    expect(textOf(html(<CallCentral phone="900000011" />))).toContain('Llamar a la central');
+    expect(html(<CallCentral phone="no es un número" />)).not.toContain('tel:');
+  });
+
+  it('tells the order is no longer theirs, offers the call and the way back', () => {
+    const markup = html(<LostOrder centralPhone="900000011" onBack={() => {}} />);
+    expect(textOf(markup)).toContain('Este pedido ya no es tuyo: la central lo cambió.');
+    expect(markup).toContain('tel:+51900000011');
+    expect(textOf(markup)).toContain('Volver a los pendientes');
   });
 });

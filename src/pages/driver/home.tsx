@@ -2,6 +2,7 @@ import { ClipboardCheck, Clock } from 'lucide-react';
 import { ButtonLink } from '@/components/common/button';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { EmptyState, ErrorState } from '@/components/common/state-views';
+import { CallCentral } from '@/components/driver/call-central';
 import { DriverPanel } from '@/components/driver/driver-panel';
 import { PageHeader } from '@/components/layout/page-header';
 import { RefreshLine } from '@/components/orders/refresh-line';
@@ -82,7 +83,12 @@ export function DriverHomePage() {
       ) : shift === undefined ? (
         <DriverHomeSkeleton />
       ) : canWork ? (
-        <DeliveryDesk distributor={distributor} uid={session.uid} isWritable={isWritable} />
+        <DeliveryDesk
+          distributor={distributor}
+          uid={session.uid}
+          isWritable={isWritable}
+          approvedLoad={shift?.approvedLoad ?? null}
+        />
       ) : (
         <DriverPanel label="Jornada" className="max-w-2xl">
           <EmptyState
@@ -97,6 +103,7 @@ export function DriverHomePage() {
                 {isWritable || shift?.status === 'requested'
                   ? GO_TO_SHIFT(shift?.status === 'requested' ? 'Ver mi jornada' : 'Abrir jornada')
                   : null}
+                <CallCentral phone={distributor.contactPhone} className="w-full sm:w-auto" />
                 {shift?.status === 'requested' && (
                   <RefreshLine seenAt={seenAt} isOffline={!isOnline} onReload={resource.reload} />
                 )}

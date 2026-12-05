@@ -74,10 +74,10 @@ const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: NavItem[]
       items: [navItem(ROUTES.officeStock, 'Stock', Warehouse), VEHICLES(ROUTES.officeVehicles)],
     },
   ],
-  // The driver's catalogue is read for its prices and promotions: on a phone it says so.
+  // The driver's catalogue is read for its prices and promotions; it is called the same everywhere.
   driver: [
     { label: 'Jornada', icon: ClipboardCheck, items: [SHIFT] },
-    { label: 'Precios', icon: Tags, items: [CATALOG, PROMOTIONS(ROUTES.driverPromotions)] },
+    { label: 'Catálogo', icon: Tags, items: [CATALOG, PROMOTIONS(ROUTES.driverPromotions)] },
     { label: 'Vehículos', icon: Truck, items: [VEHICLES(ROUTES.driverVehicles)] },
   ],
   platform: [],
