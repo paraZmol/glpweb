@@ -77,3 +77,15 @@ export async function signInAsSeedUser(page: Page, key: SeedUserKey): Promise<Se
   await signInAs(page, user, SEED_HOME_PATH[key]);
   return user;
 }
+
+/**
+ * Presses "Cerrar sesión" on the screen and waits until the app has restarted. The app first
+ * moves to the home page without loading and, once signed out, loads it again in full: a test
+ * that goes on after the first move is cut off by that load.
+ */
+export async function signOutHere(page: Page): Promise<void> {
+  const restarted = page.waitForEvent('load', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Cerrar sesión' }).first().click();
+  await restarted;
+  await expect(page).toHaveURL(/\/$/);
+}

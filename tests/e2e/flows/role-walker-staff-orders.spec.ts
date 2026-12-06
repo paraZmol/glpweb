@@ -20,7 +20,7 @@ import { saveAddress, stubMapServices } from '../support/order-fixtures';
 import { EMULATOR_PROJECT_ID } from '../../../scripts/lane-ports.mjs';
 import { documents, DENIED, directRead, OK, plant, tokenOf } from '../support/plant-walk';
 import type { OwnDistributor } from '../support/own-distributor';
-import { signInAs, signInAsSeedUser, type SeedUserKey } from '../support/sign-in';
+import { signInAs, signInAsSeedUser, signOutHere, type SeedUserKey } from '../support/sign-in';
 import type { SeedUser } from '../../seed/data';
 
 test.skip(
@@ -397,8 +397,7 @@ test('on a shared phone, the next account finds nothing of the driver before it'
   await signInAs(page, driverAccount, '/reparto');
   await expect(h1(page, 'Tu reparto.')).toBeVisible();
   await page.goto('/cuenta');
-  await button(page, 'Cerrar sesión').click();
-  await expect(page).toHaveURL(/\/$|\/ingresar/);
+  await signOutHere(page);
   const stranger = await createTestAccount(uniqueTag(testInfo) + '-x');
   await signInAs(page, stranger, '/inicio');
   await page.goto('/reparto');
@@ -732,6 +731,8 @@ test('the board and the driver without a connection say so in Spanish and recove
   const driver = await actors.open(Object.assign({}, PHONE, { colorScheme: 'dark' as const }));
   await signInAs(driver.page, driverAccount, '/reparto');
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  // The heading comes before the shift: go offline only once the list was read once.
+  await expect(driver.page.getByText(/^Actualizado /)).toBeVisible();
   await shot(driver.page, 'driver-dark-empty-390');
   await driver.context.setOffline(true);
   await refresh(driver.page);

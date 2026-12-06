@@ -23,7 +23,7 @@ import {
 } from '../support/order-fixtures';
 import { ownDistributor } from '../support/own-distributor';
 import { DENIED, directPatch, directRead, OK, tokenOf } from '../support/plant-walk';
-import { signInAs, signInAsSeedUser } from '../support/sign-in';
+import { signInAs, signInAsSeedUser, signOutHere } from '../support/sign-in';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -375,8 +375,7 @@ test.describe('a customer with the order open in more than one place', () => {
     const { person, id } = await withPendingOrder(actors, uniqueTag(testInfo));
     const order = `/pedidos/${id}?d=${NORTE.slug}`;
     await person.page.goto('/cuenta');
-    await person.page.getByRole('button', { name: 'Cerrar sesión' }).first().click();
-    await expect(person.page).toHaveURL(/\/($|ingresar)/);
+    await signOutHere(person.page);
     const other = await createTestAccount(`${uniqueTag(testInfo)}-b`);
     await person.page.goto('/ingresar');
     await signInAs(person.page, other, '/inicio');
