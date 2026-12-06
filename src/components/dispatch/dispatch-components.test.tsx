@@ -81,7 +81,7 @@ describe('the board of orders', () => {
     expect(text).toContain('R. Vecina');
     expect(text).toContain('2 balones');
     expect(text).toContain('S/ 104.00');
-    expect(text).toContain('10 min de 25 min');
+    expect(text).toContain('Lleva 10 min · prometido 25 min');
     expect(text).toContain('C. Repartidor');
     expect(text).toContain('Ninguno por ahora.');
   });

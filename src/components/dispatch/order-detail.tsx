@@ -6,7 +6,7 @@ import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
 import { nextStatusesFor, type OrderActor } from '@/domain/orders/transitions';
 import { useOrderHistory } from '@/features/orders/use-orders';
-import { formatAge, ageMinutes, isLate, shortOrderId } from '@/features/orders/office-board';
+import { describeWait, ageMinutes, isLate, shortOrderId } from '@/features/orders/office-board';
 import type { DriverOption } from '@/features/shifts/dispatch-drivers';
 import { ICON_STROKE } from '@/lib/icons';
 import { AccountBlock } from './account-block';
@@ -75,7 +75,7 @@ export function OrderDetail(props: OrderDetailProps) {
           <OrderStatusChip status={order.status} isLate={isLate(order, now)} />
         </div>
         <p className="text-sm text-muted-foreground tabular-nums">
-          Lleva {formatAge(ageMinutes(order, now))} · prometido en {order.promisedMinutes} min
+          {describeWait(ageMinutes(order, now), order.promisedMinutes)}
           {driverName && ` · con ${driverName}`}
         </p>
         {order.outsideCoverage && (
