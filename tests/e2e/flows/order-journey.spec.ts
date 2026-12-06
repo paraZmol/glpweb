@@ -10,7 +10,6 @@ import {
   orderPath,
   ownShop,
   pendingCards,
-  refresh,
   sendOrderTo,
   staffOf,
   TOTAL,
@@ -26,8 +25,8 @@ test.slow();
 
 // PLAN 4.2-4.6, testing-strategy §3 flow 1 on the real screens of everybody: the customer
 // orders, the central sees it arrive and assigns it, the driver works it and is paid, and each
-// of them reads the others' step without a reload (the customer's follow-up is read with
-// "Actualizar", PLAN 4.2).
+// of them reads the others' step without a reload or a tap (the customer's follow-up is live
+// while the order is not over, user 2026-12-06).
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const deliverButton = (page: Page) => button(page, `Entregado · ${TOTAL}`);
@@ -75,7 +74,6 @@ test('the customer orders, the central sees it arrive and assigns it, the driver
   await expect(one.page.getByText('Calle Casa 123')).toBeVisible();
   await expect(pendingCards(two.page)).toHaveCount(0);
   await expect(two.page.getByText('Calle Casa 123')).toHaveCount(0);
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Un repartidor tiene tu pedido')).toBeVisible();
 
   // On the way and arrived: the central follows each step by itself.
@@ -85,12 +83,10 @@ test('the customer orders, the central sees it arrive and assigns it, the driver
   const log = central.page.getByRole('list', { name: 'Bitácora del pedido' });
   await expect(log).toContainText(`Asignado a ${shop.person('uno').displayName}`);
   await expect(log).toContainText('En camino');
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Tu pedido va en camino')).toBeVisible();
   await button(one.page, 'Llegué').click();
   await expect(carrying(one.page, 'Llegaste')).toBeVisible();
   await expect(central.page.getByRole('heading', { level: 2, name: 'Llegó 1' })).toBeVisible();
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Tu repartidor llegó')).toBeVisible();
 
   // Cash with a bill: the change is told, the order closes for everyone.
@@ -100,7 +96,6 @@ test('the customer orders, the central sees it arrive and assigns it, the driver
   await expect(one.page.getByText('Vuelto: S/ 50.00')).toBeVisible();
   await deliverButton(one.page).click();
   await expect(carrying(one.page, 'Llegaste')).toHaveCount(0);
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Entregado.')).toBeVisible();
   await customer.page.getByRole('radio', { name: '4 estrellas' }).click();
   await customer.page.getByRole('button', { name: 'Enviar calificación' }).click();
@@ -149,7 +144,6 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
   await expect(driver.page.getByLabel('¿Con cuánto pagó?')).toHaveCount(0);
   await deliverButton(driver.page).click();
   await expect(carrying(driver.page, 'Llegaste')).toHaveCount(0);
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Entregado.')).toBeVisible();
   expect(await readDocument(orderPath(shop, first))).toMatchObject({
     status: 'delivered',

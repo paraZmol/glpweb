@@ -4,6 +4,7 @@ import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/act
 import { ORDER_BUTTON, orderIdOf, sendOrder, signInNewCustomer } from '../support/customer-order';
 import { readDocument, uniqueTag } from '../support/emulator-admin';
 import { NORTE, NORTE_PATH } from '../support/order-fixtures';
+import { freezeScreen, lookAway } from '../support/tab-visibility';
 import { createTestDriver, signInStaff, staffActions } from '../support/staff-actions';
 
 test.skip(
@@ -17,12 +18,11 @@ test.slow();
 // PLAN 4.2-4.6 with several people at once (testing-strategy §3, flows 1, 3 and 5-6). The
 // screens of the office and of the driver do not exist yet (4.4, 4.5): they act through the
 // repositories of their screens (`tests/e2e/support/staff-actions.ts`), each in the page of its
-// own session. The customer uses the real screens and reads the answer with "Actualizar" (the
-// follow-up is not live).
+// own session. The customer uses the real screens and reads the answer by itself, with no tap (the
+// follow-up is live while the order is not over).
 
 const ORDER_PATH = (id: string) => `distributors/${NORTE.id}/orders/${id}`;
 const headline = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text });
-const refresh = (page: Page) => page.getByRole('button', { name: 'Actualizar' }).click();
 const cancelButton = (page: Page) => page.getByRole('button', { name: 'Cancelar pedido' });
 const TOTAL_CENTS = 4800;
 
@@ -59,9 +59,7 @@ test('the customer follows the order from sent to rated while the driver works i
   expect((await world.driver.pending()).ok).toBe(true);
   expect(await world.driver.accept(orderId)).toEqual({ ok: true, value: null });
 
-  // Nothing moves on the customer's screen by itself; "Actualizar" tells the truth.
-  await expect(headline(page, 'Pedido enviado.')).toBeVisible();
-  await refresh(page);
+  // The customer's screen follows the order by itself, with nothing tapped.
   await expect(headline(page, 'Un repartidor tiene tu pedido')).toBeVisible();
   await expect(cancelButton(page)).toHaveCount(0);
   await expect(
@@ -73,15 +71,12 @@ test('the customer follows the order from sent to rated while the driver works i
   expect(contact).toMatchObject({ ok: true, value: { customerUid: world.customerUid } });
 
   expect(await world.driver.start(orderId)).toMatchObject({ ok: true });
-  await refresh(page);
   await expect(headline(page, 'Tu pedido va en camino')).toBeVisible();
 
   expect(await world.driver.arrive(orderId)).toMatchObject({ ok: true });
-  await refresh(page);
   await expect(headline(page, 'Tu repartidor llegó')).toBeVisible();
 
   expect(await world.driver.deliver(orderId, TOTAL_CENTS)).toMatchObject({ ok: true });
-  await refresh(page);
   await expect(headline(page, 'Entregado')).toBeVisible();
   await expect(page.getByText(/^¿Cómo fue tu pedido con Gas Demo Norte\?/)).toBeVisible();
   await page.getByRole('radio', { name: '5 estrellas' }).click();
@@ -158,7 +153,6 @@ test('two drivers accept the same order at once: one wins, the other is told, no
   expect(await loser.order(orderId)).toMatchObject({ ok: false, kind: 'denied' });
   expect(await loser.pending()).toMatchObject({ ok: true });
   // The customer sees one driver.
-  await refresh(world.customerPage);
   await expect(headline(world.customerPage, 'Un repartidor tiene tu pedido')).toBeVisible();
   expect([...world.errors.flat(), ...second.errors]).toEqual([]);
 });
@@ -169,6 +163,10 @@ test('the customer cancels while a driver accepts at the same instant: exactly o
   // PLAN 4.2 + 4.5, user decision 2026-10-16 (the customer cancels only while nobody has it)
   const world = await cast(actors, testInfo);
   const { orderId, customerPage: page } = world;
+  // The tab lags behind (it is in the background): what it shows is what it last saw.
+  await freezeScreen(page);
+  await expect(cancelButton(page)).toBeVisible();
+  await lookAway(page, 'hidden');
 
   await cancelButton(page).click();
   const confirm = page
@@ -177,6 +175,8 @@ test('the customer cancels while a driver accepts at the same instant: exactly o
   await expect(confirm).toBeVisible();
 
   const [, accepted] = await Promise.all([confirm.click(), world.driver.accept(orderId)]);
+  // The person comes back to the tab: it reads the truth.
+  await lookAway(page, 'visible');
 
   const stored = await readDocument(ORDER_PATH(orderId));
   const liveOrder = await readDocument(`distributors/${NORTE.id}/liveOrders/${world.customerUid}`);
@@ -228,7 +228,6 @@ test('the office cancels an assigned order with a reason and a note: the custome
     { ok: true },
   );
 
-  await refresh(page);
   await expect(headline(page, 'Pedido cancelado')).toBeVisible();
   await expect(
     page.getByText('Gas Demo Norte canceló tu pedido. Motivo: Otro motivo: Cerramos por hoy'),
@@ -395,10 +394,12 @@ test('the customer cancelled first: the driver who still sees it pending is told
 test('the driver accepted first: the customer, still looking at a pending order, cancels and is told the truth', async ({
   actors,
 }, testInfo) => {
-  // PLAN 4.2/4.6: the follow-up is not live, so the button can be stale
+  // PLAN 4.2/4.6: a screen that lags (tab in the background) can show a stale button
   const world = await cast(actors, testInfo);
   const { orderId, customerPage: page } = world;
+  await freezeScreen(page);
   await expect(cancelButton(page)).toBeVisible();
+  await lookAway(page, 'hidden');
 
   expect(await world.driver.accept(orderId)).toMatchObject({ ok: true });
   await cancelButton(page).click();
@@ -406,6 +407,7 @@ test('the driver accepted first: the customer, still looking at a pending order,
     .getByRole('group', { name: '¿Cancelar este pedido? No tiene costo.' })
     .getByRole('button', { name: 'Cancelar pedido' })
     .click();
+  await lookAway(page, 'visible');
 
   await expect(headline(page, 'Un repartidor tiene tu pedido')).toBeVisible();
   await expect(page.getByText(/^Tu pedido ya tiene repartidor\./)).toBeVisible();

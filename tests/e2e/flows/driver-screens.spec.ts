@@ -82,7 +82,6 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
 
   // The office counts one cylinder less than declared and lets it out.
   expect(await dispatcher.approveShift(shiftId, { p00: 1 })).toMatchObject({ ok: true });
-  await refresh(page);
   await expect(h1(page, 'Tu reparto.')).toBeVisible();
 
   // A customer orders; the driver sees the order without a single personal datum.
@@ -149,7 +148,6 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
     status: 'delivered',
     payment: { method: 'cash', amountCents: 4800, paidWithCents: 5000, changeCents: 200 },
   });
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Entregado.')).toBeVisible();
   // Once delivered, the driver no longer reads who it was.
   const driverActions = staffActions(page, { uid: account.uid, role: 'driver' });
