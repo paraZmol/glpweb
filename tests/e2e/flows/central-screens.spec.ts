@@ -67,9 +67,7 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   await expect(page.getByLabel('Nombre de quien llama')).toBeFocused();
   await expect(button(page, 'Descartar')).toBeVisible();
   await button(page, 'Registrar pedido').click();
-  await expect(
-    page.getByText('Escribe el nombre de quien llama, con letras o números.'),
-  ).toBeVisible();
+  await expect(page.getByText('Escribe el nombre de quien llama.')).toBeVisible();
   await expect(page.getByText('Agrega al menos un producto.')).toBeVisible();
   await expect(page.getByText(INFORMED_ERROR)).toBeVisible();
   await page.getByLabel('Nombre de quien llama').fill(caller);

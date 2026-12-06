@@ -40,7 +40,7 @@ export type PhoneOrderErrors = FormErrors<
 >;
 
 const MESSAGES = {
-  name: 'Escribe el nombre de quien llama, con letras o números.',
+  name: 'Escribe el nombre de quien llama.',
   phone: 'Escribe un celular de 9 dígitos que empiece en 9.',
   addressLine: 'Escribe la dirección: calle, número y distrito.',
   addressLineLong: 'La dirección admite hasta 160 caracteres.',

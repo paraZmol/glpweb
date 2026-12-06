@@ -53,7 +53,7 @@ export function AddressList({ uid, addresses, onEdit, onChanged }: AddressListPr
                 <p className="text-sm text-muted-foreground wrap-anywhere">{address.reference}</p>
               )}
               <p className="text-sm text-muted-foreground tabular-nums">
-                Pin en {formatCoordinates(address.location)}
+                Coordenadas: {formatCoordinates(address.location)}
               </p>
             </div>
             {asking !== address.id && (

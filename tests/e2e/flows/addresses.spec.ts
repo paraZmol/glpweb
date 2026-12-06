@@ -27,7 +27,7 @@ const TILE_PNG = Buffer.from(
 const PARK = { lat: '-12.0464', lon: '-77.0428', display_name: 'Parque Uno, Lima, Perú' };
 
 const mapArea = (page: Page) => page.getByRole('group', { name: /Mapa para marcar/ });
-const pinText = (page: Page) => page.getByText(/^Pin en -?\d+\.\d{4}, -?\d+\.\d{4}/).first();
+const pinText = (page: Page) => page.getByText(/^Coordenadas: -?\d+\.\d{4}, -?\d+\.\d{4}/).first();
 
 /** Answers the tiles and the geocoder; returns every URL the geocoder received. */
 async function stubMapServices(page: Page, answer?: (route: Route) => Promise<void>) {
@@ -131,7 +131,7 @@ test('"Usar mi ubicación" places the pin; a refusal leaves the other ways open'
   await expect(page.getByText(/No tenemos permiso para ver tu ubicación/)).toBeVisible();
   await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
   await page.getByLabel('Coordenadas del punto').fill('-12.0512, -77.0365');
-  await page.getByRole('button', { name: 'Buscar aquí' }).click();
+  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
   await expect(pinText(page)).toContainText('-12.0512, -77.0365');
 
   // Permission granted: the pin goes where the device says.
@@ -242,7 +242,7 @@ test('without a connection the search says so, the tiles fail quietly and the pi
   await expect(page.getByText(/para guardar la dirección necesitas internet/)).toBeVisible();
   await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
   await page.getByLabel('Coordenadas del punto').fill('-12.0464, -77.0428');
-  await page.getByRole('button', { name: 'Buscar aquí' }).click();
+  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
   await expect(pinText(page)).toBeVisible();
 });
 
@@ -259,7 +259,7 @@ test('a map that never downloads leaves the other ways of giving the point', asy
   await expect(page.getByText(/No pudimos cargar el mapa/)).toBeVisible();
   await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
   await page.getByLabel('Coordenadas del punto').fill('-12.0464, -77.0428');
-  await page.getByRole('button', { name: 'Buscar aquí' }).click();
+  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
   await expect(pinText(page)).toBeVisible();
 });
 
