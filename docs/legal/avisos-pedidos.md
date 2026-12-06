@@ -35,7 +35,7 @@ Si el pedido no se puede hacer:
 - Fuera de la zona: `[Distribuidora] no llega hasta esta dirección.`
 - Más del tope: `[Distribuidora] atiende hasta [N] balones por pedido.`
 - No recibe pedidos: `[Distribuidora] no está recibiendo pedidos ahora.`
-- Cualquier otro rechazo del servidor (un producto que salió de la venta mientras tanto, los pedidos todavía cerrados al público o una cuenta que esa distribuidora bloqueó, paso 4.4): `No pudimos enviar tu pedido a [Distribuidora]. Si vuelve a pasar, pídelo por teléfono a la distribuidora.` Es el mismo texto para todos: la aplicación no le dice a nadie que su cuenta está bloqueada (privacidad §2 y §7 explican el bloqueo y cómo preguntar por él).
+- Cualquier otro rechazo del servidor (un producto que salió de la venta mientras tanto, los pedidos todavía cerrados al público o una cuenta que esa distribuidora bloqueó, paso 4.4): `No pudimos enviar tu pedido a [Distribuidora]. Si vuelve a pasar, pídelo por teléfono a la distribuidora.` Es el mismo texto para todos, y debajo la pantalla ofrece `Llamar al [teléfono de la distribuidora]` (el número de su ficha, ya validado) para pedir por teléfono: la aplicación no le dice a nadie que su cuenta está bloqueada (privacidad §2 y §7 explican el bloqueo y cómo preguntar por él).
 
 Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a gas: no enciendas luces ni fuego, ventila, cierra la válvula y llama a los bomberos (116).`
 
@@ -117,10 +117,10 @@ Ayudante (campo opcional, solo si el vehículo es un camión). Quien anota o eli
 ## 7b. Bloquear una cuenta (central y titular, paso 4.4)
 
 Junto a un pedido de la aplicación (nunca en uno telefónico: no hay cuenta). Textos en `BLOCK_COPY` de `src/features/customers/block-messages.ts`:
-- Pregunta: `¿Bloquear esta cuenta?` y debajo `Ya no podrá hacerte pedidos desde la aplicación. Puede seguir pidiéndote por teléfono, y la cuenta no recibe ningún aviso del bloqueo.`
-- Campo opcional: `Motivo (opcional; no se muestra en la app, pero la persona puede pedir una copia)`, con la ayuda `Escribe solo lo que pasó con los pedidos. No anotes datos de la persona ni opiniones sobre ella.` (hasta 200 caracteres).
+- Pregunta: `¿Bloquear esta cuenta?` y debajo `Esta persona ya no podrá pedir desde la aplicación. Podrá seguir pidiendo por teléfono. No se le avisa del bloqueo.`
+- Campo opcional: `Motivo (opcional)`, con la ayuda `No se muestra en la app, pero la persona puede pedir una copia. Escribe solo lo que pasó con los pedidos, sin datos de la persona ni opiniones.` (hasta 200 caracteres).
 - Botón `Bloquear cuenta`; después `Cuenta bloqueada.`
-- Para quitarlo: `¿Desbloquear esta cuenta?`, `Podrá volver a hacerte pedidos desde la aplicación.`, botón `Desbloquear`, después `Cuenta desbloqueada.` No se puede mientras la distribuidora está en solo lectura; bloquear sí.
+- Para quitarlo: `¿Desbloquear esta cuenta?`, `Esta persona podrá volver a pedir desde la aplicación.`, botón `Desbloquear`, después `Cuenta desbloqueada.` No se puede mientras la distribuidora está en solo lectura; bloquear sí.
 - En la lista de cuentas bloqueadas, una cuenta eliminada se muestra como `Cuenta eliminada` (su contacto ya no existe).
 
 ## 8. Eliminar la cuenta (cuando exista el botón, 10.2b)
