@@ -4,6 +4,13 @@ import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { formatTime } from '@/lib/format-date';
 import { ICON_STROKE } from '@/lib/icons';
 
+// In the driver's ambient the action is a 56 px outlined button (a hand with a glove, on the
+// move); in the office and for the customer it stays the quiet underlined line.
+const DRIVER_TOUCH = [
+  'in-data-[ambient=driver]:h-14 in-data-[ambient=driver]:px-6 in-data-[ambient=driver]:no-underline! in-data-[ambient=driver]:[&>span]:no-underline!',
+  'in-data-[ambient=driver]:bg-card in-data-[ambient=driver]:inset-ring-2 in-data-[ambient=driver]:inset-ring-foreground',
+].join(' ');
+
 const OFFLINE_SEEN = 'Sin conexión: mostrando lo último que vimos';
 
 type RefreshLineProps = {
@@ -17,7 +24,7 @@ type RefreshLineProps = {
 export function RefreshLine({ seenAt, isOffline, onReload }: RefreshLineProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <Button variant="quiet" onClick={onReload}>
+      <Button variant="quiet" className={DRIVER_TOUCH} onClick={onReload}>
         <RefreshCw aria-hidden="true" strokeWidth={ICON_STROKE} />
         Actualizar
       </Button>

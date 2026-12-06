@@ -2,7 +2,7 @@ import { Clock, MapPinOff } from 'lucide-react';
 import { formatMoney } from '@/domain/money/format';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
-import { ageMinutes, formatAge, isLate, shortOrderId } from '@/features/orders/office-board';
+import { ageMinutes, describeWait, isLate, shortOrderId } from '@/features/orders/office-board';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { OrderStatusChip } from './order-status-chip';
@@ -48,9 +48,7 @@ export function OrderBoardRow({
         </span>
         <span className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
           <Clock aria-hidden="true" className="size-4" strokeWidth={ICON_STROKE} />
-          <span>
-            {formatAge(ageMinutes(order, now))} de {order.promisedMinutes} min
-          </span>
+          <span>{describeWait(ageMinutes(order, now), order.promisedMinutes)}</span>
         </span>
       </span>
       <span className="font-semibold wrap-anywhere">{contact?.customerName ?? 'Cliente'}</span>

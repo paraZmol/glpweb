@@ -79,6 +79,6 @@ describe('the notice of new orders', () => {
     );
     const out = textOf(renderStatic(<NewOrdersNotice count={2} onShow={() => {}} />));
     expect(out).toContain('Hay 2 pedidos nuevos.');
-    expect(out).toContain('Mostrar');
+    expect(out).toContain('Mostrar pedidos nuevos');
   });
 });

@@ -86,7 +86,12 @@ export function PinPicker({
       <PinMap point={point} onPick={onChange} />
       <p aria-live="polite" className="text-sm tabular-nums">
         {point ? (
-          <>Pin en {formatCoordinates(point)}. Arrástralo o toca otro lugar para moverlo.</>
+          <>
+            Punto marcado en el mapa. Arrástralo o toca otro lugar para moverlo.
+            <span className="block text-xs text-muted-foreground">
+              Coordenadas: {formatCoordinates(point)}
+            </span>
+          </>
         ) : (
           <span className={error ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
             {error ?? NO_PIN}

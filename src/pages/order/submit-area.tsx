@@ -1,6 +1,9 @@
-import { Button } from '@/components/common/button';
+import { Phone } from 'lucide-react';
+import { Button, buttonClassName } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { TextLink } from '@/components/common/text-link';
+import { formatPhone, telHref } from '@/domain/tenancy/contact-links';
+import { ICON_STROKE } from '@/lib/icons';
 import { REFUSALS, ORDER_BUTTON, underButtonNotice } from '@/features/orders/order-copy';
 import type { OrderForm } from '@/features/orders/use-order-form';
 import { customerOrdersPath } from '@/lib/routes';
@@ -14,6 +17,8 @@ type SubmitAreaProps = {
   form: OrderForm;
   slug: string;
   distributorName: string;
+  /** Where the order goes by phone when the app cannot send it. */
+  contactPhone: string;
   maxCylinders: number;
   hasProducts: boolean;
 };
@@ -23,11 +28,13 @@ export function SubmitArea({
   form,
   slug,
   distributorName,
+  contactPhone,
   maxCylinders,
   hasProducts,
 }: SubmitAreaProps) {
   const isOnline = useOnlineStatus();
   const { problem } = form;
+  const callHref = telHref(contactPhone);
   const cannot = !hasProducts || form.totalCents === null || form.isOutside || !form.selected;
   return (
     <>
@@ -37,7 +44,20 @@ export function SubmitArea({
         </InlineAlert>
       )}
       {problem?.kind === 'changed' && <InlineAlert tone="info">{CHANGED_TEXT}</InlineAlert>}
-      {problem?.kind === 'failed' && <InlineAlert tone="error">{problem.text}</InlineAlert>}
+      {problem?.kind === 'failed' && (
+        <InlineAlert tone="error">
+          {problem.text}
+          {problem.canCall && callHref && (
+            <a
+              href={callHref}
+              className={buttonClassName({ variant: 'line', className: 'mt-3 flex w-full' })}
+            >
+              <Phone aria-hidden="true" strokeWidth={ICON_STROKE} />
+              Llamar al <span className="tabular-nums">{formatPhone(contactPhone)}</span>
+            </a>
+          )}
+        </InlineAlert>
+      )}
       {problem?.kind === 'alive' && (
         <InlineAlert tone="info">
           {problem.text} <TextLink to={customerOrdersPath(slug)}>Ver mi pedido</TextLink>

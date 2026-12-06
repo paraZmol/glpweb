@@ -33,6 +33,11 @@ export function describeOrderRefusal(error: unknown, { name, maxCylinders }: Ref
   return describeOrderError(error);
 }
 
+/** Whether the rules refused it without a reason to tell: the way out is the phone. */
+export function isNotSentRefusal(error: unknown): boolean {
+  return error instanceof PermissionDeniedError;
+}
+
 /** Whether the person already has an order in progress there: the screen then offers to see it. */
 export function isAliveOrderRefusal(error: unknown): boolean {
   return error instanceof OrderNotCreatedError && error.reason === 'aliveOrderExists';

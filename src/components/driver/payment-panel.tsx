@@ -1,4 +1,4 @@
-import { Banknote, Smartphone } from 'lucide-react';
+import { Banknote, Check, Smartphone } from 'lucide-react';
 import { useId, useState } from 'react';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { FieldError } from '@/components/common/text-field';
@@ -10,9 +10,13 @@ import { cn } from '@/lib/utils';
 import { parseMoneyCents } from '@/domain/money/parse';
 
 const CHOICE = cn(
-  'press flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-lg font-bold motion-instant min-[400px]:px-3',
-  'inset-ring-2 inset-ring-foreground aria-checked:bg-foreground aria-checked:text-background',
+  'press flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-lg font-bold min-[400px]:px-3',
+  'inset-ring-2 inset-ring-foreground',
 );
+// The chosen method is solid ink with a tick (never colour alone); the colour change is not
+// animated so it is never caught half-way, which reads as a disabled button.
+const CHOSEN = 'bg-foreground text-background transition-none';
+const OTHER = 'bg-card text-foreground motion-instant';
 const METHODS = ['cash', 'yape', 'plin'] as const satisfies readonly PaymentMethod[];
 
 type PaymentPanelProps = {
@@ -55,9 +59,12 @@ export function PaymentPanel(props: PaymentPanelProps) {
             type="button"
             role="radio"
             aria-checked={option === method}
-            className={CHOICE}
+            className={cn(CHOICE, option === method ? CHOSEN : OTHER)}
             onClick={() => onMethod(option)}
           >
+            {option === method && (
+              <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={3} />
+            )}
             {option === 'cash' ? (
               <Banknote
                 aria-hidden="true"
@@ -85,7 +92,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
               <button
                 key={cents}
                 type="button"
-                className="press min-h-12 rounded-lg px-4 font-bold tabular-nums motion-instant inset-ring-2 inset-ring-foreground/40"
+                className="press min-h-12 rounded-lg px-4 font-bold tabular-nums motion-instant inset-ring-2 inset-ring-foreground"
                 onClick={() => onPaidWith((cents / 100).toFixed(2))}
               >
                 {cents === totalCents ? 'Justo' : formatMoney(cents, currency)}

@@ -72,6 +72,7 @@ export function ReadyOrder({
           form={form}
           slug={distributor.slug}
           distributorName={distributor.name}
+          contactPhone={distributor.contactPhone}
           maxCylinders={distributor.maxCylindersPerOrder}
           hasProducts={cart.length > 0}
         />

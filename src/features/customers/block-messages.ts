@@ -28,14 +28,14 @@ export function describeBlockError(error: unknown): string {
 export const BLOCK_COPY = {
   question: '¿Bloquear esta cuenta?',
   effect:
-    'Ya no podrá hacerte pedidos desde la aplicación. Puede seguir pidiéndote por teléfono, y la cuenta no recibe ningún aviso del bloqueo.',
-  reasonLabel: 'Motivo (opcional; no se muestra en la app, pero la persona puede pedir una copia)',
+    'Esta persona ya no podrá pedir desde la aplicación. Podrá seguir pidiendo por teléfono. No se le avisa del bloqueo.',
+  reasonLabel: 'Motivo (opcional)',
   reasonHint:
-    'Escribe solo lo que pasó con los pedidos. No anotes datos de la persona ni opiniones sobre ella.',
+    'No se muestra en la app, pero la persona puede pedir una copia. Escribe solo lo que pasó con los pedidos, sin datos de la persona ni opiniones.',
   confirm: 'Bloquear cuenta',
   done: 'Cuenta bloqueada.',
   unblockQuestion: '¿Desbloquear esta cuenta?',
-  unblockEffect: 'Podrá volver a hacerte pedidos desde la aplicación.',
+  unblockEffect: 'Esta persona podrá volver a pedir desde la aplicación.',
   unblockConfirm: 'Desbloquear',
   unblocked: 'Cuenta desbloqueada.',
   deletedAccount: 'Cuenta eliminada',

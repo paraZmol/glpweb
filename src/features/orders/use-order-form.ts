@@ -7,7 +7,7 @@ import { useAsyncAction } from '../../lib/use-async-action';
 import type { ProfileErrors } from '../auth/auth-forms';
 import { type Cart, cartTotalCents } from './order-cart';
 import { prepareContact } from './order-contact-form';
-import { describeOrderRefusal, isAliveOrderRefusal } from './order-refusal';
+import { describeOrderRefusal, isAliveOrderRefusal, isNotSentRefusal } from './order-refusal';
 import { placeCheckedOrder } from './place-order';
 
 /** Stands for the address just added, which the list does not hold yet when it is saved. */
@@ -27,7 +27,10 @@ export interface OrderFormInput {
 
 /** Why the order did not go out, for the screen to say it. */
 export type OrderProblem =
-  { kind: 'changed' } | { kind: 'alive'; text: string } | { kind: 'failed'; text: string };
+  | { kind: 'changed' }
+  | { kind: 'alive'; text: string }
+  /** `canCall`: the rules refused it, so the screen offers the distributor's phone. */
+  | { kind: 'failed'; text: string; canCall: boolean };
 
 /**
  * The state of the order form of a signed-in customer (PLAN 4.2): which address, who receives,
@@ -84,7 +87,11 @@ export function useOrderForm(input: OrderFormInput) {
         input.onPlaced(outcome.orderId);
       } catch (error) {
         const text = describeOrderRefusal(error, { name: distributor.name, maxCylinders });
-        setProblem({ kind: isAliveOrderRefusal(error) ? 'alive' : 'failed', text });
+        setProblem(
+          isAliveOrderRefusal(error)
+            ? { kind: 'alive', text }
+            : { kind: 'failed', text, canCall: isNotSentRefusal(error) },
+        );
       }
     });
   };

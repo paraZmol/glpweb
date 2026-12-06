@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { line } from '../../domain/orders/test-fixtures';
 import type { Order } from '../../domain/orders/order';
-import { ageMinutes, formatAge, groupByStatus, isLate, shortOrderId } from './office-board';
+import {
+  ageMinutes,
+  describeWait,
+  formatAge,
+  groupByStatus,
+  isLate,
+  shortOrderId,
+} from './office-board';
 
 const NOW = new Date('2026-12-05T15:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
@@ -58,11 +65,11 @@ describe('the board of the central', () => {
     expect(ageMinutes(order({ createdAt: new Date(NOW.getTime() + 5000) }), NOW)).toBe(0);
   });
 
-  it('writes the age with hours once it passes the hour, and "más de un día" after a day', () => {
+  it('writes the age with hours once it passes the hour, and "más de 1 día" after a day', () => {
     expect(formatAge(7)).toBe('7 min');
     expect(formatAge(65)).toBe('1 h 05 min');
     expect(formatAge(60 * 24 - 1)).toBe('23 h 59 min');
-    expect(formatAge(60 * 24 * 3 + 60 * 4 + 7)).toBe('más de un día');
+    expect(formatAge(60 * 24 * 3 + 60 * 4 + 7)).toBe('más de 1 día');
   });
 
   it('calls an order late only after the minutes it promised', () => {
@@ -72,5 +79,12 @@ describe('the board of the central', () => {
 
   it('names an order by the tail of its id', () => {
     expect(shortOrderId('AbCdEfGhIjKlMnOpQrSt')).toBe('#QRST');
+  });
+});
+
+describe('describeWait', () => {
+  it('says the wait and the promise the same way everywhere', () => {
+    expect(describeWait(0, 7)).toBe('Lleva 0 min · prometido 7 min');
+    expect(describeWait(60 * 30, 9)).toBe('Lleva más de 1 día · prometido 9 min');
   });
 });
