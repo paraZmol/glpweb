@@ -16,6 +16,10 @@ const TOKENS = {
 const OFFSET = '1rem';
 const ABOVE_BOTTOM_NAV = 'calc(var(--bottom-nav-height) + 0.75rem)';
 const BELOW_TOP_CHROME = 'calc(var(--top-inset) + 1rem)';
+/** On desktop the page header holds its main action on the right: the toast comes in below it. */
+const BELOW_PAGE_HEADER = 'calc(var(--top-inset) + 7rem)';
+/** On the driver's phone the top bar (3.5 rem) is covered whole, never half hidden by the toast. */
+const OVER_TOP_BAR = '0.5rem';
 
 /** The driver's screens keep their big buttons at the bottom, under the thumb. */
 const isDriverScreen = (pathname: string) =>
@@ -35,13 +39,18 @@ export function AppToaster() {
     : isDriverScreen(pathname)
       ? 'top-center'
       : 'bottom-center';
+  const top = isDesktop
+    ? BELOW_PAGE_HEADER
+    : isDriverScreen(pathname)
+      ? OVER_TOP_BAR
+      : BELOW_TOP_CHROME;
   return (
     <Toaster
       theme="system"
       position={position}
-      offset={{ top: BELOW_TOP_CHROME, right: OFFSET, bottom: OFFSET, left: OFFSET }}
+      offset={{ top, right: OFFSET, bottom: OFFSET, left: OFFSET }}
       mobileOffset={{
-        top: BELOW_TOP_CHROME,
+        top,
         bottom: ABOVE_BOTTOM_NAV,
         left: OFFSET,
         right: OFFSET,
