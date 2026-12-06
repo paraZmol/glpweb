@@ -42,9 +42,11 @@ const RAW = /FirebaseError|Missing or insufficient|permission-denied|\[object|un
 const NEW_ORDER_URL = /\/pedidos\/[^/?]+\?d=/;
 
 async function expectNoRawError(page: Page) {
-  const said = await page.locator('body').innerText();
-  expect(said).not.toMatch(RAW);
-  expect(said.trim().length).toBeGreaterThan(40);
+  // Waits on the state, not on time: a tab that restarts by itself is blank for a moment.
+  await expect
+    .poll(async () => (await page.locator('body').innerText()).trim().length)
+    .toBeGreaterThan(40);
+  expect(await page.locator('body').innerText()).not.toMatch(RAW);
 }
 
 /** A person of the own distributor with an order from the app, ready on its page. */
@@ -662,8 +664,7 @@ test('the central signed out in one tab and acting in the other, and the account
   await expect(button(second, 'Cancelar pedido')).toBeVisible();
 
   await office.page.goto('/cuenta');
-  await button(office.page, 'Cerrar sesión').click();
-  await expect(office.page).toHaveURL(/\/($|ingresar)/);
+  await signOutHere(office.page);
   // The other tab learns by itself: it leaves the order and asks to sign in, nothing is cancelled.
   await expect(second).toHaveURL(/\/ingresar\?desde=/);
   await expect(second.getByText('Ingresa para continuar')).toBeVisible();
