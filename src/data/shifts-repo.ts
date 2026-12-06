@@ -44,7 +44,7 @@ import {
 } from './converters';
 import { guarded } from './errors';
 import { db } from './firebase';
-import { type Unsubscribe, watchQuery } from './live';
+import { type Unsubscribe, watchDocuments, watchQuery } from './live';
 import { paths } from './paths';
 import { shiftConverter, shiftPointerConverter } from './shift-converters';
 
@@ -119,6 +119,25 @@ export function watchOpenShifts(
   onError: (error: unknown) => void,
 ): Unsubscribe {
   return watchQuery(openShiftsQuery(d), onChange, onError);
+}
+
+/**
+ * One shift kept open: `onChange` runs with it (or null when it does not exist) when it starts and
+ * each time it changes. For the driver waiting for the office's answer; stop it as soon as the
+ * shift leaves `requested`, when the tab hides or the screen leaves. Cost: 1 read when it starts
+ * and 1 per change, plus 1 by the rules of each start.
+ */
+export function watchShift(
+  d: string,
+  shiftId: string,
+  onChange: (shift: Shift | null) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  return watchDocuments(
+    [doc(db, paths.shift(d, shiftId)).withConverter(shiftConverter)],
+    ([shift]) => onChange(shift.exists() ? shift.data() : null),
+    onError,
+  );
 }
 
 /**

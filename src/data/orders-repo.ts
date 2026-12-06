@@ -51,7 +51,7 @@ import {
 } from './converters';
 import { guarded, toDataError } from './errors';
 import { db } from './firebase';
-import { type Unsubscribe, watchQuery } from './live';
+import { type Unsubscribe, watchDocuments, watchQuery } from './live';
 import { paths } from './paths';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
@@ -64,6 +64,25 @@ export function getOrder(d: string, orderId: string): Promise<Order | null> {
     const snapshot = await getDoc(doc(db, paths.order(d, orderId)).withConverter(orderConverter));
     return snapshot.exists() ? snapshot.data() : null;
   });
+}
+
+/**
+ * One order kept open: `onChange` runs with it (or null when it does not exist) when it starts and
+ * each time it changes. Same rule as `getOrder`. Stop it when the order reaches a final status,
+ * when the tab hides or the screen leaves. Cost: 1 read when it starts and 1 per change, plus 1
+ * by the rules of each start.
+ */
+export function watchOrder(
+  d: string,
+  orderId: string,
+  onChange: (order: Order | null) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  return watchDocuments(
+    [doc(db, paths.order(d, orderId)).withConverter(orderConverter)],
+    ([order]) => onChange(order.exists() ? order.data() : null),
+    onError,
+  );
 }
 
 /**

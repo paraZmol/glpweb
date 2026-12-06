@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import {
   getOrder,
   getOrderContact,
@@ -9,11 +10,13 @@ import {
   listOrderHistory,
   listPendingOrders,
   watchDriverOrders,
+  watchOrder,
   watchPendingOrders,
 } from '../../data/orders-repo';
 import type { OrderContact } from '../../domain/orders/contact';
 import type { OrderLogEntry } from '../../domain/orders/history';
 import type { Order } from '../../domain/orders/order';
+import { isFollowingOver } from './follow-order';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
 import { useVisibleLiveResource } from '../../lib/use-visible-live-resource';
 import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
@@ -32,6 +35,41 @@ export function useOrder(
   const order = useAsyncResource(key, () => getOrder(d ?? '', orderId ?? ''));
   useRefreshOnReturn(order.reload, key !== null);
   return order;
+}
+
+/**
+ * One order of the customer followed live (PLAN 4.2; user 2026-12-06): its document is listened
+ * to while the tab is visible and the order is not over, so each step the driver or the office
+ * takes shows by itself. The listener stops when the order is delivered or cancelled (the last
+ * copy stays), when the tab hides and when the screen leaves; on return it starts again (one
+ * read). `reload()` ("Actualizar") listens again from scratch. Cost: 1 read when it starts, 1
+ * per change (about 5-6 on the way to delivery) and 1 per return, plus 1 by the rules per start.
+ */
+export function useFollowedOrder(
+  d: string | null,
+  orderId: string | null,
+): ReloadableResource<Order | null> {
+  const key = d && orderId && `followedOrder:${d}:${orderId}`;
+  const [over, setOver] = useState<{ key: string; order: Order | null } | null>(null);
+  const isOver = over !== null && over.key === key;
+  const live = useVisibleLiveResource<Order | null>(key && !isOver ? key : null, (emit, fail) =>
+    watchOrder(
+      d ?? '',
+      orderId ?? '',
+      (order) => {
+        if (isFollowingOver(order)) setOver({ key: key ?? '', order });
+        emit(order);
+      },
+      fail,
+    ),
+  );
+  const reloadLive = live.reload;
+  const reload = useCallback(() => {
+    setOver(null);
+    reloadLive();
+  }, [reloadLive]);
+  if (isOver) return { status: 'ready', data: over.order, reload };
+  return { ...live, reload };
 }
 
 /** The customer's orders at a distributor, newest first. Cost: one read per order. */

@@ -14,6 +14,7 @@ import { usePageTitle } from '@/lib/page-title';
 import { ROUTES } from '@/lib/routes';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { announceShiftDecision } from './announce-shift-decision';
 import { OpenFlow } from './open-flow';
 import { DriverReadOnlyNotice } from './read-only-notice';
 
@@ -29,15 +30,15 @@ function ShiftSkeleton() {
 /**
  * `/reparto/jornada` (PLAN 5.1–5.2, minimum brought forward): the driver asks to go out, waits
  * for the office to count and approve, reads why it was refused, or sees the load it took. The
- * office decides on its own screen; here the answer arrives with "Actualizar" and on coming
- * back to the tab.
+ * office decides on its own screen; here the answer arrives by itself while the tab is visible
+ * (a notice and a short vibration), with "Actualizar" as the backup.
  */
 export function DriverShiftPage() {
   usePageTitle('Jornada');
   const { current, session } = useAccount();
   const isOnline = useOnlineStatus();
   const d = current.status === 'ready' ? current.distributor.id : null;
-  const shiftResource = useLatestShift(d, session.uid);
+  const shiftResource = useLatestShift(d, session.uid, announceShiftDecision);
   const { data: shift, seenAt } = useLastSeen(shiftResource, d);
   const catalog = useCatalog(d);
   const products = catalog.status === 'ready' ? catalog.data : null;
