@@ -81,11 +81,9 @@ test('the driver asks to leave, two people of the office approve at once: one wi
   });
   expect(await readDocument(`distributors/${shop.id}/plantStock/p00`)).toMatchObject({ full: 38 });
 
-  // The shift screen of the driver is not followed live ("Toca Actualizar"): it still waits
-  // until the driver reads it again, and then the driver is out.
-  await expect(
-    driver.page.getByRole('heading', { name: 'Esperando que la central apruebe tu salida.' }),
-  ).toBeVisible();
+  // The driver, who touched nothing, is told by itself: notice, and the card says it is out.
+  await expect(driver.page.getByText('La central aprobó tu salida.')).toBeVisible();
+  await expect(driver.page.getByRole('link', { name: 'Ver pedidos' })).toBeVisible();
   await driver.page.getByRole('link', { name: 'Reparto' }).first().click();
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
   await expect(driver.page.getByText('No hay pedidos por tomar.')).toBeVisible();

@@ -13,6 +13,7 @@ import { usePageTitle } from '@/lib/page-title';
 import { ROUTES } from '@/lib/routes';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { announceShiftDecision } from './announce-shift-decision';
 import { DeliveryDesk } from './delivery-desk';
 import { DriverReadOnlyNotice } from './read-only-notice';
 
@@ -42,7 +43,7 @@ export function DriverHomePage() {
   const { current, session } = useAccount();
   const isOnline = useOnlineStatus();
   const d = current.status === 'ready' ? current.distributor.id : null;
-  const resource = useLatestShift(d, session.uid);
+  const resource = useLatestShift(d, session.uid, announceShiftDecision);
   const { data: shift, seenAt } = useLastSeen(resource, d);
   if (current.status !== 'ready') return <DriverHomeSkeleton />;
 
@@ -52,7 +53,7 @@ export function DriverHomePage() {
   if (shift?.status === 'requested') {
     waiting = {
       title: 'Tu jornada espera aprobación.',
-      text: 'Cuando la central la apruebe, aquí ves los pedidos por tomar. Toca Actualizar para saber si ya salió.',
+      text: 'Cuando la central la apruebe, aquí ves los pedidos por tomar; te avisamos al instante, sin que toques nada.',
     };
   } else if (shift?.status === 'paused') {
     waiting = {

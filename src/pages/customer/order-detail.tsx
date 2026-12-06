@@ -9,7 +9,7 @@ import {
   recallOrderDistributor,
   rememberOrderDistributor,
 } from '@/features/orders/last-distributor';
-import { useOrder, useOrderContact, useOrderHistory } from '@/features/orders/use-orders';
+import { useFollowedOrder, useOrderContact, useOrderHistory } from '@/features/orders/use-orders';
 import { distributorOfLink, useDistributorLink } from '@/features/tenancy/use-distributor-link';
 import { usePageTitle } from '@/lib/page-title';
 import { DISTRIBUTOR_PARAM, ROUTES } from '@/lib/routes';
@@ -52,9 +52,10 @@ function Loading() {
 
 /**
  * `/pedidos/{id}?d={slug}` (PLAN 4.2, 4.6): the confirmation right after ordering and the
- * tracking afterwards, read from the saved order. Reads: the distributor (2), the order (1) and
+ * tracking afterwards, read from the saved order. Reads: the distributor (2), the order (1 + 1 per change) and
  * its contact (1), plus its log (one per entry) only for a cancelled order, to read the note.
- * Not live: it is read again on coming back to the tab and with "Actualizar".
+ * Followed live while the order is not over and the tab is visible (user 2026-12-06): each step
+ * shows by itself; "Actualizar" is the backup. The contact does not change: read once.
  */
 export function OrderDetailPage() {
   const { orderId = '' } = useParams();
@@ -66,7 +67,7 @@ export function OrderDetailPage() {
   const found = useDistributorLink(slug);
   const resolved = found.status === 'ready' ? distributorOfLink(found.data, slug) : null;
   const distributor = resolved?.distributor ?? null;
-  const order = useOrder(distributor?.id ?? null, orderId);
+  const order = useFollowedOrder(distributor?.id ?? null, orderId);
   const contact = useOrderContact(distributor?.id ?? null, orderId);
   const key = distributor ? `${distributor.id}:${orderId}` : null;
   const seen = useLastSeen(order, key);

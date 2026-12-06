@@ -12,7 +12,6 @@ import {
   orderPath,
   ownShop,
   pendingCards,
-  refresh,
   sendOrderTo,
   staffOf,
   TOTAL,
@@ -92,7 +91,6 @@ test('the central cancels with the driver on the way: it warns first, the driver
     .click();
   await button(driver.page, 'Voy en camino').click();
   await expect(carrying(driver.page, 'En camino')).toBeVisible();
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Tu pedido va en camino')).toBeVisible();
   // Nobody can cancel it from the customer's side any more.
   await expect(button(customer.page, 'Cancelar pedido')).toHaveCount(0);
@@ -114,7 +112,6 @@ test('the central cancels with the driver on the way: it warns first, the driver
   await expect(driver.page.getByText(LOST)).toBeVisible();
   await expect(driver.page.getByText('Calle Casa 123')).toHaveCount(0);
   await expect(button(driver.page, 'Llegué')).toHaveCount(0);
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Pedido cancelado')).toBeVisible();
   await expect(
     customer.page.getByText(
@@ -182,7 +179,6 @@ test('the central takes an order from a driver and gives it to another: the firs
   await expect(carrying(two.page, 'Por salir')).toBeVisible();
   await expect(two.page.getByText('Calle Casa 123')).toBeVisible();
   await expect(two.page.getByText(account.displayName, { exact: true })).toBeVisible();
-  await refresh(customer.page);
   await expect(h1(customer.page, 'Un repartidor tiene tu pedido')).toBeVisible();
   expect(await readDocument(orderPath(shop, orderId))).toMatchObject({
     status: 'assigned',
