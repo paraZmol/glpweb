@@ -4,8 +4,8 @@
 // the phone downloads the same files.
 import { expect, test } from '@playwright/test';
 import { reportMeasure } from '../support/measure';
-import { SEED_USERS } from '../../seed/data';
-import { signInAs } from '../support/sign-in';
+import { SEED_ORDER_IDS, SEED_USERS } from '../../seed/data';
+import { SEED_HOME_PATH, signInAs } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 import { chunkName, firstLoadHrefs, totalKb, trackScripts } from '../support/script-weight';
 
@@ -54,6 +54,15 @@ const ROUTES_OF_THE_PLANT = [
   { path: '/central/stock', ready: 'Stock de planta' },
   { path: '/central/promociones', ready: 'Promociones' },
   { path: '/central/vehiculos', ready: 'Vehículos' },
+  // Phase 4: the live board and shifts of the central, the map stays out of both.
+  { path: '/central/pedidos', ready: 'Pedidos' },
+  { path: '/central/jornadas', ready: 'Jornadas' },
+] as const;
+
+const ROUTES_OF_THE_STREET = [
+  { path: '/reparto', user: 'driverA' },
+  { path: '/reparto/jornada', user: 'driverB' },
+  { path: `/pedidos/${SEED_ORDER_IDS.pendingB}?d=gas-demo-sur`, user: 'customer' },
 ] as const;
 
 for (const route of ROUTES_OF_THE_PLANT) {
@@ -79,7 +88,36 @@ for (const route of ROUTES_OF_THE_PLANT) {
         .map((file) => `${chunkName(file.file)} ${file.kb.toFixed(1)}`)
         .join(', ')})`,
     );
+    expect(fetched.map((file) => chunkName(file.file))).not.toContain('leaflet-provider');
     expect(totalKb(fetched)).toBeLessThanOrEqual(ROUTE_BUDGET_KB);
+    await context.close();
+  });
+}
+
+for (const route of ROUTES_OF_THE_STREET) {
+  test(`${route.path}: weight of the route is reported, bounded and without the map`, async ({
+    browser,
+  }, testInfo) => {
+    const signedIn = await browser.newContext();
+    await dismissStorageNotice(signedIn);
+    await signInAs(await signedIn.newPage(), SEED_USERS[route.user], SEED_HOME_PATH[route.user]);
+    const state = await signedIn.storageState({ indexedDB: true });
+    await signedIn.close();
+    const context = await browser.newContext({ storageState: state });
+    const page = await context.newPage();
+    const scripts = trackScripts(page);
+    await page.goto(route.path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const fetched = await scripts.settle();
+    reportMeasure(
+      testInfo,
+      'weight',
+      `${route.path}: ${totalKb(fetched).toFixed(1)} KB gzip, without the map: ${!fetched.some(
+        (file) => chunkName(file.file) === 'leaflet-provider',
+      )}`,
+    );
+    expect(totalKb(fetched)).toBeLessThanOrEqual(ROUTE_BUDGET_KB);
+    expect(fetched.map((file) => chunkName(file.file))).not.toContain('leaflet-provider');
     await context.close();
   });
 }
