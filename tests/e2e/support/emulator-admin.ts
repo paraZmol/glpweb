@@ -176,6 +176,19 @@ export async function findDocumentId(
   return rows[0]?.document?.name.split('/').pop() ?? null;
 }
 
+/** How many documents `collectionPath` holds (a test's own subcollection, so it stays small). */
+export async function countDocuments(collectionPath: string): Promise<number> {
+  const slash = collectionPath.lastIndexOf('/');
+  const url = `${documentUrl(collectionPath.slice(0, slash))}:runQuery`;
+  const response = await adminRequest(url, 'POST', {
+    structuredQuery: { from: [{ collectionId: collectionPath.slice(slash + 1) }], limit: 500 },
+  });
+  const rows = (await mustSucceed(response, `Firestore emulator query ${collectionPath}`)) as {
+    document?: unknown;
+  }[];
+  return rows.filter((row) => row.document !== undefined).length;
+}
+
 // ----------------------------------------------------------------------------------- Auth ---
 
 export interface AuthAccount {
