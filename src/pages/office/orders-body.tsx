@@ -28,42 +28,52 @@ type OrdersBodyProps = {
 /** The board and, beside it, the order that is open or the phone form. */
 export function OrdersBody(props: OrdersBodyProps) {
   const { board, view, shown, canWrite, onOpen } = props;
+  // On a phone the board is hidden while an order is open: showing the new ones goes back to it.
+  const showHeld = () => {
+    props.onShowHeld();
+    if (view?.kind === 'order' && !window.matchMedia('(min-width: 1024px)').matches)
+      props.onClose();
+  };
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_28rem]">
-      <div className={cn('flex flex-col gap-3', view && 'max-lg:hidden')}>
-        <NewOrdersNotice count={props.held} onShow={props.onShowHeld} />
-        {shown ? (
-          <OrderBoard
-            orders={shown}
-            contacts={board.contacts ?? new Map()}
-            driverNames={board.driverNames}
-            now={board.now}
-            selectedId={view?.kind === 'order' ? view.id : null}
-            onSelect={(id) => onOpen({ kind: 'order', id })}
-            emptyAction={
-              canWrite && (
-                <Button variant="line" onClick={() => onOpen({ kind: 'phone' })}>
-                  Tomar un pedido por teléfono
-                </Button>
-              )
-            }
+    <div className="flex flex-col gap-3">
+      {/* Outside the board column: on a phone that column is hidden while an order is open,
+          and that is exactly when the notice is needed. */}
+      <NewOrdersNotice count={props.held} onShow={showHeld} />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_28rem]">
+        <div className={cn('flex flex-col gap-3', view && 'max-lg:hidden')}>
+          {shown ? (
+            <OrderBoard
+              orders={shown}
+              contacts={board.contacts ?? new Map()}
+              driverNames={board.driverNames}
+              now={board.now}
+              selectedId={view?.kind === 'order' ? view.id : null}
+              onSelect={(id) => onOpen({ kind: 'order', id })}
+              emptyAction={
+                canWrite && (
+                  <Button variant="line" onClick={() => onOpen({ kind: 'phone' })}>
+                    Tomar un pedido por teléfono
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <OrderBoardSkeleton />
+          )}
+        </div>
+        <div className="lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]">
+          <OrdersSide
+            distributor={props.distributor}
+            actor={props.actor}
+            canWrite={canWrite}
+            board={board}
+            draft={props.draft}
+            view={view}
+            onOpen={onOpen}
+            onClose={props.onClose}
+            onPlaced={props.onPlaced}
           />
-        ) : (
-          <OrderBoardSkeleton />
-        )}
-      </div>
-      <div className="lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]">
-        <OrdersSide
-          distributor={props.distributor}
-          actor={props.actor}
-          canWrite={canWrite}
-          board={board}
-          draft={props.draft}
-          view={view}
-          onOpen={onOpen}
-          onClose={props.onClose}
-          onPlaced={props.onPlaced}
-        />
+        </div>
       </div>
     </div>
   );

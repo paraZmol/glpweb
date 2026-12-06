@@ -68,8 +68,8 @@ test('the central blocks the account of an app order, the account is refused wit
   await row(page, account.displayName).click();
   await button(page, 'Bloquear cuenta').click();
   const asking = question(page, '¿Bloquear esta cuenta?');
-  await expect(asking).toContainText('Ya no podrá hacerte pedidos desde la aplicación');
-  await expect(asking).toContainText('la cuenta no recibe ningún aviso del bloqueo');
+  await expect(asking).toContainText('Esta persona ya no podrá pedir desde la aplicación');
+  await expect(asking).toContainText('No se le avisa del bloqueo');
   await asking.getByLabel(/Motivo \(opcional/).fill('Dos pedidos sin recibir');
   await noViolations(page);
   await asking.getByRole('button', { name: 'Bloquear cuenta' }).click();
@@ -87,6 +87,10 @@ test('the central blocks the account of an app order, the account is refused wit
   await customer.page.getByRole('button', { name: ORDER_BUTTON, exact: true }).click();
   await expect(customer.page.getByText(/No pudimos enviar tu pedido/)).toBeVisible();
   await expect(customer.page.getByText(/bloque/i)).toHaveCount(0);
+  await expect(customer.page.getByRole('link', { name: /Llamar al 900 000 011/ })).toHaveAttribute(
+    'href',
+    'tel:+51900000011',
+  );
 
   // The list of blocked accounts: who, why, since when.
   await button(page, 'Cuentas bloqueadas').click();
@@ -96,7 +100,7 @@ test('the central blocks the account of an app order, the account is refused wit
   await noViolations(page);
   await listed.getByRole('button', { name: /^Desbloquear/ }).click();
   const unblock = question(page, '¿Desbloquear esta cuenta?');
-  await expect(unblock).toContainText('Podrá volver a hacerte pedidos desde la aplicación');
+  await expect(unblock).toContainText('Esta persona podrá volver a pedir desde la aplicación');
   await unblock.getByRole('button', { name: 'Desbloquear' }).click();
   await expect(page.getByText('Cuenta desbloqueada.')).toBeVisible();
   await expect(page.getByText('No hay cuentas bloqueadas.')).toBeVisible();
@@ -138,7 +142,7 @@ test('the board shows a new order by itself, holds it behind a notice while anot
   await sendOrder(second.page);
   await expect(page.getByText(NEW_ORDERS)).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(two.displayName) })).toHaveCount(0);
-  await button(page, 'Mostrar').click();
+  await button(page, 'Mostrar pedidos nuevos').click();
   await expect(row(page, two.displayName)).toBeVisible();
 
   // A tab that is not looked at listens to nothing: it learns of the order when it is back.
@@ -151,7 +155,7 @@ test('the board shows a new order by itself, holds it behind a notice while anot
   await setVisibility(page, 'visible');
   // Order one is still open, so the newcomer waits behind the notice again.
   await expect(page.getByText(NEW_ORDERS)).toBeVisible();
-  await button(page, 'Mostrar').click();
+  await button(page, 'Mostrar pedidos nuevos').click();
   await expect(row(page, three.displayName)).toBeVisible();
   expect([first, second, third].flatMap((phone) => phone.errors).concat(office.errors)).toEqual([]);
 });
@@ -191,7 +195,7 @@ test('a phone order is not lost: it asks before discarding, also on the way back
   await noViolations(page);
   await asking.getByRole('button', { name: 'Seguir con el pedido' }).click();
   await expect(page.getByLabel('Nombre de quien llama')).toHaveValue('Z. Borrador');
-  await expect(page.getByText(/^Pin en /)).toBeVisible();
+  await expect(page.getByText(/^Coordenadas: /)).toBeVisible();
 
   // The back of the browser asks too.
   await page.goBack();

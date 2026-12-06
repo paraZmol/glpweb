@@ -17,7 +17,7 @@ export function NewOrdersNotice({ count, onShow }: NewOrdersNoticeProps) {
         <p className="flex flex-wrap items-center gap-x-3 rounded-lg bg-flame-soft px-4 py-1 text-sm font-semibold text-flame-text">
           {newOrdersText(count)}
           <Button variant="quiet" size="sm" onClick={onShow}>
-            Mostrar
+            Mostrar pedidos nuevos
           </Button>
         </p>
       )}
