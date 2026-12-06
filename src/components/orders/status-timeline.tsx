@@ -18,7 +18,7 @@ function reachedAt(order: Order, step: Step): Date | null {
 
 /**
  * Where the order is, said by shape and by words: a filled circle with a check for each step
- * done, a ring for the one it is in (`aria-current`), an empty one for what is left. The hour
+ * done, a ring with a solid dot for the one it is in (`aria-current`), an empty one for what is left. The hour
  * each step happened comes from the order's own timestamps.
  */
 export function StatusTimeline({ order }: { order: Order }) {
@@ -49,11 +49,12 @@ export function StatusTimeline({ order }: { order: Order }) {
               className={cn(
                 'relative grid size-6 shrink-0 place-items-center rounded-full',
                 isDone && 'bg-primary text-primary-foreground',
-                isHere && 'bg-card inset-ring-[3px] inset-ring-primary',
+                isHere && 'bg-card inset-ring-[3px] inset-ring-foreground',
                 !isDone && !isHere && 'bg-card inset-ring-2 inset-ring-border',
               )}
             >
               {isDone && <Check className="size-3.5" strokeWidth={GLYPH_STROKE} />}
+              {isHere && <span className="size-2.5 rounded-full bg-foreground" />}
             </span>
             <p className={cn('flex-1', isHere ? 'font-bold' : !isDone && 'text-muted-foreground')}>
               {STATUS_COPY[step].step}
