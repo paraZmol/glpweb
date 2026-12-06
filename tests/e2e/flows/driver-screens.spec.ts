@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import { SEED_USERS } from '../../seed/data';
 import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { sendOrder, signInNewCustomer } from '../support/customer-order';
@@ -6,11 +6,16 @@ import { readDocument, uniqueTag, writeDocument } from '../support/emulator-admi
 import { driverWorld } from '../support/driver-world';
 import { NORTE } from '../support/order-fixtures';
 import {
-  createDriverWithoutShift,
-  createTestDriver,
-  signInStaff,
-  staffActions,
-} from '../support/staff-actions';
+  approveShiftOf,
+  customerOf,
+  orderPath,
+  ownShop,
+  sendOrderTo,
+  staffOf,
+  TOTAL as SHOP_TOTAL,
+} from '../support/own-shop-orders';
+import { signInAs } from '../support/sign-in';
+import { createDriverWithoutShift, signInStaff, staffActions } from '../support/staff-actions';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -157,29 +162,37 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   expect([...customer.errors, ...driver.errors, ...office.errors]).toEqual([]);
 });
 
-async function cast(actors: Actors, testInfo: Parameters<typeof uniqueTag>[0]) {
-  const tag = uniqueTag(testInfo);
-  const first = await createTestDriver(`a${tag}`, { p00: 6 });
-  const second = await createTestDriver(`b${tag}`, { p00: 6 });
-  const one = await actors.open(PHONE);
-  const two = await actors.open(PHONE);
-  await signInStaff(one.page, first.account);
-  await signInStaff(two.page, second.account);
-  const customer = await actors.open(PHONE);
-  await signInNewCustomer(customer.page, testInfo);
-  return { one, two, customer, accounts: [first.account, second.account] };
+/**
+ * Two drivers out on an own distributor and a customer of it: the seed is shared by every spec,
+ * so its list of orders to take may hold orders of others when these run in parallel.
+ */
+async function cast(actors: Actors, testInfo: TestInfo) {
+  const shop = await ownShop(testInfo);
+  await Promise.all([approveShiftOf(shop, 'uno'), approveShiftOf(shop, 'dos')]);
+  const one = await staffOf(actors, shop, 'uno', '/reparto');
+  const two = await staffOf(actors, shop, 'dos', '/reparto');
+  const { actor: customer } = await customerOf(actors, shop, testInfo);
+  return {
+    shop,
+    one,
+    two,
+    customer,
+    accounts: [shop.person('uno'), shop.person('dos')],
+    send: () => sendOrderTo(customer.page, shop),
+    path: (id: string) => orderPath(shop, id),
+  };
 }
 
 test('two drivers press "Aceptar" on the same order: one wins, the other is told and the list refreshes', async ({
   actors,
 }, testInfo) => {
   // PLAN 4.5, testing-strategy §3 flow 3, from the screen
-  const { one, two, customer, accounts } = await cast(actors, testInfo);
-  const orderId = await sendOrder(customer.page);
+  const { one, two, customer, accounts, send, path } = await cast(actors, testInfo);
+  const orderId = await send();
   await Promise.all([refresh(one.page), refresh(two.page)]);
   // The newest card is the customer's order: the lists have been read again.
-  await expect(pendingCards(one.page).first()).toContainText(TOTAL);
-  await expect(pendingCards(two.page).first()).toContainText(TOTAL);
+  await expect(pendingCards(one.page).first()).toContainText(SHOP_TOTAL);
+  await expect(pendingCards(two.page).first()).toContainText(SHOP_TOTAL);
   const before = await pendingCards(two.page).count();
 
   await Promise.all(
@@ -203,7 +216,7 @@ test('two drivers press "Aceptar" on the same order: one wins, the other is told
   // The loser's list was read again: that order is no longer in it.
   await expect(pendingCards(loser.page)).toHaveCount(before - 1);
 
-  const stored = await readDocument(ORDER_PATH(orderId));
+  const stored = await readDocument(path(orderId));
   expect(stored).toMatchObject({
     status: 'assigned',
     driverUid: accounts[winners[0] === 1 ? 0 : 1]?.uid,
@@ -216,10 +229,10 @@ test('a driver with an order in hand finds it again on another device and is not
   actors,
 }, testInfo) => {
   // PLAN 4.5, glp-domain: one order at a time per driver
-  const { one, customer, accounts } = await cast(actors, testInfo);
-  const first = await sendOrder(customer.page);
+  const { one, send, path, accounts } = await cast(actors, testInfo);
+  const first = await send();
   await refresh(one.page);
-  await expect(pendingCards(one.page).first()).toContainText(TOTAL);
+  await expect(pendingCards(one.page).first()).toContainText(SHOP_TOTAL);
   await pendingCards(one.page)
     .first()
     .getByRole('button', { name: /^Aceptar/ })
@@ -227,10 +240,10 @@ test('a driver with an order in hand finds it again on another device and is not
   await expect(carrying(one.page, 'Por salir')).toBeVisible();
   // Another tab of the same driver still shows the list; the answer to its tap is plain.
   const copy = await actors.open(PHONE);
-  await signInStaff(copy.page, accounts[0]!);
+  await signInAs(copy.page, accounts[0]!, '/reparto');
   await expect(carrying(copy.page, 'Por salir')).toBeVisible();
   await expect(copy.page.getByRole('region', { name: 'Pedidos por tomar' })).toHaveCount(0);
-  expect((await readDocument(ORDER_PATH(first)))?.driverUid).toBe(accounts[0]?.uid);
+  expect((await readDocument(path(first)))?.driverUid).toBe(accounts[0]?.uid);
   expect([...one.errors, ...copy.errors]).toEqual([]);
 });
 
@@ -355,18 +368,17 @@ test('the central cancels the order in hand: the driver is told by itself and go
 });
 
 test('a new order shows up in the pending list without reloading', async ({ actors }, testInfo) => {
-  // Review of the driver screens, item 2: the list follows the tab while it is visible
-  const { driver } = await driverWorld(actors, testInfo);
-  const page = driver.page;
-  await expect(pendingCards(page).first()).toContainText(TOTAL);
-  const before = await pendingCards(page).count();
-  // Another customer: each one may have a single order open.
-  const another = await actors.open(PHONE);
-  await signInNewCustomer(another.page, testInfo);
-  await sendOrder(another.page);
-  await expect(pendingCards(page)).toHaveCount(before + 1);
+  // Review of the driver screens, item 2: the list follows the tab while it is visible. On an
+  // own distributor: the seed's list may grow with other specs' orders meanwhile.
+  const { one, send } = await cast(actors, testInfo);
+  const page = one.page;
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu reparto.' })).toBeVisible();
+  await expect(pendingCards(page)).toHaveCount(0);
+  await send();
+  await expect(pendingCards(page)).toHaveCount(1);
+  await expect(pendingCards(page).first()).toContainText(SHOP_TOTAL);
   await expect(
     page.getByText('Al aceptar, el pedido es tuyo hasta entregarlo.').first(),
   ).toBeVisible();
-  expect(driver.errors).toEqual([]);
+  expect(one.errors).toEqual([]);
 });

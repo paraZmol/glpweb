@@ -35,7 +35,11 @@ type PendingBoardProps = {
  */
 export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: PendingBoardProps) {
   const orders = useLivePendingOrders(distributor.id);
-  const { data, seenAt } = useLastSeen(orders, distributor.id);
+  const { data: listed, seenAt } = useLastSeen(orders, distributor.id);
+  // Orders the driver was told are gone: hidden at once, before the list says so (the listener
+  // may take a while to drop an order this driver may no longer read).
+  const [goneIds, setGoneIds] = useState<ReadonlySet<string>>(() => new Set());
+  const data = listed && listed.filter((order) => !goneIds.has(order.id));
   const isOnline = useOnlineStatus();
   const now = useNow();
   const { isRunning, run } = useAsyncAction();
@@ -51,7 +55,10 @@ export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: Pe
         toast.success('Es tuyo. Ya ves la dirección y el contacto.');
       } catch (error) {
         setProblem(describeDriverOrderError(error));
-        if (isStalePendingError(error)) orders.reload();
+        if (isStalePendingError(error)) {
+          setGoneIds((current) => new Set([...current, order.id]));
+          orders.reload();
+        }
       } finally {
         setAcceptingId(null);
       }
