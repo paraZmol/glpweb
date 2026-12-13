@@ -8,6 +8,7 @@ import {
   lineKey,
   lineRequestsIssue,
   listPriceOf,
+  savedCents,
 } from './lines';
 import { CATALOG, P10, P45 } from './test-fixtures';
 
@@ -82,5 +83,15 @@ describe('line helpers', () => {
     [P45, 'full', null],
   ] as const)('reads the list price of %o as %s', (product, mode, expected) => {
     expect(listPriceOf(product, mode)).toBe(expected);
+  });
+});
+
+describe('savedCents', () => {
+  it('adds the discount frozen in each line, and is 0 without promotions', () => {
+    expect(savedCents([])).toBe(0);
+    expect(savedCents([{ discountCents: 0 }, { discountCents: 0 }])).toBe(0);
+    expect(
+      savedCents([{ discountCents: 1000 }, { discountCents: 0 }, { discountCents: 4800 }]),
+    ).toBe(5800);
   });
 });
