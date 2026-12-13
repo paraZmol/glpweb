@@ -293,6 +293,7 @@ function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: S
       unitPriceCents: price,
       discountCents: 0,
       promotionId: null,
+      promotionTitle: null,
     };
   });
   const totalCents = lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);

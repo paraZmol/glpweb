@@ -177,13 +177,73 @@ describe('a customer ordering from the app', () => {
     expect(await getOrder(A.id, id)).toMatchObject({
       totalCents: 55_000,
       lines: [
-        { productId: 'p03', quantity: 2, unitPriceCents: 18_000, discountCents: 2000 },
-        { productId: 'p03', quantity: 1, unitPriceCents: 19_000, discountCents: 0 },
+        {
+          productId: 'p03',
+          quantity: 2,
+          unitPriceCents: 18_000,
+          discountCents: 2000,
+          promotionTitle: 'S/ 10 menos',
+        },
+        {
+          productId: 'p03',
+          quantity: 1,
+          unitPriceCents: 19_000,
+          discountCents: 0,
+          promotionTitle: null,
+        },
       ],
     });
     expect(await listPublicPromotions(A.id, new Date())).toMatchObject([
       { id: 'o00', soldUnits: 2 },
     ]);
+  });
+
+  // User 2026-12-13: ordering and cancelling does not use up an offer.
+  it('cancelling its order gives the units back to the promotion', async () => {
+    await signInAs(customer);
+    const promotions = await listPublicPromotions(A.id, new Date());
+    const lines = [{ productId: 'p03', saleMode: 'refill' as const, quantity: 2 }];
+    const id = await placeAppOrder(appOrder({ lines, promotions, shownTotalCents: 36_000 }));
+
+    await changeOrderStatus({
+      distributorId: A.id,
+      orderId: id,
+      actor: AS_CUSTOMER,
+      from: 'pending',
+      to: 'cancelled',
+      cancellation: { reason: 'customerRequest', note: null },
+    });
+
+    expect(await getOrder(A.id, id)).toMatchObject({ status: 'cancelled' });
+    expect(await listPublicPromotions(A.id, new Date())).toMatchObject([
+      { id: 'o00', soldUnits: 0 },
+    ]);
+  });
+
+  it('cancels when the promotion was switched off meanwhile, giving nothing back', async () => {
+    await signInAs(customer);
+    const promotions = await listPublicPromotions(A.id, new Date());
+    const lines = [{ productId: 'p03', saleMode: 'refill' as const, quantity: 1 }];
+    const id = await placeAppOrder(appOrder({ lines, promotions, shownTotalCents: 18_000 }));
+    await signInAs(ownerA);
+    await switchOffPromotion(A.id, 'o00', ownerA.uid);
+    await signInAs(customer);
+
+    await changeOrderStatus({
+      distributorId: A.id,
+      orderId: id,
+      actor: AS_CUSTOMER,
+      from: 'pending',
+      to: 'cancelled',
+      cancellation: { reason: 'customerRequest', note: null },
+    });
+
+    expect(await getOrder(A.id, id)).toMatchObject({ status: 'cancelled' });
+    await signInAs(ownerA);
+    expect((await listPromotions(A.id)).find((p) => p.id === 'o00')).toMatchObject({
+      soldUnits: 1,
+      active: false,
+    });
   });
 
   it('refuses a total the person did not see: the promotion was switched off meanwhile', async () => {
@@ -281,6 +341,39 @@ describe('the office', () => {
     expect(await getOrder(A.id, id)).toMatchObject({
       totalCents: 36_000,
       lines: [{ quantity: 2, unitPriceCents: 18_000, promotionId: 'o00' }],
+    });
+
+    // Cancelling it, even with nobody on it yet, gives the promotion its units back.
+    await changeOrderStatus({
+      distributorId: A.id,
+      orderId: id,
+      actor: { uid: dispatcherA.uid, role: 'dispatcher' },
+      from: 'pending',
+      to: 'cancelled',
+      cancellation: { reason: 'duplicate', note: null },
+    });
+    const promotion = await getDoc(doc(db, paths.promotion(A.id, 'o00')));
+    expect(promotion.data()).toMatchObject({ soldUnits: 0, lastCancelledOrderId: id });
+  });
+
+  // User 2026-12-13: the promotions did not load; the call is taken at list price, as shown.
+  it('takes a phone order at list price when the form could not read the promotions', async () => {
+    await signInAs(dispatcherA);
+
+    const id = await takePhoneOrder({
+      distributorId: A.id,
+      authorUid: dispatcherA.uid,
+      customerName: 'T. Cliente',
+      customerPhone: '900000055',
+      address: { point: NEAR, line: 'Calle Ejemplo 123', reference: null },
+      lines: [{ productId: 'p03', saleMode: 'refill', quantity: 2 }],
+      promotions: [],
+      shownTotalCents: 38_000,
+    });
+
+    expect(await getOrder(A.id, id)).toMatchObject({
+      totalCents: 38_000,
+      lines: [{ quantity: 2, unitPriceCents: 19_000, promotionId: null, promotionTitle: null }],
     });
   });
 

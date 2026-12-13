@@ -17,6 +17,7 @@ export function lineOf(patch: Partial<OrderLine> = {}): OrderLine {
     unitPriceCents: 4800,
     discountCents: 0,
     promotionId: null,
+    promotionTitle: null,
     ...patch,
   };
 }

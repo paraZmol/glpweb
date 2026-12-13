@@ -6,9 +6,10 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAX_ORDER_LINES } from '../../src/domain/orders/constants';
+import type { OrderStatus } from '../../src/domain/orders/status';
 import {
   createEnv,
   CUSTOMER_UID,
@@ -27,6 +28,8 @@ import {
 import {
   INSIDE,
   line,
+  logEntry,
+  moveOrder,
   newContact,
   newOrder,
   orderId,
@@ -46,7 +49,10 @@ const hoursFromNow = (hours: number) => Timestamp.fromMillis(Date.now() + hours 
 const customer = () => verified(env, CUSTOMER_UID);
 const as = (uid: string) => verified(env, uid);
 
-/** A line of p00 (or `productId`) priced at `unit` under `promotionId`. */
+/** The title of every promotion of the tests (`promotionDoc`), frozen in the lines it prices. */
+const TITLE = 'Precio especial';
+
+/** A line of p00 (or `productId`) priced at `unit` under `promotionId`, with its title. */
 function priced(
   quantity: number,
   unit: number,
@@ -60,6 +66,7 @@ function priced(
     unitPriceCents: unit,
     discountCents: (list - unit) * quantity,
     promotionId,
+    promotionTitle: promotionId === null ? null : TITLE,
     ...change,
   });
 }
@@ -72,6 +79,64 @@ function seedPromotion(slot: string, change: Record<string, unknown> = {}, d = A
     promotionPath(d, slot),
     promotionDoc({ startsAt: anHourAgo, createdAt: anHourAgo, updatedAt: anHourAgo, ...change }),
   );
+}
+
+/** Switched off a while ago: nobody can take it any more. */
+const SWITCHED_OFF = {
+  active: false,
+  switchedOffBy: 'owner-a',
+  switchedOffAt: hoursFromNow(-0.2),
+};
+
+const totalOf = (lines: Record<string, unknown>[]) =>
+  lines.reduce((sum, l) => sum + Number(l.unitPriceCents) * Number(l.quantity), 0);
+
+/**
+ * An order of the customer in `status` whose `lines` took promotions half an hour ago (after the
+ * promotions of `seedPromotion` were created), written with the rules off.
+ */
+function seedTakenOrder(
+  label: string,
+  status: OrderStatus,
+  lines: Record<string, unknown>[],
+  d = A,
+) {
+  const change = { lines, totalCents: totalOf(lines), createdAt: hoursFromNow(-0.5) };
+  return seedOrder(env, orderId(label), storedOrder(status, change), d);
+}
+
+interface Cancelling {
+  d?: string;
+  /** Promotions the batch gives units back to: slot → the fields its update writes. */
+  promotions?: Record<string, Record<string, unknown>>;
+  promotionsIn?: string;
+  /** More fields of the order the batch writes. */
+  patch?: Record<string, unknown>;
+}
+
+/** `uid` cancels the order `label` from `from` with its log entry, as the repository does. */
+function cancel(uid: string, byRole: string, label: string, from: OrderStatus, c: Cancelling = {}) {
+  const reason = byRole === 'customer' ? 'customerRequest' : 'duplicate';
+  return moveOrder(as(uid), {
+    ...(c.d ? { d: c.d } : {}),
+    id: orderId(label),
+    patch: {
+      status: 'cancelled',
+      cancelledAt: serverTimestamp(),
+      cancellation: { reason },
+      ...c.patch,
+    },
+    entry: logEntry({
+      from,
+      to: 'cancelled',
+      byUid: uid,
+      byRole,
+      driverUid: from === 'pending' ? null : 'driver-a',
+      reason,
+    }),
+    ...(c.promotions ? { promotions: c.promotions } : {}),
+    ...(c.promotionsIn ? { promotionsIn: c.promotionsIn } : {}),
+  });
 }
 
 async function setMaxCylinders(max: number, d = A) {
@@ -590,6 +655,298 @@ describe(`the heaviest orders with promotions (${MAX_ORDER_LINES} lines)`, () =>
         order: newOrder(CUSTOMER_UID, { lines }),
         contact: longestContact,
         promotions: Object.fromEntries(pairs.map((slot) => [slot, { soldUnits: 2 }])),
+      }),
+    );
+  });
+
+  // User 2026-12-13: cancelling gives the units back. The office cancels with the most reads
+  // (member, control, entry) and three promotions; these guard the order's rule and the
+  // promotion's (PLAN §11).
+  describe('cancelled by the office with three "lleva 2, paga 1" pairs', () => {
+    const pairs = ['o00', 'o01', 'o02'];
+    const lines = pairs.flatMap((slot, index) => [
+      priced(1, 5200, slot, { productId: SIX[index] }),
+      priced(1, 0, slot, { productId: SIX[index] }),
+    ]);
+    const seedPairs = async (change: Record<string, unknown> = {}) => {
+      for (const [index, slot] of pairs.entries()) {
+        await seedPromotion(slot, {
+          type: 'buyXPayY',
+          priceSource: undefined,
+          priceCents: undefined,
+          buyUnits: 2,
+          payUnits: 1,
+          productIds: [SIX[index]],
+          totalUnits: 20,
+          soldUnits: 2,
+          ...change,
+        });
+      }
+    };
+
+    it('gives each promotion its units back', async () => {
+      await seedPairs();
+      await seedTakenOrder('heavy', 'arrived', lines);
+      await assertSucceeds(
+        cancel('dispatcher-a', 'dispatcher', 'heavy', 'arrived', {
+          promotions: Object.fromEntries(pairs.map((slot) => [slot, { soldUnits: 0 }])),
+        }),
+      );
+    });
+
+    it('gives nothing back where nobody can take them (every read of the rule)', async () => {
+      await seedPairs(SWITCHED_OFF);
+      await seedTakenOrder('heavy2', 'arrived', lines);
+      await assertSucceeds(cancel('owner-a', 'owner', 'heavy2', 'arrived'));
+    });
+
+    it('refuses giving back only two of the three', async () => {
+      await seedPairs();
+      await seedTakenOrder('heavy3', 'arrived', lines);
+      await assertFails(
+        cancel('owner-a', 'owner', 'heavy3', 'arrived', {
+          promotions: { o00: { soldUnits: 0 }, o01: { soldUnits: 0 } },
+        }),
+      );
+    });
+  });
+});
+
+// --------------------------------------------------------------------------------------------
+// PLAN 4.2 (user 2026-12-13): the title of the promotion, frozen in each line that names it.
+describe('the title of the promotion frozen in the line', () => {
+  it('takes the title the promotion has now, and refuses the one it had before', async () => {
+    await seedPromotion('o00', { title: 'Semana del gas' });
+    const named = (promotionTitle: string) => [priced(2, 4800, 'o00', { promotionTitle })];
+    await assertFails(
+      orderApp({
+        lines: named(TITLE),
+        promotions: { o00: { soldUnits: 2 } },
+        id: orderId('ttl1'),
+      }),
+    );
+    await assertSucceeds(
+      orderApp({ lines: named('Semana del gas'), promotions: { o00: { soldUnits: 2 } } }),
+    );
+  });
+
+  it.each([
+    [
+      'a title that is not the one of its promotion',
+      priced(2, 4800, 'o00', { promotionTitle: 'Otra oferta' }),
+    ],
+    ['a promotion without its title', priced(2, 4800, 'o00', { promotionTitle: null })],
+    ['a title that is not text', priced(2, 4800, 'o00', { promotionTitle: 7 })],
+  ])('refuses %s', async (_case, tampered) => {
+    await seedPromotion('o00');
+    await assertFails(orderApp({ lines: [tampered], promotions: { o00: { soldUnits: 2 } } }));
+  });
+
+  it('refuses a line written without the field, as before it existed', async () => {
+    await seedPromotion('o00');
+    const { promotionTitle: _title, ...older } = priced(2, 4800);
+    await assertFails(orderApp({ lines: [older], promotions: { o00: { soldUnits: 2 } } }));
+    const { promotionTitle: _none, ...listed } = priced(1, 5200, null);
+    await assertFails(orderApp({ lines: [listed] }));
+  });
+
+  it('refuses a title on a line at list price, also by phone', async () => {
+    const faked = [priced(1, 5200, null, { promotionTitle: 'Oferta del día' })];
+    await assertFails(orderApp({ lines: faked }));
+    await assertFails(orderByPhone('dispatcher-a', 'dispatcher', { lines: faked }));
+  });
+
+  it('refuses the title of a promotion of B in an order of A', async () => {
+    await seedPromotion('o00', { title: 'Semana del gas' }, B);
+    await seedPromotion('o00');
+    await assertFails(
+      orderApp({
+        lines: [priced(2, 4800, 'o00', { promotionTitle: 'Semana del gas' })],
+        promotions: { o00: { soldUnits: 2 } },
+      }),
+    );
+  });
+
+  it('nobody rewrites it afterwards, not even while cancelling', async () => {
+    await seedPromotion('o00', { soldUnits: 2 });
+    await seedTakenOrder('ttl2', 'pending', [priced(2, 4800)]);
+    await assertFails(
+      cancel('owner-a', 'owner', 'ttl2', 'pending', {
+        promotions: { o00: { soldUnits: 0 } },
+        patch: { lines: [priced(2, 4800, 'o00', { promotionTitle: 'Otra oferta' })] },
+      }),
+    );
+    await assertSucceeds(
+      cancel('owner-a', 'owner', 'ttl2', 'pending', { promotions: { o00: { soldUnits: 0 } } }),
+    );
+  });
+});
+
+// --------------------------------------------------------------------------------------------
+// PLAN 4.2 (user 2026-12-13): cancelling gives each promotion its units back, in the same request.
+describe('cancelling an order gives its units back to each promotion', () => {
+  beforeEach(async () => {
+    await seedPromotion('o00', { soldUnits: 5 });
+    await seedTakenOrder('back', 'pending', [priced(2, 4800)]);
+  });
+
+  it('the customer cancels its pending order and soldUnits goes down by its units', async () => {
+    await assertSucceeds(
+      cancel(CUSTOMER_UID, 'customer', 'back', 'pending', {
+        promotions: { o00: { soldUnits: 3 } },
+      }),
+    );
+  });
+
+  it.each([
+    ['owner-a', 'owner', 'pending'],
+    ['dispatcher-a', 'dispatcher', 'onTheWay'],
+    ['owner-a', 'owner', 'arrived'],
+  ] as const)(
+    '%s cancels a %s order of its distributor and gives the units back',
+    async (uid, byRole, from) => {
+      await seedTakenOrder('back2', from, [priced(2, 4800)]);
+      await assertSucceeds(
+        cancel(uid, byRole, 'back2', from, { promotions: { o00: { soldUnits: 3 } } }),
+      );
+    },
+  );
+
+  it.each([
+    [CUSTOMER_UID, 'customer'],
+    ['owner-a', 'owner'],
+    ['dispatcher-a', 'dispatcher'],
+  ])(
+    'refuses %s cancelling without giving back the units of a live promotion',
+    async (uid, byRole) => {
+      await assertFails(cancel(uid, byRole, 'back', 'pending'));
+    },
+  );
+
+  it.each([
+    ['too few', 4],
+    ['too many', 2],
+    ['below zero', -1],
+    ['none', 5],
+  ])('refuses giving back %s units', async (_case, soldUnits) => {
+    await assertFails(
+      cancel(CUSTOMER_UID, 'customer', 'back', 'pending', { promotions: { o00: { soldUnits } } }),
+    );
+  });
+
+  // The promotion names an earlier cancelled order: that is not this order giving its units back.
+  it('refuses keeping the units when the promotion names an earlier cancellation', async () => {
+    await seedPromotion('o00', { soldUnits: 5, lastCancelledOrderId: orderId('earlier') });
+    await assertFails(cancel(CUSTOMER_UID, 'customer', 'back', 'pending'));
+  });
+
+  it('refuses a write that changes anything else of the promotion', async () => {
+    await assertFails(
+      cancel(CUSTOMER_UID, 'customer', 'back', 'pending', {
+        promotions: { o00: { soldUnits: 3, title: 'Otra cosa' } },
+      }),
+    );
+  });
+
+  it('refuses giving back for another order than the one cancelled', async () => {
+    await seedTakenOrder('back3', 'pending', [priced(2, 4800)]);
+    await assertFails(
+      cancel(CUSTOMER_UID, 'customer', 'back', 'pending', {
+        promotions: { o00: { soldUnits: 3, lastCancelledOrderId: orderId('back3') } },
+      }),
+    );
+  });
+
+  it.each([
+    ['switched off', SWITCHED_OFF],
+    ['ended', { endsAt: hoursFromNow(-0.1) }],
+    // Created after the order: its slot holds another promotion now.
+    ['of a reused slot', { createdAt: hoursFromNow(-0.2), startsAt: hoursFromNow(-0.2) }],
+  ])(
+    'lets the cancellation keep the units where nobody can take them: %s',
+    async (_case, change) => {
+      await seedPromotion('o00', { soldUnits: 5, ...change });
+      await assertSucceeds(cancel(CUSTOMER_UID, 'customer', 'back', 'pending'));
+    },
+  );
+
+  it('refuses giving the units to the promotion of a reused slot', async () => {
+    await seedPromotion('o00', {
+      soldUnits: 5,
+      createdAt: hoursFromNow(-0.2),
+      startsAt: hoursFromNow(-0.2),
+    });
+    await assertFails(
+      cancel('owner-a', 'owner', 'back', 'pending', { promotions: { o00: { soldUnits: 3 } } }),
+    );
+  });
+
+  // The customer of a read-only distributor still cancels (user 2026-10-16), and cannot read its
+  // promotions (they are public only while it takes orders): nothing is demanded back.
+  it('lets the customer of a read-only distributor cancel without giving back', async () => {
+    const d = WORLD.suspended.d;
+    await seedPromotion('o00', { soldUnits: 5 }, d);
+    await seedTakenOrder('susp', 'pending', [priced(2, 4800)], d);
+    await assertSucceeds(cancel(CUSTOMER_UID, 'customer', 'susp', 'pending', { d }));
+  });
+
+  it('nobody lowers soldUnits without cancelling the order in the same request', async () => {
+    for (const uid of ['owner-a', 'dispatcher-a', 'driver-a', CUSTOMER_UID]) {
+      await assertFails(
+        updateDoc(doc(as(uid), promotionPath(A, 'o00')), {
+          soldUnits: 3,
+          lastCancelledOrderId: orderId('back'),
+        }),
+      );
+    }
+  });
+
+  it('gives the units back only once', async () => {
+    await assertSucceeds(
+      cancel(CUSTOMER_UID, 'customer', 'back', 'pending', {
+        promotions: { o00: { soldUnits: 3 } },
+      }),
+    );
+    // The order stays cancelled: naming it again, or as cancelled long ago, gives nothing.
+    await seedTakenOrder('old', 'cancelled', [priced(2, 4800)]);
+    for (const named of ['back', 'old']) {
+      await assertFails(
+        updateDoc(doc(customer(), promotionPath(A, 'o00')), {
+          soldUnits: 1,
+          lastCancelledOrderId: orderId(named),
+        }),
+      );
+    }
+  });
+
+  it('refuses a driver cancelling, with or without the units', async () => {
+    await seedTakenOrder('drv', 'onTheWay', [priced(2, 4800)]);
+    await assertFails(
+      cancel('driver-a', 'driver', 'drv', 'onTheWay', { promotions: { o00: { soldUnits: 3 } } }),
+    );
+  });
+
+  it("refuses B's owner giving back units of A's promotion with an order of B", async () => {
+    // B's own promotion is switched off: the cancellation of B needs nothing back.
+    await seedPromotion('o00', { soldUnits: 5, ...SWITCHED_OFF }, B);
+    await seedTakenOrder('ordB', 'pending', [priced(2, 4800)], B);
+    await assertFails(
+      cancel('owner-b', 'owner', 'ordB', 'pending', {
+        d: B,
+        promotions: { o00: { soldUnits: 3 } },
+        promotionsIn: A,
+      }),
+    );
+  });
+
+  it("refuses an order of A giving units back to B's promotion", async () => {
+    // A's promotion is switched off: the cancellation of A needs nothing back.
+    await seedPromotion('o00', { soldUnits: 5, ...SWITCHED_OFF });
+    await seedPromotion('o00', { soldUnits: 5 }, B);
+    await assertFails(
+      cancel(CUSTOMER_UID, 'customer', 'back', 'pending', {
+        promotions: { o00: { soldUnits: 3 } },
+        promotionsIn: B,
       }),
     );
   });

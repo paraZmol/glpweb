@@ -4,7 +4,12 @@ import { CATALOG, NOW, product, promotion } from '../../../tests/support/pricing
 import { MAX_ORDER_LINES, MAX_PROMOTIONS_PER_ORDER } from './constants';
 import type { LineRequest } from './lines';
 import { checkPricedLines, freezeLines } from './pricer';
-import { promotionPricer, unitsByPromotion } from './promotion-pricer';
+import {
+  leavesOutPromotions,
+  promotionPricer,
+  unitsByPromotion,
+  unitsToGiveBack,
+} from './promotion-pricer';
 import { orderTotals } from './totals';
 
 const refill = (productId: string, quantity: number): LineRequest => ({
@@ -37,6 +42,19 @@ describe('promotionPricer', () => {
       }),
     ]);
     expect(orderTotals(lines)).toMatchObject({ totalCents: 9600, discountCents: 800 });
+  });
+
+  // PLAN 4.2 (user 2026-12-13): customer, driver and office read which offer it was.
+  it('freezes the title of the promotion in each line that takes it, and none at list price', () => {
+    const priced = promotionPricer([promotion({ title: 'Semana del gas' })])({
+      lines: [refill('p00', 3)],
+      products: CATALOG,
+      at: NOW,
+    });
+    expect(priced).toEqual([
+      expect.objectContaining({ promotionId: 'o00', promotionTitle: 'Semana del gas' }),
+      expect.objectContaining({ promotionId: null, promotionTitle: null }),
+    ]);
   });
 
   it('gives back what the order checks: the units asked for, at the catalogue list price', () => {
@@ -131,5 +149,69 @@ describe('unitsByPromotion', () => {
 
   it('is empty for an order at list price', () => {
     expect(unitsByPromotion([{ promotionId: null, quantity: 2 }]).size).toBe(0);
+  });
+});
+
+// PLAN 4.2 (user 2026-12-13): cancelling gives the units back to each promotion the order took.
+describe('unitsToGiveBack', () => {
+  const lines = [
+    { promotionId: 'o00', quantity: 1 },
+    { promotionId: 'o00', quantity: 1 },
+    { promotionId: null, quantity: 3 },
+    { promotionId: 'o01', quantity: 2 },
+  ];
+  const order = { lines, createdAt: NOW };
+
+  it('gives each promotion of the lines the units they took, free ones included', () => {
+    const back = unitsToGiveBack(order, [promotion(), promotion({ id: 'o01' })]);
+    expect(back.map(({ promotion: p, units }) => [p.id, units])).toEqual([
+      ['o00', 2],
+      ['o01', 2],
+    ]);
+  });
+
+  it('gives nothing to a promotion created after the order: its slot was reused', () => {
+    const reused = promotion({ id: 'o01', createdAt: new Date(NOW.getTime() + 1) });
+    expect(unitsToGiveBack(order, [promotion(), reused]).map(({ promotion: p }) => p.id)).toEqual([
+      'o00',
+    ]);
+  });
+
+  it('gives nothing to a promotion the lines do not name, nor to one it cannot read', () => {
+    expect(unitsToGiveBack(order, [promotion({ id: 'o05' })])).toEqual([]);
+    expect(
+      unitsToGiveBack({ lines: [{ promotionId: null, quantity: 1 }], createdAt: NOW }, [
+        promotion(),
+      ]),
+    ).toEqual([]);
+  });
+});
+
+// User 2026-12-13 (legal review): the summary says when the cap leaves an offer out.
+describe('leavesOutPromotions', () => {
+  const promotions = SIX.map((id, index) =>
+    promotion({
+      id: `o0${index}`,
+      productIds: [id],
+      deal: { type: 'amountOff', amountCents: 100 + index * 100 },
+    }),
+  );
+  const input = (ids: readonly string[]) => ({
+    lines: ids.map((id) => refill(id, 1)),
+    products: SIX_PRODUCTS,
+    at: NOW,
+  });
+
+  it(`is true when more than ${MAX_PROMOTIONS_PER_ORDER} different promotions would apply`, () => {
+    expect(leavesOutPromotions(input(SIX.slice(0, MAX_PROMOTIONS_PER_ORDER + 1)), promotions)).toBe(
+      true,
+    );
+  });
+
+  it(`is false with ${MAX_PROMOTIONS_PER_ORDER} or fewer, and without promotions`, () => {
+    expect(leavesOutPromotions(input(SIX.slice(0, MAX_PROMOTIONS_PER_ORDER)), promotions)).toBe(
+      false,
+    );
+    expect(leavesOutPromotions(input(SIX), [])).toBe(false);
   });
 });

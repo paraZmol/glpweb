@@ -47,6 +47,7 @@ export function line(change: Partial<OrderLine> = {}): OrderLine {
     unitPriceCents: 5200,
     discountCents: 0,
     promotionId: null,
+    promotionTitle: null,
     ...change,
   };
 }

@@ -3,7 +3,13 @@ import type { Product } from '../domain/catalog/product';
 import { PricesChangedError } from '../domain/orders/errors';
 import type { LineRequest, OrderLine } from '../domain/orders/lines';
 import { freezeLines } from '../domain/orders/pricer';
-import { promotionPricer, unitsByPromotion } from '../domain/orders/promotion-pricer';
+import type { Order } from '../domain/orders/order';
+import {
+  promotionPricer,
+  type UnitsBack,
+  unitsByPromotion,
+  unitsToGiveBack,
+} from '../domain/orders/promotion-pricer';
 import { orderTotals } from '../domain/orders/totals';
 import type { Promotion } from '../domain/pricing/promotion';
 import { promotionConverter } from './converters';
@@ -94,6 +100,36 @@ export function writeTakenPromotions(
     tx.update(doc(db, paths.promotion(d, promotion.id)), {
       soldUnits: promotion.soldUnits + units,
       lastOrderId: orderId,
+    });
+  }
+}
+
+/**
+ * The promotions a cancelled order gives its units back to (user 2026-12-13), read in the
+ * transaction before any write: the ones this person can read, taken by this order. A customer
+ * reads only published ones; the rules ask for the others only where nobody could take them.
+ * Cost: one read per promotion of the lines.
+ */
+export async function readUnitsToGiveBack(
+  tx: Transaction,
+  d: string,
+  order: Pick<Order, 'lines' | 'createdAt'>,
+): Promise<UnitsBack[]> {
+  const ids = [...unitsByPromotion(order.lines).keys()];
+  return unitsToGiveBack(order, await readPromotions(tx, d, ids));
+}
+
+/** What the rules expect of each promotion of a cancelled order: its units back, the order named. */
+export function writeUnitsGivenBack(
+  tx: Transaction,
+  d: string,
+  orderId: string,
+  back: readonly UnitsBack[],
+): void {
+  for (const { promotion, units } of back) {
+    tx.update(doc(db, paths.promotion(d, promotion.id)), {
+      soldUnits: promotion.soldUnits - units,
+      lastCancelledOrderId: orderId,
     });
   }
 }

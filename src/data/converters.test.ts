@@ -537,6 +537,48 @@ describe('parseOrder', () => {
   });
 });
 
+// PLAN 4.2 (user 2026-12-13): the title of the promotion frozen in the line, optional when read.
+describe('parseOrder — the frozen title of a promotion', () => {
+  const lineRead = (line: Record<string, unknown>) =>
+    parseOrder('order-2', 'distributors/dist-a/orders/order-2', {
+      status: 'pending',
+      origin: 'app',
+      customerUid: 'u1',
+      zone: { lat: -12.055, lng: -77.045 },
+      lines: [
+        {
+          productId: 'p00',
+          saleMode: 'refill',
+          quantity: 1,
+          brand: 'Marca Uno',
+          name: 'Balón 10 kg',
+          weightKg: 10,
+          listPriceCents: 5200,
+          unitPriceCents: 4800,
+          discountCents: 400,
+          promotionId: 'o00',
+          ...line,
+        },
+      ],
+      totalCents: 4800,
+      promisedMinutes: 8,
+      createdBy: 'u1',
+      createdAt: stamp,
+    }).lines[0]?.promotionTitle;
+
+  it('reads the title frozen with the promotion', () => {
+    expect(lineRead({ promotionTitle: 'Semana del gas' })).toBe('Semana del gas');
+  });
+
+  it('reads none in an order made before it was stored', () => {
+    expect(lineRead({})).toBeNull();
+  });
+
+  it('never puts a title on a line at list price', () => {
+    expect(lineRead({ promotionId: null, promotionTitle: 'Falsa oferta' })).toBeNull();
+  });
+});
+
 // PLAN 3.2
 describe('parseReviewNote', () => {
   it('reads the text of the note and when it was written', () => {

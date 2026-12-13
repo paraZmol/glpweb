@@ -28,6 +28,12 @@ export interface OrderLine extends LineRequest {
   discountCents: number;
   /** The promotion that set the price; null at list price. */
   promotionId: string | null;
+  /**
+   * The title of that promotion when the order was made (PLAN 4.2, user 2026-12-13), frozen like
+   * the price: what the customer, the driver and the office read. Null at list price, and in
+   * orders made before it was stored (they read «Oferta»).
+   */
+  promotionTitle: string | null;
 }
 
 export type LineRequestIssue =

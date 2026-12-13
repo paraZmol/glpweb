@@ -13,6 +13,7 @@ export type PricedLine = Pick<
   | 'unitPriceCents'
   | 'discountCents'
   | 'promotionId'
+  | 'promotionTitle'
 >;
 
 export interface PricingInput {
@@ -41,6 +42,7 @@ export const listPricer: OrderPricer = ({ lines, products }) =>
       unitPriceCents: listPriceCents,
       discountCents: 0,
       promotionId: null,
+      promotionTitle: null,
     };
   });
 
@@ -56,6 +58,9 @@ function pricedLineFault(line: PricedLine, products: readonly Product[]): string
   if (line.promotionId === null && line.unitPriceCents !== list)
     return 'discount without promotion';
   if (line.discountCents !== (list - line.unitPriceCents) * line.quantity) return 'bad discount';
+  if ((line.promotionId === null) !== (line.promotionTitle === null)) {
+    return 'promotion title without its promotion';
+  }
   return null;
 }
 

@@ -16,7 +16,8 @@ export const MAX_ORDER_LINES = 6;
  * Different promotions one order may take (PLAN 4.2, 2026-12-13). Each one is a document more
  * that the request writes and the rules read, and a request reads at most 20 different documents:
  * the heaviest app order (six products, replacing a finished live order) already reads 16. When
- * more would apply, the pricer keeps the ones that save the customer the most.
+ * more would apply, the pricer keeps the ones that save the customer the most. Accepted by the
+ * user on 2026-12-13 (PLAN §11).
  */
 export const MAX_PROMOTIONS_PER_ORDER = 3;
 
