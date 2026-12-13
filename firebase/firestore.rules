@@ -1692,8 +1692,12 @@ service cloud.firestore {
         // order's rules check who may create the order, so a customer writes here too). The
         // contact of the order demands this write for every promotion its lines name, so no
         // line takes a discount without it. Reads added by rules: 1 (getAfter the order) + 1 per
-        // product of the lines that name it (the order's entry reads them too).
-        allow update: if takenByOrder(resource.data, request.resource.data);
+        // product of the lines that name it (the order's entry reads them too). The first
+        // comparison lets every edit of the staff (which never moves lastOrderId) skip the rest
+        // cheaply: the expressions spent here count against the staff's rule below.
+        allow update: if request.resource.data.get('lastOrderId', null)
+            != resource.data.get('lastOrderId', null)
+          && takenByOrder(resource.data, request.resource.data);
 
         // A slot whose promotion ended, was switched off or was never published takes a whole
         // new one. Otherwise one of three edits: rename or extend (not shorten: customers saw the

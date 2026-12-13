@@ -4286,6 +4286,12 @@ const MUTANTS = [
     '\n',
   ],
   [
+    'PO26',
+    'the order rule spends the expressions of every edit of the staff',
+    "allow update: if request.resource.data.get('lastOrderId', null)\n            != resource.data.get('lastOrderId', null)\n          && takenByOrder(",
+    'allow update: if takenByOrder(',
+  ],
+  [
     'BC20',
     'a block rewritten',
     '        // No update: a new reason is a new block (lift it, then block again).\n',
