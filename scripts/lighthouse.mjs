@@ -80,8 +80,7 @@ try {
         `  accessibility ${Math.round(scores.accessibility * 100)}` +
         `  LCP ${audits['largest-contentful-paint'].displayValue}` +
         `  TBT ${audits['total-blocking-time'].displayValue}` +
-        `  CLS ${audits['cumulative-layout-shift'].displayValue}
-`,
+        `  CLS ${audits['cumulative-layout-shift'].displayValue}\n`,
     );
   }
 } finally {
@@ -95,6 +94,5 @@ try {
     }
   }
 }
-process.stdout.write(`Reports in ${reportDir}/
-`);
+process.stdout.write(`Reports in ${reportDir}/\n`);
 process.exit(failed ? 1 : 0);
