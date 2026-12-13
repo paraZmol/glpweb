@@ -9,6 +9,10 @@
 //     that account (`blockedCustomers/{uid}`, PLAN 4.4): the rules only take one that names an
 //     app order of the account in that distributor, and orders are never deleted, so the
 //     distributors of its orders are all the places a block can be (no query, no index).
+//     And the ratings it gave to the deliveries of its orders (`ratings/{orderId}`, user's
+//     decision of 2026-12-13: apart from the order, never read by a driver), found by the id of
+//     each order. Deleting the account keeps them, like the rest of the order (score, the driver's
+//     uid and a uid that no longer names any account; privacy §6).
 //   - Staff (owner, dispatcher, driver): the log entries it wrote (`byUid`). They carry its uid,
 //     role, the status change, the time and, sometimes, a note. The order itself belongs to its
 //     customer and to the distributor, so a former employee gets no order, and with it no other
@@ -49,6 +53,16 @@ export async function blocksOfCustomer(db, uid, orders) {
     if (block.exists) blocks.push(block);
   }
   return blocks;
+}
+
+/** The ratings an account gave to the deliveries of its orders: same id as the order. */
+export async function ratingsOfCustomer(db, uid, orders) {
+  const ratings = [];
+  for (const order of orders) {
+    const rating = await db.doc(`distributors/${distributorIdOf(order)}/ratings/${order.id}`).get();
+    if (rating.exists && rating.data().customerUid === uid) ratings.push(rating);
+  }
+  return ratings;
 }
 
 /** The contact of an order: same id, in `orderContacts` of its distributor. */
