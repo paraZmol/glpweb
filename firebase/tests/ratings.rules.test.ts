@@ -169,6 +169,13 @@ describe('rating a delivery', () => {
     await assertFails(rate(as(CUSTOMER_UID), newRating(), OF_OTHER));
   });
 
+  it('refuses rating a delivered order that names no driver', async () => {
+    // Cannot happen through the rules (delivering needs a driver); old or broken data might.
+    const id = orderId('rateNoDriver');
+    await seedOrder(env, id, storedOrder('delivered', { driverUid: null }));
+    await assertFails(rate(as(CUSTOMER_UID), newRating({ driverUid: null }), id));
+  });
+
   it('refuses a rating with no order behind it', async () => {
     await assertFails(rate(as(CUSTOMER_UID), newRating(), orderId('rateNone')));
   });
