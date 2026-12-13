@@ -40,6 +40,7 @@ import {
   listPendingOrders,
   placeAppOrder,
   rateOrder,
+  reserveOrderId,
   takePhoneOrder,
   watchAliveOrders,
 } from './orders-repo';
@@ -209,6 +210,26 @@ describe('the office', () => {
       totalCents: 12 * 4800,
     });
     expect(await listOrderHistory(A.id, id)).toMatchObject([{ byRole: 'dispatcher' }]);
+  });
+
+  it('registers a retried phone order once when the form sends the id it reserved', async () => {
+    await signInAs(dispatcherA);
+    const call = {
+      orderId: reserveOrderId(A.id),
+      distributorId: A.id,
+      authorUid: dispatcherA.uid,
+      customerName: 'T. Reintento',
+      customerPhone: '900000055',
+      address: { point: NEAR, line: 'Calle 2', reference: null },
+      lines: [{ productId: 'p00', saleMode: 'refill' as const, quantity: 1 }],
+    };
+
+    const first = await takePhoneOrder(call);
+    const retry = await takePhoneOrder(call);
+
+    expect(retry).toBe(first);
+    expect(first).toBe(call.orderId);
+    expect(await listOrderHistory(A.id, first)).toHaveLength(1);
   });
 
   it('refuses a phone order from the driver', async () => {

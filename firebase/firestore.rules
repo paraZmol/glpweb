@@ -2030,8 +2030,12 @@ service cloud.firestore {
         // must filter driverUid == its uid) and, while its shift is approved, the pending ones
         // it may accept (a query must filter status == 'pending'; PLAN 4.5): the order holds no
         // name, phone, address or pin (orderContacts below). Also while read-only. Reads added by rules: 0 for the customer, 1 (get member) for the staff, +2
-        // (get its driverShifts, get the shift) for a driver reading a pending order.
-        allow get: if readsOrder(resource.data);
+        // (get its driverShifts, get the shift) for a driver reading a pending order. The owner
+        // and the dispatcher may also ask for an id that does not exist yet: a phone order
+        // retried after a lost answer looks for the id it reserved and is not taken twice.
+        allow get: if resource == null
+          ? signedInWithGoogle() && holdsRole(member(d), ['owner', 'dispatcher'])
+          : readsOrder(resource.data);
         allow list: if request.query.limit <= 50 && readsOrder(resource.data);
 
         // The customer from the app, or the owner or the dispatcher taking a call (PLAN 4.2,

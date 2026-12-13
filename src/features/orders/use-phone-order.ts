@@ -3,7 +3,7 @@ import type { Product } from '../../domain/catalog/product';
 import type { GeoPoint } from '../../domain/geo/distance';
 import { isOutsideCoverage } from '../../domain/orders/creation';
 import { useAsyncAction } from '../../lib/use-async-action';
-import { takePhoneOrder } from './order-actions';
+import { reserveOrderId, takePhoneOrder } from './order-actions';
 import { describeOrderError } from './order-messages';
 import {
   EMPTY_PHONE_ORDER,
@@ -31,6 +31,8 @@ export interface PhoneOrderInput {
 export function usePhoneDraft() {
   const [form, setForm] = useState<PhoneOrderForm>(EMPTY_PHONE_ORDER);
   const [errors, setErrors] = useState<PhoneOrderErrors>({});
+  // The id of the call being taken: kept across retries so a lost answer cannot make two orders.
+  const reservedId = useRef<string | null>(null);
 
   const change = useCallback((patch: Partial<PhoneOrderForm>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -45,9 +47,18 @@ export function usePhoneDraft() {
   const reset = useCallback(() => {
     setForm(EMPTY_PHONE_ORDER);
     setErrors({});
+    reservedId.current = null;
   }, []);
 
-  return { form, errors, setErrors, change, reset, isStarted: isPhoneOrderStarted(form) };
+  return {
+    form,
+    errors,
+    setErrors,
+    change,
+    reset,
+    reservedId,
+    isStarted: isPhoneOrderStarted(form),
+  };
 }
 
 export type PhoneDraft = ReturnType<typeof usePhoneDraft>;
@@ -71,7 +82,9 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
     setProblem(null);
     void run(async () => {
       try {
+        draft.reservedId.current ??= reserveOrderId(input.distributorId);
         const orderId = await takePhoneOrder({
+          orderId: draft.reservedId.current,
           distributorId: input.distributorId,
           authorUid: input.authorUid,
           lines: form.cart,

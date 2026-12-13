@@ -108,14 +108,11 @@ test('the signal drops as "Hacer pedido" is pressed: nothing is sent, the button
   expect(actor.errors).toEqual([]);
 });
 
-// FOUND 2026-12-06 (MEDIO, data layer, reported not fixed): `readProfile` in orders-repo.ts turns
-// ANY failure of the first read into "the distributor does not take orders", so a customer whose
-// signal drops while sending reads that the shop is closed. It should say there is no connection.
-// `test.fail` keeps the suite green and turns red the day it is fixed (remove it then).
+// Found 2026-12-06 (MEDIO), fixed 2026-12-13: a lost connection on the first read of the order
+// used to read as "the distributor does not take orders"; only a refusal of the rules means that.
 test('the signal drops as "Hacer pedido" is pressed: the screen speaks of the connection, not of a closed shop', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'readProfile swallows the network failure as "not accepting orders"');
   const shop = await ownShop(testInfo);
   const { actor } = await customerOf(actors, shop, testInfo);
   const { page, context } = actor;

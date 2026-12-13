@@ -20,6 +20,10 @@ export function placeOrder(request: ordersRepo.AppOrderRequest): Promise<string>
 }
 
 /** The owner or the dispatcher takes an order by phone (PLAN 4.4). Returns its id. */
+export function reserveOrderId(distributorId: string): string {
+  return ordersRepo.reserveOrderId(distributorId);
+}
+
 export function takePhoneOrder(request: ordersRepo.PhoneOrderRequest): Promise<string> {
   return ordersRepo.takePhoneOrder(request);
 }

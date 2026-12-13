@@ -100,13 +100,11 @@ test('a phone order cut before it leaves registers nothing; with the signal back
   expect(central.errors).toEqual([]);
 });
 
-// FOUND 2026-12-06 (MEDIO, data layer, reported not fixed): `takePhoneOrder` makes a new order id on
-// every attempt, so a call whose answer was lost and is pressed again registers the order twice.
-// `test.fail` keeps the suite green and turns red the day it is fixed (remove it then).
+// Found 2026-12-06 (MEDIO), fixed 2026-12-13: the form reserves the order id once and a retry
+// sends the same one, so a call whose answer was lost is never registered twice.
 test('the phone order reaches the server but the answer is lost: pressing again never registers a second order', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'takePhoneOrder is not idempotent: a retry after a lost answer duplicates');
   const shop = await ownShop(testInfo);
   const central = await staffOf(actors, shop, 'central', '/central');
   const { page, context } = central;

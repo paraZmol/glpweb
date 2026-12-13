@@ -516,6 +516,18 @@ describe('who reads orders', () => {
     await assertFails(getDocs(query(orders(verified(env, 'owner-b')), limit(50))));
   });
 
+  it('lets only the owner and the dispatcher ask for an id not written yet (a retried phone order)', async () => {
+    const reserved = orderPath(A, orderId('reserved'));
+    for (const uid of ['owner-a', 'dispatcher-a']) {
+      await assertSucceeds(getDoc(doc(verified(env, uid), reserved)));
+    }
+    await assertFails(getDoc(doc(verified(env, 'owner-b'), reserved)));
+    await assertFails(getDoc(doc(verified(env, 'driver-a'), reserved)));
+    await assertFails(getDoc(doc(customer(), reserved)));
+    await assertFails(getDoc(doc(anonymous(env), reserved)));
+    await assertFails(getDoc(doc(verifiedThrough(env, 'dispatcher-a', 'password'), reserved)));
+  });
+
   it('caps a list at 50', async () => {
     await assertFails(getDocs(query(orders(verified(env, 'owner-a')), limit(51))));
   });

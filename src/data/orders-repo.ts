@@ -49,7 +49,7 @@ import {
   productConverter,
   publicDistributorConverter,
 } from './converters';
-import { guarded, toDataError } from './errors';
+import { firebaseCodeOf, guarded, toDataError } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
 import { paths } from './paths';
@@ -351,6 +351,11 @@ export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
 
 export interface PhoneOrderRequest extends ContactDetails {
   distributorId: string;
+  /**
+   * The id the form reserved with `reserveOrderId`. A retry after a lost answer sends the same
+   * one, and finding it already written means the call was taken: no second order.
+   */
+  orderId?: string;
   /** The owner or the dispatcher taking the call. */
   authorUid: string;
   lines: readonly LineRequest[];
@@ -362,13 +367,16 @@ export interface PhoneOrderRequest extends ContactDetails {
  * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). Same transaction as
  * `placeAppOrder`, without a live order. Throws `OrderNotCreatedError` (`notAllowed` for a
  * driver, `readOnly`, the lines), `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one
- * per product and 2 writes; the rules add 4 + 4 + one per product.
+ * per product (+1 with a reserved id) and 2 writes; the rules add 4 + 4 + one per product.
  */
 export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string> {
   const { distributorId: d, authorUid } = request;
-  const orderRef = doc(collection(db, paths.orders(d)));
+  const orderRef = request.orderId
+    ? doc(db, paths.orders(d), request.orderId)
+    : doc(collection(db, paths.orders(d)));
   await guarded(() =>
     runTransaction(db, async (tx) => {
+      if (request.orderId && (await tx.get(orderRef)).exists()) return;
       const author = await tx.get(
         doc(db, paths.member(d, authorUid)).withConverter(memberConverter),
       );
@@ -406,15 +414,22 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
   return orderRef.id;
 }
 
+/** A fresh order id for a form to keep across retries (see `PhoneOrderRequest.orderId`). */
+export function reserveOrderId(d: string): string {
+  return doc(collection(db, paths.orders(d))).id;
+}
+
 async function readProfile(tx: Transaction, d: string): Promise<PublicDistributor | null> {
   try {
     const profile = await tx.get(
       doc(db, paths.distributor(d)).withConverter(publicDistributorConverter),
     );
     return profile.exists() ? profile.data() : null;
-  } catch {
-    // A visitor cannot read a profile that does not take orders.
-    return null;
+  } catch (error) {
+    // A visitor cannot read a profile that does not take orders. Anything else (a lost
+    // connection) is not "it does not take orders" and must say what it is.
+    if (firebaseCodeOf(error) === 'permission-denied') return null;
+    throw error;
   }
 }
 
