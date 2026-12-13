@@ -36,6 +36,8 @@ const appOrder = (distributorId: string): AppOrderRequest => ({
   customerPhone: customer.phone,
   address: { point: { lat: -12.05, lng: -77.04 }, line: 'Calle Ejemplo 123', reference: null },
   lines: [{ productId: 'p00', saleMode: 'refill', quantity: 1 }],
+  promotions: [],
+  shownTotalCents: 4800,
 });
 
 const blockAsOwner = (reasonText = '') =>

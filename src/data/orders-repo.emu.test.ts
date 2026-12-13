@@ -22,6 +22,7 @@ import {
   OrderNotCreatedError,
   OrderNotRatedError,
   OrderTransitionError,
+  PricesChangedError,
 } from '../domain/orders/errors';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
 import { signOutSession } from './auth-repo';
@@ -46,6 +47,7 @@ import {
 import { giveOrderToDriver } from './order-handover-repo';
 import { db } from './firebase';
 import { paths } from './paths';
+import { listPromotions, listPublicPromotions, switchOffPromotion } from './promotions-repo';
 import { approveShift, getShift } from './shifts-repo';
 
 const { a: A, b: B } = SEED_DISTRIBUTORS;
@@ -64,6 +66,8 @@ const appOrder = (change: Partial<AppOrderRequest> = {}): AppOrderRequest => ({
   customerPhone: customer.phone,
   address: { point: NEAR, line: 'Calle Ejemplo 123', reference: 'Portón azul' },
   lines: [{ productId: 'p00', saleMode: 'refill', quantity: 2 }],
+  promotions: [],
+  shownTotalCents: 9600,
   ...change,
 });
 
@@ -162,6 +166,42 @@ describe('a customer ordering from the app', () => {
     await expect(placeAppOrder(inB)).resolves.toEqual(expect.any(String));
   });
 
+  // The seed's o00 takes S/ 10 off the refill of p03 (S/ 190.00), at most 2 per order.
+  it('takes a live promotion: the price it gives is frozen and the promotion counts it', async () => {
+    await signInAs(customer);
+    const promotions = await listPublicPromotions(A.id, new Date());
+    const lines = [{ productId: 'p03', saleMode: 'refill' as const, quantity: 3 }];
+
+    const id = await placeAppOrder(appOrder({ lines, promotions, shownTotalCents: 55_000 }));
+
+    expect(await getOrder(A.id, id)).toMatchObject({
+      totalCents: 55_000,
+      lines: [
+        { productId: 'p03', quantity: 2, unitPriceCents: 18_000, discountCents: 2000 },
+        { productId: 'p03', quantity: 1, unitPriceCents: 19_000, discountCents: 0 },
+      ],
+    });
+    expect(await listPublicPromotions(A.id, new Date())).toMatchObject([
+      { id: 'o00', soldUnits: 2 },
+    ]);
+  });
+
+  it('refuses a total the person did not see: the promotion was switched off meanwhile', async () => {
+    await signInAs(customer);
+    const seen = await listPublicPromotions(A.id, new Date());
+    await signInAs(ownerA);
+    await switchOffPromotion(A.id, 'o00', ownerA.uid);
+    await signInAs(customer);
+    const lines = [{ productId: 'p03', saleMode: 'refill' as const, quantity: 1 }];
+
+    await expect(
+      placeAppOrder(appOrder({ lines, promotions: seen, shownTotalCents: 18_000 })),
+    ).rejects.toEqual(new PricesChangedError(18_000, 19_000));
+    await expect(
+      placeAppOrder(appOrder({ lines, promotions: seen, shownTotalCents: 19_000 })),
+    ).resolves.toEqual(expect.any(String));
+  });
+
   it('refuses an address outside the circle and too many cylinders', async () => {
     await signInAs(customer);
 
@@ -200,6 +240,8 @@ describe('the office', () => {
       customerPhone: '900000054',
       address: { point: { lat: -12.3, lng: -77.04 }, line: 'Km 30', reference: null },
       lines: [{ productId: 'p00', saleMode: 'refill', quantity: 12 }],
+      promotions: [],
+      shownTotalCents: 12 * 4800,
     });
 
     expect(await getOrder(A.id, id)).toMatchObject({
@@ -209,6 +251,26 @@ describe('the office', () => {
       totalCents: 12 * 4800,
     });
     expect(await listOrderHistory(A.id, id)).toMatchObject([{ byRole: 'dispatcher' }]);
+  });
+
+  it('takes a phone order with the promotion in force, as the customer would get it', async () => {
+    await signInAs(dispatcherA);
+
+    const id = await takePhoneOrder({
+      distributorId: A.id,
+      authorUid: dispatcherA.uid,
+      customerName: 'T. Cliente',
+      customerPhone: '900000055',
+      address: { point: NEAR, line: 'Calle Ejemplo 123', reference: null },
+      lines: [{ productId: 'p03', saleMode: 'refill', quantity: 2 }],
+      promotions: await listPromotions(A.id),
+      shownTotalCents: 36_000,
+    });
+
+    expect(await getOrder(A.id, id)).toMatchObject({
+      totalCents: 36_000,
+      lines: [{ quantity: 2, unitPriceCents: 18_000, promotionId: 'o00' }],
+    });
   });
 
   it('refuses a phone order from the driver', async () => {
@@ -222,6 +284,8 @@ describe('the office', () => {
         customerPhone: '900000054',
         address: { point: NEAR, line: 'Calle 1', reference: null },
         lines: [{ productId: 'p00', saleMode: 'refill', quantity: 1 }],
+        promotions: [],
+        shownTotalCents: 4800,
       }),
     ).rejects.toEqual(new OrderNotCreatedError('notAllowed'));
   });
@@ -382,6 +446,8 @@ describe('the office', () => {
       address: { point: NEAR, line: 'Calle 1', reference: null },
       // The shift took 2 of p01 out of the plant.
       lines: [{ productId: 'p01', saleMode: 'refill', quantity: 3 }],
+      promotions: [],
+      shownTotalCents: 3 * 5200,
     });
     await expect(give(tooMuch)).rejects.toEqual(new OrderTransitionError('notEnoughStock'));
   });
@@ -588,6 +654,8 @@ describe('the live board of the office', () => {
       customerPhone: '900000054',
       address: { point: NEAR, line: 'Calle 1', reference: null },
       lines: [{ productId: 'p00', saleMode: 'refill', quantity: 1 }],
+      promotions: [],
+      shownTotalCents: 4800,
     });
 
   /** Resolves with the next list that satisfies `isWanted`. */
