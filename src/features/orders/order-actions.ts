@@ -8,7 +8,7 @@ import type { OrderActor } from '../../domain/orders/transitions';
 // Use cases of orders (PLAN 4.3) for the screens of 4.2, 4.4, 4.5 and 4.6. Each one goes through
 // the repository, whose transaction runs the domain's guards against the order as it is now;
 // the security rules check the same again. Errors: `OrderNotCreatedError`,
-// `OrderTransitionError`, `OrderNotRatedError` (each with the domain's reason, see
+// `OrderTransitionError` (each with the domain's reason, see
 // order-messages.ts), `OrderAlreadyTakenError`, `OrderChangedError`, `PermissionDeniedError`,
 // `OfflineError`. Transactions do not work offline: these actions are refused, never queued.
 
@@ -137,9 +137,4 @@ export function cancelMyOrder(
   note: string | null = null,
 ) {
   return cancelOrder(d, order, actor, CUSTOMER_CANCEL_REASON, note);
-}
-
-/** Its customer rates a delivered order, once, 1–5. */
-export function rateOrder(d: string, order: Order, actor: OrderActor, rating: number) {
-  return ordersRepo.rateOrder(d, order.id, actor, rating);
 }

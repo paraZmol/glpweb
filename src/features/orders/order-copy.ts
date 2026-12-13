@@ -92,11 +92,17 @@ export function cancellationNotice(reason: CancelReason, name: string, note: str
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} canceló tu pedido. Motivo: ${motive}`;
 }
 
-export const rateQuestion = (name: string) =>
-  `¿Cómo fue tu pedido con ${name}? Califícalo de 1 a 5 (opcional).`;
+// The rating is of the person who delivered, not of the distributor (user, 2026-12-13): the
+// copy says whom it is about and that this person never sees it nor who gave it.
+export const RATE_QUESTION = '¿Cómo te trató la persona que te llevó el gas?';
+export const RATE_HINT =
+  'Califica la entrega de 1 a 5 (opcional): si fue amable y respetuosa contigo, o si te incomodó o te faltó el respeto.';
 export const RATING_NOTICE = (name: string) =>
-  `La ven ${name} y su repartidor, junto a tu pedido. No se publica en Hornilla. Se da una sola vez y no se cambia.`;
+  `La ven solo ${name}: su titular y su central de pedidos. Quien te entregó el pedido no la ve ni sabe quién la puso. No se publica en Hornilla. Se da una sola vez y no se cambia.`;
 export const RATED_THANKS = 'Gracias por calificar.';
+export const RATED_PRIVATE = 'Calificaste la entrega. Quien te la entregó no ve tu calificación.';
+export const RATING_UNKNOWN =
+  'No pudimos ver si ya calificaste la entrega. Vuelve a intentar en un momento.';
 
 /** Where each status stands for the person waiting: the headline and the step of the line. */
 export const STATUS_COPY: Record<OrderStatus, { headline: string; step: string }> = {

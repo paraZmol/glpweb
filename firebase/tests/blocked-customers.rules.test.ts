@@ -43,9 +43,11 @@ import {
   logEntry,
   moveOrder,
   newOrder,
+  newRating,
   orderId,
   phoneOrder,
   placeOrder,
+  ratingPath,
   seedCatalog,
   seedOrder,
   storedOrder,
@@ -336,12 +338,7 @@ describe('a blocked account ordering', () => {
     );
   });
 
-  it('still lets the account rate its delivered order', async () => {
-    await assertSucceeds(
-      updateDoc(doc(as(CUSTOMER_UID), `distributors/${A}/orders/${ORDER_A}`), {
-        rating: 4,
-        updatedAt: serverTimestamp(),
-      }),
-    );
+  it('still lets the account rate the delivery of its order', async () => {
+    await assertSucceeds(setDoc(doc(as(CUSTOMER_UID), ratingPath(A, ORDER_A)), newRating()));
   });
 });

@@ -34,7 +34,7 @@ describe('describeOrderError', () => {
 
   it('says why a rating was refused, and falls back to the general messages', () => {
     expect(describeOrderError(new OrderNotRatedError('alreadyRated'))).toBe(
-      'Ya calificaste este pedido.',
+      'Ya calificaste esta entrega.',
     );
     expect(describeOrderError(new PermissionDeniedError())).toMatch(/permiso/);
   });

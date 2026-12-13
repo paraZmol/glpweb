@@ -4,12 +4,13 @@ import { count, renderStatic, textOf } from '../../../tests/support/render-stati
 import type { OrderContact } from '../../domain/orders/contact';
 import type { OrderLine } from '../../domain/orders/lines';
 import type { Order } from '../../domain/orders/order';
+import type { DeliveryRating } from '../../domain/orders/rating';
 import { unlistedDistributor } from '../../domain/tenancy/unlisted';
 import { OrderComplaints, DistributorContact } from './distributor-card';
 import { CancelOrder } from './cancel-order';
 import { OrderReceipt } from './order-receipt';
 import { lineText, OrderRow } from './order-row';
-import { RateOrder } from './rate-order';
+import { RatingStep } from './rate-order';
 import { RefreshLine } from './refresh-line';
 import { StatusTimeline } from './status-timeline';
 
@@ -54,7 +55,6 @@ function orderOf(patch: Partial<Order> = {}): Order {
     cancelledAt: null,
     payment: null,
     cancellation: null,
-    rating: null,
     ...patch,
   };
 }
@@ -171,33 +171,43 @@ describe('cancelling', () => {
   });
 });
 
-describe('rating', () => {
-  const view = (order: Order) =>
+describe('rating the delivery (user, 2026-12-13)', () => {
+  const view = (order: Order, rating: DeliveryRating | null = null) =>
     textOf(
       html(
-        <RateOrder
+        <RatingStep
           distributorId="d1"
           distributorName="Gas Demo Norte"
           order={order}
           uid="u1"
+          rating={rating}
           onRated={() => {}}
         />,
       ),
     );
 
-  it('asks once, with the words of the notice, for a delivered order', () => {
+  it('asks about the person who delivered, once, with who reads it', () => {
     const text = view(orderOf({ status: 'delivered' }));
 
-    expect(text).toContain(
-      '¿Cómo fue tu pedido con Gas Demo Norte? Califícalo de 1 a 5 (opcional).',
-    );
+    expect(text).toContain('¿Cómo te trató la persona que te llevó el gas?');
+    expect(text).toContain('Califica la entrega de 1 a 5 (opcional)');
+    expect(text).toContain('La ven solo Gas Demo Norte: su titular y su central de pedidos.');
+    expect(text).toContain('Quien te entregó el pedido no la ve ni sabe quién la puso.');
     expect(text).toContain('Se da una sola vez y no se cambia.');
   });
 
   it('only thanks when it was rated already', () => {
-    const text = view(orderOf({ status: 'delivered', rating: 4 }));
+    const rating = {
+      orderId: 'o1',
+      customerUid: 'u1',
+      driverUid: 'driver-1',
+      score: 4,
+      createdAt: new Date('2026-12-13T15:00:00Z'),
+    };
+    const text = view(orderOf({ status: 'delivered' }), rating);
 
     expect(text).toContain('Gracias por calificar.');
+    expect(text).toContain('Quien te la entregó no ve tu calificación.');
     expect(text).not.toContain('Enviar calificación');
   });
 });

@@ -1,7 +1,7 @@
 // PLAN 4.3 — the changes of status of an order, exactly as the domain table says (glp-domain §1
 // and §6.2): every pair of statuses for every actor, generated from ORDER_TRANSITIONS and judged
 // by transitionRefusal; then the log entry that goes with each change, the guards (reason, note,
-// payment, driver), the frozen fields, the rating and the read-only distributor.
+// payment, driver), the frozen fields, no rating in the order and the read-only distributor.
 import {
   assertFails,
   assertSucceeds,
@@ -20,15 +20,7 @@ import type { Payment } from '../../src/domain/orders/payment';
 import { ORDER_STATUSES, type OrderStatus, STATUS_TIMESTAMP } from '../../src/domain/orders/status';
 import type { OrderActor } from '../../src/domain/orders/transitions';
 import { line as domainLine } from '../../src/domain/orders/test-fixtures';
-import {
-  createEnv,
-  CUSTOMER_UID,
-  type Db,
-  seedProfile,
-  seedWorld,
-  verified,
-  WORLD,
-} from './helpers';
+import { createEnv, CUSTOMER_UID, seedProfile, seedWorld, verified, WORLD } from './helpers';
 import {
   entryId,
   entryPath,
@@ -581,7 +573,7 @@ describe('frozen at creation (glp-domain §6.4)', () => {
     await assertFails(tryMove(DRIVER, 'arrived', 'delivered', { patch }));
   });
 
-  it('refuses any write that is not a change of status nor a rating', async () => {
+  it('refuses any write that is not a change of status', async () => {
     const id = orderId('plain');
     await seedOrder(env, id, storedOrder('pending'));
     const write = updateDoc(doc(verified(env, 'owner-a'), orderPath(A, id)), {
@@ -592,61 +584,21 @@ describe('frozen at creation (glp-domain §6.4)', () => {
   });
 });
 
-describe('rating (glp-domain §6.9)', () => {
-  const rate = async (
-    db: Db,
-    rating: unknown,
-    order: Record<string, unknown> = {},
-    status: OrderStatus = 'delivered',
-    d = A,
-  ) => {
-    const id = orderId('rated');
-    await seedOrder(env, id, storedOrder(status, order), d);
-    return updateDoc(doc(db, orderPath(d, id)), { rating, updatedAt: serverTimestamp() });
-  };
+describe('no rating in the order (user, 2026-12-13: it lives in ratings/{orderId})', () => {
   const customer = () => verified(env, CUSTOMER_UID);
 
-  it(`lets its customer rate a delivered order from 1 to ${RATING_MAX}`, async () => {
-    await assertSucceeds(rate(customer(), 1));
-    await assertSucceeds(rate(customer(), RATING_MAX));
-  });
-
-  it.each([
-    ['zero', 0],
-    ['six', RATING_MAX + 1],
-    ['a half', 3.5],
-    ['a text', '5'],
-  ])('refuses %s', async (_case, rating) => {
-    await assertFails(rate(customer(), rating));
-  });
-
-  it('refuses a second rating, before delivery, by others, or with another field', async () => {
-    await assertFails(rate(customer(), 4, { rating: 5 }));
-    await assertFails(rate(customer(), 4, {}, 'arrived'));
-    await assertFails(rate(customer(), 4, {}, 'cancelled'));
-    await assertFails(rate(verified(env, 'customer-2'), 4));
-    await assertFails(rate(verified(env, 'owner-a'), 4));
-    await assertFails(rate(verified(env, 'driver-a'), 4));
-    const id = orderId('extra');
+  it('refuses its customer writing a rating into a delivered order', async () => {
+    const id = orderId('rated');
     await seedOrder(env, id, storedOrder('delivered'));
-    await assertFails(
-      updateDoc(doc(customer(), orderPath(A, id)), {
-        rating: 4,
-        totalCents: 1,
-        updatedAt: serverTimestamp(),
-      }),
-    );
+    for (const rating of [1, RATING_MAX]) {
+      await assertFails(
+        updateDoc(doc(customer(), orderPath(A, id)), { rating, updatedAt: serverTimestamp() }),
+      );
+    }
   });
 
-  it('refuses a rating that does not move updatedAt', async () => {
-    const id = orderId('stale');
-    await seedOrder(env, id, storedOrder('delivered'));
-    await assertFails(updateDoc(doc(customer(), orderPath(A, id)), { rating: 5 }));
-  });
-
-  it('rates also while the distributor is read-only (not a business write)', async () => {
-    await seedCatalog(env, WORLD.suspended.d);
-    await assertSucceeds(rate(customer(), 5, {}, 'delivered', WORLD.suspended.d));
+  it('keeps an old order that still holds a rating moving like any other', async () => {
+    await assertSucceeds(tryMove(DRIVER, 'assigned', 'onTheWay', { order: { rating: 3 } }));
   });
 });
 

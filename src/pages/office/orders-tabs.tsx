@@ -1,9 +1,10 @@
 import { cn } from '@/lib/utils';
 
-export type OrdersTab = 'orders' | 'blocked';
+export type OrdersTab = 'orders' | 'ratings' | 'blocked';
 
 const TABS: readonly { id: OrdersTab; label: string }[] = [
   { id: 'orders', label: 'En curso' },
+  { id: 'ratings', label: 'Calificaciones' },
   { id: 'blocked', label: 'Cuentas bloqueadas' },
 ];
 
@@ -12,7 +13,10 @@ type OrdersTabsProps = {
   onChange: (tab: OrdersTab) => void;
 };
 
-/** What the screen shows: the orders in progress, or the accounts this distributor blocked. */
+/**
+ * What the screen shows: the orders in progress, the ratings of the deliveries, or the accounts
+ * this distributor blocked.
+ */
 export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
   return (
     <div role="group" aria-label="Qué ver" className="flex flex-wrap gap-2">

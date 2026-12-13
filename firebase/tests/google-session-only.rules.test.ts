@@ -30,6 +30,7 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { CATALOG_QUERY_LIMIT } from '../../src/domain/catalog/constants';
 import { BLOCKED_CUSTOMERS_QUERY_LIMIT } from '../../src/domain/customers/blocking';
+import { RATINGS_QUERY_LIMIT } from '../../src/domain/orders/rating';
 import { PROMOTIONS_QUERY_LIMIT } from '../../src/domain/pricing/constants';
 import { HELPERS_QUERY_LIMIT, INVITES_QUERY_LIMIT } from '../../src/domain/staff/constants';
 import { MOVEMENTS_QUERY_LIMIT } from '../../src/domain/stock/constants';
@@ -86,10 +87,12 @@ import {
   line,
   moveOrder,
   newOrder,
+  newRating,
   orderId,
   orderPath,
   phoneOrder,
   placeOrder,
+  ratingPath,
   seedOrder,
   seedShiftOf,
   shiftOf,
@@ -514,14 +517,6 @@ const ORDERS: Case[] = [
     },
   ],
   [
-    'rate a delivered order',
-    CUSTOMER_UID,
-    async (db) => {
-      await seedOrder(env, ORDER, storedOrder('delivered'));
-      return updateDoc(doc(db, orderPath(A, ORDER)), { rating: 5, ...stamp });
-    },
-  ],
-  [
     'mark the order it carries on the way (a driver)',
     'driver-a',
     async (db) => {
@@ -699,7 +694,58 @@ const BLOCKS: Case[] = [
   ],
 ];
 
-const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM, ...ORDERS, ...SHIFTS, ...BLOCKS];
+/** PLAN 4.6 (user, 2026-12-13): the rating of a delivery, apart from the order. */
+const RATED = orderId('rated');
+const seedRating = async () => {
+  await seedOrder(env, RATED, storedOrder('delivered'));
+  await seedDoc(env, ratingPath(A, RATED), newRating({ createdAt: AT }));
+};
+const RATINGS: Case[] = [
+  [
+    'rate the delivery of its order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('delivered'));
+      return setDoc(doc(db, ratingPath(A, ORDER)), newRating());
+    },
+  ],
+  [
+    'read the rating it gave',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedRating();
+      return getDoc(doc(db, ratingPath(A, RATED)));
+    },
+  ],
+  [
+    'ask whether it rated its order',
+    CUSTOMER_UID,
+    async (db) => {
+      await seedOrder(env, ORDER, storedOrder('delivered'));
+      return getDoc(doc(db, ratingPath(A, ORDER)));
+    },
+  ],
+  [
+    'read a rating (the dispatcher)',
+    'dispatcher-a',
+    async (db) => {
+      await seedRating();
+      return getDoc(doc(db, ratingPath(A, RATED)));
+    },
+  ],
+  [
+    'list the ratings (the owner)',
+    OWNER,
+    async (db) => {
+      await seedRating();
+      return getDocs(
+        query(collection(db, `distributors/${A}/ratings`), limit(RATINGS_QUERY_LIMIT)),
+      );
+    },
+  ],
+];
+
+const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM, ...ORDERS, ...SHIFTS, ...BLOCKS, ...RATINGS];
 
 /** Every way to hold a session on that account that is not Google with a verified e-mail. */
 const OTHER_SESSIONS: [string, (uid: string) => Db][] = [

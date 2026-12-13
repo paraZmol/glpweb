@@ -4,7 +4,7 @@
 > acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
 > `docs/legal/privacidad.md` (0.8) y `docs/legal/terminos.md` (0.7). Si cambia uno de esos, se
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
-> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal).
+> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -79,11 +79,14 @@ Etiquetas de `CANCEL_REASONS`, para el personal y para el cliente cuando la dist
 
 Junto al campo de la nota de cancelación y de la nota al quitar o cambiar al repartidor: `El cliente y quien lleve el pedido pueden leer esta nota. No escribas teléfonos, direcciones ni datos de otras personas.` (el cliente lee la bitácora de su pedido, también las notas del personal; la nota vive solo en la bitácora, y el repartidor la lee solo mientras el pedido está con él: una nota de cancelación no la lee).
 
-## 5. Calificación
+## 5. Calificación de la entrega
 
-- Con el pedido entregado: `¿Cómo fue tu pedido con [Distribuidora]? Califícalo de 1 a 5 (opcional).`
-- Bajo las estrellas: `La ven [Distribuidora] y su repartidor, junto a tu pedido. No se publica en Hornilla. Se da una sola vez y no se cambia.`
-- Después: `Gracias por calificar.`
+Es del trato de quien llevó el pedido, no de la distribuidora (decisión del usuario del 2026-12-13): se guarda aparte del pedido y ningún repartidor la ve ni sabe quién la puso.
+
+- Con el pedido entregado: `¿Cómo te trató la persona que te llevó el gas?` y debajo `Califica la entrega de 1 a 5 (opcional): si fue amable y respetuosa contigo, o si te incomodó o te faltó el respeto.`
+- Bajo las estrellas: `La ven solo [Distribuidora]: su titular y su central de pedidos. Quien te entregó el pedido no la ve ni sabe quién la puso. No se publica en Hornilla. Se da una sola vez y no se cambia.`
+- Después: `Gracias por calificar.` y `Calificaste la entrega. Quien te la entregó no ve tu calificación.`
+- Titular y central, pestaña `Calificaciones` de la pantalla de pedidos: `Cómo calificaron los clientes el trato de quien les entregó el pedido, de la más nueva a la más antigua. Las ven solo quien es titular y la central; el personal de reparto no las ve.` Con 1 o 2 estrellas: `Calificación baja: conversa con quien entregó.` Sin ninguna: `Aún no hay calificaciones.` y `Cuando un cliente califique cómo lo atendió quien le entregó el pedido, la verás aquí. El personal de reparto no ve las calificaciones.`
 
 ## 6. Repartidor: antes y después de aceptar un pedido
 
@@ -126,7 +129,7 @@ Junto a un pedido de la aplicación (nunca en uno telefónico: no hay cuenta). T
 ## 8. Eliminar la cuenta (cuando exista el botón, 10.2b)
 
 Cliente:
-- `Al eliminar tu cuenta se borra el contacto de tus pedidos (tu nombre, tu celular y tu dirección con su referencia y su punto exacto) y las notas de su historial. En el pedido queda solo una zona de unos 1 000 metros. Se conservan los productos, el total, la forma de pago, las fechas, la calificación y un código interno que ya no corresponde a ninguna cuenta, para el historial de la distribuidora.`
+- `Al eliminar tu cuenta se borra el contacto de tus pedidos (tu nombre, tu celular y tu dirección con su referencia y su punto exacto) y las notas de su historial. En el pedido queda solo una zona de unos 1 000 metros. Se conservan los productos, el total, la forma de pago, las fechas, la calificación de la entrega y un código interno que ya no corresponde a ninguna cuenta, para el historial de la distribuidora.`
 - `Una copia que tu dispositivo ya tenga no se borra al instante: se borra al cerrar sesión.`
 - Si una distribuidora la bloqueó, el bloqueo se borra con la cuenta. No se dice en este texto: la cuenta no sabe que lo está (privacidad §6 lo cuenta para todos).
 

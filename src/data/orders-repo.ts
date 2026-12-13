@@ -21,18 +21,13 @@ import {
   originFor,
   promisedMinutesFor,
 } from '../domain/orders/creation';
-import {
-  OrderChangedError,
-  OrderNotCreatedError,
-  OrderNotRatedError,
-} from '../domain/orders/errors';
+import { OrderChangedError, OrderNotCreatedError } from '../domain/orders/errors';
 import { applyTransition, creationEntry, type OrderLogEntry } from '../domain/orders/history';
 import type { LineRequest } from '../domain/orders/lines';
 import { type ContactDetails, type OrderContact, zoneOf } from '../domain/orders/contact';
 import type { Order } from '../domain/orders/order';
 import type { Payment } from '../domain/orders/payment';
 import { freezeLines, listPricer } from '../domain/orders/pricer';
-import { ratingRefusal } from '../domain/orders/rating';
 import type { CancellationRequest } from '../domain/orders/reasons';
 import { ALIVE, isAlive, type OrderStatus, WITH_DRIVER } from '../domain/orders/status';
 import { orderTotals } from '../domain/orders/totals';
@@ -502,7 +497,6 @@ function writeNewOrder(tx: Transaction, orderRef: DocumentReference, order: NewO
     cancelledAt: null,
     payment: null,
     cancellation: null,
-    rating: null,
     lastEntryId: entryRef.id,
   });
   tx.set(doc(db, paths.orderContact(profile.id, orderRef.id)), {
@@ -587,28 +581,5 @@ export function withServerTime(patch: ReturnType<typeof applyTransition>['patch'
       key,
       value instanceof Date ? serverTimestamp() : value,
     ]),
-  );
-}
-
-/**
- * Its customer rates a delivered order, once, from 1 to 5 (glp-domain §6.9). Throws
- * `OrderNotRatedError` with the domain's reason, `PermissionDeniedError` or `OfflineError`.
- * Cost: 1 read and 1 write.
- */
-export async function rateOrder(
-  d: string,
-  orderId: string,
-  actor: OrderActor,
-  rating: number,
-): Promise<void> {
-  const orderRef = doc(db, paths.order(d, orderId));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const stored = await tx.get(orderRef.withConverter(orderConverter));
-      if (!stored.exists()) throw new PermissionDeniedError();
-      const refusal = ratingRefusal(stored.data(), actor, rating);
-      if (refusal) throw new OrderNotRatedError(refusal);
-      tx.update(orderRef, { rating, updatedAt: serverTimestamp() });
-    }),
   );
 }

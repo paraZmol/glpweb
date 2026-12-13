@@ -69,7 +69,12 @@ Reglas:
 - Origen: `app` o `phone`. El telefónico puede no tener cuenta de cliente (nombre + teléfono).
 - El pedido del cliente debe caer dentro de la cobertura; el telefónico de la central puede quedar
   fuera, con el aviso "Fuera de tu zona" que no bloquea y queda en el pedido (`outsideCoverage`).
-- Calificación 1–5: solo el cliente, solo en `delivered`, una sola vez.
+- Calificación 1–5: solo el cliente, solo en `delivered`, una sola vez. **Es del repartidor por
+  la entrega** (cómo trató al cliente quien llevó el gas), no de la distribuidora, y vive **aparte
+  del pedido** (PLAN §11 2026-12-13): `DeliveryRating` en `src/domain/orders/rating.ts`
+  (`ratings/{orderId}` = `{ customerUid, driverUid, score, createdAt }`, `ratingRefusal`,
+  `readsRating`). La leen el cliente que la dio, el titular y la central; **ningún repartidor**
+  (ni la suya ni quién la puso: riesgo de represalias). El pedido ya no lleva `rating`.
 - Tiempo prometido: distancia planta→dirección a 20 km/h + 5 min de despacho (mínimo 0,5 km);
   se guarda en `promisedMinutes` para medir puntualidad.
 

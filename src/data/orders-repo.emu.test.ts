@@ -20,7 +20,6 @@ import {
   OrderAlreadyTakenError,
   OrderChangedError,
   OrderNotCreatedError,
-  OrderNotRatedError,
   OrderTransitionError,
 } from '../domain/orders/errors';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
@@ -39,7 +38,6 @@ import {
   listOrderHistory,
   listPendingOrders,
   placeAppOrder,
-  rateOrder,
   reserveOrderId,
   takePhoneOrder,
   watchAliveOrders,
@@ -176,17 +174,6 @@ describe('a customer ordering from the app', () => {
     await expect(
       placeAppOrder(appOrder({ lines: [{ productId: 'p00', saleMode: 'refill', quantity: 4 }] })),
     ).rejects.toEqual(new OrderNotCreatedError('tooManyCylinders'));
-  });
-
-  it('rates its delivered order once', async () => {
-    await signInAs(customer);
-
-    await rateOrder(A.id, SEED_ORDER_IDS.deliveredA, AS_CUSTOMER, 5);
-
-    expect(await getOrder(A.id, SEED_ORDER_IDS.deliveredA)).toMatchObject({ rating: 5 });
-    await expect(rateOrder(A.id, SEED_ORDER_IDS.deliveredA, AS_CUSTOMER, 4)).rejects.toEqual(
-      new OrderNotRatedError('alreadyRated'),
-    );
   });
 });
 

@@ -61,6 +61,7 @@ const LIVE_ORDER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/liveOrders/${SEED_U
 const BLOCK_OF_CUSTOMER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/blockedCustomers/${SEED_USERS.customer.uid}`;
 const BLOCK_OF_ANOTHER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/blockedCustomers/some-other-account`;
 const BLOCK_REASON = 'Tres pedidos que nunca se recibieron';
+const RATING_OF_DELIVERED_A = `distributors/${SEED_DISTRIBUTORS.a.id}/ratings/${SEED_ORDER_IDS.deliveredA}`;
 const ENTRY_NOTE = 'Tocar el timbre fuerte';
 const entryOf = (orderPath: string, index: number) =>
   `${orderPath}/history/${orderPath.split('/').pop()?.slice(0, 18)}E${index}`;
@@ -195,6 +196,13 @@ beforeAll(async () => {
     };
     await setDoc(doc(context.firestore(), BLOCK_OF_CUSTOMER_A), block);
     await setDoc(doc(context.firestore(), BLOCK_OF_ANOTHER_A), { ...block, reason: null });
+    // The rating the customer gave to the delivery of its order (user, 2026-12-13).
+    await setDoc(doc(context.firestore(), RATING_OF_DELIVERED_A), {
+      customerUid: SEED_USERS.customer.uid,
+      driverUid: SEED_USERS.driverA.uid,
+      score: 2,
+      createdAt: AT,
+    });
     // A note the customer wrote in the log of its order (a cancellation note, say).
     await setDoc(
       doc(context.firestore(), firstEntryOf(ORDER_DELIVERED_A)),
@@ -335,8 +343,18 @@ describe('export-account.mjs', () => {
       }[];
       liveOrders: { path: string; orderId: string }[];
       blocks: unknown[];
+      ratingsGiven: unknown[];
       orderLogEntriesAsStaff: unknown[];
     };
+    expect(exported.ratingsGiven).toEqual([
+      {
+        path: RATING_OF_DELIVERED_A,
+        customerUid: customer.uid,
+        driverUid: SEED_USERS.driverA.uid,
+        score: 2,
+        createdAt: AT.toDate().toISOString(),
+      },
+    ]);
     // PLAN 4.4: the app never shows a block to the account; the right of access does.
     expect(exported.blocks).toEqual([
       {
@@ -416,6 +434,9 @@ describe('export-account.mjs', () => {
       expect.objectContaining({ path: POINTER_A, shiftId: SEED_SHIFT_IDS.approvedA }),
     ]);
     expect(result.stdout).not.toContain(SEED_USERS.customer.phone);
+    // The driver never reads a rating about it, nor who gave it (user, 2026-12-13).
+    expect(result.stdout).not.toContain(RATING_OF_DELIVERED_A);
+    expect(JSON.parse(result.stdout)).toMatchObject({ ratingsGiven: [] });
   });
 
   it('exports an account that only signed in, with nothing else to show', async () => {
@@ -515,6 +536,15 @@ describe('delete-account.mjs', () => {
     });
     // Privacy §6: every note in the customer's orders goes, also one staff wrote.
     expect(await stored(entryOf(ORDER_DELIVERED_A, 1))).toMatchObject({ note: null });
+  });
+
+  // Privacy §6: the rating stays with the order, naming a uid that is no longer an account.
+  it('keeps the rating the customer gave, like the rest of the order', async () => {
+    expect(await stored(RATING_OF_DELIVERED_A)).toMatchObject({
+      customerUid: SEED_USERS.customer.uid,
+      driverUid: SEED_USERS.driverA.uid,
+      score: 2,
+    });
   });
 
   // PLAN 4.4, privacy §6: the uid never signs in again, so its block protects nothing.

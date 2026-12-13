@@ -106,8 +106,12 @@ test('the customer orders, the central sees it arrive and assigns it, the driver
   expect(await readDocument(orderPath(shop, orderId))).toMatchObject({
     status: 'delivered',
     driverUid: shop.person('uno').uid,
-    rating: 4,
     payment: { method: 'cash', amountCents: 5000, paidWithCents: 10_000, changeCents: 5000 },
+  });
+  // The rating of the delivery lives apart, naming the driver (user, 2026-12-13).
+  expect(await readDocument(`distributors/${shop.id}/ratings/${orderId}`)).toMatchObject({
+    driverUid: shop.person('uno').uid,
+    score: 4,
   });
   // The shift keeps naming the last order it was given; delivering frees the driver without
   // writing it (PLAN 4.5), so the next order is taken by the same driver (second test).

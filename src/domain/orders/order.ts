@@ -56,6 +56,7 @@ export interface Order {
   payment: Payment | null;
   /** Set when it is cancelled. Its note, if any, is in the log entry, never here. */
   cancellation: Cancellation | null;
-  /** 1–5, by its customer, once, only after delivery. */
-  rating: number | null;
+  // No rating: the rating of the delivery lives apart (`DeliveryRating` in rating.ts, user
+  // 2026-12-13), so a driver who reads its delivered orders never reads it. An order written
+  // before then may still hold a `rating` field: it is not read.
 }

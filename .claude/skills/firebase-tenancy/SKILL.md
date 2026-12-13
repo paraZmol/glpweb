@@ -355,6 +355,14 @@ correos.
   `seedWorld` lo dejan abierto. Patrón: **un interruptor de la interfaz se respalda con un
   documento de plataforma que solo escribe el Admin SDK**.
 - **Bloqueo de cuentas** (PLAN 4.4, §11 2026-12-05): `blockedCustomers/{uid}` = `{ orderId, blockedBy, blockedAt, reason }`; lo crean titular y central (también en solo lectura), lo borran con la distribuidora escribible, lo leen solo ellos. `placesAppOrder` exige que no exista (+1 lectura). La cuenta no lo lee: su pedido se rechaza con el mensaje genérico. Borrar la cuenta borra sus bloqueos; la copia de datos los incluye.
+- **Calificación aparte** (PLAN §11 2026-12-13, decisión del usuario): `ratings/{orderId}` (mismo
+  id que el pedido) = `{ customerUid, driverUid, score, createdAt }`. La crea una vez el cliente
+  del pedido entregado, con el `driverUid` del pedido (1 `get` del pedido); también en solo lectura
+  y con la cuenta bloqueada; sin `update` ni `delete`. Lee: quien la dio (0 lecturas), titular y
+  central (1; `list` con tope 50); **ningún repartidor**. Una que no existe se lee como ausente
+  para el cliente del pedido (1 `get` del pedido) y para la oficina, y se niega a los demás: un
+  repartidor ni siquiera sabe si su entrega fue calificada. El pedido ya no tiene `rating`
+  (`isNewOrder` con 22 claves; uno anterior que lo tenga se sigue leyendo y moviendo).
 - **Contacto del pedido aparte** (PLAN §11 2026-11-22, decisión (d) del usuario). Las reglas no
   ocultan campos: lo que un lector no debe ver va en **otro documento**. Nombre, teléfono,
   dirección, referencia y pin viven en `orderContacts/{orderId}` (mismo id); el pedido lleva solo

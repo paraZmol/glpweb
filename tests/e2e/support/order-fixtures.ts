@@ -77,7 +77,8 @@ export async function writeFinishedOrder(account: SeedUser, order: FinishedOrder
     totalCents,
     outsideCoverage: false,
     promisedMinutes: 25,
-    driverUid: null,
+    // A delivered order was delivered by someone: its rating names that driver (2026-12-13).
+    driverUid: isDelivered ? 'driver-x' : null,
     shiftId: null,
     createdBy: account.uid,
     createdAt,
@@ -91,7 +92,6 @@ export async function writeFinishedOrder(account: SeedUser, order: FinishedOrder
       ? { method: 'cash', amountCents: totalCents, paidWithCents: totalCents, changeCents: 0 }
       : null,
     cancellation: isDelivered ? null : { reason: order.reason ?? 'outOfStock' },
-    rating: null,
     lastEntryId,
   });
   await writeDocument(`${base}/orderContacts/${order.id}`, {

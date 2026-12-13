@@ -293,6 +293,7 @@ describe('a customer placing an order from the app (PLAN 4.2)', () => {
     ['a driver', { driverUid: 'driver-a' }],
     ['a payment', { payment: { method: 'yape', amountCents: 10400 } }],
     ['a rating', { rating: 5 }],
+    ['the rating field of before 2026-12-13, empty', { rating: null }],
     ['a cancellation', { cancellation: { reason: 'duplicate' } }],
     ['a timestamp of a later status', { assignedAt: serverTimestamp() }],
     ['the phone origin', { origin: 'phone' }],

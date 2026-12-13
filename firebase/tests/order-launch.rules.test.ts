@@ -28,10 +28,11 @@ import {
   moveOrder,
   newContact,
   newOrder,
+  newRating,
   orderId,
-  orderPath,
   phoneOrder,
   placeOrder,
+  ratingPath,
   seedCatalog,
   seedOrder,
   storedOrder,
@@ -146,12 +147,10 @@ describe('what the switch does not stop', () => {
     );
   });
 
-  it('lets a customer rate its delivered order', async () => {
+  it('lets a customer rate the delivery of its order', async () => {
     const id = orderId('delivered');
     await seedOrder(env, id, storedOrder('delivered'));
-    await assertSucceeds(
-      updateDoc(doc(customer(), orderPath(A, id)), { rating: 5, updatedAt: serverTimestamp() }),
-    );
+    await assertSucceeds(setDoc(doc(customer(), ratingPath(A, id)), newRating()));
   });
 });
 

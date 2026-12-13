@@ -25,7 +25,8 @@
 // as a customer with their contact (name, phone, address and pin, kept apart from the order) and
 // their log, its `liveOrders` pointers, the blocks of the account by a distributor (PLAN 4.4:
 // when, by whom as a uid, from which order and the reason; the app never shows them to the
-// account, but the right of access covers them), and, as staff, the log entries it wrote (not the orders:
+// account, but the right of access covers them), the ratings it gave to the deliveries of its
+// orders (user 2026-12-13), and, as staff, the log entries it wrote (not the orders:
 // they hold other customers' personal data). Shifts (PLAN 5.1–5.2): the ones it opened as a
 // driver, with the copy of its name, the vehicle, the helper, the loads and the decision, and its
 // `driverShifts` pointers. Not the shifts it decided as owner or dispatcher: they are another
@@ -38,6 +39,7 @@ import {
   distributorIdOf,
   exportedOrders,
   ordersOfCustomer,
+  ratingsOfCustomer,
   staffEntriesOf,
 } from './account-orders.mjs';
 import { driverShiftPointersOf, shiftsOfDriver } from './account-shifts.mjs';
@@ -164,6 +166,7 @@ export async function exportAccount(sdk, uid) {
     if (live.exists) liveOrders.push({ path: live.ref.path, ...live.data() });
   }
   const blocks = await blocksOfCustomer(db, uid, customerOrders);
+  const ratings = await ratingsOfCustomer(db, uid, customerOrders);
   const staffEntries = await staffEntriesOf(db, uid);
   const shifts = await shiftsOfDriver(db, uid);
   const shiftPointers = await driverShiftPointersOf(
@@ -188,6 +191,7 @@ export async function exportAccount(sdk, uid) {
     orders: await exportedOrders(db, customerOrders),
     liveOrders,
     blocks: blocks.map((block) => ({ path: block.ref.path, ...block.data() })),
+    ratingsGiven: ratings.map((rating) => ({ path: rating.ref.path, ...rating.data() })),
     orderLogEntriesAsStaff: staffEntries.map((entry) => ({
       path: entry.ref.path,
       ...entry.data(),

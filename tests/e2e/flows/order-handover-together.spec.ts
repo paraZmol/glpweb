@@ -78,7 +78,7 @@ test('the customer follows the order from sent to rated while the driver works i
 
   expect(await world.driver.deliver(orderId, TOTAL_CENTS)).toMatchObject({ ok: true });
   await expect(headline(page, 'Entregado')).toBeVisible();
-  await expect(page.getByText(/^¿Cómo fue tu pedido con Gas Demo Norte\?/)).toBeVisible();
+  await expect(page.getByText('¿Cómo te trató la persona que te llevó el gas?')).toBeVisible();
   await page.getByRole('radio', { name: '5 estrellas' }).click();
   await page.getByRole('button', { name: 'Enviar calificación' }).click();
   await expect(page.getByText('Gracias por calificar.').first()).toBeVisible();
@@ -86,14 +86,19 @@ test('the customer follows the order from sent to rated while the driver works i
   // The office sees it closed, and the database says what the screens say.
   expect(await world.office.order(orderId)).toMatchObject({
     ok: true,
-    value: { status: 'delivered', driverUid: world.driverUid, rating: 5 },
+    value: { status: 'delivered', driverUid: world.driverUid },
   });
   expect(await readDocument(ORDER_PATH(orderId))).toMatchObject({
     status: 'delivered',
     driverUid: world.driverUid,
     shiftId: world.shiftId,
-    rating: 5,
     payment: { method: 'cash', amountCents: TOTAL_CENTS },
+  });
+  // The rating of the delivery lives apart, naming the driver (user, 2026-12-13).
+  expect(await readDocument(`distributors/${NORTE.id}/ratings/${orderId}`)).toMatchObject({
+    customerUid: world.customerUid,
+    driverUid: world.driverUid,
+    score: 5,
   });
   const log = await world.office.history(orderId);
   expect(log.ok && (log.value as { to: string }[]).map((entry) => entry.to)).toEqual([

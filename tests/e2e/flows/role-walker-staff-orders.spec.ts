@@ -359,6 +359,26 @@ test('a driver from opening the shift to delivering, with reloads, Back and doub
   await customer.actor.page.getByRole('radio', { name: '5 estrellas' }).click();
   await button(customer.actor.page, 'Enviar calificación').dblclick();
   await expect(customer.actor.page.getByText('Gracias por calificar.').first()).toBeVisible();
+
+  // The rating is of the driver for the delivery and lives apart (user, 2026-12-13): one, with
+  // the order's driver; the central reads it with the driver's name; the driver never does.
+  expect(await readDocument(`distributors/${own.id}/ratings/${orderId}`)).toMatchObject({
+    customerUid: customer.account.uid,
+    driverUid: driverAccount.uid,
+    score: 5,
+  });
+  expect(await readDocument(`distributors/${own.id}/orders/${orderId}`)).not.toHaveProperty(
+    'rating',
+  );
+  const driverToken = await tokenOf(page);
+  expect(await directRead(driverToken, own.id, `ratings/${orderId}`)).toBe(DENIED);
+  expect(await directRead(driverToken, own.id, 'ratings', 20)).toBe(DENIED);
+  await office.page.goto('/central/pedidos');
+  await button(office.page, 'Calificaciones').click();
+  const ratings = office.page.getByRole('list', { name: 'Calificaciones' });
+  await expect(ratings.getByText(`Entrega de ${driverAccount.displayName}`)).toBeVisible();
+  await expect(ratings.getByRole('img', { name: '5 de 5 estrellas' })).toBeVisible();
+  await shot(office.page, 'central-calificaciones-1440');
   expect([...driver.errors, ...customer.actor.errors, ...office.errors, ...desk.errors]).toEqual(
     [],
   );

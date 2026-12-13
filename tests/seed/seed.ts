@@ -338,7 +338,6 @@ function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: S
         }
       : null,
     cancellation: null,
-    rating: null,
     lastEntryId: seedEntryIdOf(order.id, last),
   });
   // Who it is for lives apart (user, 2026-11-22): a driver reads it only while it carries the order.

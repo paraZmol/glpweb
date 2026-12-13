@@ -253,8 +253,9 @@ rules_version = '2';
 //   cancellation: null | { reason: one of CANCEL_REASONS } — the customer only
 //     'customerRequest'; its note, if any, lives only in the log entry below (PLAN §11,
 //     2026-11-28)
-//   rating: null | int 1..5, by its customer once delivered, once · lastEntryId: the entry
-//     below written with the latest change
+//   lastEntryId: the entry below written with the latest change
+//   (No rating since 2026-12-13: it lives in ratings/{orderId}. An order written before may
+//   still hold a rating field; no rule reads it and no write can change it.)
 //
 // /distributors/{d}/orders/{id}/history/{e}   the log of an order: one entry per change, created
 //                                  with it, never updated or deleted. {e} is an automatic id.
@@ -290,6 +291,15 @@ rules_version = '2';
 //   orderId: an app order of that account at this distributor, where it was decided (its contact
 //     says who it is) · blockedBy: the caller · blockedAt: request.time
 //   reason: null | visible text 1..200, for the staff only
+//
+// /distributors/{d}/ratings/{orderId}   the rating of a delivery (PLAN 4.6, user's decision of
+//                                  2026-12-13): how the driver who brought the gas behaved, by the
+//                                  order's customer, once, for its delivered order. Apart from the
+//                                  order because the driver keeps reading its delivered orders.
+//                                  Read by the customer who gave it, the owner and the dispatcher;
+//                                  never by a driver. Never updated or deleted by the app.
+//   customerUid: the caller, the order's · driverUid: the order's driver · score: int 1..5
+//   createdAt: request.time
 //
 // /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.2, minimum brought forward on
 //                                  2026-11-22; glp-domain §2). {id} is an automatic id. Opened
@@ -2050,13 +2060,13 @@ service cloud.firestore {
           && isNewOrder(request.resource.data)
           && (placesAppOrder(request.resource.data) || takesPhoneOrder(request.resource.data));
 
-        // One change of status with its log entry, or the customer's rating (no entry: it is
-        // not a change of status). Reads added by rules: customer 1 (getAfter entry), or 0 to
-        // rate; driver 3 (get member, get control, getAfter entry), 4 to accept (getAfter its
-        // shift); office 3, or 5 to assign (get the driver's member, getAfter its shift).
+        // One change of status with its log entry. The rating of the delivery is not a field of
+        // the order since 2026-12-13 (ratings/{orderId} below). Reads added by rules: customer 1
+        // (getAfter entry); driver 3 (get member, get control, getAfter entry), 4 to accept
+        // (getAfter its shift); office 3, or 5 to assign (get the driver's member, getAfter its
+        // shift).
         allow update: if request.resource.data.updatedAt == request.time
-          && (changesStatus(resource.data, request.resource.data)
-            || ratesIt(resource.data, request.resource.data));
+          && changesStatus(resource.data, request.resource.data);
 
         // No delete: the log and the reports (phase 8) count every order.
 
@@ -2097,12 +2107,12 @@ service cloud.firestore {
         // Pending, with nothing of a later status, written now by the caller with the first
         // entry of its log and its contact (whose rule checks the zone against the exact point).
         function isNewOrder(data) {
-          return data.size() == 23
+          return data.size() == 22
             && data.keys().hasOnly([
               'status', 'origin', 'customerUid', 'zone', 'lines', 'currency', 'totalCents',
               'outsideCoverage', 'promisedMinutes', 'driverUid', 'shiftId', 'createdBy',
               'createdAt', 'updatedAt', 'assignedAt', 'onTheWayAt', 'arrivedAt', 'deliveredAt',
-              'cancelledAt', 'payment', 'cancellation', 'rating', 'lastEntryId'
+              'cancelledAt', 'payment', 'cancellation', 'lastEntryId'
             ])
             && data.status == 'pending'
             && data.outsideCoverage is bool
@@ -2111,7 +2121,7 @@ service cloud.firestore {
             && stampedNow(data)
             && [
               data.driverUid, data.shiftId, data.assignedAt, data.onTheWayAt, data.arrivedAt,
-              data.deliveredAt, data.cancelledAt, data.payment, data.cancellation, data.rating
+              data.deliveredAt, data.cancelledAt, data.payment, data.cancellation
             ].toSet() == [null].toSet()
             && data.lines is list
             && getAfter(
@@ -2375,16 +2385,6 @@ service cloud.firestore {
             );
         }
 
-        // 1–5, by its customer, once, only after delivery (glp-domain §6.9). Not a business
-        // write of the distributor: it goes also while read-only, like ratingRefusal().
-        function ratesIt(before, after) {
-          return isOwnOrder(before)
-            && before.status == 'delivered'
-            && before.rating == null
-            && onlyChanges(['rating', 'updatedAt'])
-            && after.rating is int && after.rating >= 1 && after.rating <= 5;
-        }
-
         // ------------------------------------------------------------------- the log ----
         // One entry per change, created with it (the order names it in lastEntryId), never
         // updated or deleted. Read by whoever reads the order's contact: a note may name the
@@ -2627,6 +2627,58 @@ service cloud.firestore {
         // An app order of this account here: a phone order has no account, a missing one denies.
         function orderOfTheAccount(orderId) {
           return get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data.customerUid == customerUid;
+        }
+      }
+
+      // ------------------------------------------------------------------------- ratings ----
+      // The rating of a delivery (PLAN 4.6, §11 user's decision of 2026-12-13; ratingRefusal and
+      // readsRating in src/domain/orders/rating.ts): how the driver who brought the gas behaved.
+      // Apart from the order because the driver keeps reading its delivered orders and saw whom
+      // it delivered to: no driver reads a rating, nor who gave it. The id is the order's, so
+      // there is one per order and nobody needs a query to find it.
+      match /ratings/{orderId} {
+        // The customer who gave it, the owner and the dispatcher; also while read-only. One not
+        // written yet reads as missing for the order's customer and the office, and is refused to
+        // anyone else, so a driver cannot even learn whether its delivery was rated. Reads added
+        // by rules: 0 for the customer who gave it, 1 (get member) for the office, 1 (get the
+        // order) for the customer asking about one not written yet.
+        allow get: if resource == null ? readsMissingRating() : readsRating(resource.data);
+        allow list: if request.query.limit <= 50
+          && hasRole(d, ['owner', 'dispatcher']);
+
+        // Once, by the order's customer, for its delivered order, naming the driver who delivered
+        // it. Not a business write of the distributor: it goes also while read-only and with the
+        // account blocked, like the customer's own cancellation. Reads added by rules: 1 (get
+        // the order).
+        allow create: if ratesTheDelivery(request.resource.data);
+
+        // No update, no delete: given once, never changed (glp-domain §6.9).
+
+        function readsRating(rating) {
+          return (signedInWithGoogle() && rating.customerUid == request.auth.uid)
+            || hasRole(d, ['owner', 'dispatcher']);
+        }
+
+        function readsMissingRating() {
+          return (signedInWithGoogle() && ratedOrder().customerUid == request.auth.uid)
+            || hasRole(d, ['owner', 'dispatcher']);
+        }
+
+        function ratedOrder() {
+          return get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data;
+        }
+
+        function ratesTheDelivery(data) {
+          let order = ratedOrder();
+          return signedInWithGoogle()
+            && hasExactly(data, ['customerUid', 'driverUid', 'score', 'createdAt'])
+            && data.customerUid == request.auth.uid
+            && data.createdAt == request.time
+            && data.score is int && data.score >= 1 && data.score <= 5
+            && order.customerUid == request.auth.uid
+            && order.status == 'delivered'
+            && data.driverUid is string
+            && data.driverUid == order.driverUid;
         }
       }
 

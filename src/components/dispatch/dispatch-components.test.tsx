@@ -11,6 +11,7 @@ import { AssignPanel } from './assign-panel';
 import { CancelPanel } from './cancel-panel';
 import { OrderBoard } from './order-board';
 import { OrderLog } from './order-log';
+import { RatingRow } from './ratings-list';
 import { ShiftRequestCard } from './shift-request-card';
 
 const NOW = new Date('2026-12-05T15:00:00Z');
@@ -40,7 +41,6 @@ function orderOf(patch: Partial<Order> = {}): Order {
     cancelledAt: null,
     payment: null,
     cancellation: null,
-    rating: null,
     ...patch,
   };
 }
@@ -282,5 +282,36 @@ describe('the log of an order', () => {
     );
 
     expect(out).toContain('Cargando la bitácora');
+  });
+});
+
+describe('a rating on the office list (user, 2026-12-13)', () => {
+  const ratingOf = (score: number, driverName: string | null = 'R. Reparto') => ({
+    rating: {
+      orderId: 'AbCdEfGhIjKlMnOpQrSt',
+      customerUid: 'customer-1',
+      driverUid: 'driver-1',
+      score,
+      createdAt: NOW,
+    },
+    driverName,
+  });
+  const text = (score: number, driverName?: string | null) =>
+    textOf(renderStatic(<RatingRow delivery={ratingOf(score, driverName)} />));
+
+  it('names who delivered and the order, never the customer', () => {
+    const shown = text(4);
+
+    expect(shown).toContain('Entrega de R. Reparto');
+    expect(shown).toContain('Pedido #QRST');
+    expect(shown).not.toContain('customer-1');
+    expect(shown).not.toContain('Calificación baja');
+  });
+
+  it('flags a low score and a driver no longer on the staff', () => {
+    const shown = text(2, null);
+
+    expect(shown).toContain('Calificación baja: conversa con quien entregó.');
+    expect(shown).toContain('Entrega de alguien que ya no está en el personal');
   });
 });

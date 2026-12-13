@@ -53,11 +53,13 @@ import {
   moveOrder,
   newContact,
   newOrder,
+  newRating,
   orderId,
   orderPath,
   OTHER_DRIVER,
   phoneOrder,
   placeOrder,
+  ratingPath,
   seedCatalog,
   seedDrivers,
   seedOrder,
@@ -571,8 +573,8 @@ describe('3. order transitions outside the table', () => {
     const extra = entryId('rideAlong');
     const db = as(CUSTOMER_UID);
     const batch = writeBatch(db);
+    batch.set(doc(db, ratingPath(A, DELIVERED)), newRating({ score: 5 }));
     batch.update(doc(db, orderPath(A, DELIVERED)), {
-      rating: 5,
       updatedAt: serverTimestamp(),
       lastEntryId: extra,
     });
@@ -669,14 +671,21 @@ describe('4. prices, lines, total and currency', () => {
       currency: 'USD',
     };
     for (const [field, value] of Object.entries(cheaper)) {
-      // The customer, while it rates.
+      // The customer, alone or while it rates (the rating is another document since 2026-12-13).
       await assertFails(
         updateDoc(doc(as(CUSTOMER_UID), orderPath(A, DELIVERED)), {
-          rating: 5,
           updatedAt: serverTimestamp(),
           [field]: value,
         }),
       );
+      const customerDb = as(CUSTOMER_UID);
+      const riding = writeBatch(customerDb);
+      riding.set(doc(customerDb, ratingPath(A, DELIVERED)), newRating());
+      riding.update(doc(customerDb, orderPath(A, DELIVERED)), {
+        updatedAt: serverTimestamp(),
+        [field]: value,
+      });
+      await assertFails(riding.commit());
       // The driver, while it moves the order on.
       await assertFails(
         driverStep('driver-a', ASSIGNED, 'assigned', 'onTheWay', {
@@ -1601,13 +1610,20 @@ describe('14. junk data', () => {
   });
 
   it('refuses a rating out of range, as text, twice or before delivery', async () => {
-    const rate = (id: string, rating: unknown, uid = CUSTOMER_UID) =>
-      updateDoc(doc(as(uid), orderPath(A, id)), { rating, updatedAt: serverTimestamp() });
+    const rate = (id: string, score: unknown, uid = CUSTOMER_UID) =>
+      setDoc(doc(as(uid), ratingPath(A, id)), newRating({ customerUid: uid, score }));
     for (const bad of [0, 6, 4.5, '5']) await assertFails(rate(DELIVERED, bad));
     await assertFails(rate(ARRIVED, 5));
     await assertFails(rate(DELIVERED, 5, OTHER_CUSTOMER));
     await assertFails(rate(DELIVERED, 5, 'driver-a'));
     await assertSucceeds(rate(DELIVERED, 4));
     await assertFails(rate(DELIVERED, 5));
+    // The old way, a field of the order, is closed.
+    await assertFails(
+      updateDoc(doc(as(CUSTOMER_UID), orderPath(A, DELIVERED)), {
+        rating: 4,
+        updatedAt: serverTimestamp(),
+      }),
+    );
   });
 });
