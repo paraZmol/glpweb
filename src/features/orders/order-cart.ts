@@ -9,7 +9,7 @@ import {
   type OrderLine,
 } from '../../domain/orders/lines';
 import { freezeLines } from '../../domain/orders/pricer';
-import { promotionPricer } from '../../domain/orders/promotion-pricer';
+import { leavesOutPromotions, promotionPricer } from '../../domain/orders/promotion-pricer';
 import { type OrderTotals, orderTotals } from '../../domain/orders/totals';
 import type { Promotion } from '../../domain/pricing/promotion';
 
@@ -97,6 +97,8 @@ export interface CartPricing {
   /** The lines as the order would freeze them: a promotion may split one (PLAN 3.5). */
   lines: OrderLine[];
   totals: OrderTotals;
+  /** More offers apply than one order takes: the ones that save the least were left out. */
+  isOverPromotionCap: boolean;
 }
 
 /**
@@ -112,7 +114,8 @@ export function priceCart(
 ): CartPricing | null {
   if (lineRequestsIssue(cart, products, maxCylinders) !== null) return null;
   const lines = freezeLines({ lines: cart, products, at, pricer: promotionPricer(promotions) });
-  return { lines, totals: orderTotals(lines) };
+  const isOverPromotionCap = leavesOutPromotions({ lines: cart, products, at }, promotions);
+  return { lines, totals: orderTotals(lines), isOverPromotionCap };
 }
 
 /** What the cart costs, promotions applied, or null while it cannot be ordered (`priceCart`). */

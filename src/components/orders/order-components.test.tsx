@@ -9,6 +9,7 @@ import { unlistedDistributor } from '../../domain/tenancy/unlisted';
 import { OrderComplaints, DistributorContact } from './distributor-card';
 import { CancelOrder } from './cancel-order';
 import { OrderReceipt } from './order-receipt';
+import { OrderSummary } from './order-summary';
 import { lineText, OrderRow } from './order-row';
 import { RatingStep } from './rate-order';
 import { RefreshLine } from './refresh-line';
@@ -29,6 +30,7 @@ const line = (patch: Partial<OrderLine> = {}): OrderLine => ({
   unitPriceCents: 4800,
   discountCents: 0,
   promotionId: null,
+  promotionTitle: null,
   ...patch,
 });
 
@@ -115,6 +117,32 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     expect(text).toContain('S/ 124.00');
     expect(text).toContain('Ahorras S/ 68.00 con ofertas.');
     expect(count(markup, /<s[\s>]/)).toBe(2);
+  });
+
+  // PLAN 4.2 (user 2026-12-13): the name of the promotion, frozen in the line; an order made
+  // before it was stored (the test above) reads «Oferta» alone.
+  it('names the promotion frozen in each line', () => {
+    const lines = [
+      line({
+        quantity: 2,
+        unitPriceCents: 3800,
+        discountCents: 2000,
+        promotionId: 'o00',
+        promotionTitle: 'Semana del gas',
+      }),
+    ];
+    const text = textOf(
+      html(
+        <OrderReceipt
+          order={orderOf({ lines, totalCents: 7600 })}
+          contact={null}
+          distributor={LIMA}
+        />,
+      ),
+    );
+
+    expect(text).toContain('Oferta');
+    expect(text).toContain('Semana del gas · Ahorras S/ 20.00');
   });
 
   it('says nothing of offers when no line took one', () => {
@@ -325,5 +353,33 @@ describe('an order whose distributor stopped being listed', () => {
     );
 
     expect(assigned).toContain('ya no se puede cancelar desde aquí');
+  });
+});
+
+// User 2026-12-13 (legal review): a product may show an offer the order does not get; the
+// summary of the customer says why.
+describe('the summary over the cap of offers', () => {
+  const NOTE = 'Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.';
+  const summary = (isOverPromotionCap: boolean) =>
+    textOf(
+      html(
+        <OrderSummary
+          distributor={DISTRIBUTOR}
+          products={[]}
+          promotions={[]}
+          cart={[{ productId: 'p00', saleMode: 'refill', quantity: 1 }]}
+          lines={[line({ quantity: 1 })]}
+          totalCents={4800}
+          isOverPromotionCap={isOverPromotionCap}
+          minutes={null}
+        >
+          {null}
+        </OrderSummary>,
+      ),
+    );
+
+  it('says only the offers that save the most apply, only when some were left out', () => {
+    expect(summary(true)).toContain(NOTE);
+    expect(summary(false)).not.toContain(NOTE);
   });
 });

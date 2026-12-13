@@ -17,9 +17,15 @@ export function OrderLines({ order, withTotal = true }: { order: Order; withTota
             </p>
             <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
               {SALE_MODE_LABEL[line.saleMode]}
-              {/* What is charged is the frozen total; the badge says why it is below the list. */}
+              {/* What is charged is the frozen total; the badge says why it is below the list,
+                  with the name of the promotion frozen in the line (user 2026-12-13). */}
               {line.discountCents > 0 && (
                 <PromotionBadge>{line.unitPriceCents === 0 ? 'Gratis' : 'Oferta'}</PromotionBadge>
+              )}
+              {line.discountCents > 0 && line.promotionTitle && (
+                <span className="font-semibold text-foreground wrap-anywhere">
+                  {line.promotionTitle}
+                </span>
               )}
             </p>
           </li>

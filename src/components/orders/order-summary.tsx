@@ -8,7 +8,7 @@ import type { PublicDistributor } from '@/domain/tenancy/types';
 import type { Cart } from '@/features/orders/order-cart';
 import { totalNotice } from '@/features/orders/order-copy';
 import { ComplaintsNotice } from './complaints-notice';
-import { OrderSaving } from './line-offer';
+import { OrderSaving, PromotionCapNote } from './line-offer';
 import { OrderNotices } from './order-notices';
 import { SummaryLines } from './summary-lines';
 
@@ -21,6 +21,8 @@ type OrderSummaryProps = {
   lines: readonly OrderLine[] | null;
   /** Null while the cart is empty or holds something that cannot be sold, or not shown yet. */
   totalCents: number | null;
+  /** More offers apply than one order takes (`CartPricing.isOverPromotionCap`). */
+  isOverPromotionCap?: boolean;
   minutes: number | null;
   /** The alert, the button and the text under it. */
   children: ReactNode;
@@ -38,7 +40,7 @@ function pricedLines(cart: Cart, products: readonly Product[], lines: readonly O
     if (!product || unit === null) return [];
     const { name, brand, weightKg } = product;
     const price = { listPriceCents: unit, unitPriceCents: unit, discountCents: 0 };
-    return [{ ...line, name, brand, weightKg, ...price, promotionId: null }];
+    return [{ ...line, name, brand, weightKg, ...price, promotionId: null, promotionTitle: null }];
   });
 }
 
@@ -50,6 +52,7 @@ export function OrderSummary({
   cart,
   lines,
   totalCents,
+  isOverPromotionCap = false,
   minutes,
   children,
 }: OrderSummaryProps) {
@@ -82,6 +85,7 @@ export function OrderSummary({
             <span className="tabular-nums">{formatMoney(totalCents, currency)}</span>
           </p>
           <OrderSaving discountCents={discountCents} currency={currency} className="mt-1" />
+          <PromotionCapNote show={isOverPromotionCap} className="mt-1" />
           <p className="mt-1 text-[0.9375rem] text-muted-foreground">
             {totalNotice(formatMoney(totalCents, currency))}
           </p>
