@@ -209,8 +209,8 @@ test('an order the customer made is cancelled by the central and the customer re
     .click();
   await expect(page.getByText(/^Cancelaste #/)).toBeVisible();
 
-  // The customer reads the reason of the central on its own order.
-  await customer.page.getByRole('button', { name: 'Actualizar' }).click();
+  // The customer reads the reason of the central on its own order. The tracking follows the
+  // order live and a final order has no "Actualizar" any more: the reason arrives by itself.
   await expect(
     customer.page.getByText(
       'Gas Demo Norte canceló tu pedido. Motivo: No tenía el producto disponible',
