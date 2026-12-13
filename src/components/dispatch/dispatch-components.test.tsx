@@ -14,6 +14,7 @@ import { OrderBoard } from './order-board';
 import { OrderLog } from './order-log';
 import { RatingRow } from './ratings-list';
 import { OrderLines } from './order-lines';
+import { PhoneOrderNoPromotions } from './phone-order-notices';
 import { PhoneOrderSummary } from './phone-order-summary';
 import { ShiftRequestCard } from './shift-request-card';
 
@@ -344,6 +345,18 @@ describe('the promotions of an order', () => {
     expect(count(markup, /<s[\s>]/)).toBe(1);
   });
 
+  // PLAN 4.2 (user 2026-12-13): the office reads the name frozen in the line.
+  it('names the promotion frozen in the line', () => {
+    const named = { ...promoted, promotionTitle: 'Semana del gas' };
+    const text = textOf(
+      renderStatic(<OrderLines order={{ lines: [named], totalCents: 8400, currency: 'PEN' }} />, {
+        path: '/',
+      }),
+    );
+
+    expect(text).toContain('Semana del gas · Ahorras S/ 20.00');
+  });
+
   it('lists only the lines with an offer, by name, before the total to read back', () => {
     const totals = {
       totalCents: 13_600,
@@ -356,7 +369,7 @@ describe('the promotions of an order', () => {
     const text = textOf(
       renderStatic(
         <PhoneOrderSummary
-          pricing={{ lines, totals }}
+          pricing={{ lines, totals, isOverPromotionCap: false }}
           promotions={promotions}
           currency="PEN"
           minutes={25}
@@ -371,5 +384,51 @@ describe('the promotions of an order', () => {
     expect(text).toContain('S/ 136.00');
     expect(text).toContain('Ahorras S/ 20.00 con ofertas.');
     expect(text).toContain('Dile a quien llama el total (S/ 136.00)');
+  });
+});
+
+// PLAN 4.2 (user 2026-12-13): without the promotions the call is taken at list price, saying so.
+describe('the phone order without promotions', () => {
+  it('says the order goes at list price, that the total shown is the one saved, and offers a retry', () => {
+    const markup = renderStatic(<PhoneOrderNoPromotions onRetry={() => undefined} />, {
+      path: '/',
+    });
+    const text = textOf(markup);
+
+    expect(text).toContain('No se pudieron cargar las promociones.');
+    expect(text).toContain('a precio de lista: el total que ves es el que se guarda.');
+    expect(text).toContain('Volver a cargar las promociones');
+    expect(markup).toContain('role="status"');
+  });
+});
+
+// User 2026-12-13 (legal review): the cap of offers per order is said where the total is read.
+describe('the phone order over the cap of offers', () => {
+  it('says only the offers that save the most apply', () => {
+    const totals = {
+      totalCents: 5200,
+      listTotalCents: 5200,
+      discountCents: 0,
+      cylinders: 1,
+      expectedEmpties: 1,
+    };
+    const summary = (isOverPromotionCap: boolean) =>
+      textOf(
+        renderStatic(
+          <PhoneOrderSummary
+            pricing={{ lines: [line()], totals, isOverPromotionCap }}
+            promotions={[]}
+            currency="PEN"
+            minutes={25}
+            distributorName="Gas Demo Norte"
+          />,
+          { path: '/' },
+        ),
+      );
+    const NOTE =
+      'Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.';
+
+    expect(summary(true)).toContain(NOTE);
+    expect(summary(false)).not.toContain(NOTE);
   });
 });

@@ -479,6 +479,7 @@ function readLine(path: string, value: unknown): OrderLine {
     const field = line?.[key];
     return isWhole(field) ? field : read.fail('lines.' + key, 'an integer');
   };
+  const promotionId = read.textOrNull('promotionId');
   return {
     productId: read.text('productId'),
     saleMode: read.oneOf('saleMode', SALE_MODES),
@@ -489,7 +490,10 @@ function readLine(path: string, value: unknown): OrderLine {
     listPriceCents: whole('listPriceCents'),
     unitPriceCents: whole('unitPriceCents'),
     discountCents: whole('discountCents'),
-    promotionId: read.textOrNull('promotionId'),
+    promotionId,
+    // Frozen since 2026-12-13 (PLAN 4.2); an older order has none and reads «Oferta». A title
+    // never stands on a line at list price.
+    promotionTitle: promotionId === null ? null : read.textOrNull('promotionTitle'),
   };
 }
 

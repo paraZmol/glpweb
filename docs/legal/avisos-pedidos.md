@@ -41,10 +41,10 @@ la aplicación):
   precio de lista tachado como «antes» (para lectores de pantalla: `Antes S/ […]`, `Ahora S/ […]`).
   Junto al total: `Ahorras S/ [monto] con ofertas.` El total ya es el precio con promoción.
 - Las unidades por encima del máximo por pedido van en su propia línea a precio de lista.
-- Un pedido lleva hasta 3 promociones distintas (términos §4.12): si corresponderían más, se
-  aplican las que más ahorran y el resto va a precio de lista. Hoy la pantalla no lo explica con
-  un texto propio; solo se ve qué líneas llevan `Oferta` (pendiente, ver el reporte de
-  cumplimiento del 2026-12-13).
+- Un pedido lleva como máximo 3 promociones distintas (`MAX_PROMOTIONS_PER_ORDER`, aceptado por el
+  usuario el 2026-12-13); si aplicarían más, quedan las que más ahorran y junto al total se lee:
+  `Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.` (también en
+  el resumen del pedido por teléfono, §3).
 - Si al enviar la promoción ya terminó, se agotó o cambió un precio, no se envía nada: `Los
   precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar
   «Hacer pedido».` y la pantalla muestra el total nuevo.
@@ -60,7 +60,7 @@ Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a 
 
 ## 2. Confirmación del pedido (pantalla tras crearlo)
 
-Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); en las líneas con promoción, `Oferta` o `Gratis`, `Ahorras S/ [monto]` y el precio de lista tachado; el total en soles y, si hubo promociones, `Ahorras S/ [monto] con ofertas.` (el nombre de la promoción se congela en la línea del pedido, decisión del usuario del 2026-12-13: cliente, repartidor y central leen qué oferta fue; un pedido anterior a ese cambio solo dice `Oferta`); según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
+Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); en las líneas con promoción, `Oferta` o `Gratis`, `Ahorras S/ [monto]` y el precio de lista tachado; el total en soles y, si hubo promociones, `Ahorras S/ [monto] con ofertas.` (el nombre de la promoción se congela en la línea al crear el pedido, como el precio, y se lee junto a `Oferta`: `[Nombre de la promoción] · Ahorras S/ [monto]`; un pedido creado antes del 2026-12-13 no lo guarda y solo lee `Oferta`); según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
 
 ## 3. Pedido por teléfono (central y titular)
 
@@ -68,7 +68,7 @@ Aviso fijo sobre el formulario (la central lo lee a quien llama):
 - `Antes de anotar, avisa a quien llama: «Voy a anotar tu nombre, tu celular y tu dirección para entregarte el pedido. Los ven [Distribuidora] y el repartidor. Si quieres corregirlos o que los borremos, pídelo a [Distribuidora].»`
 - Casilla sin marcar, obligatoria para guardar: `Ya le avisé a la persona que sus datos se anotan.` Es un recordatorio al personal: no se guarda (el pedido no tiene campo para ello) y no sustituye lo que la distribuidora deba hacer por su cuenta.
 - Bajo los campos: `Anota solo lo necesario para entregar. No escribas DNI, correo ni datos de otras personas.`
-- Promociones: las vigentes se aplican solas, igual que en la app (§1); el producto muestra la etiqueta y el nombre de la promoción, y el resumen las líneas con `Oferta` y lo que ahorra, para que la central lo diga. Si al guardar el total cambió: `El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.` Si las promociones no cargan, la central puede registrar el pedido a precio de lista (decisión del usuario del 2026-12-13): el aviso de la pantalla debe decir que el total es a precio de lista, sin las ofertas vigentes, y que se lo diga a quien llama antes de registrar (términos §4.15); no bloquea la llamada.
+- Promociones: las vigentes se aplican solas, igual que en la app (§1); el producto muestra la etiqueta y el nombre de la promoción, y el resumen las líneas con `Oferta` y lo que ahorra, para que la central lo diga. Si al guardar el total cambió: `El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.` Si las promociones no se pudieron cargar, el pedido se registra igual a precio de lista (decisión del usuario del 2026-12-13), con este aviso bajo `Productos` y un botón `Volver a cargar las promociones`: `No se pudieron cargar las promociones. Puedes registrar el pedido a precio de lista: el total que ves es el que se guarda. Si la persona pregunta por una oferta, vuelve a intentar antes de registrar.`
 - Total y tiempo: `Dile a quien llama el total (S/ [total]) y que los [N] minutos son un estimado. Paga al recibir, a [Distribuidora].`
 - Fuera de zona: `Esta dirección queda fuera de tu zona de reparto. Confirma con la persona el precio y el tiempo antes de guardar. El pedido solo guarda el total de los productos: no cobres nada aparte que no se haya dicho.`
 
@@ -83,7 +83,7 @@ Solo después se marca la casilla de arriba. Hecho en la pantalla el 2026-12-05.
 
 ## 4. Cancelar y sus motivos
 
-Cliente: botón `Cancelar pedido`; confirmación `¿Cancelar este pedido? No tiene costo.`; después `Cancelaste tu pedido.` Solo puede mientras no esté asignado. Si ya lo está: `Tu pedido ya tiene repartidor. Para cancelarlo, llama a [Distribuidora]: [teléfono].`
+Cliente: botón `Cancelar pedido`; confirmación `¿Cancelar este pedido? No tiene costo.`; después `Cancelaste tu pedido.` Solo puede mientras no esté asignado. Cancelar (cliente, central o titular) devuelve a cada promoción las unidades que el pedido usó (decisión del usuario del 2026-12-13); no hay texto nuevo en pantalla. Si ya lo está: `Tu pedido ya tiene repartidor. Para cancelarlo, llama a [Distribuidora]: [teléfono].`
 
 Etiquetas de `CANCEL_REASONS`, para el personal y para el cliente cuando la distribuidora cancela (`[Distribuidora] canceló tu pedido. Motivo: …`):
 
@@ -110,7 +110,7 @@ Es del trato de quien llevó el pedido, no de la distribuidora (decisión del us
 
 ## 6. Repartidor: antes y después de aceptar un pedido
 
-Cada línea con promoción lleva `Oferta` (o `Gratis`): el repartidor cobra el total congelado del pedido, que ya la incluye.
+Cada línea con promoción lleva `Oferta` (o `Gratis`) y el nombre de la promoción congelado en el pedido (si es anterior al 2026-12-13, solo `Oferta`): el repartidor cobra el total congelado del pedido, que ya la incluye.
 
 Pendientes (el repartidor con jornada aprobada; no ve nombre, celular ni dirección):
 - Encima de la lista: `Aquí ves los pedidos que nadie ha tomado: productos, total, tiempo estimado y una zona de unos 1 000 metros. El nombre, el celular y la dirección del cliente los verás solo cuando el pedido sea tuyo.`

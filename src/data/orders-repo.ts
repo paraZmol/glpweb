@@ -47,7 +47,13 @@ import {
 import { firebaseCodeOf, guarded, toDataError } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
-import { type PricedOrder, priceWithPromotions, writeTakenPromotions } from './order-promotions';
+import {
+  type PricedOrder,
+  priceWithPromotions,
+  readUnitsToGiveBack,
+  writeTakenPromotions,
+  writeUnitsGivenBack,
+} from './order-promotions';
 import { paths } from './paths';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
@@ -553,10 +559,12 @@ export interface StatusChange {
 /**
  * Moves an order to another status (glp-domain §1) and writes its log entry, in one
  * transaction that reads the order first, so the change is judged against the status it writes
- * over. Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
+ * over. Cancelling also gives each promotion the order took its units back (user 2026-12-13).
+ * Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
  * moved meanwhile), `OrderTransitionError` with the domain's reason, `PermissionDeniedError` or
  * `OfflineError`. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
- * add up to 4 + 3.
+ * add up to 4 + 3. Cancelling adds one read and one write per promotion of the lines, and the
+ * rules 1 per promotion (2 for the order, 1 for the promotion).
  */
 export async function changeOrderStatus(change: StatusChange): Promise<void> {
   const { distributorId: d, orderId, actor } = change;
@@ -568,6 +576,7 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
       const order = stored.data();
       if (order.status !== change.from) throw new OrderChangedError();
       const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
+      const unitsBack = change.to === 'cancelled' ? await readUnitsToGiveBack(tx, d, order) : [];
       const { patch, entry } = applyTransition({ ...change, order, writable }, new Date());
       const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
       tx.update(orderRef, {
@@ -576,6 +585,7 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
         lastEntryId: entryRef.id,
       });
       tx.set(entryRef, { ...entry, at: serverTimestamp() });
+      writeUnitsGivenBack(tx, d, orderId, unitsBack);
     }),
   );
 }

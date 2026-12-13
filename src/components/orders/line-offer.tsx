@@ -1,15 +1,23 @@
 import { PromotionBadge } from '@/components/promotions/promotion-card';
 import { formatMoney } from '@/domain/money/format';
+import { MAX_PROMOTIONS_PER_ORDER } from '@/domain/orders/constants';
+import { promotionCapNotice } from '@/features/orders/order-copy';
 import type { OrderLine } from '@/domain/orders/lines';
 import { cn } from '@/lib/utils';
 
 // How a line that took a promotion reads on every screen of an order (PLAN 4.2, marketing §3.1):
-// the real list price struck through as the "antes" (H2), what is paid, and "Oferta". Everything
-// comes from the frozen line: nothing is recalculated.
+// the real list price struck through as the "antes" (H2), what is paid, "Oferta" and the name of
+// the promotion frozen with the line (user 2026-12-13). Everything comes from the frozen line:
+// nothing is recalculated.
 
 type Priced = Pick<
   OrderLine,
-  'quantity' | 'listPriceCents' | 'unitPriceCents' | 'discountCents' | 'promotionId'
+  | 'quantity'
+  | 'listPriceCents'
+  | 'unitPriceCents'
+  | 'discountCents'
+  | 'promotionId'
+  | 'promotionTitle'
 >;
 
 /** What the line costs; with a discount, the list amount struck through before it. */
@@ -41,8 +49,9 @@ export function LinePrice({
 }
 
 /**
- * "Oferta: Precio especial · Ahorras S/ 4.00" under a line with a discount; the title only where
- * the screen still has the promotion (the order form). The paid units of "lleva X, paga Y" carry
+ * "Oferta: Precio especial · Ahorras S/ 4.00" under a line with a discount. The title is the one
+ * frozen in the line, or `title` where the screen prices a cart that is not an order yet; an order
+ * made before titles were frozen reads «Oferta» alone. The paid units of "lleva X, paga Y" carry
  * no discount: their free line says it.
  */
 export function LineOffer({
@@ -56,11 +65,12 @@ export function LineOffer({
 }) {
   if (line.promotionId === null || line.discountCents <= 0) return null;
   const saving = formatMoney(line.discountCents, currency);
+  const name = title ?? line.promotionTitle;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
       <PromotionBadge>{line.unitPriceCents === 0 ? 'Gratis' : 'Oferta'}</PromotionBadge>
       <span className="wrap-anywhere">
-        {title ? `${title} · ` : ''}Ahorras {saving}
+        {name ? `${name} · ` : ''}Ahorras {saving}
       </span>
     </p>
   );
@@ -80,6 +90,19 @@ export function OrderSaving({
   return (
     <p className={cn('font-semibold', className)}>
       Ahorras {formatMoney(discountCents, currency)} con ofertas.
+    </p>
+  );
+}
+
+/**
+ * Said where the order is priced when more offers apply than one order takes: a product may show
+ * an offer the order does not get (user 2026-12-13).
+ */
+export function PromotionCapNote({ show, className }: { show: boolean; className?: string }) {
+  if (!show) return null;
+  return (
+    <p className={cn('text-[0.9375rem] text-muted-foreground', className)}>
+      {promotionCapNotice(MAX_PROMOTIONS_PER_ORDER)}
     </p>
   );
 }

@@ -206,7 +206,10 @@ rules_version = '2';
 //   title: visible text 1..40 · productIds: list 1..30 of product slots, no repeats
 //   saleMode: refill | full · startsAt, endsAt: timestamps — starts now or later (≤ 30 days
 //     ahead), ends after it starts and within 30 days of the start · active: bool
-//   maxUnitsPerOrder: int 1..20 · totalUnits: null | int 1..9999 · soldUnits: int (0 when written)
+//   maxUnitsPerOrder: int 1..20 · totalUnits: null | int 1..9999 · soldUnits: int (0 when written;
+//     up by the order that takes it, down by its cancellation, PLAN 4.2)
+//   lastOrderId, lastCancelledOrderId: absent until an order takes it / a cancelled order gives
+//     its units back (user 2026-12-13); written only by those requests
 //   conditions: '' | visible text ≤ 140 without the blocked phrases of hasNoBlockedPhrase()
 //   createdBy (the owner) · createdAt, updatedAt · switchedOffBy, switchedOffAt: null until an
 //     owner switches it off (then its uid and request.time; final)
@@ -236,9 +239,11 @@ rules_version = '2';
 //     it goes before the order is its own
 //   lines: list 1..6 of { productId: p00..p29, saleMode: refill | full, quantity: int 1..99,
 //     brand, name, weightKg: copies of the product, listPriceCents: its list price now,
-//     unitPriceCents = listPriceCents, discountCents: 0, promotionId: null } — at most 6
-//     (MAX_ORDER_LINES: what one rule evaluation can price, PLAN §11 2026-11-22); promotions
-//     are refused until PLAN 4.2 checks them
+//     unitPriceCents, discountCents: (list − unit) × quantity, promotionId: null | o00..o19,
+//     promotionTitle: null | the title of that promotion (frozen, user 2026-12-13; absent in
+//     older orders) } — at most 6 (MAX_ORDER_LINES: what one rule evaluation can price, PLAN §11
+//     2026-11-22); below the list price only inside a promotion taken in the same request
+//     (PLAN 4.2), and cancelling gives its units back (returnsUnits)
 //   currency: the distributor's · totalCents: the sum of the lines (frozen with them)
 //   outsideCoverage: bool · promisedMinutes: int, promisedMinutesFor() ± 1 (both checked against
 //     the exact point by the rule of its contact)
@@ -964,10 +969,11 @@ service cloud.firestore {
     }
 
     // The fields of a promotion of that kind and nothing else; `lastOrderId` (the latest order
-    // that took it, PLAN 4.2) only once an order did.
+    // that took it, PLAN 4.2) only once an order did, and `lastCancelledOrderId` (the latest
+    // cancelled order that gave its units back, user 2026-12-13) only once one was.
     function hasPromotionKeys(data, own) {
       return data.keys().hasAll(promotionKeys(own))
-        && data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId'])));
+        && data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId', 'lastCancelledOrderId'])));
     }
 
     // The kind and its parameters, and nothing else.
@@ -1709,6 +1715,18 @@ service cloud.firestore {
             != resource.data.get('lastOrderId', null)
           && takenByOrder(resource.data, request.resource.data);
 
+        // An order it took is cancelled (user 2026-12-13): the request that cancels the order
+        // `lastCancelledOrderId` gives back exactly the units of its lines that name this
+        // promotion, and changes nothing else. The order's rule checks who may cancel it, and
+        // demands this write where someone could still take the promotion. Nobody lowers
+        // soldUnits otherwise: the order is cancelled once, and this write needs that change.
+        // Reads added by rules: 1 (getAfter the order). The first two comparisons let every edit
+        // of the staff skip the rest cheaply, as above: a promotion written over a used slot
+        // never carries lastCancelledOrderId, and the other edits never lower soldUnits.
+        allow update: if 'lastCancelledOrderId' in request.resource.data
+          && request.resource.data.soldUnits < resource.data.soldUnits
+          && returnedByCancel(resource.data, request.resource.data);
+
         // A slot whose promotion ended, was switched off or was never published takes a whole
         // new one. Otherwise one of three edits: rename or extend (not shorten: customers saw the
         // end) while it is open; publish one saved unpublished; switch off a published one,
@@ -1741,7 +1759,7 @@ service cloud.firestore {
         // Written now, by the caller, with nothing sold nor switched off, within its window.
         function isNewPromotion(data) {
           return isValidPromotion(data)
-            && !('lastOrderId' in data)
+            && !data.keys().hasAny(['lastOrderId', 'lastCancelledOrderId'])
             && stampedNow(data)
             && hasNoBlockedPhrase(data.title)
             && data.createdBy == request.auth.uid
@@ -1776,6 +1794,23 @@ service cloud.firestore {
             && request.resource.data.active == false
             && request.resource.data.switchedOffBy == request.auth.uid
             && request.resource.data.switchedOffAt == request.time;
+        }
+
+        // The units of the cancelled order go back, only from its cancellation in this request,
+        // and only to the promotion it took: one created after the order holds a reused slot.
+        function returnedByCancel(before, after) {
+          let order = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(after.lastCancelledOrderId)
+          ).data;
+          let lines = order.lines;
+          let n = lines.size();
+          let units = unitsOf(lines, 0, n) + unitsOf(lines, 1, n) + unitsOf(lines, 2, n)
+            + unitsOf(lines, 3, n) + unitsOf(lines, 4, n) + unitsOf(lines, 5, n);
+          // Only a cancellation writes cancelledAt, so the order was cancelled in this request.
+          return onlyChanges(['soldUnits', 'lastCancelledOrderId'])
+            && order.cancelledAt == request.time
+            && before.createdAt < order.createdAt
+            && after.soldUnits == before.soldUnits - units;
         }
 
         // ------------------------------------------------------------- taken by an order ----
@@ -2197,7 +2232,8 @@ service cloud.firestore {
         // the order since 2026-12-13 (ratings/{orderId} below). Reads added by rules: customer 1
         // (getAfter entry); driver 3 (get member, get control, getAfter entry), 4 to accept
         // (getAfter its shift); office 3, or 5 to assign (get the driver's member, getAfter its
-        // shift).
+        // shift). Cancelling adds 1 per promotion of the lines, and more for those not given
+        // back (returnsUnits).
         allow update: if request.resource.data.updatedAt == request.time
           && changesStatus(resource.data, request.resource.data);
 
@@ -2372,7 +2408,9 @@ service cloud.firestore {
         // does not sell (null), has no whole price. A product id that is not a product of {d} has
         // no document to read, which denies. Without a promotion the line pays the list price;
         // with one, the price is the promotion's, which its own rule checks (takenByOrder: the
-        // contact demands that write, and only slots o00 … o19 can hold a promotion).
+        // contact demands that write, and only slots o00 … o19 can hold a promotion). Every new
+        // line carries `promotionTitle` (user 2026-12-13): the contact checks it is the title of
+        // its promotion, or null at list price. Older orders lack it and are only read.
         function isPricedLine(line) {
           let product = get(/databases/$(database)/documents/distributors/$(d)/products/$(line.productId)).data;
           let price = product.get(line.saleMode + 'PriceCents', null);
@@ -2391,7 +2429,8 @@ service cloud.firestore {
               'listPriceCents': price,
               'unitPriceCents': unit,
               'discountCents': (price - unit) * line.quantity,
-              'promotionId': line.promotionId
+              'promotionId': line.promotionId,
+              'promotionTitle': line.promotionTitle
             };
         }
 
@@ -2504,7 +2543,40 @@ service cloud.firestore {
             && c.reason in [
               'customerRequest', 'noEmptyCylinder', 'customerUnreachable', 'outOfStock',
               'outOfCoverage', 'duplicate', 'other'
-            ];
+            ]
+            && returnsUnits(resource.data.lines);
+        }
+
+        // Cancelling gives each promotion its lines name its units back, in the same request
+        // (user 2026-12-13; the promotion's rule, returnedByCancel, checks how many): ordering
+        // and cancelling do not use up an offer. Not required where nobody could take the
+        // promotion now, which is also where a customer cannot read it (mustReturn). Reads added
+        // by rules: 1 per promotion (getAfter it); +1 (get it) for each one not given back, and
+        // then +1 (get distributor).
+        function returnsUnits(lines) {
+          return unitsBack(lines, 0) && unitsBack(lines, 1) && unitsBack(lines, 2)
+            && unitsBack(lines, 3) && unitsBack(lines, 4) && unitsBack(lines, 5);
+        }
+
+        function unitsBack(lines, i) {
+          return lines.size() <= i
+            || lines[i].promotionId == null
+            || getAfter(promotionPathOf(lines[i].promotionId)).data
+              .get('lastCancelledOrderId', null) == orderId
+            || !mustReturn(get(promotionPathOf(lines[i].promotionId)).data);
+        }
+
+        function promotionPathOf(promotionId) {
+          return /databases/$(database)/documents/distributors/$(d)/promotions/$(promotionId);
+        }
+
+        // The promotion this order took (its slot was not reused since: created before the
+        // order), published, still running, of a distributor that takes orders.
+        function mustReturn(promo) {
+          return get(distributorPath(d)).data.acceptingOrders == true
+            && promo.active == true
+            && promo.endsAt > request.time
+            && promo.createdAt < resource.data.createdAt;
         }
 
         // Same checks as paymentIssue in src/domain/orders/payment.ts: the frozen total, and in
@@ -2662,7 +2734,9 @@ service cloud.firestore {
 
         // Every promotion a line of the order names was written in this same request by an
         // order taking it (its rule, takenByOrder, checks the price of those lines and adds them
-        // to what it sold): its lastOrderId is this new order. Checked here, not in the order's
+        // to what it sold): its lastOrderId is this new order. Each such line freezes the title
+        // of its promotion, and a line at list price none (user 2026-12-13); no update branch of
+        // the order lets the lines change, so the title stays. Checked here, not in the order's
         // rule, for the reads: 1 per promotion (MAX_PROMOTIONS_PER_ORDER), up to 6 lines.
         function promotionsTaken(lines) {
           return promotionTakenAt(lines, 0)
@@ -2675,10 +2749,15 @@ service cloud.firestore {
 
         function promotionTakenAt(lines, i) {
           return lines.size() <= i
-            || lines[i].promotionId == null
-            || getAfter(
-              /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)
-            ).data.lastOrderId == orderId;
+            || (lines[i].promotionId == null
+              ? lines[i].promotionTitle == null
+              : takenNow(getAfter(
+                /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)
+              ).data, lines[i]));
+        }
+
+        function takenNow(promo, line) {
+          return promo.lastOrderId == orderId && line.promotionTitle == promo.title;
         }
 
         function isDeliveryAddress(address) {

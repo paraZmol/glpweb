@@ -113,6 +113,23 @@ describe('what the driver reads of the order it carries', () => {
     expect(text).toContain('(3 balones)');
   });
 
+  // PLAN 4.2 (user 2026-12-13): the driver reads which offer it was, frozen in the line.
+  it('names the promotion frozen in a line, and only «Oferta» in an older order', () => {
+    const named = lineOf({
+      unitPriceCents: 4200,
+      discountCents: 1200,
+      promotionId: 'o00',
+      promotionTitle: 'Semana del gas',
+    });
+    const older = { ...named, promotionTitle: null };
+    const textWith = (line: typeof named) =>
+      textOf(html(<OrderLines order={orderOf({ lines: [line], totalCents: 8400 })} />));
+
+    expect(textWith(named)).toContain('Semana del gas');
+    expect(textWith(older)).toContain('Oferta');
+    expect(textWith(older)).not.toContain('Semana del gas');
+  });
+
   it('links nothing from a phone that is not a mobile number', () => {
     const markup = html(
       <CustomerBlock

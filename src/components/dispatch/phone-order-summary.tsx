@@ -1,4 +1,9 @@
-import { LineOffer, LinePrice, OrderSaving } from '@/components/orders/line-offer';
+import {
+  LineOffer,
+  LinePrice,
+  OrderSaving,
+  PromotionCapNote,
+} from '@/components/orders/line-offer';
 import { formatMoney } from '@/domain/money/format';
 import type { Promotion } from '@/domain/pricing/promotion';
 import type { CartPricing } from '@/features/orders/order-cart';
@@ -44,6 +49,7 @@ export function PhoneOrderSummary(props: PhoneOrderSummaryProps) {
         <span className="tabular-nums">{total}</span>
       </p>
       <OrderSaving discountCents={pricing.totals.discountCents} currency={currency} />
+      <PromotionCapNote show={pricing.isOverPromotionCap} />
       <PhoneOrderTotalNotice total={total} minutes={minutes} name={distributorName} />
     </div>
   );

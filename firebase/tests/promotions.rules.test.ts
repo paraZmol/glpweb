@@ -372,6 +372,9 @@ describe('promotions — shape (marketing D5, D6, D15, H5)', () => {
   });
 });
 
+/** A fixed instant two days ahead, read once when the file loads. */
+const IN_TWO_DAYS = daysFromNow(2);
+
 describe('promotions — validity (D6, H12)', () => {
   it.each([
     ['the longest validity', { endsAt: ahead(MAX_PROMOTION_DAYS * MS_PER_DAY - 60_000) }],
@@ -396,7 +399,8 @@ describe('promotions — validity (D6, H12)', () => {
       },
     ],
     ['an end before the start', { startsAt: daysFromNow(2), endsAt: daysFromNow(1) }],
-    ['an end equal to the start', { startsAt: daysFromNow(2), endsAt: daysFromNow(2) }],
+    // One instant for both: two calls a millisecond apart would make an end after the start.
+    ['an end equal to the start', { startsAt: IN_TWO_DAYS, endsAt: IN_TWO_DAYS }],
     ['an end that already passed', { endsAt: ago(60_000) }],
     ['more than 30 days (D6)', { endsAt: ahead(MAX_PROMOTION_DAYS * MS_PER_DAY + HOUR) }],
     ['a start that is not a date', { startsAt: '2026-10-16' }],
@@ -584,13 +588,19 @@ describe('promotions — what can no longer change', () => {
   });
 });
 
-// PLAN 4.2: an order that takes a promotion writes `soldUnits` and `lastOrderId`
-// (order-promotions.rules.test.ts); the staff never writes either, and keeps editing it.
+// PLAN 4.2: an order that takes a promotion writes `soldUnits` and `lastOrderId`, and since
+// 2026-12-13 cancelling it gives the units back naming it in `lastCancelledOrderId`
+// (order-promotions.rules.test.ts); the staff never writes any of them, and keeps editing it.
 describe('promotions — the trace of the orders that took it', () => {
-  const TAKEN = { soldUnits: 4, lastOrderId: 'AbCdEfGhIjKlMnOpQrSt' };
+  const TAKEN = {
+    soldUnits: 4,
+    lastOrderId: 'AbCdEfGhIjKlMnOpQrSt',
+    lastCancelledOrderId: 'KlMnOpQrStAbCdEfGhIj',
+  };
 
-  it('blocks adding one that says an order took it', async () => {
+  it('blocks adding one that says an order took it, or that a cancelled one gave back', async () => {
     await assertFails(add('owner-a', { lastOrderId: TAKEN.lastOrderId }));
+    await assertFails(add('owner-a', { lastCancelledOrderId: TAKEN.lastCancelledOrderId }));
   });
 
   it('lets the owner rename, extend and switch off one that orders took', async () => {
@@ -604,12 +614,16 @@ describe('promotions — the trace of the orders that took it', () => {
     await seedDoc(env, promotionPath(A, 'o05'), stored(TAKEN));
     await assertFails(edit('owner-a', { soldUnits: 0 }, A, 'o05'));
     await assertFails(edit('owner-a', { lastOrderId: 'ZyXwVuTsRqPoNmLkJiHg' }, A, 'o05'));
+    await assertFails(edit('owner-a', { lastCancelledOrderId: 'ZyXwVuTsRqPoNmLkJiHg' }, A, 'o05'));
     await assertFails(edit('dispatcher-a', { soldUnits: 5 }, A, 'o05'));
   });
 
   it('lets a new promotion over an ended one that orders took, without its trace', async () => {
     await seedDoc(env, promotionPath(A, 'o05'), stored({ ...TAKEN, endsAt: ago(60_000) }));
     await assertFails(add('owner-a', { lastOrderId: TAKEN.lastOrderId }, A, 'o05'));
+    await assertFails(
+      add('owner-a', { lastCancelledOrderId: TAKEN.lastCancelledOrderId }, A, 'o05'),
+    );
     await assertSucceeds(add('owner-a', {}, A, 'o05'));
   });
 });

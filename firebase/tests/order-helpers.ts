@@ -85,6 +85,7 @@ export const REFILL_LINE = {
   unitPriceCents: 5200,
   discountCents: 0,
   promotionId: null,
+  promotionTitle: null,
 };
 
 export function line(change: Record<string, unknown> = {}): Record<string, unknown> {
@@ -340,6 +341,13 @@ export interface Move {
    */
   shift?: string;
   shiftPatch?: Record<string, unknown>;
+  /**
+   * Promotions a cancellation gives units back to (user 2026-12-13): slot → the fields its update
+   * writes; `lastCancelledOrderId` defaults to this order.
+   */
+  promotions?: Record<string, Record<string, unknown>>;
+  /** The distributor whose promotions the batch writes; the order's by default. */
+  promotionsIn?: string;
 }
 
 /** One change of status: the order's patch and its log entry, in one batch. */
@@ -358,6 +366,12 @@ export function moveOrder(db: Db, move: Move): Promise<void> {
       currentOrderId: move.id,
       updatedAt: serverTimestamp(),
       ...move.shiftPatch,
+    });
+  }
+  for (const [slot, patch] of Object.entries(move.promotions ?? {})) {
+    batch.update(doc(db, `distributors/${move.promotionsIn ?? d}/promotions/${slot}`), {
+      lastCancelledOrderId: move.id,
+      ...patch,
     });
   }
   return batch.commit();

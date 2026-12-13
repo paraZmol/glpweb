@@ -29,6 +29,7 @@ const line = (productId: string, saleMode: 'refill' | 'full', quantity: number):
   unitPriceCents: 4000,
   discountCents: 0,
   promotionId: null,
+  promotionTitle: null,
 });
 
 describe('planRepeat', () => {

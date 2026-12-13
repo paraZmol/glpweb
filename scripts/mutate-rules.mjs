@@ -1492,8 +1492,8 @@ const MUTANTS = [
   [
     'F12',
     'promotion created with dates of the client',
-    "&& !('lastOrderId' in data)\n            && stampedNow(data)",
-    "&& !('lastOrderId' in data)",
+    "&& !data.keys().hasAny(['lastOrderId', 'lastCancelledOrderId'])\n            && stampedNow(data)",
+    "&& !data.keys().hasAny(['lastOrderId', 'lastCancelledOrderId'])",
   ],
   [
     'F13',
@@ -1606,12 +1606,30 @@ const MUTANTS = [
     "data.keys().hasAll(promotionKeys(['percent']))",
   ],
   // PLAN 4.2: only an order writes the trace of the orders that took a promotion.
-  ['F60', 'a new promotion that says an order took it', "&& !('lastOrderId' in data)\n", '\n'],
+  [
+    'F60',
+    'a new promotion that says an order took it',
+    "&& !data.keys().hasAny(['lastOrderId', 'lastCancelledOrderId'])\n",
+    '\n',
+  ],
   [
     'F61',
     'the staff writes what orders sold',
-    "&& data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId'])));",
+    "&& data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId', 'lastCancelledOrderId'])));",
     ';',
+  ],
+  // User 2026-12-13: only a cancellation writes which cancelled order gave its units back.
+  [
+    'F62',
+    'a new promotion that says a cancelled order gave units back',
+    "!data.keys().hasAny(['lastOrderId', 'lastCancelledOrderId'])",
+    "!('lastOrderId' in data)",
+  ],
+  [
+    'F63',
+    'a promotion a cancelled order gave units back can no longer be edited',
+    "own.concat(['lastOrderId', 'lastCancelledOrderId'])",
+    "own.concat(['lastOrderId'])",
   ],
   ['F38', 'special price on many products', '&& data.productIds.size() == 1\n', '\n'],
   [
@@ -2969,8 +2987,8 @@ const MUTANTS = [
   [
     'O46',
     'a line that names a promotion the request does not write',
-    '\n            || getAfter(\n              /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)\n            ).data.lastOrderId == orderId;',
-    '\n            || true;',
+    '\n              : takenNow(getAfter(\n                /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)\n              ).data, lines[i]));',
+    '\n              : true);',
   ],
   [
     'O47',
@@ -4275,6 +4293,94 @@ const MUTANTS = [
     'the order rule spends the expressions of every edit of the staff',
     "allow update: if request.resource.data.get('lastOrderId', null)\n            != resource.data.get('lastOrderId', null)\n          && takenByOrder(",
     'allow update: if takenByOrder(',
+  ],
+  // User 2026-12-13: the title of the promotion frozen in each line that names it.
+  [
+    'PO27',
+    'a title other than the one of the promotion',
+    '&& line.promotionTitle == promo.title;',
+    ';',
+  ],
+  [
+    'PO29',
+    'a line that names a promotion another order took',
+    'return promo.lastOrderId == orderId && line.promotionTitle',
+    'return line.promotionTitle',
+  ],
+  ['PO28', 'a title on a line at list price', '? lines[i].promotionTitle == null\n', '? true\n'],
+  // User 2026-12-13: cancelling gives each promotion its units back (returnsUnits,
+  // returnedByCancel).
+  [
+    'PC01',
+    'a cancellation that keeps the units of a live promotion',
+    '\n            && returnsUnits(resource.data.lines);',
+    ';',
+  ],
+  [
+    'PC02',
+    'the first line of a promotion need not give back',
+    'return unitsBack(lines, 0) && unitsBack(lines, 1)',
+    'return unitsBack(lines, 1)',
+  ],
+  [
+    'PC03',
+    'units given back to an earlier cancelled order count for this one',
+    ".get('lastCancelledOrderId', null) == orderId",
+    ".get('lastCancelledOrderId', null) != null",
+  ],
+  [
+    'PC04',
+    'the units of a switched-off promotion demanded back',
+    '\n            && promo.active == true\n            && promo.endsAt > request.time',
+    '\n            && promo.endsAt > request.time',
+  ],
+  [
+    'PC05',
+    'the units of an ended promotion demanded back',
+    '\n            && promo.endsAt > request.time\n',
+    '\n',
+  ],
+  [
+    'PC06',
+    'the units demanded back for a reused slot',
+    '\n            && promo.createdAt < resource.data.createdAt;',
+    ';',
+  ],
+  [
+    'PC07',
+    'the units demanded back where the customer cannot read the promotion',
+    'return get(distributorPath(d)).data.acceptingOrders == true\n            && promo.active',
+    'return promo.active',
+  ],
+  [
+    'PC08',
+    'any lower soldUnits for a cancellation',
+    'after.soldUnits == before.soldUnits - units',
+    'after.soldUnits < before.soldUnits',
+  ],
+  [
+    'PC09',
+    'units back without a cancellation in this request',
+    '\n            && order.cancelledAt == request.time\n',
+    '\n',
+  ],
+  [
+    'PC10',
+    'units back to the promotion of a reused slot',
+    '\n            && before.createdAt < order.createdAt\n',
+    '\n',
+  ],
+  [
+    'PC11',
+    'other fields of the promotion with the units back',
+    "return onlyChanges(['soldUnits', 'lastCancelledOrderId'])\n            && order.cancelledAt",
+    'return order.cancelledAt',
+  ],
+  [
+    'PC12',
+    'the cancellation rule spends the expressions of every edit of the staff',
+    "allow update: if 'lastCancelledOrderId' in request.resource.data\n          && request.resource.data.soldUnits < resource.data.soldUnits\n          && returnedByCancel(",
+    'allow update: if returnedByCancel(',
   ],
   [
     'BC20',

@@ -1,7 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useRef } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
-import { FieldError } from '@/components/common/text-field';
 import type { Product } from '@/domain/catalog/product';
 import { promisedMinutesFor } from '@/domain/orders/creation';
 import type { Promotion } from '@/domain/pricing/promotion';
@@ -9,9 +8,9 @@ import { type PhoneDraft, usePhoneOrder } from '@/features/orders/use-phone-orde
 import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { PhoneOrderFields } from './phone-order-fields';
+import { PhoneOrderCart } from './phone-order-cart';
 import { PhoneOrderIntro } from './phone-order-notices';
 import { PhoneOrderPin } from './phone-order-pin';
-import { PhoneOrderProducts } from './phone-order-products';
 import { PhoneOrderSummary } from './phone-order-summary';
 
 type PhoneOrderPanelProps = {
@@ -29,6 +28,11 @@ type PhoneOrderPanelProps = {
   promotions: readonly Promotion[];
   /** The total changed while registering: read the promotions again. */
   onPricesChanged?: () => void;
+  /**
+   * The promotions could not be read (user 2026-12-13): the form prices at list price, says so
+   * and offers to read them again.
+   */
+  onRetryPromotions?: (() => void) | undefined;
   /** What was typed: it lives in the page, so it survives opening another order. */
   draft: PhoneDraft;
   /** Asks to throw the order away (the page asks first if something was typed). */
@@ -45,6 +49,7 @@ export function PhoneOrderPanel({
   products,
   promotions,
   onPricesChanged,
+  onRetryPromotions,
   draft,
   onDiscard,
   onPlaced,
@@ -103,20 +108,14 @@ export function PhoneOrderPanel({
           onPlace={place}
         />
       </div>
-      <div
-        className="flex flex-col gap-2"
-        data-invalid={errors.cart ? 'true' : undefined}
-        tabIndex={errors.cart ? -1 : undefined}
-      >
-        <h3 className="font-heading text-lg font-bold">Productos</h3>
-        <PhoneOrderProducts
-          products={products}
-          promotions={promotions}
-          cart={form.cart}
-          onChange={(cart) => change({ cart })}
-        />
-        {errors.cart && <FieldError id="phone-cart-error">{errors.cart}</FieldError>}
-      </div>
+      <PhoneOrderCart
+        products={products}
+        promotions={promotions}
+        cart={form.cart}
+        error={errors.cart}
+        onChange={(cart) => change({ cart })}
+        onRetryPromotions={onRetryPromotions}
+      />
       {order.pricing && (
         <PhoneOrderSummary
           pricing={order.pricing}

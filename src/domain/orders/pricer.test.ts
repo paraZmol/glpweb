@@ -18,6 +18,7 @@ const buyTwoPayOne: OrderPricer = () => [
     unitPriceCents: 5200,
     discountCents: 0,
     promotionId: 'promo-1',
+    promotionTitle: 'Lleva 2, paga 1',
   },
   {
     productId: 'p00',
@@ -27,6 +28,7 @@ const buyTwoPayOne: OrderPricer = () => [
     unitPriceCents: 0,
     discountCents: 5200,
     promotionId: 'promo-1',
+    promotionTitle: 'Lleva 2, paga 1',
   },
 ];
 
@@ -41,6 +43,7 @@ const fixed =
       unitPriceCents: 4800,
       discountCents: 800,
       promotionId: 'promo-2',
+      promotionTitle: 'Precio especial',
       ...change,
     },
   ];
@@ -58,6 +61,7 @@ describe('listPricer', () => {
         unitPriceCents: 5200,
         discountCents: 0,
         promotionId: null,
+        promotionTitle: null,
       },
       {
         ...lines[1],
@@ -65,6 +69,7 @@ describe('listPricer', () => {
         unitPriceCents: 18_500,
         discountCents: 0,
         promotionId: null,
+        promotionTitle: null,
       },
     ]);
   });
@@ -142,6 +147,12 @@ describe('freezeLines', () => {
       fixed({ productId: 'p01', listPriceCents: 21_000, unitPriceCents: 21_000, discountCents: 0 }),
     ],
     ['a fractional quantity', fixed({ quantity: 1.5, discountCents: 600 })],
+    // PLAN 4.2 (user 2026-12-13): the title of the promotion is frozen with its price.
+    ['a promotion without its title', fixed({ promotionTitle: null })],
+    [
+      'a title on a line at list price',
+      fixed({ unitPriceCents: 5200, discountCents: 0, promotionId: null }),
+    ],
   ])('rejects a pricer returning %s', (_case, pricer) => {
     expect(() => freezeLines({ lines: TWO_REFILLS, products: CATALOG, at: AT, pricer })).toThrow(
       PricingMismatchError,

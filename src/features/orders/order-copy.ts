@@ -12,6 +12,9 @@ export const REFILL_NOTICE =
   'Recarga: entregas un balón vacío por cada balón que recibes. Sin vacío, la entrega puede no completarse.';
 export const FULL_NOTICE =
   'Balón completo: incluye el envase. No incluye regulador ni manguera, salvo que el nombre del producto lo diga.';
+/** More offers apply than one order takes (MAX_PROMOTIONS_PER_ORDER, user 2026-12-13). */
+export const promotionCapNotice = (max: number) =>
+  `Cada pedido lleva como máximo ${max} ofertas distintas: se aplican las que más ahorran.`;
 export const CANCEL_NOTICE = 'Puedes cancelar sin costo mientras no tengan repartidor.';
 export const CONNECT_NOTICE =
   'Hornilla solo te conecta con la distribuidora: no cobra ni guarda tu dinero.';

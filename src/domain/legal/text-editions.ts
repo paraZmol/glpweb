@@ -111,7 +111,7 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
     {
       version: '0.9',
       publishedOn: '2026-12-13',
-      sha256: '4289f19679e5bc81474fd09904b3912516b8e46d170105f14094e72854d58807',
+      sha256: '958d64e361907d2124a82c547398f137e8ef8484b59fc3139b51b73a3259886e',
     },
   ],
   cookies: [
