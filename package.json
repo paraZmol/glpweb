@@ -20,7 +20,8 @@
     "prepare": "git config core.hooksPath .githooks",
     "check": "npm run guard && npm run format:check && npm run lint && npm run types && npm run test && npm run test:rules",
     "emulators": "node scripts/emulators.mjs start",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "perf:lighthouse": "node scripts/emulators.mjs exec --only auth,firestore,database -- \"npm run seed && node scripts/lighthouse.mjs\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -49,6 +50,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "firebase-admin": "^14.5.0",
+    "lighthouse": "^13.8.0",
     "oxlint": "^1.87.0",
     "prettier": "^3.9.10",
     "shadcn": "^4.21.4",
