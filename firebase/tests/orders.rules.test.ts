@@ -169,7 +169,7 @@ describe('a customer placing an order from the app (PLAN 4.2)', () => {
       ['a lower list price', { listPriceCents: 5100, unitPriceCents: 5100 }],
       ['an inflated "before" price', { listPriceCents: 6000 }],
       ['a discount without promotion', { unitPriceCents: 5000, discountCents: 400 }],
-      ['a promotion (until PLAN 4.2 checks them)', { promotionId: 'o00' }],
+      ['a promotion the request does not take (PLAN 4.2)', { promotionId: 'o00' }],
       ['the refill price for a full cylinder', { saleMode: 'full' }],
       ['another brand', { brand: 'Marca Dos' }],
       ['another name', { name: 'Balón grande' }],

@@ -583,3 +583,33 @@ describe('promotions — what can no longer change', () => {
     await assertFails(edit('owner-a', { active: true, maxUnitsPerOrder: 5 }, A, 'o01'));
   });
 });
+
+// PLAN 4.2: an order that takes a promotion writes `soldUnits` and `lastOrderId`
+// (order-promotions.rules.test.ts); the staff never writes either, and keeps editing it.
+describe('promotions — the trace of the orders that took it', () => {
+  const TAKEN = { soldUnits: 4, lastOrderId: 'AbCdEfGhIjKlMnOpQrSt' };
+
+  it('blocks adding one that says an order took it', async () => {
+    await assertFails(add('owner-a', { lastOrderId: TAKEN.lastOrderId }));
+  });
+
+  it('lets the owner rename, extend and switch off one that orders took', async () => {
+    await seedDoc(env, promotionPath(A, 'o05'), stored(TAKEN));
+    await assertSucceeds(edit('owner-a', { title: 'Semana del gas' }, A, 'o05'));
+    await assertSucceeds(edit('owner-a', { endsAt: daysFromNow(8) }, A, 'o05'));
+    await assertSucceeds(switchOff('owner-a', A, 'o05'));
+  });
+
+  it('blocks the staff from writing what orders sold, or which order took it', async () => {
+    await seedDoc(env, promotionPath(A, 'o05'), stored(TAKEN));
+    await assertFails(edit('owner-a', { soldUnits: 0 }, A, 'o05'));
+    await assertFails(edit('owner-a', { lastOrderId: 'ZyXwVuTsRqPoNmLkJiHg' }, A, 'o05'));
+    await assertFails(edit('dispatcher-a', { soldUnits: 5 }, A, 'o05'));
+  });
+
+  it('lets a new promotion over an ended one that orders took, without its trace', async () => {
+    await seedDoc(env, promotionPath(A, 'o05'), stored({ ...TAKEN, endsAt: ago(60_000) }));
+    await assertFails(add('owner-a', { lastOrderId: TAKEN.lastOrderId }, A, 'o05'));
+    await assertSucceeds(add('owner-a', {}, A, 'o05'));
+  });
+});

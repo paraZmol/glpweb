@@ -953,11 +953,18 @@ service cloud.firestore {
         && isPromotionDeal(data);
     }
 
+    // The fields of a promotion of that kind and nothing else; `lastOrderId` (the latest order
+    // that took it, PLAN 4.2) only once an order did.
+    function hasPromotionKeys(data, own) {
+      return data.keys().hasAll(promotionKeys(own))
+        && data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId'])));
+    }
+
     // The kind and its parameters, and nothing else.
     function isPromotionDeal(data) {
       return (
           data.type == 'fixedPrice'
-          && hasExactly(data, promotionKeys(['priceSource', 'priceCents']))
+          && hasPromotionKeys(data, ['priceSource', 'priceCents'])
           && data.productIds.size() == 1
           && (
             (data.priceSource == 'own' && isPriceCents(data.priceCents))
@@ -972,17 +979,17 @@ service cloud.firestore {
         )
         || (
           data.type == 'percentOff'
-          && hasExactly(data, promotionKeys(['percent']))
+          && hasPromotionKeys(data, ['percent'])
           && data.percent is int && data.percent >= 1 && data.percent <= 30
         )
         || (
           data.type == 'amountOff'
-          && hasExactly(data, promotionKeys(['amountCents']))
+          && hasPromotionKeys(data, ['amountCents'])
           && isPriceCents(data.amountCents)
         )
         || (
           data.type == 'buyXPayY'
-          && hasExactly(data, promotionKeys(['buyUnits', 'payUnits']))
+          && hasPromotionKeys(data, ['buyUnits', 'payUnits'])
           && (
             (data.buyUnits == 2 && data.payUnits == 1)
             || (data.buyUnits == 3 && data.payUnits == 2)
@@ -1678,6 +1685,16 @@ service cloud.firestore {
           && hasRole(d, ['owner', 'dispatcher'])
           && writable(d);
 
+        // An order takes it (PLAN 4.2, user 2026-12-13): the request that creates the order
+        // `lastOrderId` adds the units of its lines that name this promotion to `soldUnits`, and
+        // changes nothing else, while the promotion is live, within its cap per order and its
+        // total cap; every such line must carry exactly the price the promotion gives (the
+        // order's rules check who may create the order, so a customer writes here too). The
+        // contact of the order demands this write for every promotion its lines name, so no
+        // line takes a discount without it. Reads added by rules: 1 (getAfter the order) + 1 per
+        // product of the lines that name it (the order's entry reads them too).
+        allow update: if takenByOrder(resource.data, request.resource.data);
+
         // A slot whose promotion ended, was switched off or was never published takes a whole
         // new one. Otherwise one of three edits: rename or extend (not shorten: customers saw the
         // end) while it is open; publish one saved unpublished; switch off a published one,
@@ -1710,6 +1727,7 @@ service cloud.firestore {
         // Written now, by the caller, with nothing sold nor switched off, within its window.
         function isNewPromotion(data) {
           return isValidPromotion(data)
+            && !('lastOrderId' in data)
             && stampedNow(data)
             && hasNoBlockedPhrase(data.title)
             && data.createdBy == request.auth.uid
@@ -1744,6 +1762,117 @@ service cloud.firestore {
             && request.resource.data.active == false
             && request.resource.data.switchedOffBy == request.auth.uid
             && request.resource.data.switchedOffAt == request.time;
+        }
+
+        // ------------------------------------------------------------- taken by an order ----
+        // Same as priceOrder in src/domain/pricing/price-order.ts for the lines that name it, and
+        // unitsByPromotion in src/domain/orders/promotion-pricer.ts for what it sold. Written
+        // line by line (at most 6, MAX_ORDER_LINES) and without helpers where it can: each line
+        // that names it costs about 15 % of the limit of 1 000 expressions (PLAN §11, 2026-12-13).
+        function takenByOrder(before, after) {
+          let order = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(after.lastOrderId)
+          ).data;
+          let lines = order.lines;
+          let n = lines.size();
+          let units = unitsOf(lines, 0, n) + unitsOf(lines, 1, n) + unitsOf(lines, 2, n)
+            + unitsOf(lines, 3, n) + unitsOf(lines, 4, n) + unitsOf(lines, 5, n);
+          return signedInWithGoogle()
+            && onlyChanges(['soldUnits', 'lastOrderId'])
+            && isAutoId(after.lastOrderId)
+            && order.createdAt == request.time
+            && order.createdBy == request.auth.uid
+            && before.active == true
+            && before.startsAt <= request.time
+            && request.time < before.endsAt
+            && units >= 1
+            && units <= before.maxUnitsPerOrder
+            && after.soldUnits == before.soldUnits + units
+            && (before.totalUnits == null || after.soldUnits <= before.totalUnits)
+            && (before.type == 'buyXPayY'
+              ? groupsHold(lines, n, before, units)
+              : pricedAt(lines, 0, before)
+                && (n < 2 || pricedAt(lines, 1, before))
+                && (n < 3 || pricedAt(lines, 2, before))
+                && (n < 4 || pricedAt(lines, 3, before))
+                && (n < 5 || pricedAt(lines, 4, before))
+                && (n < 6 || pricedAt(lines, 5, before)));
+        }
+
+        function unitsOf(lines, i, n) {
+          return i < n && lines[i].promotionId == promotionId ? lines[i].quantity : 0;
+        }
+
+        // A line that names it: a product and the way of selling of the promotion, whose price
+        // lock reaches its end (PLAN 3.5), at the price it gives (unitPromoPriceCents in
+        // src/domain/pricing/discount.ts: a percentage rounds the discount of each unit up to the
+        // cent), below the list price and above 0. The entry of the order checked the list price.
+        function pricedAt(lines, i, promo) {
+          return lines[i].promotionId != promotionId || isPromotionPrice(lines[i], promo);
+        }
+
+        function isPromotionPrice(line, promo) {
+          let product = get(
+            /databases/$(database)/documents/distributors/$(d)/products/$(line.productId)
+          ).data;
+          let list = line.listPriceCents;
+          let unit = promo.type == 'fixedPrice'
+            ? (promo.priceSource == 'refill' ? product.refillPriceCents : promo.priceCents)
+            : (promo.type == 'percentOff'
+              ? list - math.ceil(list * promo.percent / 100.0)
+              : list - promo.amountCents);
+          return line.unitPriceCents == unit
+            && unit > 0
+            && unit < list
+            && line.saleMode == promo.saleMode
+            && line.productId in promo.productIds
+            && product.promotedUntil >= promo.endsAt;
+        }
+
+        // "Lleva X, paga Y": the paid units at list price and the free ones at 0, each free line
+        // right after the line of the units that pay for it, and as many free units as the
+        // groups give (X − Y = 1 in both kinds).
+        function groupsHold(lines, n, promo, units) {
+          return (freeOf(lines, 0, n) + freeOf(lines, 1, n) + freeOf(lines, 2, n)
+              + freeOf(lines, 3, n) + freeOf(lines, 4, n) + freeOf(lines, 5, n))
+              * promo.buyUnits == units
+            && groupAt(lines, 0, promo)
+            && (n < 2 || groupAt(lines, 1, promo))
+            && (n < 3 || groupAt(lines, 2, promo))
+            && (n < 4 || groupAt(lines, 3, promo))
+            && (n < 5 || groupAt(lines, 4, promo))
+            && (n < 6 || groupAt(lines, 5, promo));
+        }
+
+        function freeOf(lines, i, n) {
+          return i < n && lines[i].promotionId == promotionId && lines[i].unitPriceCents == 0
+            ? lines[i].quantity
+            : 0;
+        }
+
+        function groupAt(lines, i, promo) {
+          return lines[i].promotionId != promotionId || isGroupLine(lines, i, promo);
+        }
+
+        function isGroupLine(lines, i, promo) {
+          let line = lines[i];
+          return line.saleMode == promo.saleMode
+            && line.productId in promo.productIds
+            && get(
+              /databases/$(database)/documents/distributors/$(d)/products/$(line.productId)
+            ).data.promotedUntil >= promo.endsAt
+            && (
+              line.unitPriceCents == line.listPriceCents
+              || (line.unitPriceCents == 0 && i > 0 && paysFor(lines[i - 1], line, promo))
+            );
+        }
+
+        function paysFor(paid, free, promo) {
+          return paid.promotionId == promotionId
+            && paid.productId == free.productId
+            && paid.saleMode == free.saleMode
+            && paid.unitPriceCents == paid.listPriceCents
+            && paid.quantity == free.quantity * promo.payUnits;
         }
       }
 
@@ -2141,9 +2270,10 @@ service cloud.firestore {
         // Every line at the list price of the catalogue right now, with its copy of the product;
         // the total is the sum, in the distributor's currency, within the cylinder cap. Checked by
         // the rule of the creation entry (recordsTheCreation), which has its own reads and its own
-        // limit of expressions. Promotions are refused until PLAN 4.2 checks them (promotionId must
-        // be null). One branch per number of lines (1 to 6, MAX_ORDER_LINES), so a line that is not there costs
-        // nothing.
+        // limit of expressions. A line that names a promotion (PLAN 4.2) may cost less: the rule
+        // of that promotion, written in the same request, checks its exact price (takenByOrder).
+        // One branch per number of lines (1 to 6, MAX_ORDER_LINES), so a line that is not there
+        // costs nothing.
         function pricesHold(data, profile, maxCylinders) {
           let lines = data.lines;
           return data.currency == profile.currency
@@ -2222,13 +2352,17 @@ service cloud.firestore {
         // comparison checks every key and value. The sale mode names the price field
         // (refillPriceCents, fullPriceCents), so an unknown mode, or a full cylinder the catalogue
         // does not sell (null), has no whole price. A product id that is not a product of {d} has
-        // no document to read, which denies.
+        // no document to read, which denies. Without a promotion the line pays the list price;
+        // with one, the price is the promotion's, which its own rule checks (takenByOrder: the
+        // contact demands that write, and only slots o00 … o19 can hold a promotion).
         function isPricedLine(line) {
           let product = get(/databases/$(database)/documents/distributors/$(d)/products/$(line.productId)).data;
           let price = product.get(line.saleMode + 'PriceCents', null);
+          let unit = line.unitPriceCents;
           return product.active == true
             && price is int
             && line.quantity is int && line.quantity > 0
+            && (line.promotionId != null || unit == price)
             && line == {
               'productId': line.productId,
               'saleMode': line.saleMode,
@@ -2237,9 +2371,9 @@ service cloud.firestore {
               'name': product.name,
               'weightKg': product.weightKg,
               'listPriceCents': price,
-              'unitPriceCents': price,
-              'discountCents': 0,
-              'promotionId': null
+              'unitPriceCents': unit,
+              'discountCents': (price - unit) * line.quantity,
+              'promotionId': line.promotionId
             };
         }
 
@@ -2484,8 +2618,10 @@ service cloud.firestore {
         // Only with its order, in the request that creates it (the order demands this document
         // with existsAfter, and this rule demands the order created now): whoever may create the
         // order writes its contact. Here, not in the order's rule, go the checks that need the
-        // exact point: the zone, the coverage circle and the promised time. Reads added by
-        // rules: 2 (getAfter the order, get distributor).
+        // exact point: the zone, the coverage circle and the promised time, and that every
+        // promotion its lines name was taken in the same request (PLAN 4.2). Reads added by
+        // rules: 2 (getAfter the order, get distributor) + 1 per line that names a promotion
+        // (getAfter it; the same document for lines of one promotion).
         allow create: if signedInWithGoogle()
           && isNewContact(request.resource.data, getAfter(orderPathOf()).data);
 
@@ -2512,7 +2648,29 @@ service cloud.firestore {
             && isPhone(data.customerPhone)
             && isDeliveryAddress(data.address)
             && isZoneOf(order.zone, data.address.point)
-            && coverageHolds(order, data.address.point, get(distributorPath(d)).data);
+            && coverageHolds(order, data.address.point, get(distributorPath(d)).data)
+            && promotionsTaken(order.lines);
+        }
+
+        // Every promotion a line of the order names was written in this same request by an
+        // order taking it (its rule, takenByOrder, checks the price of those lines and adds them
+        // to what it sold): its lastOrderId is this new order. Checked here, not in the order's
+        // rule, for the reads: 1 per promotion (MAX_PROMOTIONS_PER_ORDER), up to 6 lines.
+        function promotionsTaken(lines) {
+          return promotionTakenAt(lines, 0)
+            && promotionTakenAt(lines, 1)
+            && promotionTakenAt(lines, 2)
+            && promotionTakenAt(lines, 3)
+            && promotionTakenAt(lines, 4)
+            && promotionTakenAt(lines, 5);
+        }
+
+        function promotionTakenAt(lines, i) {
+          return lines.size() <= i
+            || lines[i].promotionId == null
+            || getAfter(
+              /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)
+            ).data.lastOrderId == orderId;
         }
 
         function isDeliveryAddress(address) {

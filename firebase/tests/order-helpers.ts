@@ -223,6 +223,13 @@ export interface Placing {
   contact?: Record<string, unknown> | null;
   /** The exact point of the contact by default: the one `newOrder` got. */
   point?: GeoPoint;
+  /**
+   * Promotions the order takes (PLAN 4.2): slot → the fields its update writes; `lastOrderId`
+   * defaults to this order.
+   */
+  promotions?: Record<string, Record<string, unknown>>;
+  /** The distributor whose promotions the batch writes; the order's by default. */
+  promotionsIn?: string;
 }
 
 /**
@@ -248,6 +255,13 @@ export function placeOrder(db: Db, placing: Placing): Promise<void> {
       doc(db, entryPath(d, id, entry)),
       placing.entry ?? logEntry({ byUid: createdBy, byRole }),
     );
+  }
+  for (const [slot, patch] of Object.entries(placing.promotions ?? {})) {
+    const owner = placing.promotionsIn ?? d;
+    batch.update(doc(db, `distributors/${owner}/promotions/${slot}`), {
+      lastOrderId: id,
+      ...patch,
+    });
   }
   const isApp = placing.order.origin === 'app';
   if (placing.live !== null && (isApp || placing.live)) {
