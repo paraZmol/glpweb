@@ -4,6 +4,7 @@ import { CANCEL_REASONS } from '../../domain/orders/reasons';
 import type { OrderContact } from '../../domain/orders/contact';
 import type { Order } from '../../domain/orders/order';
 import { line, product } from '../../domain/orders/test-fixtures';
+import { promotion } from '../../../tests/support/pricing-fixtures';
 import { shift } from '../../domain/shifts/test-fixtures';
 import { emptyPlantStock } from '../../domain/stock/plant-stock';
 import { driverOptions } from '../../features/shifts/dispatch-drivers';
@@ -11,6 +12,8 @@ import { AssignPanel } from './assign-panel';
 import { CancelPanel } from './cancel-panel';
 import { OrderBoard } from './order-board';
 import { OrderLog } from './order-log';
+import { OrderLines } from './order-lines';
+import { PhoneOrderSummary } from './phone-order-summary';
 import { ShiftRequestCard } from './shift-request-card';
 
 const NOW = new Date('2026-12-05T15:00:00Z');
@@ -282,5 +285,60 @@ describe('the log of an order', () => {
     );
 
     expect(out).toContain('Cargando la bitácora');
+  });
+});
+
+// PLAN 4.2: the office reads the same frozen lines, and says the offers aloud on the phone.
+describe('the promotions of an order', () => {
+  // 2 refills of S/ 52.00 at S/ 42.00, and one more at list price.
+  const promoted = line({
+    quantity: 2,
+    unitPriceCents: 4200,
+    discountCents: 2000,
+    promotionId: 'o00',
+  });
+  const lines = [promoted, line({ productId: 'p01' })];
+
+  it('shows the offer, the list price struck and the saving on the frozen order', () => {
+    const markup = renderStatic(
+      <OrderLines order={{ lines, totalCents: 8400 + 5200, currency: 'PEN' }} />,
+      { path: '/' },
+    );
+    const text = textOf(markup);
+
+    expect(text).toContain('Oferta');
+    expect(text).toContain('Antes S/ 104.00');
+    expect(text).toContain('S/ 136.00');
+    expect(text).toContain('Ahorras S/ 20.00 con ofertas.');
+    expect(count(markup, /<s[\s>]/)).toBe(1);
+  });
+
+  it('lists only the lines with an offer, by name, before the total to read back', () => {
+    const totals = {
+      totalCents: 13_600,
+      listTotalCents: 15_600,
+      discountCents: 2000,
+      cylinders: 3,
+      expectedEmpties: 3,
+    };
+    const promotions = [promotion({ id: 'o00', title: 'Semana del gas' })];
+    const text = textOf(
+      renderStatic(
+        <PhoneOrderSummary
+          pricing={{ lines, totals }}
+          promotions={promotions}
+          currency="PEN"
+          minutes={25}
+          distributorName="Gas Demo Norte"
+        />,
+        { path: '/' },
+      ),
+    );
+
+    expect(text).toContain('Semana del gas · Ahorras S/ 20.00');
+    expect(text).not.toContain('Balón 10 kg · Marca Uno · Ahorras');
+    expect(text).toContain('S/ 136.00');
+    expect(text).toContain('Ahorras S/ 20.00 con ofertas.');
+    expect(text).toContain('Dile a quien llama el total (S/ 136.00)');
   });
 });

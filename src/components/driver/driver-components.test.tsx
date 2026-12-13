@@ -10,6 +10,7 @@ import { LostOrder } from './lost-order';
 import { DeliveryAction } from './delivery-action';
 import { HelperChoice } from './helper-choice';
 import { LoadFields } from './load-fields';
+import { OrderLines } from './order-lines';
 import { PaymentPanel } from './payment-panel';
 import { PendingCard } from './pending-card';
 import { ShiftCard } from './shift-card';
@@ -95,6 +96,21 @@ describe('what the driver reads of the order it carries', () => {
     expect(textOf(markup)).toContain('900 000 001');
     expect(markup).toContain('href="tel:+51900000001"');
     expect(markup).toContain('href="https://wa.me/51900000001?text=');
+  });
+
+  // PLAN 4.2: the driver charges the frozen total; the badge says why a line is below the list.
+  it('marks the lines with a promotion and charges the frozen total', () => {
+    const lines = [
+      lineOf({ quantity: 1, promotionId: 'o01' }),
+      lineOf({ quantity: 1, unitPriceCents: 0, discountCents: 4800, promotionId: 'o01' }),
+      lineOf({ productId: 'p01', quantity: 1 }),
+    ];
+    const text = textOf(html(<OrderLines order={orderOf({ lines, totalCents: 9600 })} />));
+
+    expect(text).toContain('Gratis');
+    expect(text).not.toContain('Oferta');
+    expect(text).toContain('S/ 96.00');
+    expect(text).toContain('(3 balones)');
   });
 
   it('links nothing from a phone that is not a mobile number', () => {
