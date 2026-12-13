@@ -21,6 +21,7 @@ import type { OrderLine } from '../domain/orders/lines';
 import { type DeliveryAddress, type OrderContact, zoneOf } from '../domain/orders/contact';
 import { type Order, ORDER_ORIGINS } from '../domain/orders/order';
 import { isPaymentMethod, type Payment } from '../domain/orders/payment';
+import type { DeliveryRating } from '../domain/orders/rating';
 import { type Cancellation, isCancelReason } from '../domain/orders/reasons';
 import { isOrderStatus, ORDER_STATUSES } from '../domain/orders/status';
 import { ORDER_ACTOR_ROLES } from '../domain/orders/transitions';
@@ -554,7 +555,7 @@ export const parseOrder: Parser<Order> = (id, path, data) => {
     cancelledAt: read.dateOrNull('cancelledAt'),
     payment: readPayment(data.payment),
     cancellation: readCancellation(data.cancellation),
-    rating: read.integerOrNull('rating'),
+    // A `rating` field of an order written before 2026-12-13 is ignored: ratings live apart.
   };
 };
 
@@ -585,6 +586,18 @@ export const parseOrderLogEntry: Parser<OrderLogEntry> = (_id, path, data) => {
     previousDriverUid: read.textOrNull('previousDriverUid'),
     reason: isCancelReason(reason) ? reason : null,
     note: read.textOrNull('note'),
+  };
+};
+
+/** `ratings/{orderId}` (user 2026-12-13): the rating of a delivery, apart from its order. */
+export const parseDeliveryRating: Parser<DeliveryRating> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  return {
+    orderId: id,
+    customerUid: read.text('customerUid'),
+    driverUid: read.text('driverUid'),
+    score: read.integerOrNull('score') ?? read.fail('score', 'a whole number of stars'),
+    createdAt: read.date('createdAt'),
   };
 };
 
@@ -639,3 +652,4 @@ export const orderConverter = readOnlyConverter(parseOrder);
 export const orderLogEntryConverter = readOnlyConverter(parseOrderLogEntry);
 export const orderContactConverter = readOnlyConverter(parseOrderContact);
 export const blockedCustomerConverter = readOnlyConverter(parseBlockedCustomer);
+export const deliveryRatingConverter = readOnlyConverter(parseDeliveryRating);

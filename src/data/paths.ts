@@ -59,6 +59,12 @@ export const paths = {
   blockedCustomers: (d: string) => `distributors/${d}/blockedCustomers`,
   blockedCustomer: (d: string, customerUid: string) =>
     `distributors/${d}/blockedCustomers/${customerUid}`,
+  /**
+   * The rating of a delivery, by the id of its order (user 2026-12-13): apart from the order, so a
+   * driver never reads it. The customer who gave it, the owner and the dispatcher read it.
+   */
+  ratings: (d: string) => `distributors/${d}/ratings`,
+  rating: (d: string, orderId: string) => `distributors/${d}/ratings/${orderId}`,
   shifts: (d: string) => `distributors/${d}/shifts`,
   /** `id` is an automatic id (PLAN 5.1). */
   shift: (d: string, id: string) => `distributors/${d}/shifts/${id}`,

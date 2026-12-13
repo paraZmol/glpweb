@@ -44,7 +44,6 @@ export function orderOf(patch: Partial<Order> = {}): Order {
     cancelledAt: null,
     payment: null,
     cancellation: null,
-    rating: null,
     ...patch,
   };
 }
