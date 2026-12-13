@@ -75,12 +75,13 @@ try {
     );
     const under = Object.entries(BUDGET).filter(([key, min]) => scores[key] < min);
     if (under.length > 0) failed = true;
-    console.log(
+    process.stdout.write(
       `${under.length ? 'UNDER' : 'OK   '} ${path}  performance ${Math.round(scores.performance * 100)}` +
         `  accessibility ${Math.round(scores.accessibility * 100)}` +
         `  LCP ${audits['largest-contentful-paint'].displayValue}` +
         `  TBT ${audits['total-blocking-time'].displayValue}` +
-        `  CLS ${audits['cumulative-layout-shift'].displayValue}`,
+        `  CLS ${audits['cumulative-layout-shift'].displayValue}
+`,
     );
   }
 } finally {
@@ -94,5 +95,6 @@ try {
     }
   }
 }
-console.log(`Reports in ${reportDir}/`);
+process.stdout.write(`Reports in ${reportDir}/
+`);
 process.exit(failed ? 1 : 0);
