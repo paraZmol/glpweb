@@ -59,6 +59,19 @@ export const entryPath = (d: string, id: string, entry: string) =>
   `distributors/${d}/orders/${id}/history/${entry}`;
 export const livePath = (d: string, uid: string) => `distributors/${d}/liveOrders/${uid}`;
 export const contactPath = (d: string, id: string) => `distributors/${d}/orderContacts/${id}`;
+/** The rating of the delivery of an order (user 2026-12-13): apart from it, same id. */
+export const ratingPath = (d: string, id: string) => `distributors/${d}/ratings/${id}`;
+
+/** A rating as the repository writes it: the order's customer and driver, stamped now. */
+export function newRating(change: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    customerUid: 'customer',
+    driverUid: 'driver-a',
+    score: 4,
+    createdAt: serverTimestamp(),
+    ...change,
+  };
+}
 
 /** p00: 10 kg, refill S/ 52.00 and full S/ 185.00 (`productDoc`). */
 export const REFILL_LINE = {
@@ -153,7 +166,6 @@ export function newOrder(
     cancelledAt: null,
     payment: null,
     cancellation: null,
-    rating: null,
     ...change,
   };
 }
