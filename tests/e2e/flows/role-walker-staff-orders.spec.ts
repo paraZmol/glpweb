@@ -353,8 +353,7 @@ test('a driver from opening the shift to delivering, with reloads, Back and doub
   });
   await page.reload();
   await expect(page.getByText('Pedido · Llegaste', { exact: true })).toHaveCount(0);
-  // The shift counts one delivered order, not two.
-  await refresh(customer.actor.page);
+  // The shift counts one delivered order, not two. The customer's order follows live: no tap.
   await expect(h1(customer.actor.page, 'Entregado.')).toBeVisible();
   await shot(customer.actor.page, 'customer-delivered-390');
   await customer.actor.page.getByRole('radio', { name: '5 estrellas' }).click();

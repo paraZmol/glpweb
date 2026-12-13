@@ -24,6 +24,7 @@ import {
 import { ownDistributor } from '../support/own-distributor';
 import { DENIED, directPatch, directRead, OK, tokenOf } from '../support/plant-walk';
 import { signInAs, signInAsSeedUser, signOutHere } from '../support/sign-in';
+import { freezeScreen, lookAway } from '../support/tab-visibility';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -312,7 +313,11 @@ test.describe('a customer with the order open in more than one place', () => {
     const { person, id } = await withPendingOrder(actors, uniqueTag(testInfo));
     const second = await person.context.newPage();
     await second.goto(`/pedidos/${id}?d=${NORTE.slug}`);
+    // The order follows live while the tab is visible; in the background it keeps what it saw,
+    // which is how the second tab can still offer "Cancelar pedido".
+    await freezeScreen(second);
     await expect(second.getByRole('button', { name: 'Cancelar pedido' })).toBeVisible();
+    await lookAway(second, 'hidden');
 
     await cancelHere(person.page);
     await expect(
@@ -320,6 +325,7 @@ test.describe('a customer with the order open in more than one place', () => {
     ).toBeVisible();
 
     await cancelHere(second);
+    await lookAway(second, 'visible');
     // Already cancelled: the screen must catch up, not stay with a button that does nothing.
     await expect(
       second.getByRole('heading', { level: 1, name: 'Pedido cancelado.' }),
@@ -335,6 +341,10 @@ test.describe('a customer with the order open in more than one place', () => {
   }, testInfo) => {
     const { person, id } = await withPendingOrder(actors, uniqueTag(testInfo));
     const path = `distributors/${NORTE.id}/orders/${id}`;
+    // A visible tab would learn it live; one in the background still shows "Cancelar pedido".
+    await freezeScreen(person.page);
+    await expect(person.page.getByRole('button', { name: 'Cancelar pedido' })).toBeVisible();
+    await lookAway(person.page, 'hidden');
     await patchDocument(path, {
       status: 'assigned',
       driverUid: SEED_USERS.driverA.uid,
@@ -342,6 +352,7 @@ test.describe('a customer with the order open in more than one place', () => {
     });
 
     await cancelHere(person.page);
+    await lookAway(person.page, 'visible');
 
     const said = await bodyText(person.page);
     expect(said).not.toMatch(/permission|Missing or insufficient|undefined/i);
