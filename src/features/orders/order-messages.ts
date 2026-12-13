@@ -66,9 +66,10 @@ const TRANSITION_MESSAGES: Record<OrderRefusal, string> = {
 };
 
 const RATING_MESSAGES: Record<RatingRefusal, string> = {
-  notAllowed: 'Solo quien hizo el pedido puede calificarlo.',
-  notDelivered: 'Podrás calificar el pedido cuando te lo entreguen.',
-  alreadyRated: 'Ya calificaste este pedido.',
+  notAllowed: 'Solo quien hizo el pedido puede calificar la entrega.',
+  notDelivered: 'Podrás calificar la entrega cuando recibas tu pedido.',
+  noDriver: 'Este pedido no tiene repartidor que calificar.',
+  alreadyRated: 'Ya calificaste esta entrega.',
   invalidRating: 'Elige de 1 a 5 estrellas.',
 };
 

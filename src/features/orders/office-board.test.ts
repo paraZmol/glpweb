@@ -36,7 +36,6 @@ function order(change: Partial<Order> = {}): Order {
     cancelledAt: null,
     payment: null,
     cancellation: null,
-    rating: null,
     ...change,
   };
 }

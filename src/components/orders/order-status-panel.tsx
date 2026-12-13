@@ -44,7 +44,6 @@ export function OrderStatusPanel({
           distributorName={distributor.name}
           order={order}
           uid={uid}
-          onRated={onReload}
         />
       )}
       {isFinal && isListed && <RepeatOrderButton distributor={distributor} lines={order.lines} />}
