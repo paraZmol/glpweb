@@ -7,6 +7,7 @@ import { promotionPricer, unitsByPromotion } from '../domain/orders/promotion-pr
 import { orderTotals } from '../domain/orders/totals';
 import type { Promotion } from '../domain/pricing/promotion';
 import { promotionConverter } from './converters';
+import { firebaseCodeOf } from './errors';
 import { db } from './firebase';
 import { paths } from './paths';
 import type { Transaction } from './orders-repo';
@@ -30,11 +31,24 @@ export interface PricedOrder {
   taken: { promotion: Promotion; units: number }[];
 }
 
+/**
+ * The promotion as it is now, or null when it is no longer there for this person: a customer may
+ * read only published ones, so one switched off (or unpublished) meanwhile answers
+ * permission-denied, which here means "not in force" (the total is priced without it).
+ */
+async function readPromotion(tx: Transaction, d: string, id: string): Promise<Promotion | null> {
+  try {
+    const found = await tx.get(doc(db, paths.promotion(d, id)).withConverter(promotionConverter));
+    return found.exists() ? found.data() : null;
+  } catch (error) {
+    if (firebaseCodeOf(error) === 'permission-denied') return null;
+    throw error;
+  }
+}
+
 async function readPromotions(tx: Transaction, d: string, ids: readonly string[]) {
-  const read = await Promise.all(
-    ids.map((id) => tx.get(doc(db, paths.promotion(d, id)).withConverter(promotionConverter))),
-  );
-  return read.filter((found) => found.exists()).map((found) => found.data());
+  const read = await Promise.all(ids.map((id) => readPromotion(tx, d, id)));
+  return read.filter((promotion): promotion is Promotion => promotion !== null);
 }
 
 /**

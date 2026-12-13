@@ -151,7 +151,8 @@ describe('a customer ordering from the app', () => {
 
   it('refuses a second live order, and takes it after cancelling the first', async () => {
     await signInAs(customer);
-    const inB = appOrder({ distributorId: B.id });
+    // B sells its 10 kg refill at S/ 49.50.
+    const inB = appOrder({ distributorId: B.id, shownTotalCents: 9900 });
 
     await expect(placeAppOrder(inB)).rejects.toEqual(new OrderNotCreatedError('aliveOrderExists'));
 
