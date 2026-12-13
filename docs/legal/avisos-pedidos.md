@@ -2,9 +2,9 @@
 
 > Textos para pegar en las pantallas de pedidos. **No es un documento legal versionado** (no se
 > acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
-> `docs/legal/privacidad.md` (0.8) y `docs/legal/terminos.md` (0.7). Si cambia uno de esos, se
+> `docs/legal/privacidad.md` (0.9) y `docs/legal/terminos.md` (0.8). Si cambia uno de esos, se
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
-> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve).
+> pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -30,8 +30,9 @@ Botón: `Hacer pedido`. Sin casilla de aceptación: los términos ya se aceptaro
 - `Al hacer el pedido pides a [Distribuidora] lo que ves aquí, a ese precio.`
 - Reclamos: `¿Algo no está bien con este pedido o su precio? Reclama a [Distribuidora]: [enlace a su Libro de Reclamaciones]. Si no hay enlace: «Pídele su Libro de Reclamaciones por su teléfono: [teléfono]». También puedes avisar a Hornilla (Contacto y reclamos) o acudir al Indecopi.`
 
-Promociones (paso 4.2, decisión del usuario del 2026-12-13; **solo detrás del interruptor de
-lanzamiento** hasta que los términos dejen de decir que Hornilla no muestra promociones, §4.11):
+Promociones (paso 4.2, decisión del usuario del 2026-12-13; los términos 0.8, §4.11 a §4.16, ya
+las describen; el formulario sigue detrás del interruptor de lanzamiento como todo el pedido de
+la aplicación):
 - En la tarjeta del producto con una promoción vigente: la etiqueta (`S/ 10 menos`, `15 % menos`,
   `2x1`…), su nombre, lo que ahorra o `Lleva [X], paga [Y]`, `Máximo [N] por pedido`, `Quedan [N]`
   si tiene tope total, hasta cuándo vale y sus condiciones, sin recortar.
@@ -40,6 +41,10 @@ lanzamiento** hasta que los términos dejen de decir que Hornilla no muestra pro
   precio de lista tachado como «antes» (para lectores de pantalla: `Antes S/ […]`, `Ahora S/ […]`).
   Junto al total: `Ahorras S/ [monto] con ofertas.` El total ya es el precio con promoción.
 - Las unidades por encima del máximo por pedido van en su propia línea a precio de lista.
+- Un pedido lleva hasta 3 promociones distintas (términos §4.12): si corresponderían más, se
+  aplican las que más ahorran y el resto va a precio de lista. Hoy la pantalla no lo explica con
+  un texto propio; solo se ve qué líneas llevan `Oferta` (pendiente, ver el reporte de
+  cumplimiento del 2026-12-13).
 - Si al enviar la promoción ya terminó, se agotó o cambió un precio, no se envía nada: `Los
   precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar
   «Hacer pedido».` y la pantalla muestra el total nuevo.
@@ -49,13 +54,13 @@ Si el pedido no se puede hacer:
 - Fuera de la zona: `[Distribuidora] no llega hasta esta dirección.`
 - Más del tope: `[Distribuidora] atiende hasta [N] balones por pedido.`
 - No recibe pedidos: `[Distribuidora] no está recibiendo pedidos ahora.`
-- Cualquier otro rechazo del servidor (un producto que salió de la venta mientras tanto, los pedidos todavía cerrados al público o una cuenta que esa distribuidora bloqueó, paso 4.4): `No pudimos enviar tu pedido a [Distribuidora]. Si vuelve a pasar, pídelo por teléfono a la distribuidora.` Es el mismo texto para todos, y debajo la pantalla ofrece `Llamar al [teléfono de la distribuidora]` (el número de su ficha, ya validado) para pedir por teléfono: la aplicación no le dice a nadie que su cuenta está bloqueada (privacidad §2 y §7 explican el bloqueo y cómo preguntar por él).
+- Cualquier otro rechazo del servidor (un producto que salió de la venta mientras tanto, los pedidos todavía cerrados al público o una cuenta que esa distribuidora bloqueó, paso 4.4): `No pudimos enviar tu pedido a [Distribuidora]. Si vuelve a pasar, pídelo por teléfono a la distribuidora.` Es el mismo texto para todos, y dentro del mismo aviso, debajo del texto, la pantalla pone un botón `Llamar al [teléfono]` con el teléfono de la ficha de la distribuidora (`contactPhone`) escrito en grupos de tres cifras (`Llamar al 900 000 001`), para pedir por teléfono. El botón solo aparece en este rechazo (no en los de arriba, ni sin conexión) y solo si ese teléfono es un celular peruano válido; si no lo es, el aviso queda sin botón: la aplicación no le dice a nadie que su cuenta está bloqueada (privacidad §2 y §7 explican el bloqueo y cómo preguntar por él).
 
 Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a gas: no enciendas luces ni fuego, ventila, cierra la válvula y llama a los bomberos (116).`
 
 ## 2. Confirmación del pedido (pantalla tras crearlo)
 
-Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); en las líneas con promoción, `Oferta` o `Gratis`, `Ahorras S/ [monto]` y el precio de lista tachado; el total en soles y, si hubo promociones, `Ahorras S/ [monto] con ofertas.` (el nombre de la promoción no se congela en el pedido: después de crearlo solo se lee `Oferta`); según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
+Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); en las líneas con promoción, `Oferta` o `Gratis`, `Ahorras S/ [monto]` y el precio de lista tachado; el total en soles y, si hubo promociones, `Ahorras S/ [monto] con ofertas.` (el nombre de la promoción se congela en la línea del pedido, decisión del usuario del 2026-12-13: cliente, repartidor y central leen qué oferta fue; un pedido anterior a ese cambio solo dice `Oferta`); según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
 
 ## 3. Pedido por teléfono (central y titular)
 
@@ -63,7 +68,7 @@ Aviso fijo sobre el formulario (la central lo lee a quien llama):
 - `Antes de anotar, avisa a quien llama: «Voy a anotar tu nombre, tu celular y tu dirección para entregarte el pedido. Los ven [Distribuidora] y el repartidor. Si quieres corregirlos o que los borremos, pídelo a [Distribuidora].»`
 - Casilla sin marcar, obligatoria para guardar: `Ya le avisé a la persona que sus datos se anotan.` Es un recordatorio al personal: no se guarda (el pedido no tiene campo para ello) y no sustituye lo que la distribuidora deba hacer por su cuenta.
 - Bajo los campos: `Anota solo lo necesario para entregar. No escribas DNI, correo ni datos de otras personas.`
-- Promociones: las vigentes se aplican solas, igual que en la app (§1); el producto muestra la etiqueta y el nombre de la promoción, y el resumen las líneas con `Oferta` y lo que ahorra, para que la central lo diga. Si al guardar el total cambió: `El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.`
+- Promociones: las vigentes se aplican solas, igual que en la app (§1); el producto muestra la etiqueta y el nombre de la promoción, y el resumen las líneas con `Oferta` y lo que ahorra, para que la central lo diga. Si al guardar el total cambió: `El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.` Si las promociones no cargan, la central puede registrar el pedido a precio de lista (decisión del usuario del 2026-12-13): el aviso de la pantalla debe decir que el total es a precio de lista, sin las ofertas vigentes, y que se lo diga a quien llama antes de registrar (términos §4.15); no bloquea la llamada.
 - Total y tiempo: `Dile a quien llama el total (S/ [total]) y que los [N] minutos son un estimado. Paga al recibir, a [Distribuidora].`
 - Fuera de zona: `Esta dirección queda fuera de tu zona de reparto. Confirma con la persona el precio y el tiempo antes de guardar. El pedido solo guarda el total de los productos: no cobres nada aparte que no se haya dicho.`
 
@@ -173,5 +178,5 @@ Ayudante (no tiene cuenta; se atiende a mano a su pedido o al de la distribuidor
 
 Huecos que bloquean abrir los pedidos al público:
 1. El Libro de Reclamaciones de Hornilla, que el PLAN 10.2b exige antes de empezar la fase 4 o de abrir al público, **aún no existe** en la aplicación.
-2. Los términos 0.7 siguen diciendo que los pedidos «todavía no funcionan» y no mencionan el pedido por teléfono, la calificación ni que la distribuidora cancela con un motivo: hay que subirlos a una versión nueva, con reaceptación, antes de abrir los pedidos. No se hizo ahora porque exige cambiar las reglas (`acceptedTermsVersions`), que esta rama no toca.
+2. ~~Los términos 0.7 no mencionaban el pedido por teléfono, la calificación ni que la distribuidora cancela con un motivo.~~ Resuelto en los términos 0.8 (2026-12-13, §5 puntos 5 a 9), con reaceptación. Siguen pendientes de la revisión de un profesional antes de publicar.
 3. No hay campo para el nombre de la distribuidora, para cargos de envío ni para los medios de pago que acepta.

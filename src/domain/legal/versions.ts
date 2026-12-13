@@ -4,8 +4,8 @@
 // constant here, and the new value in `acceptedTermsVersions()` or `acceptedPrivacyVersions()`
 // of firebase/firestore.rules (a rules test fails while they disagree).
 
-export const TERMS_VERSION = '0.7';
-export const PRIVACY_VERSION = '0.8';
+export const TERMS_VERSION = '0.8';
+export const PRIVACY_VERSION = '0.9';
 
 /**
  * Every terms version an account may hold; the last one is the current one. 0.1 is gone on
@@ -13,7 +13,8 @@ export const PRIVACY_VERSION = '0.8';
  * 0.2 left the list when 0.3 was published, and 0.3 when 0.4 was (both on 2026-10-12), for the
  * second reason: no real account existed yet; 0.4 left it when 0.5 was published (2026-10-15),
  * 0.5 when 0.6 was (2026-10-16), and 0.6 when 0.7 was (2026-11-15), for the same reason. The same
- * for privacy 0.7 when 0.8 was published (2026-11-22). Once one
+ * for privacy 0.7 when 0.8 was published (2026-11-22), and for terms 0.7 and privacy 0.8 when
+ * terms 0.8 and privacy 0.9 were published together (2026-12-13). Once one
  * does, an older version stays here for as long as accounts hold it.
  */
 export const TERMS_VERSIONS = [TERMS_VERSION] as const;

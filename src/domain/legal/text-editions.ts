@@ -66,6 +66,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       publishedOn: '2026-11-15',
       sha256: '8be1020551d74b3b9f1041b3d119d47abd9fa0fe611832fdb4f8526d57add5aa',
     },
+    {
+      version: '0.8',
+      publishedOn: '2026-12-13',
+      sha256: '4703f5fb3e12fc6dd44f9623c0964b67ac15d37450fd9032bbf154311971bee5',
+    },
   ],
   privacy: [
     {
@@ -102,6 +107,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       version: '0.8',
       publishedOn: '2026-11-22',
       sha256: 'f984cbc3f886341c083ec5ebbc85a22890e7a4a8ec43970902e766da3e75e836',
+    },
+    {
+      version: '0.9',
+      publishedOn: '2026-12-13',
+      sha256: '4289f19679e5bc81474fd09904b3912516b8e46d170105f14094e72854d58807',
     },
   ],
   cookies: [

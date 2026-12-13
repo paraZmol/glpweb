@@ -1,14 +1,14 @@
 # Política de privacidad de Hornilla
 
-> **BORRADOR v0.8 (2026-11-22) — pendiente de revisión por un profesional antes del lanzamiento**
+> **BORRADOR v0.9 (2026-12-13) — pendiente de revisión por un profesional antes del lanzamiento**
 > (Ley N.º 29733 de Protección de Datos Personales y su reglamento). Los datos entre corchetes se
 > completan cuando exista la razón social. Mientras queden corchetes en las secciones 1 y 7 no
 > debe registrarse a personas reales: sin responsable identificado y sin un correo que funcione,
 > nadie puede ejercer sus derechos.
 
 > Hornilla está en construcción. Esta política distingue lo que la aplicación hace hoy de lo que
-> hará cuando existan los pedidos, el seguimiento en el mapa y los avisos. Se actualizará antes de
-> activar cada una de esas funciones.
+> hará cuando los clientes puedan pedir desde la aplicación y existan el seguimiento en el mapa y
+> los avisos. Se actualizará antes de activar cada una de esas funciones.
 
 ## 1. Responsable
 [Razón social], RUC [número], [domicilio]. Contacto para datos personales: [correo de contacto].
@@ -36,7 +36,7 @@
 | Nombre de los ayudantes que acompañan al repartidor y si están activos. No tienen cuenta ni se guarda ningún dato de contacto suyo. Una persona que acompaña no sabe por sí sola que su nombre se anota: quien lo anota es el titular de la distribuidora y debe avisarle (la pantalla se lo recuerda). La copia de su nombre que queda en las jornadas se explica en la fila de jornadas, más abajo | Ayudantes, anotados por un titular | Que el repartidor pueda decir con quién sale en su jornada | Todo el personal de esa distribuidora |
 | Vehículos de la distribuidora: tipo (moto, trimoto, camión o camioneta), el nombre que se le pone, la placa (opcional), cuántos balones lleva, si está en uso y las fechas en que se registró y cambió. Si el vehículo es de una persona, su placa puede identificarla en los registros públicos de vehículos | Distribuidoras, anotados por sus titulares o su central | Saber con qué vehículos reparte y cuánto lleva cada uno; cuando exista la jornada, que cada repartidor elija el suyo | Todo el personal de esa distribuidora. No es público |
 | Bitácora de stock de planta: por cada ajuste, el producto, el motivo (conteo, proveedor, dañado o con fuga, otro), la nota si la hay, cuántos llenos y vacíos cambiaron y cuántos quedaron, la fecha y hora que pone el servidor, y el identificador interno y el nombre de quien lo hizo (una copia del nombre con el que figura en el personal en ese momento) | Titulares y central que ajustan el stock. La pantalla lo avisa antes de guardar: "El ajuste queda en la bitácora con tu nombre" | Dejar constancia de quién movió el stock, cuándo y por qué | Titulares y central de esa distribuidora; los repartidores no la ven. No es pública. No se cambia ni se borra desde la aplicación |
-| Promociones de la distribuidora: nombre, lo que ofrecen, productos, forma de venta, máximo por pedido, tope total y unidades vendidas, fechas, condiciones, si está publicada o apagada y cuándo, y los identificadores internos de la cuenta que la creó y de la que la apagó (códigos, no nombres ni correos) | Distribuidoras: las crean sus titulares o su central | Preparar las ofertas que la distribuidora hará a sus clientes | Todo el personal de esa distribuidora. Hornilla todavía no las muestra a los clientes, pero las publicadas de una distribuidora que puede operar ya son legibles para cualquiera que consulte la base de datos directamente, con esos identificadores internos incluidos |
+| Promociones de la distribuidora: nombre, lo que ofrecen, productos, forma de venta, máximo por pedido, tope total y unidades vendidas, fechas, condiciones, si está publicada o apagada y cuándo, los identificadores internos de la cuenta que la creó y de la que la apagó (códigos, no nombres ni correos) y, desde que un pedido la usa, el identificador interno del último pedido que la usó (un código: no lleva el nombre, el celular, la dirección ni la cuenta de quien pidió, y con él solo puede abrir ese pedido quien ya podía leerlo) | Distribuidoras: las crean sus titulares o su central | Ofrecerlas a sus clientes y aplicarlas en los pedidos (Términos y condiciones, sección 4). El identificador del último pedido sirve para que las reglas de la base de datos comprueben que cada unidad descontada del tope corresponde a un pedido real | Todo el personal de esa distribuidora. Las publicadas de una distribuidora que puede operar las ve cualquiera en su formulario de pedido (nombre, oferta, máximo por pedido, unidades que quedan, fechas y condiciones), y la central las ve al anotar un pedido por teléfono. Además, cualquiera que consulte la base de datos directamente puede leerlas con todos sus campos, también esos identificadores internos y el del último pedido |
 | Direcciones que guardas en "Tus direcciones" (hasta 10): el nombre que les pones, la dirección escrita, la referencia, el punto en el mapa (coordenadas exactas) y las fechas de creación y último cambio. El punto lo marcas tú: tocando o arrastrando el pin en el mapa, con tu ubicación, con la búsqueda o escribiendo las coordenadas | Clientes, con cuenta | Guardar dónde recibes tu gas para pedir más rápido. Se guardan solo si tocas "Guardar" | Nadie más: solo tu cuenta. Hoy ninguna distribuidora las ve; cuando existan los pedidos, la dirección que uses en un pedido pasa al contacto de ese pedido y la ven quienes se dice en la sección 2 (pedidos), no el resto de tus direcciones. Los proveedores de mapas de la sección 5 reciben lo que ahí se dice, no la dirección guardada |
 | Datos de conexión (dirección IP, tipo de navegador, fecha y hora) | Todos | Los registran los servidores que alojan la aplicación para entregarla y protegerla | Proveedores técnicos |
 
@@ -63,11 +63,15 @@ sobre lo que la distribuidora declara (ver Términos y condiciones, sección 2).
 
 Hornilla no usa herramientas de analítica ni de registro de errores de terceros.
 
-### Lo que se tratará cuando esas funciones existan
+### Pedidos, jornadas, ubicación en vivo y avisos
+
+Los pedidos por teléfono y las jornadas de los repartidores ya funcionan. Los pedidos desde la
+aplicación, y con ellos la calificación de la entrega y el bloqueo de cuentas, se abrirán a los
+clientes más adelante. La ubicación en vivo y los avisos todavía no existen.
 
 | Dato | De quién | Para qué | Quién más lo verá |
 |---|---|---|---|
-| Pedido de un cliente con cuenta, en dos partes. **El pedido**: productos, cantidades y precios; total; minutos prometidos de entrega; la zona de entrega (un cuadro de unos 1 000 metros de lado que contiene tu dirección: no es tu dirección); cada estado con su fecha y hora; al entregar, la forma de pago anotada (efectivo, con el billete con que se pagó y el vuelto, o Yape o Plin: Hornilla no cobra ni custodia dinero); si se cancela, el motivo; y los identificadores internos de tu cuenta, de quien lo creó, del repartidor y de su jornada (códigos, no nombres). **El contacto del pedido**, guardado aparte: el nombre y el celular que confirmas al pedir, la dirección escrita, la referencia y el punto exacto en el mapa | Clientes | Que la distribuidora atienda y entregue el pedido, que tú y ella vean su estado y su historial, y los reportes de la distribuidora | **El pedido**: tú; titulares y central de la distribuidora a la que pides, con todos sus pedidos; y repartidores de esa distribuidora así: antes de aceptarlo, un repartidor con una jornada aprobada ve los pedidos pendientes (productos, totales, minutos prometidos, zona y el código de tu cuenta, pero no tu nombre, tu celular ni tu dirección); si lo acepta o se le asigna, y mientras el pedido figure a su nombre, lo sigue leyendo aunque ya se haya entregado o cancelado (incluidos la forma de pago y el motivo si se canceló, pero no tu calificación, que se guarda aparte: ver la fila de la calificación); deja de leerlo al quitárselo o dárselo a otro. **El contacto**: tú; titulares y central, siempre; el repartidor, solo mientras el pedido está con él (asignado, en camino o llegó), y deja de verlo al entregarse, cancelarse, quitárselo o dárselo a otro. No es público |
+| Pedido de un cliente con cuenta, en dos partes. **El pedido**: productos, cantidades y precios (con el precio de lista y, si una línea llevó una promoción, el identificador interno y el nombre de esa promoción y lo que ahorraste); total; minutos prometidos de entrega; la zona de entrega (un cuadro de unos 1 000 metros de lado que contiene tu dirección: no es tu dirección); cada estado con su fecha y hora; al entregar, la forma de pago anotada (efectivo, con el billete con que se pagó y el vuelto, o Yape o Plin: Hornilla no cobra ni custodia dinero); si se cancela, el motivo; y los identificadores internos de tu cuenta, de quien lo creó, del repartidor y de su jornada (códigos, no nombres). **El contacto del pedido**, guardado aparte: el nombre y el celular que confirmas al pedir, la dirección escrita, la referencia y el punto exacto en el mapa | Clientes | Que la distribuidora atienda y entregue el pedido, que tú y ella vean su estado y su historial, y los reportes de la distribuidora | **El pedido**: tú; titulares y central de la distribuidora a la que pides, con todos sus pedidos; y repartidores de esa distribuidora así: antes de aceptarlo, un repartidor con una jornada aprobada ve los pedidos pendientes (productos, totales, minutos prometidos, zona y el código de tu cuenta, pero no tu nombre, tu celular ni tu dirección); si lo acepta o se le asigna, y mientras el pedido figure a su nombre, lo sigue leyendo aunque ya se haya entregado o cancelado (incluidos la forma de pago y el motivo si se canceló, pero no tu calificación, que se guarda aparte: ver la fila de la calificación); deja de leerlo al quitárselo o dárselo a otro. **El contacto**: tú; titulares y central, siempre; el repartidor, solo mientras el pedido está con él (asignado, en camino o llegó), y deja de verlo al entregarse, cancelarse, quitárselo o dárselo a otro. No es público |
 | Bitácora del pedido: una anotación por cada cambio (de qué estado a cuál, fecha y hora, identificador interno y rol de quien lo hizo, repartidor, motivo y nota de cancelación o de quitar al repartidor). No se cambia ni se borra desde la aplicación | Clientes y personal de la distribuidora | Dejar constancia de qué pasó con el pedido y quién lo hizo | Quienes ven el contacto (fila anterior), porque una nota puede nombrar al cliente: tú; titulares y central; el repartidor solo mientras el pedido está con él |
 | Pedido por teléfono, anotado por la central o un titular para alguien que llama, **tenga o no cuenta**: el contacto (nombre, celular y dirección con su referencia y punto que esa persona dicta), los productos y el total, y lo mismo que en las dos filas anteriores. La calificación (fila siguiente) solo puede darla quien tiene cuenta | Personas que piden por teléfono a una distribuidora; lo anota su personal | Que la distribuidora atienda y entregue el pedido | Titulares y central de esa distribuidora y el repartidor, con las mismas reglas de arriba. Hornilla no se comunica con esa persona |
 | Calificación de la entrega: de 1 a 5 estrellas sobre cómo te trató la persona que te llevó el pedido (por ejemplo, si fue respetuosa o si te intimidó), no sobre la distribuidora ni el gas; el identificador interno de tu cuenta, el del pedido y el del repartidor que lo entregó (códigos, no nombres) y la fecha y hora. Se guarda aparte del pedido, se da una sola vez y no se cambia ni se borra desde la aplicación. No lleva comentario escrito | Clientes con cuenta que deciden calificar; se refiere al repartidor que entregó ese pedido | Que la distribuidora sepa cómo trata su personal de reparto a los clientes y pueda corregir un mal trato | Tú; titulares y central de esa distribuidora, que ven también el nombre de quien entregó. **No la ve ningún repartidor**: ni el que entregó ni otro, ni la calificación ni quién la puso, para que nadie pueda tomar represalias por ella. No es pública ni la ven las demás distribuidoras |
@@ -253,7 +257,9 @@ La bitácora de stock se conserva mientras exista la distribuidora, porque es la
 cómo cambió su stock. Al eliminar una cuenta, el nombre que figura en los ajustes que hizo se
 cambia por "Cuenta eliminada" y el ajuste se conserva sin él. Una promoción no se borra desde la
 aplicación; cuando termina o se apaga, su lugar puede ocuparlo una promoción nueva, que la
-reemplaza entera.
+reemplaza entera, también el identificador del último pedido que usó la anterior. Al eliminar la
+cuenta de un cliente, ese identificador puede seguir en la promoción: ya no lleva a su contacto,
+que se borra (arriba).
 
 Las direcciones guardadas se conservan hasta que las borres tú en "Tus direcciones" o elimines la
 cuenta, y con ella se borran.
@@ -348,6 +354,17 @@ Por eso, en un dispositivo compartido o prestado, cierra sesión al terminar.
 Los cambios importantes se avisan en la aplicación.
 
 ## Historial de cambios
+- 0.9 (2026-12-13): decisiones del usuario del 2026-12-13 (paso 4.2 del plan), en la misma edición
+  que los términos 0.8. Las promociones ya no se describen como algo que Hornilla todavía no
+  muestra: las publicadas se ven en el formulario de pedido y la central las ve al anotar un
+  pedido por teléfono; se declara que una promoción usada guarda el identificador interno del
+  último pedido que la usó, sin datos personales, y que es legible para quien consulte la base de
+  datos directamente (sección 2). El pedido guarda, en cada línea con promoción, el identificador
+  y el nombre de la promoción, el precio de lista y lo ahorrado (sección 2). La segunda tabla dice
+  qué ya funciona (pedidos por teléfono y jornadas) y qué no (sección 2). Ese identificador se
+  reemplaza con la promoción y, al eliminar la cuenta, ya no lleva al contacto (sección 6). Se
+  comprobó, sin cambios de texto, que la fila de la calificación de la entrega coincide con la
+  aplicación. La 0.8 deja de poder aceptarse.
 - 0.8, calificación de la entrega (paso 4.6 del plan, decisión del usuario del 2026-12-13; la 0.8
   no se había publicado: se corrige otra vez, sin abrir una 0.9): la calificación es del trato de
   quien entregó el pedido, no de la distribuidora, y se guarda aparte del pedido con el código del
