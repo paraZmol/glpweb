@@ -4,9 +4,7 @@ import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { EmptyState } from '@/components/common/state-views';
 import { OrderDetail } from '@/components/dispatch/order-detail';
-import { PhoneOrderPanel } from '@/components/dispatch/phone-order-panel';
 import { Panel } from '@/components/layout/page-header';
-import type { Product } from '@/domain/catalog/product';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
 import type { PhoneDraft } from '@/features/orders/use-phone-order';
@@ -14,6 +12,7 @@ import type { Distributor } from '@/domain/tenancy/types';
 import { driverOptions } from '@/features/shifts/dispatch-drivers';
 import { shortOrderId } from '@/features/orders/office-board';
 import { toast } from 'sonner';
+import { PhoneOrderSide } from './phone-order-side';
 import type { OrdersBoard } from './use-orders-board';
 
 export type SideView = { kind: 'order'; id: string } | { kind: 'phone' } | null;
@@ -73,28 +72,20 @@ export function OrdersSide({
     );
   }
   if (view.kind === 'phone') {
-    const products: readonly Product[] | null = board.products;
     return (
       <Panel dense>
-        {products ? (
-          <PhoneOrderPanel
-            distributor={distributor}
-            authorUid={actor.uid}
-            products={products}
-            draft={draft}
-            onDiscard={onClose}
-            onPlaced={(orderId) => {
-              toast.success(`Registraste el pedido ${shortOrderId(orderId)}.`);
-              onPlaced(orderId);
-              onOpen({ kind: 'order', id: orderId });
-            }}
-          />
-        ) : (
-          <LoadingRegion label="Cargando los productos" className="flex flex-col gap-3">
-            <Bone className="h-12" />
-            <Bone className="h-48 rounded-lg" />
-          </LoadingRegion>
-        )}
+        <PhoneOrderSide
+          distributor={distributor}
+          authorUid={actor.uid}
+          products={board.products}
+          draft={draft}
+          onDiscard={onClose}
+          onPlaced={(orderId) => {
+            toast.success(`Registraste el pedido ${shortOrderId(orderId)}.`);
+            onPlaced(orderId);
+            onOpen({ kind: 'order', id: orderId });
+          }}
+        />
       </Panel>
     );
   }

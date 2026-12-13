@@ -4,14 +4,15 @@ import { InlineAlert } from '@/components/common/inline-alert';
 import { FieldError } from '@/components/common/text-field';
 import type { Product } from '@/domain/catalog/product';
 import { promisedMinutesFor } from '@/domain/orders/creation';
-import { formatMoney } from '@/domain/money/format';
+import type { Promotion } from '@/domain/pricing/promotion';
 import { type PhoneDraft, usePhoneOrder } from '@/features/orders/use-phone-order';
 import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { PhoneOrderFields } from './phone-order-fields';
-import { PhoneOrderIntro, PhoneOrderTotalNotice } from './phone-order-notices';
+import { PhoneOrderIntro } from './phone-order-notices';
 import { PhoneOrderPin } from './phone-order-pin';
 import { PhoneOrderProducts } from './phone-order-products';
+import { PhoneOrderSummary } from './phone-order-summary';
 
 type PhoneOrderPanelProps = {
   distributor: {
@@ -24,6 +25,10 @@ type PhoneOrderPanelProps = {
   };
   authorUid: string;
   products: readonly Product[];
+  /** The promotions of the distributor; the ones in force apply on their own (PLAN 4.2). */
+  promotions: readonly Promotion[];
+  /** The total changed while registering: read the promotions again. */
+  onPricesChanged?: () => void;
   /** What was typed: it lives in the page, so it survives opening another order. */
   draft: PhoneDraft;
   /** Asks to throw the order away (the page asks first if something was typed). */
@@ -38,6 +43,8 @@ export function PhoneOrderPanel({
   distributor,
   authorUid,
   products,
+  promotions,
+  onPricesChanged,
   draft,
   onDiscard,
   onPlaced,
@@ -54,7 +61,9 @@ export function PhoneOrderPanel({
       plant: distributor.plant,
       coverageRadiusKm: distributor.coverageRadiusKm,
       products,
+      promotions,
       onPlaced,
+      onPricesChanged,
     },
     draft,
   );
@@ -68,8 +77,6 @@ export function PhoneOrderPanel({
       }),
     [change, form.addressLine],
   );
-  const total =
-    order.totalCents === null ? '' : formatMoney(order.totalCents, distributor.currency);
   const minutes = form.point ? promisedMinutesFor(distributor.plant, form.point) : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -104,19 +111,20 @@ export function PhoneOrderPanel({
         <h3 className="font-heading text-lg font-bold">Productos</h3>
         <PhoneOrderProducts
           products={products}
+          promotions={promotions}
           cart={form.cart}
           onChange={(cart) => change({ cart })}
         />
         {errors.cart && <FieldError id="phone-cart-error">{errors.cart}</FieldError>}
       </div>
-      {order.totalCents !== null && (
-        <div className="flex flex-col gap-1">
-          <p className="flex items-baseline justify-between font-heading text-2xl font-extrabold">
-            <span>Total</span>
-            <span className="tabular-nums">{total}</span>
-          </p>
-          <PhoneOrderTotalNotice total={total} minutes={minutes} name={distributor.name} />
-        </div>
+      {order.pricing && (
+        <PhoneOrderSummary
+          pricing={order.pricing}
+          promotions={promotions}
+          currency={distributor.currency}
+          minutes={minutes}
+          distributorName={distributor.name}
+        />
       )}
       {order.problem && <InlineAlert tone="error">{order.problem}</InlineAlert>}
       {!isOnline && (

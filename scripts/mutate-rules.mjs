@@ -1472,8 +1472,8 @@ const MUTANTS = [
   [
     'F07',
     'promotion added while read-only',
-    "&& hasRole(d, ['owner', 'dispatcher'])\n          && writable(d);\n\n        // A slot whose",
-    "&& hasRole(d, ['owner', 'dispatcher']);\n\n        // A slot whose",
+    "&& hasRole(d, ['owner', 'dispatcher'])\n          && writable(d);\n\n        // An order takes it",
+    "&& hasRole(d, ['owner', 'dispatcher']);\n\n        // An order takes it",
   ],
   [
     'F08',
@@ -1492,8 +1492,8 @@ const MUTANTS = [
   [
     'F12',
     'promotion created with dates of the client',
-    'return isValidPromotion(data)\n            && stampedNow(data)',
-    'return isValidPromotion(data)',
+    "&& !('lastOrderId' in data)\n            && stampedNow(data)",
+    "&& !('lastOrderId' in data)",
   ],
   [
     'F13',
@@ -1602,8 +1602,16 @@ const MUTANTS = [
   [
     'F37',
     'fields of another kind',
-    "hasExactly(data, promotionKeys(['percent']))",
+    "hasPromotionKeys(data, ['percent'])",
     "data.keys().hasAll(promotionKeys(['percent']))",
+  ],
+  // PLAN 4.2: only an order writes the trace of the orders that took a promotion.
+  ['F60', 'a new promotion that says an order took it', "&& !('lastOrderId' in data)\n", '\n'],
+  [
+    'F61',
+    'the staff writes what orders sold',
+    "&& data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId'])));",
+    ';',
   ],
   ['F38', 'special price on many products', '&& data.productIds.size() == 1\n', '\n'],
   [
@@ -2861,8 +2869,8 @@ const MUTANTS = [
   [
     'O23',
     'an order outside the circle, or lying about it (checked by its contact since 2026-11-22)',
-    '\n            && coverageHolds(order, data.address.point, get(distributorPath(d)).data);',
-    ';',
+    '\n            && coverageHolds(order, data.address.point, get(distributorPath(d)).data)\n',
+    '\n',
   ],
   [
     'O24',
@@ -2944,14 +2952,26 @@ const MUTANTS = [
     "'listPriceCents': price,",
     "'listPriceCents': line.listPriceCents,",
   ],
+  // PLAN 4.2: a line pays the list price unless it names a promotion, whose own rule
+  // (takenByOrder, the PO mutants) checks the exact price; its contact demands that write.
   [
     'O44',
-    'another unit price',
-    "'unitPriceCents': price,",
-    "'unitPriceCents': line.unitPriceCents,",
+    'a lower price without a promotion',
+    '\n            && (line.promotionId != null || unit == price)\n',
+    '\n',
   ],
-  ['O45', 'a discount', "'discountCents': 0,", "'discountCents': line.discountCents,"],
-  ['O46', 'a promotion', "'promotionId': null\n", "'promotionId': line.promotionId\n"],
+  [
+    'O45',
+    'a discount that is not the list price minus what is paid',
+    "'discountCents': (price - unit) * line.quantity,",
+    "'discountCents': line.discountCents,",
+  ],
+  [
+    'O46',
+    'a line that names a promotion the request does not write',
+    '\n            || getAfter(\n              /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)\n            ).data.lastOrderId == orderId;',
+    '\n            || true;',
+  ],
   [
     'O47',
     'a total of one line that is not its price',
@@ -4140,6 +4160,121 @@ const MUTANTS = [
     'a driver lifts a block',
     "allow delete: if hasRole(d, ['owner', 'dispatcher']) && writable(d);",
     "allow delete: if hasRole(d, ['owner', 'dispatcher', 'driver']) && writable(d);",
+  ],
+  // PLAN 4.2 (user 2026-12-13): an order takes a promotion (takenByOrder).
+  ['PO01', 'an ended promotion', '\n            && request.time < before.endsAt\n', '\n'],
+  [
+    'PO02',
+    'a promotion not started yet',
+    '\n            && before.startsAt <= request.time\n',
+    '\n',
+  ],
+  [
+    'PO03',
+    'a promotion switched off or unpublished',
+    '\n            && before.active == true\n',
+    '\n',
+  ],
+  ['PO04', 'over the cap per order', '\n            && units <= before.maxUnitsPerOrder\n', '\n'],
+  [
+    'PO05',
+    'over the total cap',
+    '\n            && (before.totalUnits == null || after.soldUnits <= before.totalUnits)\n',
+    '\n',
+  ],
+  [
+    'PO06',
+    'sold units that are not those of the order',
+    'after.soldUnits == before.soldUnits + units',
+    'after.soldUnits >= before.soldUnits',
+  ],
+  ['PO07', 'no unit of the promotion', '\n            && units >= 1\n', '\n'],
+  [
+    'PO08',
+    'a percentage rounded in favour of the customer',
+    'math.ceil(list * promo.percent / 100.0)',
+    'math.floor(list * promo.percent / 100.0)',
+  ],
+  [
+    'PO09',
+    'a promotion price that is not the one it gives',
+    'line.unitPriceCents == unit\n',
+    'true\n',
+  ],
+  ['PO10', 'a promotion price of 0', '\n            && unit > 0\n', '\n'],
+  ['PO11', 'a promotion price above the list price', '\n            && unit < list\n', '\n'],
+  [
+    'PO12',
+    'a product without a price lock to its end',
+    '\n            && product.promotedUntil >= promo.endsAt;',
+    ';',
+  ],
+  [
+    'PO13',
+    'a product the promotion does not name',
+    '\n            && line.productId in promo.productIds\n            && product.promotedUntil',
+    '\n            && product.promotedUntil',
+  ],
+  [
+    'PO14',
+    'another way of buying',
+    'return line.unitPriceCents == unit\n            && unit > 0\n            && unit < list\n            && line.saleMode == promo.saleMode\n',
+    'return line.unitPriceCents == unit\n            && unit > 0\n            && unit < list\n',
+  ],
+  [
+    'PO15',
+    'an order made before this request',
+    '\n            && order.createdAt == request.time\n            && before.active',
+    '\n            && before.active',
+  ],
+  [
+    'PO17',
+    'other fields of the promotion',
+    "return onlyChanges(['soldUnits', 'lastOrderId'])\n            && order.createdAt",
+    'return order.createdAt',
+  ],
+  // "Lleva X, paga Y".
+  [
+    'PO20',
+    'more free units than the groups give',
+    '* promo.buyUnits == units',
+    '* promo.buyUnits >= 0',
+  ],
+  [
+    'PO21',
+    'a free line without the line that pays for it',
+    '|| (line.unitPriceCents == 0 && i > 0 && paysFor(lines[i - 1], line, promo))',
+    '|| line.unitPriceCents == 0',
+  ],
+  [
+    'PO22',
+    'paid units below the list price',
+    'line.unitPriceCents == line.listPriceCents\n',
+    'true\n',
+  ],
+  [
+    'PO23',
+    'a group of another product',
+    '\n            && paid.productId == free.productId\n',
+    '\n',
+  ],
+  [
+    'PO24',
+    'a group with fewer paid units',
+    'paid.quantity == free.quantity * promo.payUnits',
+    'paid.quantity >= 1',
+  ],
+  [
+    'PO25',
+    'a group product without a price lock',
+    '\n            && get(\n              /databases/$(database)/documents/distributors/$(d)/products/$(line.productId)\n            ).data.promotedUntil >= promo.endsAt\n',
+    '\n',
+  ],
+  [
+    'PO26',
+    'the order rule spends the expressions of every edit of the staff',
+    "allow update: if request.resource.data.get('lastOrderId', null)\n            != resource.data.get('lastOrderId', null)\n          && takenByOrder(",
+    'allow update: if takenByOrder(',
   ],
   [
     'BC20',

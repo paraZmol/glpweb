@@ -1,34 +1,60 @@
 import type { ReactNode } from 'react';
 import type { Product } from '@/domain/catalog/product';
 import { formatMoney } from '@/domain/money/format';
-import { listPriceOf } from '@/domain/orders/lines';
+import { listPriceOf, type OrderLine } from '@/domain/orders/lines';
+import { orderTotals } from '@/domain/orders/totals';
+import type { Promotion } from '@/domain/pricing/promotion';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import type { Cart } from '@/features/orders/order-cart';
-import { SALE_MODE_LABEL, totalNotice } from '@/features/orders/order-copy';
+import { totalNotice } from '@/features/orders/order-copy';
 import { ComplaintsNotice } from './complaints-notice';
+import { OrderSaving } from './line-offer';
 import { OrderNotices } from './order-notices';
+import { SummaryLines } from './summary-lines';
 
 type OrderSummaryProps = {
   distributor: PublicDistributor;
   products: readonly Product[];
+  promotions: readonly Promotion[];
   cart: Cart;
-  /** Null while the cart is empty or holds something that cannot be sold. */
+  /** The cart priced as the order would freeze it; null while it cannot be ordered. */
+  lines: readonly OrderLine[] | null;
+  /** Null while the cart is empty or holds something that cannot be sold, or not shown yet. */
   totalCents: number | null;
   minutes: number | null;
   /** The alert, the button and the text under it. */
   children: ReactNode;
 };
 
+/**
+ * The chosen lines at list price, as frozen lines, while the cart cannot be priced (something
+ * left the sale): what was chosen stays in sight.
+ */
+function pricedLines(cart: Cart, products: readonly Product[], lines: readonly OrderLine[] | null) {
+  if (lines) return lines;
+  return cart.flatMap((line): OrderLine[] => {
+    const product = products.find((p) => p.id === line.productId);
+    const unit = product ? listPriceOf(product, line.saleMode) : null;
+    if (!product || unit === null) return [];
+    const { name, brand, weightKg } = product;
+    const price = { listPriceCents: unit, unitPriceCents: unit, discountCents: 0 };
+    return [{ ...line, name, brand, weightKg, ...price, promotionId: null }];
+  });
+}
+
 /** "Tu pedido": the lines, the total in plain sight with the texts the law asks next to it. */
 export function OrderSummary({
   distributor,
   products,
+  promotions,
   cart,
+  lines,
   totalCents,
   minutes,
   children,
 }: OrderSummaryProps) {
   const { currency } = distributor;
+  const discountCents = lines ? orderTotals(lines).discountCents : 0;
   return (
     <section
       id="resumen"
@@ -43,25 +69,11 @@ export function OrderSummary({
           Todavía no agregaste nada. Elige tus balones y aquí ves cuánto pagas.
         </p>
       ) : (
-        <ul aria-label="Productos del pedido" className="mt-4 flex flex-col divide-y">
-          {cart.map((line) => {
-            const product = products.find((p) => p.id === line.productId);
-            const unit = product ? listPriceOf(product, line.saleMode) : null;
-            return (
-              <li key={`${line.productId}-${line.saleMode}`} className="flex gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold wrap-anywhere">
-                    {line.quantity} × {product?.name} · {product?.brand}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{SALE_MODE_LABEL[line.saleMode]}</p>
-                </div>
-                <p className="font-heading font-bold tabular-nums">
-                  {unit === null ? '' : formatMoney(unit * line.quantity, currency)}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        <SummaryLines
+          lines={pricedLines(cart, products, lines)}
+          promotions={promotions}
+          currency={currency}
+        />
       )}
       {totalCents !== null && (
         <div className="mt-3 border-t pt-3">
@@ -69,6 +81,7 @@ export function OrderSummary({
             <span>Total</span>
             <span className="tabular-nums">{formatMoney(totalCents, currency)}</span>
           </p>
+          <OrderSaving discountCents={discountCents} currency={currency} className="mt-1" />
           <p className="mt-1 text-[0.9375rem] text-muted-foreground">
             {totalNotice(formatMoney(totalCents, currency))}
           </p>

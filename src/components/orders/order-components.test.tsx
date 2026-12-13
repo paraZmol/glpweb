@@ -90,6 +90,41 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     expect(text).toContain('Portón verde');
   });
 
+  // PLAN 4.2: everything from the frozen lines; a "lleva 2, paga 1" pair shares product and mode.
+  it('marks the lines with a promotion, strikes the list price and says what the order saves', () => {
+    const lines = [
+      line({ quantity: 2, unitPriceCents: 3800, discountCents: 2000, promotionId: 'o00' }),
+      line({ quantity: 1, promotionId: 'o01' }),
+      line({ quantity: 1, unitPriceCents: 0, discountCents: 4800, promotionId: 'o01' }),
+    ];
+    const markup = html(
+      <OrderReceipt
+        order={orderOf({ lines, totalCents: 7600 + 4800 })}
+        contact={null}
+        distributor={LIMA}
+      />,
+    );
+    const text = textOf(markup);
+
+    expect(text).toContain('Oferta');
+    expect(text).toContain('Ahorras S/ 20.00');
+    expect(text).toContain('Antes S/ 96.00');
+    expect(text).toContain('Ahora S/ 76.00');
+    expect(text).toContain('Gratis');
+    expect(text).toContain('Ahorras S/ 48.00');
+    expect(text).toContain('S/ 124.00');
+    expect(text).toContain('Ahorras S/ 68.00 con ofertas.');
+    expect(count(markup, /<s[\s>]/)).toBe(2);
+  });
+
+  it('says nothing of offers when no line took one', () => {
+    const text = textOf(html(<OrderReceipt order={orderOf()} contact={null} distributor={LIMA} />));
+
+    expect(text).not.toContain('Oferta');
+    expect(text).not.toContain('Ahorras');
+    expect(text).not.toContain('Antes');
+  });
+
   it('repeats the notice of the refill and of the full cylinder according to the lines', () => {
     const refill = textOf(
       html(<OrderReceipt order={orderOf()} contact={null} distributor={LIMA} />),

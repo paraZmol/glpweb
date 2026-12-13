@@ -30,6 +30,20 @@ Botón: `Hacer pedido`. Sin casilla de aceptación: los términos ya se aceptaro
 - `Al hacer el pedido pides a [Distribuidora] lo que ves aquí, a ese precio.`
 - Reclamos: `¿Algo no está bien con este pedido o su precio? Reclama a [Distribuidora]: [enlace a su Libro de Reclamaciones]. Si no hay enlace: «Pídele su Libro de Reclamaciones por su teléfono: [teléfono]». También puedes avisar a Hornilla (Contacto y reclamos) o acudir al Indecopi.`
 
+Promociones (paso 4.2, decisión del usuario del 2026-12-13; **solo detrás del interruptor de
+lanzamiento** hasta que los términos dejen de decir que Hornilla no muestra promociones, §4.11):
+- En la tarjeta del producto con una promoción vigente: la etiqueta (`S/ 10 menos`, `15 % menos`,
+  `2x1`…), su nombre, lo que ahorra o `Lleva [X], paga [Y]`, `Máximo [N] por pedido`, `Quedan [N]`
+  si tiene tope total, hasta cuándo vale y sus condiciones, sin recortar.
+- Se aplica sola, sin cupón ni casilla. En el resumen, cada línea con promoción lleva `Oferta`
+  (o `Gratis` para la unidad gratis de «lleva X, paga Y»), su nombre y `Ahorras S/ [monto]`, y el
+  precio de lista tachado como «antes» (para lectores de pantalla: `Antes S/ […]`, `Ahora S/ […]`).
+  Junto al total: `Ahorras S/ [monto] con ofertas.` El total ya es el precio con promoción.
+- Las unidades por encima del máximo por pedido van en su propia línea a precio de lista.
+- Si al enviar la promoción ya terminó, se agotó o cambió un precio, no se envía nada: `Los
+  precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar
+  «Hacer pedido».` y la pantalla muestra el total nuevo.
+
 Si el pedido no se puede hacer:
 - Ya tiene uno en curso: `Ya tienes un pedido en curso con [Distribuidora]. Podrás hacer otro cuando se entregue o se cancele.`
 - Fuera de la zona: `[Distribuidora] no llega hasta esta dirección.`
@@ -41,7 +55,7 @@ Seguridad (texto corto fijo en la confirmación y el seguimiento): `Si hueles a 
 
 ## 2. Confirmación del pedido (pantalla tras crearlo)
 
-Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); el total en soles; según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
+Todo desde el pedido guardado, sin recalcular: `[Distribuidora]` (nombre, teléfono y enlace a su Libro de Reclamaciones si lo dio); cada producto con marca, nombre, peso, forma de venta (recarga o balón completo con envase), cantidad y precio (`cada uno`); en las líneas con promoción, `Oferta` o `Gratis`, `Ahorras S/ [monto]` y el precio de lista tachado; el total en soles y, si hubo promociones, `Ahorras S/ [monto] con ofertas.` (el nombre de la promoción no se congela en el pedido: después de crearlo solo se lee `Oferta`); según las líneas, los avisos de recarga y de balón completo del formulario; la dirección y la referencia; `Tiempo estimado: unos [N] minutos (referencia, no garantía)`; `Pago: al recibir, directamente a [Distribuidora]`; fecha y hora; estado. Qué más exige la ley y qué falta: sección al final.
 
 ## 3. Pedido por teléfono (central y titular)
 
@@ -49,6 +63,7 @@ Aviso fijo sobre el formulario (la central lo lee a quien llama):
 - `Antes de anotar, avisa a quien llama: «Voy a anotar tu nombre, tu celular y tu dirección para entregarte el pedido. Los ven [Distribuidora] y el repartidor. Si quieres corregirlos o que los borremos, pídelo a [Distribuidora].»`
 - Casilla sin marcar, obligatoria para guardar: `Ya le avisé a la persona que sus datos se anotan.` Es un recordatorio al personal: no se guarda (el pedido no tiene campo para ello) y no sustituye lo que la distribuidora deba hacer por su cuenta.
 - Bajo los campos: `Anota solo lo necesario para entregar. No escribas DNI, correo ni datos de otras personas.`
+- Promociones: las vigentes se aplican solas, igual que en la app (§1); el producto muestra la etiqueta y el nombre de la promoción, y el resumen las líneas con `Oferta` y lo que ahorra, para que la central lo diga. Si al guardar el total cambió: `El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.`
 - Total y tiempo: `Dile a quien llama el total (S/ [total]) y que los [N] minutos son un estimado. Paga al recibir, a [Distribuidora].`
 - Fuera de zona: `Esta dirección queda fuera de tu zona de reparto. Confirma con la persona el precio y el tiempo antes de guardar. El pedido solo guarda el total de los productos: no cobres nada aparte que no se haya dicho.`
 
@@ -89,6 +104,8 @@ Es del trato de quien llevó el pedido, no de la distribuidora (decisión del us
 - Titular y central, pestaña `Calificaciones` de la pantalla de pedidos: `Cómo calificaron los clientes el trato de quien les entregó el pedido, de la más nueva a la más antigua. Las ven solo quien es titular y la central; el personal de reparto no las ve.` Con 1 o 2 estrellas: `Calificación baja: conversa con quien entregó.` Sin ninguna: `Aún no hay calificaciones.` y `Cuando un cliente califique cómo lo atendió quien le entregó el pedido, la verás aquí. El personal de reparto no ve las calificaciones.`
 
 ## 6. Repartidor: antes y después de aceptar un pedido
+
+Cada línea con promoción lleva `Oferta` (o `Gratis`): el repartidor cobra el total congelado del pedido, que ya la incluye.
 
 Pendientes (el repartidor con jornada aprobada; no ve nombre, celular ni dirección):
 - Encima de la lista: `Aquí ves los pedidos que nadie ha tomado: productos, total, tiempo estimado y una zona de unos 1 000 metros. El nombre, el celular y la dirección del cliente los verás solo cuando el pedido sea tuyo.`

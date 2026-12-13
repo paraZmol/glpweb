@@ -30,11 +30,14 @@ function openPage(): string {
 }
 
 function screen(search = ''): string {
-  return renderStatic(<OrderScreen distributor={publicDistributorOf({})} products={PRODUCTS} />, {
-    path: ROUTES.order,
-    at: `${AT}${search}`,
-    shell: <PublicShell />,
-  });
+  return renderStatic(
+    <OrderScreen distributor={publicDistributorOf({})} products={PRODUCTS} promotions={[]} />,
+    {
+      path: ROUTES.order,
+      at: `${AT}${search}`,
+      shell: <PublicShell />,
+    },
+  );
 }
 
 afterEach(() => vi.unstubAllEnvs());

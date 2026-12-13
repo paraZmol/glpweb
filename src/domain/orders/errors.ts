@@ -52,3 +52,17 @@ export class OrderNotRatedError extends DomainError {
     super(`The order cannot be rated: ${reason}`);
   }
 }
+
+/**
+ * The total of the order, priced again inside its transaction, is not the one the person saw: a
+ * price changed, or a promotion ended, ran out or was switched off meanwhile (PLAN 4.2). Nothing
+ * was written; the screen shows the new total before anything is sent.
+ */
+export class PricesChangedError extends DomainError {
+  constructor(
+    readonly shownTotalCents: number,
+    readonly totalCents: number,
+  ) {
+    super(`The total changed from ${shownTotalCents} to ${totalCents}`);
+  }
+}

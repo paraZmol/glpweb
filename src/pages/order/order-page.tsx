@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { usePublicCatalog } from '@/features/catalog/use-public-catalog';
+import { usePublicPromotions } from '@/features/promotions/use-promotions';
 import { REFUSALS } from '@/features/orders/order-copy';
 import { useDistributorBySlug } from '@/features/tenancy/use-distributor-by-slug';
 import { areOrdersOpen } from '@/lib/launch-switch';
@@ -10,15 +11,20 @@ import { DistributorNotFound } from '../public/distributor';
 import { OrderScreen } from './order-screen';
 import { NothingToOrder, OrderLoadError, OrdersClosed, OrderSkeleton } from './order-states';
 
-/** Reads the distributor and its prices (1 + 1 reads by slug, one per product on sale). */
+/**
+ * Reads the distributor, its prices and its promotions in force (1 + 1 reads by slug, one per
+ * product on sale, one per published promotion not ended).
+ */
 function OrderLoader({ slug }: { slug: string }) {
   const found = useDistributorBySlug(slug);
   const distributor = found.status === 'ready' ? found.data : null;
-  const catalog = usePublicCatalog(distributor?.acceptingOrders ? distributor.id : null);
+  const open = distributor?.acceptingOrders ? distributor.id : null;
+  const catalog = usePublicCatalog(open);
+  const promotions = usePublicPromotions(open);
   const isOnline = useOnlineStatus();
   usePageTitle('Haz tu pedido');
 
-  const failed = found.status === 'error' ? found : catalog.status === 'error' ? catalog : null;
+  const failed = [found, catalog, promotions].find((resource) => resource.status === 'error');
   if (failed) {
     const isOffline = !isOnline || failed.error instanceof OfflineError;
     return <OrderLoadError isOffline={isOffline} slug={slug} onRetry={failed.reload} />;
@@ -28,7 +34,7 @@ function OrderLoader({ slug }: { slug: string }) {
   if (!distributor.acceptingOrders) {
     return <NothingToOrder slug={slug} text={REFUSALS.notAccepting(distributor.name)} />;
   }
-  if (catalog.status !== 'ready') return <OrderSkeleton />;
+  if (catalog.status !== 'ready' || promotions.status !== 'ready') return <OrderSkeleton />;
   if (catalog.data.length === 0) {
     return (
       <NothingToOrder
@@ -37,7 +43,9 @@ function OrderLoader({ slug }: { slug: string }) {
       />
     );
   }
-  return <OrderScreen distributor={distributor} products={catalog.data} />;
+  return (
+    <OrderScreen distributor={distributor} products={catalog.data} promotions={promotions.data} />
+  );
 }
 
 /**

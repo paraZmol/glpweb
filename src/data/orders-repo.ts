@@ -27,10 +27,10 @@ import type { LineRequest } from '../domain/orders/lines';
 import { type ContactDetails, type OrderContact, zoneOf } from '../domain/orders/contact';
 import type { Order } from '../domain/orders/order';
 import type { Payment } from '../domain/orders/payment';
-import { freezeLines, listPricer } from '../domain/orders/pricer';
 import type { CancellationRequest } from '../domain/orders/reasons';
 import { ALIVE, isAlive, type OrderStatus, WITH_DRIVER } from '../domain/orders/status';
 import { orderTotals } from '../domain/orders/totals';
+import type { Promotion } from '../domain/pricing/promotion';
 import type { OrderActor, OrderActorRole } from '../domain/orders/transitions';
 import { isWritable } from '../domain/tenancy/status';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
@@ -47,6 +47,7 @@ import {
 import { firebaseCodeOf, guarded, toDataError } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
+import { type PricedOrder, priceWithPromotions, writeTakenPromotions } from './order-promotions';
 import { paths } from './paths';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
@@ -297,22 +298,33 @@ export function listOrderHistory(d: string, orderId: string): Promise<OrderLogEn
 
 // --------------------------------------------------------------------------------- creation ----
 
-export interface AppOrderRequest extends ContactDetails {
+/** What every new order carries besides who receives it: the lines and how they were priced. */
+interface OrderPricingRequest {
+  lines: readonly LineRequest[];
+  /** The live promotions the person saw (PLAN 4.2); empty when there are none. */
+  promotions: readonly Promotion[];
+  /** The total on screen: the order is never written for another one. */
+  shownTotalCents: number;
+}
+
+export interface AppOrderRequest extends ContactDetails, OrderPricingRequest {
   distributorId: string;
   customerUid: string;
-  lines: readonly LineRequest[];
 }
 
 /**
  * A customer orders from the app (PLAN 4.2): inside the coverage circle, within the
- * distributor's `maxCylindersPerOrder`, at the catalogue's list price of the moment, with no
- * other live order there. One transaction writes the order, its contact, its first log entry
- * and the customer's `liveOrders` document (the rules accept none without the others). Returns the id.
- * Throws `OrderNotCreatedError` with the domain's reason (the distributor does not take orders,
- * another order is alive, outside the circle, the lines), `PermissionDeniedError` (a product
- * left the sale meanwhile, no profile) or `OfflineError`. Promotions are not applied yet: the
- * rules refuse them until PLAN 4.2 checks them. Cost: 3 reads + one per product (+1 with a
- * previous order) and 4 writes; the rules add 5 + 2 + 3 + one per product.
+ * distributor's `maxCylindersPerOrder`, at the catalogue's list price of the moment with the
+ * promotions in force applied and frozen in the lines (user 2026-12-13), with no other live order
+ * there. One transaction writes the order, its contact, its first log entry, the customer's
+ * `liveOrders` document and the `soldUnits` of each promotion it takes (the rules accept none
+ * without the others). Returns the id. Throws `OrderNotCreatedError` with the domain's reason
+ * (the distributor does not take orders, another order is alive, outside the circle, the lines),
+ * `PricesChangedError` (the total is no longer the one shown), `PermissionDeniedError` (a product
+ * left the sale or a promotion ended meanwhile, no profile) or `OfflineError`. Cost: 3 reads +
+ * one per product and per promotion taken (+1 with a previous order) and 4 writes + one per
+ * promotion; the rules add 6 + 2 + 3 + one per promotion + one per product, and 1 + one per
+ * product for each promotion.
  */
 export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
   const { distributorId: d, customerUid } = request;
@@ -337,14 +349,15 @@ export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
         destination: request.address.point,
       });
       if (refusal) throw new OrderNotCreatedError(refusal);
-      writeNewOrder(tx, orderRef, { request, profile, products, customerUid, byRole: 'customer' });
+      const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
+      writeNewOrder(tx, orderRef, { request, profile, priced, customerUid, byRole: 'customer' });
       tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
     }),
   );
   return orderRef.id;
 }
 
-export interface PhoneOrderRequest extends ContactDetails {
+export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
   distributorId: string;
   /**
    * The id the form reserved with `reserveOrderId`. A retry after a lost answer sends the same
@@ -353,16 +366,17 @@ export interface PhoneOrderRequest extends ContactDetails {
   orderId?: string;
   /** The owner or the dispatcher taking the call. */
   authorUid: string;
-  lines: readonly LineRequest[];
 }
 
 /**
  * The owner or the dispatcher takes an order by phone (PLAN 4.4): no customer account, up to
  * `MAX_PHONE_ORDER_CYLINDERS`, and outside the coverage circle when it must be — the order then
- * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). Same transaction as
- * `placeAppOrder`, without a live order. Throws `OrderNotCreatedError` (`notAllowed` for a
- * driver, `readOnly`, the lines), `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one
- * per product (+1 with a reserved id) and 2 writes; the rules add 4 + 4 + one per product.
+ * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). The promotions in force
+ * apply on their own, as in the app (marketing D14). Same transaction as `placeAppOrder`, without
+ * a live order. Throws `OrderNotCreatedError` (`notAllowed` for a driver, `readOnly`, the lines),
+ * `PricesChangedError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one per
+ * product and per promotion taken (+1 with a reserved id), and 3 writes + one per promotion; the rules add 4 + 4 + one
+ * per product + one per promotion, and 1 + one per product for each promotion.
  */
 export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string> {
   const { distributorId: d, authorUid } = request;
@@ -396,10 +410,11 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
       });
       if (refusal) throw new OrderNotCreatedError(refusal);
       const byRole = author.data().role;
+      const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
       writeNewOrder(tx, orderRef, {
         request,
         profile,
-        products,
+        priced,
         customerUid: null,
         byRole,
         authorUid,
@@ -455,9 +470,10 @@ async function readProducts(
 }
 
 interface NewOrder {
-  request: ContactDetails & { lines: readonly LineRequest[] };
+  request: ContactDetails;
   profile: PublicDistributor;
-  products: Product[];
+  /** The frozen lines and the promotions they take (`priceWithPromotions`). */
+  priced: PricedOrder;
   /** Null for a phone order: no account is tied to an order it did not place. */
   customerUid: string | null;
   byRole: OrderActorRole;
@@ -470,9 +486,9 @@ interface NewOrder {
  * apart since 2026-11-22: the order carries only the zone of the address).
  */
 function writeNewOrder(tx: Transaction, orderRef: DocumentReference, order: NewOrder): void {
-  const { request, profile, products, customerUid, byRole } = order;
+  const { request, profile, priced, customerUid, byRole } = order;
   const createdBy = order.authorUid ?? customerUid ?? '';
-  const lines = freezeLines({ lines: request.lines, products, at: new Date(), pricer: listPricer });
+  const { lines } = priced;
   const destination = request.address.point;
   const entryRef = doc(collection(db, paths.orderHistory(profile.id, orderRef.id)));
   tx.set(orderRef, {
@@ -512,6 +528,7 @@ function writeNewOrder(tx: Transaction, orderRef: DocumentReference, order: NewO
   });
   const entry = creationEntry({ createdBy, createdAt: new Date() }, byRole);
   tx.set(entryRef, { ...entry, at: serverTimestamp() });
+  writeTakenPromotions(tx, profile.id, orderRef.id, priced.taken);
 }
 
 // -------------------------------------------------------------------------- changes of status ----

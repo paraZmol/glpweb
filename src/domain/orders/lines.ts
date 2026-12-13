@@ -50,6 +50,11 @@ export function cylinderCount(lines: readonly Pick<LineRequest, 'quantity'>[]): 
   return lines.reduce((sum, line) => sum + line.quantity, 0);
 }
 
+/** What the frozen lines save against the list price (PLAN 4.2); 0 when none took a promotion. */
+export function savedCents(lines: readonly Pick<OrderLine, 'discountCents'>[]): number {
+  return lines.reduce((sum, line) => sum + line.discountCents, 0);
+}
+
 /** The list price of one unit of `product` sold as `mode`, or null when it is not sold that way. */
 export function listPriceOf(product: Product, mode: SaleMode): number | null {
   return mode === 'full' ? product.fullPriceCents : product.refillPriceCents;

@@ -1,4 +1,5 @@
 import type { Product } from '../../domain/catalog/product';
+import type { Promotion } from '../../domain/pricing/promotion';
 import type { GeoPoint } from '../../domain/geo/distance';
 import { MAX_PHONE_ORDER_CYLINDERS } from '../../domain/orders/constants';
 import type { ContactDetails } from '../../domain/orders/contact';
@@ -7,7 +8,7 @@ import { prepareAddress, prepareUserProfile } from '../../domain/tenancy/account
 import { normalizePeruvianMobile } from '../../domain/tenancy/contact';
 import type { FormErrors } from '../auth/auth-forms';
 import { PHONE_INFORMED_ERROR } from './phone-order-copy';
-import { type Cart, cartTotalCents } from './order-cart';
+import { type Cart, type CartPricing, priceCart } from './order-cart';
 
 // The form of the order the central takes by phone (PLAN 4.4): who calls, where to, what they
 // ask for. The pin is optional: without it the order points at the plant, which says nothing
@@ -107,9 +108,22 @@ export function preparePhoneOrder(
   };
 }
 
+/**
+ * The cart priced as the order would freeze it, the promotions in force applied (PLAN 4.2,
+ * marketing D14), or null while it is empty or cannot be sold.
+ */
+export const phoneOrderPricing = (
+  cart: Cart,
+  products: readonly Product[],
+  promotions: readonly Promotion[] = [],
+): CartPricing | null => priceCart(cart, products, MAX_PHONE_ORDER_CYLINDERS, promotions);
+
 /** What the form shows as the total, or null while the cart is empty or cannot be sold. */
-export const phoneOrderTotal = (cart: Cart, products: readonly Product[]): number | null =>
-  cartTotalCents(cart, products, MAX_PHONE_ORDER_CYLINDERS);
+export const phoneOrderTotal = (
+  cart: Cart,
+  products: readonly Product[],
+  promotions: readonly Promotion[] = [],
+): number | null => phoneOrderPricing(cart, products, promotions)?.totals.totalCents ?? null;
 
 /** Whether the person has typed or marked anything: what "Descartar" would lose. */
 export function isPhoneOrderStarted(form: PhoneOrderForm): boolean {

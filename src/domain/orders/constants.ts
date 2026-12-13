@@ -13,6 +13,14 @@ export { DEFAULT_MAX_CYLINDERS_PER_ORDER, MAX_PRICE_CENTS } from '../tenancy/con
 export const MAX_ORDER_LINES = 6;
 
 /**
+ * Different promotions one order may take (PLAN 4.2, 2026-12-13). Each one is a document more
+ * that the request writes and the rules read, and a request reads at most 20 different documents:
+ * the heaviest app order (six products, replacing a finished live order) already reads 16. When
+ * more would apply, the pricer keeps the ones that save the customer the most.
+ */
+export const MAX_PROMOTIONS_PER_ORDER = 3;
+
+/**
  * Cylinders of a phone order. The office may go over the distributor's `maxCylindersPerOrder`
  * (a business served by the truck); this is only the sanity cap against typos.
  */
