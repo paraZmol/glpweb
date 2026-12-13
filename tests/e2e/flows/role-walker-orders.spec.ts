@@ -128,6 +128,8 @@ test.describe('the rules behind it', () => {
       );
       expect(await directRead(token, a, 'orders', 20)).toBe(DENIED);
       expect(await directRead(token, a, 'orderContacts', 20)).toBe(DENIED);
+      expect(await directRead(token, a, `ratings/${mine}`)).toBe(DENIED);
+      expect(await directRead(token, a, 'ratings', 20)).toBe(DENIED);
       // The owner of B does read the orders of B: that one is its own.
       expect(await directRead(token, SUR.id, `orders/${live}`)).toBe(isOfSur ? OK : DENIED);
     }

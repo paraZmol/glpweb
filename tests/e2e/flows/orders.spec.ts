@@ -340,8 +340,10 @@ test('a delivered order is rated once, with the words of the notice', async ({
   await signInAs(page, account, '/inicio');
   await page.goto(`/pedidos/${id}?d=${NORTE.slug}`);
 
+  // The rating is of the person who delivered, and that person never sees it (user, 2026-12-13).
+  await expect(page.getByText('¿Cómo te trató la persona que te llevó el gas?')).toBeVisible();
   await expect(
-    page.getByText('¿Cómo fue tu pedido con Gas Demo Norte? Califícalo de 1 a 5 (opcional).'),
+    page.getByText('Quien te entregó el pedido no la ve ni sabe quién la puso.', { exact: false }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enviar calificación' })).toBeDisabled();
   await page.getByRole('radio', { name: '4 estrellas' }).click();
@@ -349,7 +351,15 @@ test('a delivered order is rated once, with the words of the notice', async ({
 
   await expect(page.getByText('Gracias por calificar.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enviar calificación' })).toHaveCount(0);
-  expect(await readDocument(`distributors/${NORTE.id}/orders/${id}`)).toMatchObject({ rating: 4 });
+  await expect(
+    page.getByText('Calificaste la entrega. Quien te la entregó no ve tu calificación.'),
+  ).toBeVisible();
+  expect(await readDocument(`distributors/${NORTE.id}/ratings/${id}`)).toMatchObject({
+    customerUid: account.uid,
+    driverUid: 'driver-x',
+    score: 4,
+  });
+  expect(await readDocument(`distributors/${NORTE.id}/orders/${id}`)).not.toHaveProperty('rating');
 });
 
 test('"Pedir lo mismo" opens the form with what is still sold and sends nothing by itself', async ({
