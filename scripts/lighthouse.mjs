@@ -85,7 +85,8 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
+  // The tree goes first: killing the shell alone leaves vite orphaned and taskkill can no
+  // longer reach it through the shell's pid.
   if (process.platform === 'win32' && server.pid) {
     try {
       execSync(`taskkill /pid ${server.pid} /T /F`, { stdio: 'ignore' });
@@ -93,6 +94,7 @@ try {
       // already gone
     }
   }
+  server.kill();
 }
 process.stdout.write(`Reports in ${reportDir}/\n`);
 process.exit(failed ? 1 : 0);
