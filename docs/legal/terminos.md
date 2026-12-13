@@ -1,6 +1,6 @@
 # Términos y condiciones de Hornilla
 
-> **BORRADOR v0.7 (2026-11-15) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.8 (2026-12-13) — pendiente de revisión por un profesional antes del lanzamiento.**
 > Los datos entre corchetes se completan cuando exista la razón social. Este texto se muestra en
 > la aplicación marcado como borrador en revisión (paso 2.7 del plan) y su número de versión queda
 > registrado con cada aceptación. Mientras queden corchetes en la sección 1 no debe registrarse a
@@ -12,11 +12,13 @@
 > la que queda registrada, con su número y su fecha, cuando alguien la acepta. Antes de abrir
 > Hornilla al público se publicará una versión revisada por un profesional y se pedirá aceptarla
 > de nuevo para seguir usando la aplicación. Hoy la aplicación permite ingresar con una cuenta de
-> Google, registrar una distribuidora, buscar las distribuidoras que llegan a un punto y ver su
-> página con sus productos y precios. El personal de una distribuidora puede además registrar sus
-> vehículos, llevar su stock de planta y preparar promociones, que sus clientes todavía no ven.
-> Los pedidos y el seguimiento todavía no funcionan, y las secciones 5 y 6 describen cómo
-> funcionarán.
+> Google, guardar direcciones de entrega, registrar una distribuidora, buscar las distribuidoras
+> que llegan a un punto y ver su página con sus productos y precios. El personal de una
+> distribuidora puede además registrar sus vehículos, llevar su stock de planta, crear
+> promociones, anotar los pedidos que le hacen por teléfono, aprobar la salida de sus repartidores
+> y seguir cada pedido hasta su entrega. Los clientes todavía no pueden hacer pedidos desde la
+> aplicación: cuando puedan, funcionará como dicen las secciones 4 y 5. El seguimiento del
+> repartidor en el mapa todavía no funciona (sección 6).
 
 ## 1. Qué es Hornilla
 Hornilla es una plataforma que conecta a personas que quieren comprar gas doméstico (GLP) con
@@ -96,8 +98,10 @@ de las suyas esté suspendida, con un pago pendiente o con el periodo de prueba 
    agotar stock" o "últimas unidades"), pero no revisa ni aprueba cada promoción antes de
    publicarse. Las promociones las crean y publican los titulares y la central de la
    distribuidora, y la distribuidora responde por ellas como si las publicara ella misma.
-6. Hornilla puede retirar una promoción o suspender a una distribuidora cuando reciba reclamos
-   fundados o detecte información engañosa.
+6. Hornilla puede suspender a una distribuidora cuando reciba reclamos fundados o detecte
+   información engañosa: desde ese momento ninguna de sus promociones se muestra ni se aplica, y
+   no recibe pedidos (sección 10). Retirar una sola promoción sin suspender a la distribuidora
+   todavía no puede hacerse desde la aplicación.
 7. El precio de un pedido queda fijado al confirmarlo; un cambio posterior no lo altera.
 8. El precio "antes" que se muestra tachado junto a una promoción es el precio de lista que la
    distribuidora tiene publicado en Hornilla. La distribuidora responde de que sea el precio al que
@@ -111,9 +115,44 @@ de las suyas esté suspendida, con un pago pendiente o con el periodo de prueba 
     la distribuidora debe atender, mientras esté vigente y dentro del máximo por pedido, a quien la
     pida en las condiciones anunciadas. Apagar una promoción antes de su cierre es decisión de la
     distribuidora, queda anotado y no le quita lo que la ley le exija frente a quien ya la vio.
-11. Hoy Hornilla no muestra las promociones a los clientes, ni en el buscador ni en la página de
-    la distribuidora: solo las ve su personal en el panel. Antes de mostrarlas se actualizarán
-    estos términos y se pedirá aceptarlos de nuevo.
+11. **Cómo se muestran las promociones.** Cada distribuidora crea sus promociones, y Hornilla las
+    muestra tal como ella las publicó en el formulario de pedido de esa distribuidora, junto a
+    cada producto incluido: el sello de la oferta (por ejemplo «S/ 5 menos», «15 % menos» o
+    «2x1»), su nombre, el precio por unidad con la promoción y lo que ahorras (o «Lleva X, paga
+    Y»), el máximo por pedido, cuántas unidades quedan si tiene un tope total, hasta cuándo vale y
+    sus condiciones completas. En el resumen del pedido, cada línea con promoción dice «Oferta» (o
+    «Gratis» para la unidad gratis de «lleva X, paga Y»), muestra tachado el precio de lista como
+    «antes», el precio que pagas y lo que ahorras, y junto al total aparece lo que ahorras en todo
+    el pedido. El total que se muestra ya incluye las promociones: es lo que pagas. Las mismas
+    promociones se aplican a los pedidos que la distribuidora anota por teléfono (punto 15). La
+    oferta es de la distribuidora, no de Hornilla (puntos 1 a 4).
+12. **Cómo se aplican.** Se aplican solas, sin cupón ni casilla. A cada línea del pedido se le
+    aplica una sola promoción, sin acumularlas: si a un producto le corresponden varias, se usa la
+    que te deja el precio más bajo. Las unidades por encima del máximo por pedido, y en «lleva X,
+    paga Y» las que no completan un grupo, van a precio de lista. Un pedido puede llevar como
+    máximo 3 promociones distintas: si te corresponderían más, se aplican las que más ahorran y
+    los demás productos van a precio de lista. El resumen muestra qué líneas llevan oferta antes
+    de que confirmes.
+13. **Precio fijado al pedir.** El precio con promoción queda fijado en el pedido en el momento en
+    que lo haces (punto 7): si después la promoción termina, se agota o se apaga, tu pedido no
+    cambia. Si eso ocurre, o cambia un precio o un producto, mientras armas tu pedido y antes de
+    que se registre, el pedido no se envía: la aplicación vuelve a calcular el total con lo que
+    está vigente en ese momento y te lo muestra para que decidas si lo haces. Nunca se registra un
+    total distinto del que se te mostró.
+14. **Tope total y cancelación.** Cada unidad pedida con una promoción se descuenta de su tope
+    total en el mismo momento en que se registra el pedido. Si el pedido se cancela, lo cancele el
+    cliente o la distribuidora, sus unidades vuelven a la promoción y, mientras siga vigente, otra
+    persona puede usarlas. Cancelar no guarda el precio con promoción para otro pedido: un pedido
+    nuevo toma las promociones vigentes en ese momento.
+15. **Pedidos por teléfono.** Cuando la distribuidora anota un pedido por teléfono, las promociones
+    vigentes se aplican igual que en la aplicación, y su personal no puede escribir un descuento a
+    mano. Si en ese momento la aplicación no logra cargar las promociones, la distribuidora puede
+    anotar el pedido a precio de lista, con un aviso en su pantalla, y debe decirle el total a
+    quien llama antes de anotarlo. Eso no le quita su obligación de cumplir la promoción con quien
+    la pida en las condiciones anunciadas (punto 10).
+16. Una cuenta que una distribuidora dejó de atender por la aplicación (sección 5, punto 9) no
+    puede pedirle sus promociones desde la aplicación. Puede pedirle por teléfono: la
+    distribuidora decide si la atiende por ese medio y responde por ello.
 
 Nada de lo anterior limita los derechos que la ley reconoce a los consumidores.
 
@@ -127,14 +166,40 @@ Nada de lo anterior limita los derechos que la ley reconoce a los consumidores.
    y no incluye regulador ni manguera salvo que la distribuidora lo diga expresamente en el nombre
    del producto.
 4. El tiempo estimado de llegada es una referencia, no una garantía.
-5. El cliente puede cancelar sin costo mientras el pedido no haya sido asignado.
+5. El cliente puede cancelar sin costo mientras el pedido no haya sido asignado a un repartidor.
+   Después, para cancelarlo debe llamar a la distribuidora.
+6. La distribuidora puede cancelar un pedido mientras no se haya entregado, indicando un motivo,
+   que el cliente ve en su pedido.
+7. La distribuidora puede anotar en Hornilla los pedidos que le hacen por teléfono, también de
+   personas sin cuenta. Es ella quien le dice a esa persona el precio y el tiempo estimado y quien
+   le avisa de que anota sus datos para entregarle el pedido.
+8. Con un pedido entregado, el cliente con cuenta puede calificar, una sola vez y si quiere, cómo lo
+   trató la persona que se lo llevó. La calificación la ven solo ese cliente y los titulares y la
+   central de esa distribuidora; no se publica, y ningún repartidor la ve ni sabe quién la puso. Lo
+   que la distribuidora haga con ella respecto de su personal lo decide y responde ella.
+9. **Cuentas que una distribuidora deja de atender por la aplicación.** Cada distribuidora decide
+   a quién atiende. Sus titulares o su central pueden bloquear una cuenta que le hizo un pedido
+   desde la aplicación, por ejemplo tras pedidos que no se pudieron entregar, y pueden anotar un
+   motivo. Desde entonces, los pedidos de esa cuenta a esa distribuidora desde la aplicación no se
+   envían. El bloqueo es solo de esa distribuidora: la cuenta puede seguir pidiendo a las demás,
+   pedirle a esa misma distribuidora por teléfono, cancelar sus pedidos pendientes y calificar los
+   ya entregados. Lo decide la distribuidora, que responde por esa decisión y por el motivo que
+   anota, y puede quitarlo cuando quiera, salvo mientras su panel esté en solo lectura (sección
+   10). Hornilla no bloquea cuentas en nombre de una distribuidora ni revisa cada decisión. La
+   aplicación no avisa del bloqueo: al intentar pedir, solo dice que el pedido no se pudo enviar y
+   sugiere pedirlo por teléfono. Puedes preguntar a [correo de contacto] si existe un bloqueo y
+   pedir una copia, con su motivo si se anotó (Política de privacidad, sección 7), o pedir a la
+   distribuidora que lo revise o lo quite. Nada de esto te quita los derechos que la ley te
+   reconoce como consumidor ni el de reclamar ante el Indecopi.
 
 ## 6. Ubicación
 Para mostrar qué distribuidoras llegan hasta ti, la aplicación usa el punto que le des: la
 ubicación de tu dispositivo, solo si tocas "Usar mi ubicación" y lo permites, o unas coordenadas
-escritas a mano. Ese punto se queda en tu dispositivo. Cuando existan los pedidos y el seguimiento,
-se usará también la dirección de entrega del cliente y la ubicación del repartidor (solo durante
-su jornada). El detalle está en la Política de privacidad.
+escritas a mano. Ese punto se queda en tu dispositivo. La dirección de entrega de un pedido (la
+que eliges entre tus direcciones o la que dictas por teléfono) la ven la distribuidora y, mientras
+lleva tu pedido, su repartidor. El seguimiento del repartidor en el mapa todavía no funciona;
+cuando exista, usará su ubicación solo durante su jornada. El detalle está en la Política de
+privacidad.
 
 ## 7. Seguridad del gas
 El GLP es un producto peligroso. Su instalación, uso y almacenamiento son responsabilidad de quien
@@ -150,8 +215,8 @@ fuego, ventilar, cerrar la válvula y llamar a los bomberos (116).
 - Para avisar a Hornilla de un precio o una promoción engañosos, o de una ficha que suplanta a
   otro negocio o tiene datos falsos: a [correo de contacto]. La página de cada distribuidora
   tiene el enlace "Reportar esta distribuidora", que lleva a "Contacto y reclamos"; el aviso se
-  envía por correo, no desde un formulario. El botón para reportar una promoción concreta se
-  añadirá cuando las promociones se muestren a los clientes.
+  envía por correo, no desde un formulario. Todavía no hay un botón para reportar una promoción
+  concreta: escribe a ese correo indicando la distribuidora y el nombre de la promoción.
 - Sobre el funcionamiento de la plataforma: a [correo de contacto]. Hornilla tendrá su propio
   Libro de Reclamaciones virtual, con un enlace visible en toda la aplicación, antes de abrir al
   público; todavía no está disponible. En cualquier caso puedes acudir al Indecopi.
@@ -204,6 +269,22 @@ requieren aceptación para seguir usándola.
 Estos términos se rigen por las leyes de la República del Perú.
 
 ## Historial de cambios
+- 0.8 (2026-12-13): decisiones del usuario del 2026-12-13 (pasos 4.2, 4.4 y 4.6 del plan). La nota
+  inicial dice qué funciona hoy: direcciones, promociones, pedidos por teléfono, salida de los
+  repartidores y seguimiento de cada pedido por la distribuidora; los clientes todavía no piden
+  desde la aplicación. Sección 4: el punto 11 de la 0.7 decía que Hornilla no mostraba las
+  promociones a los clientes; ahora Hornilla las muestra en el formulario de pedido y las aplica
+  en el pedido (puntos 11 y 12: qué se ve, una promoción por línea, unidades a precio de lista,
+  hasta 3 promociones distintas por pedido), con el precio fijado al pedir y el total recalculado
+  si algo cambia antes de registrarlo (punto 13), el tope total que se descuenta al pedir y
+  recupera las unidades al cancelar (punto 14), los pedidos por teléfono, también a precio de
+  lista si las promociones no cargan (punto 15), y las cuentas bloqueadas (punto 16). El punto 6
+  dice que Hornilla retira promociones suspendiendo a la distribuidora y que retirar una sola
+  todavía no puede hacerse desde la aplicación. Sección 5: cancelar después de asignado es
+  llamando; la distribuidora cancela con un motivo; pedidos por teléfono; calificación de la
+  entrega; nueva cláusula de bloqueo de cuentas por una distribuidora (punto 9). Sección 6: la
+  dirección de entrega de un pedido. Sección 8: cómo reportar una promoción mientras no haya
+  botón. La 0.7 deja de poder aceptarse.
 - 0.7 (2026-11-15): cuarta revisión de cumplimiento, pasos 3.3 a 3.5 del plan. La nota inicial
   dice que el personal ya registra vehículos, lleva su stock y prepara promociones que los
   clientes todavía no ven. Sección 4: quién crea las promociones y que la distribuidora responde
