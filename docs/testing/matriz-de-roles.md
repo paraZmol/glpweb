@@ -181,7 +181,7 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 | Hacer un pedido en `/d/{slug}/pedir` (productos, dirección, contacto; un pedido en curso por distribuidora) | no ve ("Ingresar para pedir") | no puede | no puede (→ términos) | puede | puede | puede | puede | puede | no ve (la suya no toma pedidos) | puede |
 | Hacer un pedido con la distribuidora suspendida a mitad del formulario | — | — | — | no se envía, lo dice en español y no queda pedido | — | — | — | — | — | — |
 | Cancelar el pedido propio pendiente (con pregunta); con un repartidor ya asignado o cancelado en otra pestaña | — | — | — | puede; si ya cambió, la pantalla se pone al día y lo dice | igual | igual | igual | igual | igual | igual |
-| Calificar un pedido propio entregado (una vez) · "Pedir lo mismo" (vuelve a leer productos y precios; nunca envía) | — | — | — | puede | puede | puede | puede | puede | puede | puede |
+| Calificar la entrega de un pedido propio entregado (una vez; la pregunta es por el trato de quien lo llevó y dice que esa persona no la ve) · "Pedir lo mismo" (vuelve a leer productos y precios; nunca envía) | — | — | — | puede | puede | puede | puede | puede | puede | puede |
 | Jornada (5.1): abrir en `/reparto/jornada` con vehículo en uso, ayudante (opcional y solo si el vehículo es camión), balones llenos por producto (hasta 6 productos) y kilometraje; "Pedir salida" | — | — | — | — | puede (queda "Espera aprobación"; con una jornada abierta no ve el formulario) | no ve | no ve | no ve | no ve | — |
 | Jornada: enviar sin vehículo o sin kilometraje, con más balones de los que caben, con más de 6 productos o con un kilometraje que no es número | — | — | — | — | ve el error en su campo, no se envía; el ayudante solo aparece con camión | — | — | — | — | — |
 | Jornada: ver la respuesta de la central ("Actualizar" y al volver a la pestaña; no es en vivo) | — | — | — | — | aprobada: ve la carga aprobada (y que "la central contó otras cantidades" si cambió); rechazada: ve el motivo y "Pide otra salida" | no ve | no ve | no ve | no ve | — |
@@ -204,6 +204,7 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 | Bloquear la cuenta de un pedido de la **app** ("Bloquear cuenta", pregunta que explica el efecto, motivo opcional de hasta 200); un pedido por teléfono no lo ofrece | — | — | — | no ve | no ve | puede | puede | rechaza en A | puede (también en solo lectura) | rechaza |
 | Desbloquear una cuenta (en el pedido o en la lista "Cuentas bloqueadas") | — | — | — | no ve | no ve | puede | puede | rechaza en A | botón deshabilitado con el motivo; rechaza | rechaza |
 | Ver la lista "Cuentas bloqueadas" de `/central/pedidos` (nombre del contacto del pedido, motivo, fecha; "Cuenta eliminada" si la cuenta se borró) | — | — | — | no ve | no ve (no ve la ruta) | ve | ve | ve la de B, nada de A | ve bajo el aviso | — |
+| Ver la pestaña "Calificaciones" de `/central/pedidos` (estrellas, nombre de quien entregó, número de pedido, fecha; aviso con 1 o 2 estrellas) (2026-12-13) | — | — | — | no ve | no ve (no ve la ruta ni ninguna calificación, tampoco las de sus entregas) | ve | ve | ve la de B, nada de A | ve | — |
 | Pedir desde la app a una distribuidora que bloqueó la cuenta | — | — | — | ve "No pudimos enviar tu pedido…" (sin decir que está bloqueada); por teléfono sí lo atienden | — | — | — | — | — | — |
 | Asignar un pedido pendiente a un repartidor, o pasar uno asignado a otro (pide el motivo) | — | — | — | — | no ve | puede, solo a quien tiene la jornada aprobada y libre y balones para todo el pedido; los demás salen marcados y no se eligen | igual | rechaza en A | no ve | — |
 | Cancelar un pedido en curso con un motivo de la lista ("Otro motivo" pide nota de hasta 200) y pregunta antes; el cliente lee el motivo en su pedido | — | — | — | ve el motivo en su pedido | no ve | puede | igual | rechaza en A | no ve | — |
@@ -288,6 +289,10 @@ Lo que cada rol consigue llamando a la base con su propia sesión, sin pasar por
 | Cuentas bloqueadas (`blockedCustomers`): leer o listar | rechaza | rechaza | rechaza | rechaza | rechaza | puede las de A (tope 50) | igual | rechaza (las de A) | puede (solo lectura) | rechaza |
 | Cuentas bloqueadas: crear (bloquear) | rechaza | rechaza | rechaza | rechaza | rechaza | puede | igual | rechaza en A | puede (también en solo lectura) | rechaza |
 | Cuentas bloqueadas: borrar (desbloquear) | rechaza | rechaza | rechaza | rechaza | rechaza | puede | igual | rechaza en A | rechaza (solo lectura) | rechaza |
+| Calificaciones (`ratings/{orderId}`, 2026-12-13): leer una | rechaza | rechaza | rechaza | la que dio (y saber si ya calificó su pedido) | rechaza siempre, también la de una entrega suya y saber si existe | puede las de A | igual | rechaza (las de A) | puede (solo lectura) | rechaza |
+| Calificaciones: listar | rechaza | rechaza | rechaza | rechaza | rechaza | puede las de A (tope 50) | igual | rechaza (las de A) | puede | rechaza |
+| Calificaciones: crear | rechaza | rechaza | rechaza | una vez, solo su pedido entregado, con el repartidor del pedido (también en solo lectura y con la cuenta bloqueada) | rechaza | rechaza | rechaza | rechaza | — | rechaza |
+| Calificaciones: cambiar o borrar | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza |
 | Realtime Database: leer o escribir cualquier ruta | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza |
 
 ## 4. Celdas sin probar
