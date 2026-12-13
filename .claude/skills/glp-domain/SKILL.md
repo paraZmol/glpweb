@@ -179,7 +179,10 @@ pedido; apagar no levanta el bloqueo de precio. Campos pensados al principio:
 - `totalUnits` (tope total) con contador `soldUnits` que se incrementa en la **misma transacción**
   que crea el pedido; al llegar al tope la promoción deja de aplicarse. Opcional en `fixedPrice`
   normal, `percentOff` y `amountOff`; **obligatorio** en `fixedPrice` con `priceSource: 'refill'`
-  y en `buyXPayY`. Un pedido cancelado no devuelve unidades al tope (regla simple y verificable).
+  y en `buyXPayY`. **Cancelar devuelve las unidades** (usuario, 2026-12-13): la misma petición
+  que cancela baja `soldUnits` exactamente lo del pedido y nombra el pedido en
+  `lastCancelledOrderId` (`returnedByCancel`); la regla del pedido la exige salvo donde nadie
+  podría tomar la promoción (apagada, terminada, hueco reutilizado, distribuidora sin pedidos).
 - `maxUnitsPerOrder` en `buyXPayY` es múltiplo de X; las unidades que no completan grupo van a
   precio de lista. Las unidades gratis cuentan igual como salida de stock y como vacíos esperados.
 - Mientras un producto tenga una promoción activa o programada no se puede **subir** su precio
@@ -192,7 +195,10 @@ pedido; apagar no levanta el bloqueo de precio. Campos pensados al principio:
 - El cálculo vive en `src/domain/pricing/` (`priceOrder(items, products, promotions, now)`), puro.
   Redondeo siempre a favor del cliente y a céntimos enteros; nunca precio negativo ni cero salvo
   las unidades gratis de `buyXPayY`.
-- Cada línea del pedido congela `listPriceCents`, `unitPriceCents`, `discountCents` y `promotionId`.
+- Cada línea del pedido congela `listPriceCents`, `unitPriceCents`, `discountCents`, `promotionId`
+  y, desde el 2026-12-13, `promotionTitle` (el título de la promoción; `null` a precio de lista y en
+  pedidos anteriores, que leen «Oferta»). Hasta 3 promociones distintas por pedido
+  (`MAX_PROMOTIONS_PER_ORDER`, aceptado por el usuario el 2026-12-13).
   Las reglas de seguridad recalculan con `get()` del producto y de la promoción y rechazan si no
   coincide o si la promoción no está vigente en `request.time`.
 - Editar o apagar una promoción no cambia pedidos ya creados.

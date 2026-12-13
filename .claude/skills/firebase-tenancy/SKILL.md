@@ -339,6 +339,13 @@ correos.
   documento caro mantiene, y que quien usa los dos exige**. La marca solo crece mientras corre y
   bloquea subir precios (`keepsPromotionLock`). Las fechas de los tests de reglas se calculan al
   cargar las tablas: márgenes de una hora, no de un minuto.
+  En el pedido (PLAN 4.2, usuario 2026-12-13): la petición que crea el pedido sube `soldUnits` y
+  nombra el pedido en `lastOrderId` (`takenByOrder`); la que lo cancela los baja exactamente y lo
+  nombra en `lastCancelledOrderId` (`returnedByCancel`, que exige `cancelledAt == request.time`
+  vía `getAfter` y que la promoción sea anterior al pedido: un hueco reutilizado no recibe nada).
+  La regla del pedido exige la devolución salvo donde nadie podría tomar la promoción (apagada,
+  terminada, hueco reutilizado, distribuidora sin pedidos: justo lo que un cliente no puede leer).
+  Cada línea congela `promotionTitle` (el contacto lo compara con el título de la promoción).
 - **Pedidos** (PLAN 4.3, §11 2026-11-22). `orders/{id}` (id automático, todos los campos de
   `Order` siempre presentes, `null` hasta su cambio), `orders/{id}/history/{e}` (bitácora: solo
   se crea) y `liveOrders/{uid}` (el último pedido de la app del cliente; solo se reemplaza si ese
