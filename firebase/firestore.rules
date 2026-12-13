@@ -1781,11 +1781,11 @@ service cloud.firestore {
           let n = lines.size();
           let units = unitsOf(lines, 0, n) + unitsOf(lines, 1, n) + unitsOf(lines, 2, n)
             + unitsOf(lines, 3, n) + unitsOf(lines, 4, n) + unitsOf(lines, 5, n);
-          return signedInWithGoogle()
-            && onlyChanges(['soldUnits', 'lastOrderId'])
-            && isAutoId(after.lastOrderId)
+          // An order created in this same request was created by the caller, with an automatic
+          // id and a session of Google (the order's rules demand all three): no need to check
+          // them again here, where every expression counts.
+          return onlyChanges(['soldUnits', 'lastOrderId'])
             && order.createdAt == request.time
-            && order.createdBy == request.auth.uid
             && before.active == true
             && before.startsAt <= request.time
             && request.time < before.endsAt

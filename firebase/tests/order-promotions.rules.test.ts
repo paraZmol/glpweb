@@ -249,13 +249,55 @@ describe('a promotion that must not apply (invariant 11)', () => {
       'switched off',
       { active: false, switchedOffBy: 'owner-a', switchedOffAt: hoursFromNow(-0.5) },
     ],
-    ['sold out', { totalUnits: 5, soldUnits: 4 }],
     ['for another product', { productIds: ['p03'] }],
     ['for the full cylinder', { saleMode: 'full' }],
     ['with a cap per order below the units', { maxUnitsPerOrder: 1 }],
   ])('refuses a promotion %s', async (_case, change) => {
     await seedPromotion('o00', change);
     await assertFails(take());
+  });
+
+  it('refuses more units than the total cap leaves, even counted right', async () => {
+    await seedPromotion('o00', { totalUnits: 5, soldUnits: 4 });
+    await assertFails(
+      orderApp({ lines: [priced(2, 4800)], promotions: { o00: { soldUnits: 6 } } }),
+    );
+  });
+
+  // The list price may go down during a promotion (only up is locked): its price never goes
+  // above the list, nor to 0.
+  it('refuses a special price above a list price lowered meanwhile', async () => {
+    await seedPromotion('o00');
+    await lockPrices(A, { refillPriceCents: 4500 });
+    await assertFails(
+      orderApp({
+        lines: [priced(1, 4800, 'o00', { listPriceCents: 4500 })],
+        promotions: { o00: { soldUnits: 1 } },
+      }),
+    );
+  });
+
+  it('refuses an amount off that leaves a lowered list price at 0', async () => {
+    await seedPromotion('o02', {
+      type: 'amountOff',
+      priceSource: undefined,
+      priceCents: undefined,
+      amountCents: 1000,
+    });
+    await lockPrices(A, { refillPriceCents: 1000 });
+    await assertFails(
+      orderApp({
+        lines: [priced(1, 0, 'o02', { listPriceCents: 1000 })],
+        promotions: { o02: { soldUnits: 1 } },
+      }),
+    );
+  });
+
+  it('refuses an order that names a promotion none of its lines takes', async () => {
+    await seedPromotion('o00', { soldUnits: 3 });
+    await assertFails(
+      orderApp({ lines: [priced(1, 5200, null)], promotions: { o00: { soldUnits: 3 } } }),
+    );
   });
 
   it('refuses a product whose price lock does not reach the end of the promotion', async () => {
@@ -395,6 +437,33 @@ describe('"lleva X, paga Y" lines', () => {
     );
   });
 
+  it('refuses a pair of a product whose price lock does not reach the end', async () => {
+    await lockPrices(A, { promotedUntil: hoursFromNow(1) });
+    await assertFails(
+      orderApp({ lines: [priced(1, 5200), priced(1, 0)], promotions: { o00: { soldUnits: 2 } } }),
+    );
+  });
+
+  // The totals add up (3 paid, 3 free), but p03 gets 2 free for 1 paid.
+  it('refuses one product paying for the free units of another', async () => {
+    await seedPromotion('o00', {
+      type: 'buyXPayY',
+      priceSource: undefined,
+      priceCents: undefined,
+      buyUnits: 2,
+      payUnits: 1,
+      productIds: ['p00', 'p03'],
+      maxUnitsPerOrder: 6,
+      totalUnits: 20,
+    });
+    await assertFails(
+      orderApp({
+        lines: [priced(2, 5200), priced(1, 0), p03(1, 5200), p03(2, 0)],
+        promotions: { o00: { soldUnits: 6 } },
+      }),
+    );
+  });
+
   it.each([
     ['a free unit with nothing paid before it', [priced(1, 0), priced(1, 5200)]],
     ['a free unit of another product than the paid one', [priced(1, 5200), p03(1, 0)]],
@@ -415,7 +484,13 @@ describe('"lleva X, paga Y" lines', () => {
 describe('soldUnits of a promotion', () => {
   it('nobody raises it without an order made in the same request', async () => {
     await seedPromotion('o00');
-    await seedOrder(env, orderId('old'), storedOrder('pending', { createdBy: 'owner-a' }));
+    // An earlier order of the customer whose line did take o00: it cannot be counted again.
+    const lines = [priced(1, 4800)];
+    await seedOrder(
+      env,
+      orderId('old'),
+      storedOrder('pending', { createdBy: CUSTOMER_UID, lines }),
+    );
     for (const uid of ['owner-a', 'dispatcher-a', 'driver-a', CUSTOMER_UID]) {
       await assertFails(
         updateDoc(doc(as(uid), promotionPath(A, 'o00')), {

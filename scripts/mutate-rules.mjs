@@ -4221,32 +4221,14 @@ const MUTANTS = [
   [
     'PO15',
     'an order made before this request',
-    '\n            && order.createdAt == request.time\n            && order.createdBy',
-    '\n            && order.createdBy',
-  ],
-  [
-    'PO16',
-    'an order of somebody else',
-    '\n            && order.createdBy == request.auth.uid\n',
-    '\n',
+    '\n            && order.createdAt == request.time\n            && before.active',
+    '\n            && before.active',
   ],
   [
     'PO17',
     'other fields of the promotion',
-    "\n            && onlyChanges(['soldUnits', 'lastOrderId'])\n",
-    '\n',
-  ],
-  [
-    'PO18',
-    'a session that is not of Google',
-    "return signedInWithGoogle()\n            && onlyChanges(['soldUnits', 'lastOrderId'])",
-    "return signedIn()\n            && onlyChanges(['soldUnits', 'lastOrderId'])",
-  ],
-  [
-    'PO19',
-    'an order id that is not automatic',
-    '\n            && isAutoId(after.lastOrderId)\n',
-    '\n',
+    "return onlyChanges(['soldUnits', 'lastOrderId'])\n            && order.createdAt",
+    'return order.createdAt',
   ],
   // "Lleva X, paga Y".
   [
