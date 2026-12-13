@@ -7,7 +7,8 @@ import { OrderSummary } from '@/components/orders/order-summary';
 import type { Product } from '@/domain/catalog/product';
 import { cylinderCount } from '@/domain/orders/lines';
 import type { PublicDistributor } from '@/domain/tenancy/types';
-import type { Cart } from '@/features/orders/order-cart';
+import type { Promotion } from '@/domain/pricing/promotion';
+import { type Cart, priceCart } from '@/features/orders/order-cart';
 import { limitReached, soldBy } from '@/features/orders/order-copy';
 import { ICON_STROKE } from '@/lib/icons';
 import { distributorPath } from '@/lib/routes';
@@ -16,6 +17,8 @@ import { TotalBar } from './total-bar';
 export type OrderLayoutProps = {
   distributor: PublicDistributor;
   products: readonly Product[];
+  /** The live promotions the page read (PLAN 4.2). */
+  promotions: readonly Promotion[];
   cart: Cart;
   onCartChange: (cart: Cart) => void;
   totalCents: number | null;
@@ -29,7 +32,7 @@ export type OrderLayoutProps = {
 /** What every state of the form shares: the distributor, what is on sale and what was chosen. */
 export type OrderBase = Pick<
   OrderLayoutProps,
-  'distributor' | 'products' | 'cart' | 'onCartChange'
+  'distributor' | 'products' | 'promotions' | 'cart' | 'onCartChange'
 >;
 
 /**
@@ -39,6 +42,7 @@ export type OrderBase = Pick<
 export function OrderLayout({
   distributor,
   products,
+  promotions,
   cart,
   onCartChange,
   totalCents,
@@ -47,6 +51,7 @@ export function OrderLayout({
   action,
 }: OrderLayoutProps) {
   const max = distributor.maxCylindersPerOrder;
+  const priced = priceCart(cart, products, max, promotions);
   return (
     <BrandTheme color={distributor.brandColor} className="flex flex-1 flex-col pb-24 lg:pb-0">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-10">
@@ -69,6 +74,7 @@ export function OrderLayout({
               </h2>
               <OrderProducts
                 products={products}
+                promotions={promotions}
                 cart={cart}
                 maxCylinders={max}
                 onCartChange={onCartChange}
@@ -84,7 +90,9 @@ export function OrderLayout({
           <OrderSummary
             distributor={distributor}
             products={products}
+            promotions={promotions}
             cart={cart}
+            lines={priced?.lines ?? null}
             totalCents={totalCents}
             minutes={minutes}
           >

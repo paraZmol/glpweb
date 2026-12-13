@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { Product } from '@/domain/catalog/product';
 import type { Address, UserProfile } from '@/domain/tenancy/types';
 import { rememberOrderDistributor } from '@/features/orders/last-distributor';
+import type { Offer } from '@/features/orders/place-order';
 import { useOrderForm } from '@/features/orders/use-order-form';
 import { customerOrderPath, distributorPath } from '@/lib/routes';
 import { DeliverySection } from './delivery-section';
@@ -15,7 +15,7 @@ type ReadyOrderProps = {
   profile: UserProfile | null;
   addresses: readonly Address[];
   reloadAddresses: () => void;
-  onCatalogChanged: (products: Product[]) => void;
+  onOfferChanged: (offer: Offer) => void;
 };
 
 /** The form with everything it needs loaded: choose, confirm who receives, and send. */
@@ -25,19 +25,20 @@ export function ReadyOrder({
   profile,
   addresses,
   reloadAddresses,
-  onCatalogChanged,
+  onOfferChanged,
 }: ReadyOrderProps) {
-  const { distributor, products, cart } = base;
+  const { distributor, products, promotions, cart } = base;
   const navigate = useNavigate();
   const [isAdding, setAdding] = useState(false);
   const form = useOrderForm({
     distributor,
     products,
+    promotions,
     cart,
     uid,
     profile,
     addresses,
-    onCatalogChanged,
+    onOfferChanged,
     onPlaced: (orderId) => {
       rememberOrderDistributor(distributor.slug);
       void navigate(customerOrderPath(orderId, distributor.slug), {

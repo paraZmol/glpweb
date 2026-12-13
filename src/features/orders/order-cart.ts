@@ -6,9 +6,12 @@ import {
   type LineRequest,
   lineKey,
   lineRequestsIssue,
+  type OrderLine,
 } from '../../domain/orders/lines';
-import { freezeLines, listPricer } from '../../domain/orders/pricer';
-import { orderTotals } from '../../domain/orders/totals';
+import { freezeLines } from '../../domain/orders/pricer';
+import { promotionPricer } from '../../domain/orders/promotion-pricer';
+import { type OrderTotals, orderTotals } from '../../domain/orders/totals';
+import type { Promotion } from '../../domain/pricing/promotion';
 
 // What the customer has chosen so far: product, way of buying and how many. It is never personal,
 // so it may travel in the address (`?c=`) and survive a sign-in or a reload without storage.
@@ -90,13 +93,35 @@ export function withQuantity(
   return isRefused ? [...cart] : keepOrder(cart, next);
 }
 
-/** What the cart costs at list price, or null while it is empty or has something unsellable. */
+export interface CartPricing {
+  /** The lines as the order would freeze them: a promotion may split one (PLAN 3.5). */
+  lines: OrderLine[];
+  totals: OrderTotals;
+}
+
+/**
+ * What the cart costs with the promotions in force at `at` applied, as the order would freeze it
+ * (PLAN 4.2, user 2026-12-13), or null while it is empty or has something unsellable.
+ */
+export function priceCart(
+  cart: Cart,
+  products: readonly Product[],
+  maxCylinders: number,
+  promotions: readonly Promotion[] = [],
+  at: Date = new Date(),
+): CartPricing | null {
+  if (lineRequestsIssue(cart, products, maxCylinders) !== null) return null;
+  const lines = freezeLines({ lines: cart, products, at, pricer: promotionPricer(promotions) });
+  return { lines, totals: orderTotals(lines) };
+}
+
+/** What the cart costs, promotions applied, or null while it cannot be ordered (`priceCart`). */
 export function cartTotalCents(
   cart: Cart,
   products: readonly Product[],
   maxCylinders: number,
+  promotions: readonly Promotion[] = [],
+  at: Date = new Date(),
 ): number | null {
-  if (lineRequestsIssue(cart, products, maxCylinders) !== null) return null;
-  const lines = freezeLines({ lines: cart, products, at: new Date(), pricer: listPricer });
-  return orderTotals(lines).totalCents;
+  return priceCart(cart, products, maxCylinders, promotions, at)?.totals.totalCents ?? null;
 }

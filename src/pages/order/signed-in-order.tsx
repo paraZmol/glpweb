@@ -3,12 +3,12 @@ import { Navigate, useLocation } from 'react-router';
 import { Button } from '@/components/common/button';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
-import type { Product } from '@/domain/catalog/product';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { useAddresses } from '@/features/addresses/use-addresses';
 import { useUserProfile } from '@/features/auth/use-user-profile';
 import { destinationState, ROUTES } from '@/lib/routes';
 import { useLastReady } from '@/lib/use-last-ready';
+import type { Offer } from '@/features/orders/place-order';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { type OrderBase, OrderLayout } from './order-layout';
 import { ReadyOrder } from './ready-order';
@@ -16,7 +16,7 @@ import { ReadyOrder } from './ready-order';
 type SignedInOrderProps = {
   base: OrderBase;
   uid: string;
-  onCatalogChanged: (products: Product[]) => void;
+  onOfferChanged: (offer: Offer) => void;
 };
 
 /** The form while its data is not here: the same frame, the products already choosable. */
@@ -41,7 +41,7 @@ function WaitingOrder({ base, delivery }: { base: OrderBase; delivery: ReactNode
  * confirm) and the saved addresses, 1 + (n + 1) reads, and sends a person who still has to
  * accept the terms through that step and back (PLAN 2.11).
  */
-export function SignedInOrder({ base, uid, onCatalogChanged }: SignedInOrderProps) {
+export function SignedInOrder({ base, uid, onOfferChanged }: SignedInOrderProps) {
   const profile = useUserProfile();
   const addresses = useAddresses(uid);
   const { data: list } = useLastReady(addresses, uid);
@@ -91,7 +91,7 @@ export function SignedInOrder({ base, uid, onCatalogChanged }: SignedInOrderProp
       profile={profile.data.profile}
       addresses={list}
       reloadAddresses={addresses.reload}
-      onCatalogChanged={onCatalogChanged}
+      onOfferChanged={onOfferChanged}
     />
   );
 }

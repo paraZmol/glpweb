@@ -6,6 +6,7 @@ import {
   OrderNotCreatedError,
   OrderNotRatedError,
   OrderTransitionError,
+  PricesChangedError,
 } from '../../domain/orders/errors';
 import type { OrderRefusal } from '../../domain/orders/guards';
 import type { RatingRefusal } from '../../domain/orders/rating';
@@ -82,6 +83,9 @@ export function describeOrderError(error: unknown): string {
   }
   if (error instanceof OrderChangedError) {
     return 'El pedido cambió mientras lo mirabas. Vuelve a cargarlo y revisa.';
+  }
+  if (error instanceof PricesChangedError) {
+    return 'El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.';
   }
   return describeTenancyError(error);
 }

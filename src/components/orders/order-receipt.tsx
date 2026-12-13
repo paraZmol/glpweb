@@ -1,11 +1,13 @@
 import { formatMoney } from '@/domain/money/format';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
+import { savedCents } from '@/domain/orders/lines';
 import { SALE_MODE_LABEL } from '@/features/orders/order-copy';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import { formatPhone } from '@/domain/tenancy/contact-links';
 import { formatDayTime } from '@/lib/format-date';
+import { LineOffer, LinePrice, OrderSaving } from './line-offer';
 import { OrderLineNotices } from './order-notices';
 
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
@@ -33,11 +35,9 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
   return (
     <div>
       <ul aria-label="Productos del pedido" className="flex flex-col divide-y">
-        {order.lines.map((line) => (
-          <li
-            key={`${line.productId}-${line.saleMode}-${line.unitPriceCents}`}
-            className="flex gap-3 py-3"
-          >
+        {order.lines.map((line, index) => (
+          // A "lleva X, paga Y" pair repeats product and way of buying: the place tells them apart.
+          <li key={`${line.productId}-${line.saleMode}-${index}`} className="flex gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p className="font-semibold wrap-anywhere">
                 {line.quantity} × {line.name} · {line.brand}
@@ -46,10 +46,9 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
                 {SALE_MODE_LABEL[line.saleMode]} · {line.weightKg} kg ·{' '}
                 {formatMoney(line.unitPriceCents, order.currency)} cada uno
               </p>
+              <LineOffer line={line} currency={order.currency} />
             </div>
-            <p className="font-heading font-bold tabular-nums">
-              {formatMoney(line.unitPriceCents * line.quantity, order.currency)}
-            </p>
+            <LinePrice line={line} currency={order.currency} />
           </li>
         ))}
       </ul>
@@ -57,6 +56,11 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
         <span>Total</span>
         <span className="tabular-nums">{formatMoney(order.totalCents, order.currency)}</span>
       </p>
+      <OrderSaving
+        discountCents={savedCents(order.lines)}
+        currency={order.currency}
+        className="mt-1"
+      />
       <ul className="mt-3 flex flex-col gap-1 border-t pt-3 font-semibold">
         <li>Pago: al recibir, directamente a {distributor.name}</li>
         {order.status !== 'delivered' && order.status !== 'cancelled' && (

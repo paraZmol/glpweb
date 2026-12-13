@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
 import type { Product } from '../../domain/catalog/product';
+import type { Promotion } from '../../domain/pricing/promotion';
 import { isOutsideCoverage, promisedMinutesFor } from '../../domain/orders/creation';
 import { cylinderCount } from '../../domain/orders/lines';
 import type { Address, PublicDistributor, UserProfile } from '../../domain/tenancy/types';
 import { useAsyncAction } from '../../lib/use-async-action';
 import type { ProfileErrors } from '../auth/auth-forms';
-import { type Cart, cartTotalCents } from './order-cart';
+import { type Cart, priceCart } from './order-cart';
 import { prepareContact } from './order-contact-form';
 import { describeOrderRefusal, isAliveOrderRefusal, isNotSentRefusal } from './order-refusal';
-import { placeCheckedOrder } from './place-order';
+import { type Offer, placeCheckedOrder } from './place-order';
 
 /** Stands for the address just added, which the list does not hold yet when it is saved. */
 const NEWEST = '@newest';
@@ -16,12 +17,14 @@ const NEWEST = '@newest';
 export interface OrderFormInput {
   distributor: PublicDistributor;
   products: readonly Product[];
+  /** The live promotions the page read (PLAN 4.2): they price the cart on screen. */
+  promotions: readonly Promotion[];
   cart: Cart;
   uid: string;
   profile: UserProfile | null;
   addresses: readonly Address[];
-  /** The catalogue changed under the person: show what is on sale now. */
-  onCatalogChanged: (products: Product[]) => void;
+  /** The catalogue or a promotion changed under the person: show what is on sale now. */
+  onOfferChanged: (offer: Offer) => void;
   onPlaced: (orderId: string) => void;
 }
 
@@ -38,7 +41,7 @@ export type OrderProblem =
  * an order exists, never starts another: a double tap cannot create two orders.
  */
 export function useOrderForm(input: OrderFormInput) {
-  const { distributor, products, cart, uid, profile, addresses } = input;
+  const { distributor, products, promotions, cart, uid, profile, addresses } = input;
   const [addressId, setAddressId] = useState<string | null>(null);
   const [contact, setContact] = useState({
     name: profile?.displayName ?? '',
@@ -56,7 +59,8 @@ export function useOrderForm(input: OrderFormInput) {
   const { plant, coverageRadiusKm, maxCylindersPerOrder: maxCylinders } = distributor;
   const reaches = (address: Address) =>
     isOutsideCoverage({ plant, coverageRadiusKm, destination: address.location });
-  const totalCents = cartTotalCents(cart, products, maxCylinders);
+  const pricing = priceCart(cart, products, maxCylinders, promotions);
+  const totalCents = pricing?.totals.totalCents ?? null;
   const isOverLimit = cylinderCount(cart) > maxCylinders;
   const isOutside = selected !== null && reaches(selected);
   const minutes = selected && !isOutside ? promisedMinutesFor(plant, selected.location) : null;
@@ -78,7 +82,7 @@ export function useOrderForm(input: OrderFormInput) {
           shownTotalCents: totalCents,
         });
         if (outcome.kind === 'changed') {
-          input.onCatalogChanged(outcome.products);
+          input.onOfferChanged({ products: outcome.products, promotions: outcome.promotions });
           setProblem({ kind: 'changed' });
           return;
         }
@@ -108,6 +112,7 @@ export function useOrderForm(input: OrderFormInput) {
     isOutside,
     isOverLimit,
     isOutsideAddress: reaches,
+    pricing,
     totalCents,
     minutes,
     send,

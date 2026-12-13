@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Product } from '../../domain/catalog/product';
 import type { GeoPoint } from '../../domain/geo/distance';
+import { PricesChangedError } from '../../domain/orders/errors';
+import type { Promotion } from '../../domain/pricing/promotion';
 import { isOutsideCoverage } from '../../domain/orders/creation';
 import { useAsyncAction } from '../../lib/use-async-action';
 import { takePhoneOrder } from './order-actions';
@@ -10,7 +12,7 @@ import {
   type PhoneOrderErrors,
   type PhoneOrderForm,
   isPhoneOrderStarted,
-  phoneOrderTotal,
+  phoneOrderPricing,
   preparePhoneOrder,
 } from './phone-order-form';
 
@@ -20,7 +22,11 @@ export interface PhoneOrderInput {
   plant: GeoPoint;
   coverageRadiusKm: number;
   products: readonly Product[];
+  /** The promotions of the distributor: the ones in force apply on their own (D14, PLAN 4.2). */
+  promotions: readonly Promotion[];
   onPlaced: (orderId: string) => void;
+  /** The total changed inside the transaction: read the promotions again. */
+  onPricesChanged?: () => void;
 }
 
 /**
@@ -57,7 +63,8 @@ export type PhoneDraft = ReturnType<typeof usePhoneDraft>;
  * starts another: a double tap on "Registrar" cannot take the same call twice.
  */
 export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
-  const { plant, coverageRadiusKm, products } = input;
+  const { plant, coverageRadiusKm, products, promotions } = input;
+  const pricing = phoneOrderPricing(draft.form.cart, products, promotions);
   const { form, errors, change, setErrors } = draft;
   const [problem, setProblem] = useState<string | null>(null);
   const { isRunning, run } = useAsyncAction();
@@ -67,7 +74,7 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
     if (hasPlaced.current) return;
     const checked = preparePhoneOrder(form, products);
     setErrors(checked.ok ? {} : checked.errors);
-    if (!checked.ok) return;
+    if (!checked.ok || !pricing) return;
     setProblem(null);
     void run(async () => {
       try {
@@ -75,11 +82,14 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
           distributorId: input.distributorId,
           authorUid: input.authorUid,
           lines: form.cart,
+          promotions,
+          shownTotalCents: pricing.totals.totalCents,
           ...checked.contact,
         });
         hasPlaced.current = true;
         input.onPlaced(orderId);
       } catch (error) {
+        if (error instanceof PricesChangedError) input.onPricesChanged?.();
         setProblem(describeOrderError(error));
       }
     });
@@ -94,7 +104,8 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
     problem,
     isSending: isRunning,
     isOutside,
-    totalCents: phoneOrderTotal(form.cart, products),
+    pricing,
+    totalCents: pricing?.totals.totalCents ?? null,
     send,
   };
 }
