@@ -38,7 +38,8 @@ export function OrderStatusPanel({
       {!isFinal && <RefreshLine seenAt={seenAt} isOffline={isOffline} onReload={onReload} />}
       <DistributorContact distributor={distributor} isListed={isListed} />
       <CancelOrder distributor={distributor} order={order} uid={uid} onDone={onReload} />
-      {order.status === 'delivered' && (
+      {/* Nobody rates its own delivery (rules, 2026-12-13): a driver who ordered for itself is not asked. */}
+      {order.status === 'delivered' && order.driverUid !== uid && (
         <RateOrder
           distributorId={distributor.id}
           distributorName={distributor.name}
