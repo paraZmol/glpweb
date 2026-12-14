@@ -42,11 +42,12 @@ export interface RatedDelivery {
 }
 
 /**
- * The latest ratings with the name of each driver, newest first. The owner and the dispatcher.
+ * The latest ratings with the name of each driver, newest first, without those of the deliveries
+ * `readerUid` made when it was a driver. The owner and the dispatcher.
  * Cost: one read per rating and per member of the staff, plus 1 by the rules per query.
  */
-export async function listRatedDeliveries(d: string): Promise<RatedDelivery[]> {
-  const [ratings, staff] = await Promise.all([listLatestRatings(d), listStaff(d)]);
+export async function listRatedDeliveries(d: string, readerUid: string): Promise<RatedDelivery[]> {
+  const [ratings, staff] = await Promise.all([listLatestRatings(d, readerUid), listStaff(d)]);
   const names = new Map(staff.map((member) => [member.uid, member.displayName]));
   return ratings.map((rating) => ({ rating, driverName: names.get(rating.driverUid) ?? null }));
 }
@@ -55,9 +56,12 @@ export async function listRatedDeliveries(d: string): Promise<RatedDelivery[]> {
  * The office's list of ratings. Not live: read when it opens and each time the person comes back
  * to the screen. Pass null while the distributor is not known.
  */
-export function useRatedDeliveries(d: string | null): ReloadableResource<RatedDelivery[]> {
-  const key = d && `ratedDeliveries:${d}`;
-  const ratings = useAsyncResource(key, () => listRatedDeliveries(d ?? ''));
+export function useRatedDeliveries(
+  d: string | null,
+  readerUid: string,
+): ReloadableResource<RatedDelivery[]> {
+  const key = d && `ratedDeliveries:${d}:${readerUid}`;
+  const ratings = useAsyncResource(key, () => listRatedDeliveries(d ?? '', readerUid));
   useRefreshOnReturn(ratings.reload, key !== null);
   return ratings;
 }

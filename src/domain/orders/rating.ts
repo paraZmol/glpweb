@@ -75,12 +75,14 @@ export function newRating(
 
 /**
  * Whether the actor may read the rating: the customer who gave it, the owner and the dispatcher.
- * Never the driver it is about, nor any other driver (retaliation risk, PLAN §9).
+ * Never the driver it is about, nor any other driver (retaliation risk, PLAN §9); nor whoever made
+ * that delivery and is now the owner or the dispatcher (user, 2026-12-14).
  */
 export function readsRating(
-  rating: Pick<DeliveryRating, 'customerUid'>,
+  rating: Pick<DeliveryRating, 'customerUid' | 'driverUid'>,
   actor: OrderActor,
 ): boolean {
+  if (actor.uid === rating.driverUid) return false;
   if (actor.uid === rating.customerUid) return true;
   return (RATING_READER_ROLES as readonly OrderActorRole[]).includes(actor.role);
 }

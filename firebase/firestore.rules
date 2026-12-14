@@ -2891,12 +2891,15 @@ service cloud.firestore {
       match /ratings/{orderId} {
         // The customer who gave it, the owner and the dispatcher; also while read-only. One not
         // written yet reads as missing for the order's customer and the office, and is refused to
-        // anyone else, so a driver cannot even learn whether its delivery was rated. Reads added
-        // by rules: 0 for the customer who gave it, 1 (get member) for the office, 1 (get the
-        // order) for the customer asking about one not written yet.
+        // anyone else, so a driver cannot even learn whether its delivery was rated. Whoever made
+        // the delivery never reads its rating, also once it is the owner or the dispatcher (user,
+        // 2026-12-14): a list must carry driverUid != its uid. Reads added by rules: 0 for the
+        // customer who gave it, 1 (get member) for the office, and 1 more (get the order) when
+        // asking about one not written yet.
         allow get: if resource == null ? readsMissingRating() : readsRating(resource.data);
         allow list: if request.query.limit <= 50
-          && hasRole(d, ['owner', 'dispatcher']);
+          && hasRole(d, ['owner', 'dispatcher'])
+          && resource.data.driverUid != request.auth.uid;
 
         // Once, by the order's customer, for its delivered order, naming the driver who delivered
         // it. Not a business write of the distributor: it goes also while read-only and with the
@@ -2907,13 +2910,17 @@ service cloud.firestore {
         // No update, no delete: given once, never changed (glp-domain §6.9).
 
         function readsRating(rating) {
-          return (signedInWithGoogle() && rating.customerUid == request.auth.uid)
-            || hasRole(d, ['owner', 'dispatcher']);
+          return ((signedInWithGoogle() && rating.customerUid == request.auth.uid)
+              || hasRole(d, ['owner', 'dispatcher']))
+            && rating.driverUid != request.auth.uid;
         }
 
         function readsMissingRating() {
-          return (signedInWithGoogle() && ratedOrder().customerUid == request.auth.uid)
-            || hasRole(d, ['owner', 'dispatcher']);
+          let order = get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId));
+          return (signedInWithGoogle() && order != null
+              && order.data.customerUid == request.auth.uid)
+            || (hasRole(d, ['owner', 'dispatcher'])
+              && (order == null || order.data.driverUid != request.auth.uid));
         }
 
         function ratedOrder() {

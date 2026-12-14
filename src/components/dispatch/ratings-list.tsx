@@ -40,10 +40,17 @@ export function RatingRow({ delivery }: { delivery: RatedDelivery }) {
 /**
  * "Calificaciones" (PLAN 4.6, user 2026-12-13): the latest ratings customers gave to the person
  * who delivered their order, newest first, with the driver's name. The owner and the dispatcher
- * only; drivers never see it. Read when it opens, not live.
+ * only; drivers never see it, and nobody sees those of its own deliveries (user, 2026-12-14).
+ * Read when it opens, not live.
  */
-export function RatingsList({ distributorId }: { distributorId: string }) {
-  const ratings = useRatedDeliveries(distributorId);
+export function RatingsList({
+  distributorId,
+  readerUid,
+}: {
+  distributorId: string;
+  readerUid: string;
+}) {
+  const ratings = useRatedDeliveries(distributorId, readerUid);
   const isOnline = useOnlineStatus();
   if (ratings.status === 'error') {
     return (
@@ -82,7 +89,8 @@ export function RatingsList({ distributorId }: { distributorId: string }) {
     <Panel dense>
       <p className="text-sm text-muted-foreground">
         Cómo calificaron los clientes el trato de quien les entregó el pedido, de la más nueva a la
-        más antigua. Las ven solo quien es titular y la central; el personal de reparto no las ve.
+        más antigua. Las ven solo quien es titular y la central; el personal de reparto no las ve, y
+        nadie ve las de sus propias entregas.
       </p>
       <ul aria-label="Calificaciones" className="mt-2 flex flex-col divide-y">
         {ratings.data.map((delivery) => (

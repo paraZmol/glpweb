@@ -74,7 +74,8 @@ Reglas:
   del pedido** (PLAN §11 2026-12-13): `DeliveryRating` en `src/domain/orders/rating.ts`
   (`ratings/{orderId}` = `{ customerUid, driverUid, score, createdAt }`, `ratingRefusal`,
   `readsRating`). La leen el cliente que la dio, el titular y la central; **ningún repartidor**
-  (ni la suya ni quién la puso: riesgo de represalias). Quien reparte no califica la entrega que
+  (ni la suya ni quién la puso: riesgo de represalias), y quien hizo la entrega tampoco si
+  después pasa a central o titular (2026-12-14). Quien reparte no califica la entrega que
   hizo de un pedido de su propia cuenta. El pedido ya no lleva `rating`.
 - Tiempo prometido: distancia planta→dirección a 20 km/h + 5 min de despacho (mínimo 0,5 km);
   se guarda en `promisedMinutes` para medir puntualidad.

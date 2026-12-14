@@ -69,9 +69,15 @@ const as = (uid: string) => verified(env, uid);
 const rate = (db: Db, data: Record<string, unknown>, id = DELIVERED, d = A) =>
   setDoc(doc(db, ratingPath(d, id)), data);
 const read = (db: Db, id = RATED, d = A) => getDoc(doc(db, ratingPath(d, id)));
-const listRatings = (db: Db, d = A, cap = 30) =>
+/** The query of the office: the latest, without those of the deliveries `uid` made. */
+const listRatings = (uid: string, d = A, cap = 30) =>
   getDocs(
-    query(collection(db, `distributors/${d}/ratings`), orderBy('createdAt', 'desc'), limit(cap)),
+    query(
+      collection(as(uid), `distributors/${d}/ratings`),
+      where('driverUid', '!=', uid),
+      orderBy('createdAt', 'desc'),
+      limit(cap),
+    ),
   );
 
 /** A rating already stored, the rules off. */
@@ -263,13 +269,13 @@ describe('who reads a rating (user, 2026-12-13)', () => {
   });
 
   it.each(['owner-a', 'dispatcher-a'])('lets %s list the latest ratings', async (uid) => {
-    const listed = await assertSucceeds(listRatings(as(uid)));
+    const listed = await assertSucceeds(listRatings(uid));
     expect(listed.size).toBe(1);
   });
 
   it('refuses a list without a cap or past 50', async () => {
     await assertFails(getDocs(collection(as('owner-a'), `distributors/${A}/ratings`)));
-    await assertFails(listRatings(as('owner-a'), A, 51));
+    await assertFails(listRatings('owner-a', A, 51));
   });
 
   it.each([
@@ -277,7 +283,7 @@ describe('who reads a rating (user, 2026-12-13)', () => {
     ['a customer', CUSTOMER_UID],
     ['the owner of another distributor', 'owner-b'],
   ])('refuses %s listing ratings', async (_case, uid) => {
-    await assertFails(listRatings(as(uid)));
+    await assertFails(listRatings(uid));
   });
 
   it('refuses the customer listing even its own (it reads each by its order)', async () => {
@@ -286,6 +292,7 @@ describe('who reads a rating (user, 2026-12-13)', () => {
         query(
           collection(as(CUSTOMER_UID), `distributors/${A}/ratings`),
           where('customerUid', '==', CUSTOMER_UID),
+          where('driverUid', '!=', CUSTOMER_UID),
           limit(10),
         ),
       ),
@@ -303,6 +310,48 @@ describe('who reads a rating (user, 2026-12-13)', () => {
   });
 });
 
+describe('who made the delivery and is now in the office (user, 2026-12-14)', () => {
+  const OF_OTHER_DRIVER = orderId('rateOtherDrv');
+
+  beforeEach(async () => {
+    await seedOrder(env, OF_OTHER_DRIVER, storedOrder('delivered', { driverUid: OTHER_DRIVER }));
+    await seedDoc(env, ratingPath(A, OF_OTHER_DRIVER), storedRating({ driverUid: OTHER_DRIVER }));
+  });
+
+  const promote = (role: string) =>
+    env.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), `distributors/${A}/members/driver-a`), { role }),
+    );
+
+  it.each(['dispatcher', 'owner'])('as %s it never reads the rating it got', async (role) => {
+    await promote(role);
+    await assertFails(read(as('driver-a'), RATED));
+    await assertFails(read(as('driver-a'), DELIVERED));
+    await assertSucceeds(read(as('driver-a'), OF_OTHER_DRIVER));
+  });
+
+  it.each(['dispatcher', 'owner'])('as %s it lists only those of the others', async (role) => {
+    await promote(role);
+    const listed = await assertSucceeds(listRatings('driver-a'));
+    expect(listed.docs.map((rating) => rating.id)).toEqual([OF_OTHER_DRIVER]);
+  });
+
+  it('refuses a list that could bring its own, even to who never delivered', async () => {
+    await promote('dispatcher');
+    for (const uid of ['driver-a', 'owner-a']) {
+      await assertFails(
+        getDocs(
+          query(
+            collection(as(uid), `distributors/${A}/ratings`),
+            orderBy('createdAt', 'desc'),
+            limit(30),
+          ),
+        ),
+      );
+    }
+  });
+});
+
 describe('a rating not written yet', () => {
   it.each([
     ["the order's customer", CUSTOMER_UID],
@@ -315,6 +364,7 @@ describe('a rating not written yet', () => {
 
   it.each([
     ['the driver who delivered it', 'driver-a'],
+    ['another driver', OTHER_DRIVER],
     ['another customer', OTHER_CUSTOMER],
     ['the owner of another distributor', 'owner-b'],
   ])('is refused to %s: nobody else learns whether it was rated', async (_case, uid) => {
@@ -337,11 +387,11 @@ describe('isolation between distributors', () => {
     await assertSucceeds(read(as('owner-b'), IN_B, B));
     await assertFails(read(as('owner-a'), IN_B, B));
     await assertFails(read(as('dispatcher-a'), IN_B, B));
-    await assertFails(listRatings(as('owner-a'), B));
+    await assertFails(listRatings('owner-a', B));
   });
 
   it('refuses the owner of B listing the ratings of A', async () => {
-    await assertFails(listRatings(as('owner-b'), A));
+    await assertFails(listRatings('owner-b', A));
   });
 });
 
