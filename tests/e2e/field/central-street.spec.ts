@@ -11,6 +11,7 @@ import {
   sendOrderTo,
   staffOf,
 } from '../support/own-shop-orders';
+import { lookAway, makeLookable } from '../support/tab-visibility';
 import { FIRESTORE_WRITES, loseAnswerOfNextCommit, restoreSignal, SEEN_OFFLINE } from './street';
 
 test.skip(
@@ -62,6 +63,32 @@ test('the board flickers offline and online: it says it shows the last copy, and
   // No stacked toasts after all the flickering.
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   expect(central.errors).toEqual([]);
+});
+
+test('the central looks at another window during the call: the phone form stays in place with the focus where it was', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const { page } = await staffOf(actors, shop, 'central', '/central');
+  await makeLookable(page);
+  await page.goto('/central/pedidos');
+  await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
+  await page.getByLabel('Nombre de quien llama').fill(PHONE_CALLER);
+  const address = page.getByLabel('Dirección', { exact: true });
+  await address.click();
+  await page.keyboard.type('Jr. Calle');
+  // The same field, not a new one with the same text: the form is never taken down.
+  await address.evaluate((node) => node.setAttribute('data-e2e-kept', 'true'));
+
+  for (let turn = 0; turn < 2; turn += 1) {
+    await lookAway(page, 'hidden');
+    await lookAway(page, 'visible');
+  }
+  await page.keyboard.type(' 45');
+
+  await expect(address).toHaveValue('Jr. Calle 45');
+  await expect(address).toHaveAttribute('data-e2e-kept', 'true');
+  await expect(address).toBeFocused();
 });
 
 test('a phone order cut before it leaves registers nothing; with the signal back it is registered once', async ({
