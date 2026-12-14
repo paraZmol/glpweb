@@ -6,6 +6,7 @@ import { cylinderCount } from '../../domain/orders/lines';
 import type { Address, PublicDistributor, UserProfile } from '../../domain/tenancy/types';
 import { useAsyncAction } from '../../lib/use-async-action';
 import type { ProfileErrors } from '../auth/auth-forms';
+import { owesTerms } from '../auth/terms-elsewhere';
 import { type Cart, priceCart } from './order-cart';
 import { prepareContact } from './order-contact-form';
 import { describeOrderRefusal, isAliveOrderRefusal, isNotSentRefusal } from './order-refusal';
@@ -26,6 +27,8 @@ export interface OrderFormInput {
   /** The catalogue or a promotion changed under the person: show what is on sale now. */
   onOfferChanged: (offer: Offer) => void;
   onPlaced: (orderId: string) => void;
+  /** Refused because a new edition of the terms or the privacy policy is not accepted yet. */
+  onTermsOwed: () => void;
 }
 
 /** Why the order did not go out, for the screen to say it. */
@@ -90,6 +93,10 @@ export function useOrderForm(input: OrderFormInput) {
         setPlaced(true);
         input.onPlaced(outcome.orderId);
       } catch (error) {
+        if (isNotSentRefusal(error) && (await owesTerms(uid))) {
+          input.onTermsOwed();
+          return;
+        }
         const text = describeOrderRefusal(error, { name: distributor.name, maxCylinders });
         setProblem(
           isAliveOrderRefusal(error)

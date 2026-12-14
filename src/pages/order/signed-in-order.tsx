@@ -92,6 +92,8 @@ export function SignedInOrder({ base, uid, onOfferChanged }: SignedInOrderProps)
       addresses={list}
       reloadAddresses={addresses.reload}
       onOfferChanged={onOfferChanged}
+      // Read again, the profile sends the person through the terms and back to this order.
+      onTermsOwed={profile.reload}
     />
   );
 }

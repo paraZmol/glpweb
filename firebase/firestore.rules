@@ -566,6 +566,16 @@ service cloud.firestore {
       return isAcceptance(privacy, acceptedPrivacyVersions());
     }
 
+    // Holds the CURRENT edition of both texts: the last of each list, not any older one an account
+    // may still hold (needsTermsAcceptance in src/domain/legal/versions.ts). A profile without one
+    // of them fails to evaluate, which denies.
+    function holdsCurrentTexts(profile) {
+      let terms = acceptedTermsVersions();
+      let privacy = acceptedPrivacyVersions();
+      return profile.terms.version == terms[terms.size() - 1]
+        && profile.privacy.version == privacy[privacy.size() - 1];
+    }
+
     // One line of the history of acceptances: which text, which of its versions, when.
     function isAcceptanceEntry(entry) {
       return hasExactly(entry, ['document', 'version', 'acceptedAt'])
@@ -2831,8 +2841,9 @@ service cloud.firestore {
         allow get: if isSelf(customerUid);
 
         // An order needs a profile: the address and phone are personal data, stored only for an
-        // account that accepted the terms (PLAN 2.1). Reads added by rules: 2 (getAfter order,
-        // exists profile); +1 (get the previous order) to replace one.
+        // account that accepted the current terms and privacy policy (PLAN 2.1; user, 2026-12-14).
+        // Reads added by rules: 2 (getAfter order, get profile); +1 (get the previous order) to
+        // replace one.
         allow create: if isSelf(customerUid)
           && namesNewOrder(request.resource.data);
         allow update: if isSelf(customerUid)
@@ -2847,7 +2858,7 @@ service cloud.firestore {
             && data.updatedAt == request.time
             && order.customerUid == customerUid
             && order.createdAt == request.time
-            && exists(/databases/$(database)/documents/users/$(customerUid));
+            && holdsCurrentTexts(get(/databases/$(database)/documents/users/$(customerUid)).data);
         }
       }
 

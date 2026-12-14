@@ -16,6 +16,7 @@ type ReadyOrderProps = {
   addresses: readonly Address[];
   reloadAddresses: () => void;
   onOfferChanged: (offer: Offer) => void;
+  onTermsOwed: () => void;
 };
 
 /** The form with everything it needs loaded: choose, confirm who receives, and send. */
@@ -26,6 +27,7 @@ export function ReadyOrder({
   addresses,
   reloadAddresses,
   onOfferChanged,
+  onTermsOwed,
 }: ReadyOrderProps) {
   const { distributor, products, promotions, cart } = base;
   const navigate = useNavigate();
@@ -39,6 +41,7 @@ export function ReadyOrder({
     profile,
     addresses,
     onOfferChanged,
+    onTermsOwed,
     onPlaced: (orderId) => {
       rememberOrderDistributor(distributor.slug);
       void navigate(customerOrderPath(orderId, distributor.slug), {

@@ -18,12 +18,14 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { MAX_ORDER_LINES, MAX_PHONE_ORDER_CYLINDERS } from '../../src/domain/orders/constants';
+import { PRIVACY_VERSION, TERMS_VERSION } from '../../src/domain/legal/versions';
 import { promisedMinutesFor } from '../../src/domain/orders/creation';
 import {
   anonymous,
   createEnv,
   CUSTOMER_UID,
   type Db,
+  seedAcceptedProfile,
   seedProfile,
   seedWorld,
   unverified,
@@ -141,6 +143,24 @@ describe('a customer placing an order from the app (PLAN 4.2)', () => {
   it('refuses an account without a profile (no accepted terms)', async () => {
     const stranger = verified(env, 'no-profile');
     await assertFails(placeOrder(stranger, { order: newOrder('no-profile') }));
+  });
+
+  // User, 2026-12-14: not only the screen asks for the current texts.
+  it.each([
+    ['older terms', { terms: '0.1', privacy: PRIVACY_VERSION }],
+    ['an older privacy policy', { terms: TERMS_VERSION, privacy: '0.1' }],
+    ['no acceptance of the terms', { privacy: PRIVACY_VERSION }],
+    ['no acceptance of the privacy policy', { terms: TERMS_VERSION }],
+  ])('refuses an account with %s, and takes it once it holds the current ones', async (_, held) => {
+    await seedAcceptedProfile(env, OTHER_CUSTOMER, held);
+    const placeOther = () =>
+      placeOrder(verified(env, OTHER_CUSTOMER), { order: newOrder(OTHER_CUSTOMER) });
+    await assertFails(placeOther());
+    await seedAcceptedProfile(env, OTHER_CUSTOMER, {
+      terms: TERMS_VERSION,
+      privacy: PRIVACY_VERSION,
+    });
+    await assertSucceeds(placeOther());
   });
 
   it('refuses a session that did not come in through Google', async () => {

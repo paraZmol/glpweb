@@ -2,7 +2,9 @@
 // §11): "accepted 0.2 on that day" must name one text only. To change a document: new version in
 // its header and history, a new edition in ./text-editions.ts (a unit test fails until then), the
 // constant here, and the new value in `acceptedTermsVersions()` or `acceptedPrivacyVersions()`
-// of firebase/firestore.rules (a rules test fails while they disagree).
+// of firebase/firestore.rules (a rules test fails while they disagree). Deploy the rules and the app
+// together: an app order needs the last version of each list, so with only one of them published
+// nobody can accept the new text and order.
 
 export const TERMS_VERSION = '0.8';
 export const PRIVACY_VERSION = '0.9';
