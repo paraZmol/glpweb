@@ -3548,13 +3548,25 @@ const MUTANTS = [
   [
     'L07',
     'a live order naming an old order',
-    '&& order.createdAt == request.time\n            && exists',
-    '&& exists',
+    '&& order.createdAt == request.time\n            && holdsCurrentTexts',
+    '&& holdsCurrentTexts',
   ],
   [
     'L08',
-    'an order without a profile',
-    '&& exists(/databases/$(database)/documents/users/$(customerUid));',
+    'an order without a profile or without accepting anything',
+    '&& holdsCurrentTexts(get(/databases/$(database)/documents/users/$(customerUid)).data);',
+    ';',
+  ],
+  [
+    'L09',
+    'an order on older terms',
+    'return profile.terms.version == terms[terms.size() - 1]\n        && profile',
+    'return profile',
+  ],
+  [
+    'L10',
+    'an order on an older privacy policy',
+    '\n        && profile.privacy.version == privacy[privacy.size() - 1];',
     ';',
   ],
   // PLAN 5.1–5.2 (minimum brought forward on 2026-11-22): shifts, the driver's pointer and the

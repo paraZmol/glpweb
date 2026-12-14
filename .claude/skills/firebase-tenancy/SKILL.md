@@ -349,7 +349,8 @@ correos.
 - **Pedidos** (PLAN 4.3, §11 2026-11-22). `orders/{id}` (id automático, todos los campos de
   `Order` siempre presentes, `null` hasta su cambio), `orders/{id}/history/{e}` (bitácora: solo
   se crea) y `liveOrders/{uid}` (el último pedido de la app del cliente; solo se reemplaza si ese
-  pedido terminó: así las reglas hacen cumplir "un pedido vivo por cliente" sin consultar).
+  pedido terminó: así las reglas hacen cumplir "un pedido vivo por cliente" sin consultar; su regla
+  lee el perfil y exige los términos y la privacidad **vigentes**, `holdsCurrentTexts`).
   Patrón **cambio + entrada**: cada cambio de estado nombra en `lastEntryId` la entrada creada en
   la misma petición (`getAfter(...).at == request.time`), y la regla de la entrada la compara
   **entera** (una sola comparación de mapa) con lo que el pedido pasó a ser (`get` antes,
