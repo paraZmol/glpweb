@@ -4,12 +4,19 @@
 // documents read while it stays open (a listener must be quiet), documents read while the tab is
 // hidden (none: the listener is closed) and on coming back; also the console stays clean and
 // nothing scrolls sideways at 360 px. It runs once, under the desktop project.
-import { expect, test as base } from '@playwright/test';
+import { expect, type TestInfo, test as base } from '@playwright/test';
 import { reportMeasure } from '../support/measure';
 import { SEED_ORDER_IDS } from '../../seed/data';
 import { type SeedUserKey } from '../support/sign-in';
-import { runOncePerActorDevices, test } from '../support/actors';
+import { type Actors, runOncePerActorDevices, test } from '../support/actors';
 import { countFirestoreReads } from '../support/firestore-reads';
+import {
+  approveShiftOf,
+  customerOf,
+  ownShop,
+  sendOrderTo,
+  staffOf,
+} from '../support/own-shop-orders';
 import { lookAway, makeLookable } from '../support/tab-visibility';
 
 void base;
@@ -28,8 +35,10 @@ const HIDDEN_MS = 3_000;
  * queries, which are limited in src/data; rules reads are not documents of the page).
  */
 const SCREENS = [
-  { who: 'ownerA', path: '/central/pedidos', ready: 'Por asignar', opens: 30 },
-  { who: 'ownerA', path: '/central/jornadas', ready: 'Por aprobar', opens: 30 },
+  // The two lists of the office grow with every order and shift of the distributor, and other
+  // specs leave theirs in the seeded Norte: measured on a shop of its own, with one of each.
+  { who: 'office', path: '/central/pedidos', ready: 'Por asignar', opens: 14 },
+  { who: 'office', path: '/central/jornadas', ready: 'Por aprobar', opens: 14 },
   {
     who: 'driverB',
     path: '/reparto/jornada',
@@ -44,17 +53,29 @@ const SCREENS = [
     opens: 8,
   },
 ] as const satisfies readonly {
-  who: SeedUserKey;
+  who: SeedUserKey | 'office';
   path: string;
   ready: string | RegExp;
   opens: number;
 }[];
 
+/** The office of a shop with one driver out and one order waiting, on a cold device. */
+async function openOwnOffice(actors: Actors, testInfo: TestInfo) {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  const { actor: customer } = await customerOf(actors, shop, testInfo);
+  await sendOrderTo(customer.page, shop);
+  return staffOf(actors, shop, 'central', '/central');
+}
+
 for (const screen of SCREENS) {
   test(`${screen.who} ${screen.path}: reads, quiet when hidden, clean console, no sideways scroll`, async ({
     actors,
   }, testInfo) => {
-    const { page } = await actors.openSeed(screen.who);
+    const { page } =
+      screen.who === 'office'
+        ? await openOwnOffice(actors, testInfo)
+        : await actors.openSeed(screen.who);
     const problems: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') problems.push(message.text());

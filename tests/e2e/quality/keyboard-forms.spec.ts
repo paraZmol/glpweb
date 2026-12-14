@@ -49,6 +49,19 @@ test('the phone order is completed with the keyboard alone, in the order of the 
     previous = field;
   }
 
+  const informed = page.getByLabel(INFORMED);
+  await tabTo(page, informed);
+  await page.keyboard.press('Space');
+  await expect(informed).toBeChecked();
+
+  await tabTo(page, page.getByRole('button', { name: 'Escribir las coordenadas' }));
+  await page.keyboard.press('Enter');
+  await tabTo(page, page.getByLabel('Coordenadas del punto'));
+  await page.keyboard.type('-12.0464, -77.0428');
+  await tabTo(page, page.getByRole('button', { name: 'Ir a estas coordenadas' }));
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/^Coordenadas: /)).toBeVisible();
+
   const add = page.getByRole('button', { name: 'Agregar Balón 10 kg Marca Uno, recarga' });
   await tabTo(page, add);
   await page.keyboard.press('Enter');
@@ -59,17 +72,6 @@ test('the phone order is completed with the keyboard alone, in the order of the 
   await page.keyboard.press('Enter');
   await expect(page.getByText('S/ 96.00').last()).toBeVisible();
 
-  await tabTo(page, page.getByRole('button', { name: 'Escribir las coordenadas' }));
-  await page.keyboard.press('Enter');
-  await tabTo(page, page.getByLabel('Coordenadas del punto'));
-  await page.keyboard.type('-12.0464, -77.0428');
-  await tabTo(page, page.getByRole('button', { name: 'Buscar aquí' }));
-  await page.keyboard.press('Enter');
-  await expect(page.getByText(/^Pin en /)).toBeVisible();
-  const informed = page.getByLabel(INFORMED);
-  await tabTo(page, informed);
-  await page.keyboard.press('Space');
-  await expect(informed).toBeChecked();
   const submit = page.getByRole('button', { name: 'Registrar pedido' });
   await tabTo(page, submit);
   await page.keyboard.press('Enter');
