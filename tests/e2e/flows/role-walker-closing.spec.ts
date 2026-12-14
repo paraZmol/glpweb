@@ -369,6 +369,15 @@ test('a customer whose terms became outdated with the form open is not left with
     path: '.private/capturas-cierre-fase4/terminos-vencen-con-formulario-390.png',
     fullPage: true,
   });
+  expect(await readDocument(`distributors/${shop.id}/liveOrders/${account.uid}`)).toBeNull();
+
+  // Once accepted it is back on the same order, which now goes out.
+  await page.getByRole('checkbox', { name: TERMS_BOX }).check();
+  await page.getByRole('checkbox', { name: PRIVACY_BOX }).check();
+  await button(page, 'Aceptar y continuar').click();
+  await expect(page).toHaveURL(new RegExp(`/d/${shop.slug}/pedir\\?c=p00-refill-1$`));
+  await button(page, ORDER_BUTTON).click();
+  await expect(h1(page, 'Pedido enviado.')).toBeVisible();
 });
 
 // Found 2026-12-14, fixed the same day: with no order in hand the server only confirms the empty

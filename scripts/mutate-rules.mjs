@@ -3569,6 +3569,12 @@ const MUTANTS = [
     '\n        && profile.privacy.version == privacy[privacy.size() - 1];',
     ';',
   ],
+  [
+    'L11',
+    'accepting the texts in the same request as the order',
+    '&& holdsCurrentTexts(get(/databases',
+    '&& holdsCurrentTexts(getAfter(/databases',
+  ],
   // PLAN 5.1–5.2 (minimum brought forward on 2026-11-22): shifts, the driver's pointer and the
   // departure of an approved shift from the plant stock.
   [
