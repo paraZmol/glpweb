@@ -53,6 +53,8 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   actors,
 }) => {
   const caller = `Z. Llamada ${randomTag()}`;
+  // Its own street: other tests leave orders on the same board.
+  const street = `Calle Falsa ${randomTag()}`;
   const first = await createTestDriver(`${randomTag()}-d1`);
   const second = await createTestDriver(`${randomTag()}-d2`);
   const office = await actors.openSeed('dispatcherA');
@@ -72,7 +74,7 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   await expect(page.getByText(INFORMED_ERROR)).toBeVisible();
   await page.getByLabel('Nombre de quien llama').fill(caller);
   await page.getByLabel('Celular').fill('900 000 071');
-  await page.getByLabel('Dirección', { exact: true }).fill('Calle Falsa 123');
+  await page.getByLabel('Dirección', { exact: true }).fill(street);
   await page.getByLabel('Referencia (opcional)').fill('Frente al parque');
   await button(page, 'Agregar Balón 10 kg Marca Uno, recarga').click();
   await page
@@ -104,7 +106,7 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   await expect(heading(page, /^Pedido #/, 2)).toBeVisible();
   await expect(page.getByText(caller).first()).toBeVisible();
   // On its row of the board and in the detail.
-  await expect(page.getByText('Calle Falsa 123')).toHaveCount(2);
+  await expect(page.getByText(street)).toHaveCount(2);
   const orderId = (await findDocumentId(
     `distributors/${NORTE.id}/orderContacts`,
     'customerName',
@@ -125,9 +127,11 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   const radios = page.getByRole('radio');
   await expect(radios.first()).toBeEnabled();
   await expect(radios.last()).toBeDisabled();
-  await expect(radios.last()).toContainText('Con pedido');
+  const busy = radios.filter({ hasText: 'Con pedido' }).first();
+  await expect(busy).toBeVisible();
+  await expect(busy).toBeDisabled();
   await expect(page.getByText('No disponibles ahora')).toBeVisible();
-  await expect(page.getByText(/Va con otro pedido/)).toBeVisible();
+  await expect(page.getByText(/Va con otro pedido/).first()).toBeVisible();
   await noViolations(page);
   await page.getByRole('radio', { name: new RegExp(first.account.displayName) }).click();
   await button(page, 'Asignar pedido').click();
@@ -184,7 +188,7 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   await expect(heading(other.page, 'Pedidos.')).toBeVisible();
   await expect(other.page.getByText(SEED_USERS.customer.displayName).first()).toBeVisible();
   await expect(other.page.getByText(caller)).toHaveCount(0);
-  await expect(other.page.getByText('Calle Falsa 123')).toHaveCount(0);
+  await expect(other.page.getByText(street)).toHaveCount(0);
   expect(other.errors).toEqual([]);
 });
 
