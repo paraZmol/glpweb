@@ -1811,7 +1811,12 @@ service cloud.firestore {
           return onlyChanges(['soldUnits', 'lastCancelledOrderId'])
             && order.cancelledAt == request.time
             && before.createdAt < order.createdAt
-            && after.soldUnits == before.soldUnits - units;
+            && after.soldUnits == before.soldUnits - units
+            // What is written is what stays: one return per request, however many writes it has.
+            && after.soldUnits >= 0
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/promotions/$(promotionId)
+            ).data.soldUnits == after.soldUnits;
         }
 
         // ------------------------------------------------------------- taken by an order ----
