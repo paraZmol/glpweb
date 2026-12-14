@@ -27,7 +27,7 @@ export function RatingStars({ value, onPick, compact = false }: RatingStarsProps
             aria-hidden="true"
             className={cn(
               compact ? 'size-5' : 'size-8',
-              stars <= value ? 'fill-current text-primary-text' : 'text-border',
+              stars <= value ? 'fill-current text-primary-text' : 'text-input',
             )}
             strokeWidth={GLYPH_STROKE}
           />
@@ -40,7 +40,7 @@ export function RatingStars({ value, onPick, compact = false }: RatingStarsProps
             aria-checked={stars === value}
             aria-label={`${stars} ${stars === 1 ? 'estrella' : 'estrellas'}`}
             onClick={() => onPick(stars)}
-            className="press-stepper grid size-11 place-items-center rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+            className="press-stepper grid size-11 scroll-mb-[calc(var(--bottom-nav-height)+1rem)] place-items-center rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {icon}
           </button>
