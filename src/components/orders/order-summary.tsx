@@ -21,12 +21,14 @@ type OrderSummaryProps = {
   lines: readonly OrderLine[] | null;
   /** Null while the cart is empty or holds something that cannot be sold, or not shown yet. */
   totalCents: number | null;
-  /** More offers apply than one order takes (`CartPricing.isOverPromotionCap`). */
-  isOverPromotionCap?: boolean;
+  /** The lines at list price because the order takes no more offers (`CartPricing.leftOut`). */
+  leftOut?: ReadonlySet<string>;
   minutes: number | null;
   /** The alert, the button and the text under it. */
   children: ReactNode;
 };
+
+const NOTHING_LEFT_OUT: ReadonlySet<string> = new Set();
 
 /**
  * The chosen lines at list price, as frozen lines, while the cart cannot be priced (something
@@ -52,7 +54,7 @@ export function OrderSummary({
   cart,
   lines,
   totalCents,
-  isOverPromotionCap = false,
+  leftOut = NOTHING_LEFT_OUT,
   minutes,
   children,
 }: OrderSummaryProps) {
@@ -76,6 +78,7 @@ export function OrderSummary({
           lines={pricedLines(cart, products, lines)}
           promotions={promotions}
           currency={currency}
+          leftOut={leftOut}
         />
       )}
       {totalCents !== null && (
@@ -85,7 +88,7 @@ export function OrderSummary({
             <span className="tabular-nums">{formatMoney(totalCents, currency)}</span>
           </p>
           <OrderSaving discountCents={discountCents} currency={currency} className="mt-1" />
-          <PromotionCapNote show={isOverPromotionCap} className="mt-1" />
+          <PromotionCapNote show={leftOut.size > 0} className="mt-1" />
           <p className="mt-1 text-[0.9375rem] text-muted-foreground">
             {totalNotice(formatMoney(totalCents, currency))}
           </p>

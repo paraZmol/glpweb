@@ -1,7 +1,11 @@
 import { PromotionBadge } from '@/components/promotions/promotion-card';
 import { formatMoney } from '@/domain/money/format';
 import { MAX_PROMOTIONS_PER_ORDER } from '@/domain/orders/constants';
-import { promotionCapNotice } from '@/features/orders/order-copy';
+import {
+  lineLeftOutNotice,
+  offerLeftOutNotice,
+  promotionCapNotice,
+} from '@/features/orders/order-copy';
 import type { OrderLine } from '@/domain/orders/lines';
 import { cn } from '@/lib/utils';
 
@@ -104,5 +108,27 @@ export function PromotionCapNote({ show, className }: { show: boolean; className
     <p className={cn('text-[0.9375rem] text-muted-foreground', className)}>
       {promotionCapNotice(MAX_PROMOTIONS_PER_ORDER)}
     </p>
+  );
+}
+
+/** Next to an offer the order does not take: it would charge the list price (2026-12-14). */
+export function OfferLeftOut({
+  listPriceCents,
+  currency,
+}: {
+  listPriceCents: number;
+  currency: string;
+}) {
+  return (
+    <p className="text-sm font-semibold">
+      {offerLeftOutNotice(MAX_PROMOTIONS_PER_ORDER, formatMoney(listPriceCents, currency))}
+    </p>
+  );
+}
+
+/** Under the line of the summary that stays at list price for the same reason. */
+export function LineLeftOut() {
+  return (
+    <p className="mt-1 text-sm font-semibold">{lineLeftOutNotice(MAX_PROMOTIONS_PER_ORDER)}</p>
   );
 }

@@ -142,10 +142,14 @@ test('at the limit of cylinders the form says so, and the total bar only leads t
 }, testInfo) => {
   await openForm(page, testInfo, 'p00-refill-2');
   await expect(page.getByText(/Llegaste al máximo/)).toHaveCount(0);
-  const more = page
-    .getByRole('group', { name: 'Balón 10 kg Marca Uno, recarga' })
-    .getByRole('button', { name: 'Agregar uno' });
-  while (await more.isEnabled()) await more.click();
+  const stepper = page.getByRole('group', { name: 'Balón 10 kg Marca Uno, recarga' });
+  const more = stepper.getByRole('button', { name: 'Agregar uno' });
+  while (await more.isEnabled()) {
+    const before = (await stepper.textContent()) ?? '';
+    await more.click();
+    // Each tap lands before the next: the last one is what disables the button.
+    await expect(stepper).not.toHaveText(before);
+  }
 
   await expect(page.getByText(/^Llegaste al máximo \(\d+ balones por pedido\)$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hacer pedido', exact: true })).toHaveCount(1);

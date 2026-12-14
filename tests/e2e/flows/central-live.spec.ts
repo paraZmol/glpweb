@@ -93,7 +93,7 @@ test('the central blocks the account of an app order, the account is refused wit
   );
 
   // The list of blocked accounts: who, why, since when.
-  await button(page, 'Cuentas bloqueadas').click();
+  await button(page, 'Bloqueadas').click();
   const listed = page.getByRole('listitem').filter({ hasText: account.displayName });
   await expect(listed).toContainText('Dos pedidos sin recibir');
   await expect(listed).toContainText('Bloqueada el');

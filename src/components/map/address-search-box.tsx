@@ -30,15 +30,18 @@ type State =
 type AddressSearchBoxProps = {
   search: AddressSearch;
   onChoose: (match: AddressMatch) => void;
+  /** An address already typed in the form: it fills the box until the person writes in it. */
+  suggestion?: string;
 };
 
 /**
  * Search of an address (PLAN 4.1). It runs when the person taps "Buscar", never while typing:
  * the usage policy of the geocoder forbids search-as-you-type. The text says where it travels.
  */
-export function AddressSearchBox({ search, onChoose }: AddressSearchBoxProps) {
+export function AddressSearchBox({ search, onChoose, suggestion = '' }: AddressSearchBoxProps) {
   const isOnline = useOnlineStatus();
-  const [text, setText] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? suggestion.slice(0, MAX_QUERY_LENGTH);
   const [state, setState] = useState<State>({ status: 'idle' });
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -69,7 +72,7 @@ export function AddressSearchBox({ search, onChoose }: AddressSearchBoxProps) {
         maxLength={MAX_QUERY_LENGTH}
         placeholder="Av. Ejemplo 123, distrito"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => setTyped(event.target.value)}
         hint="Lo que escribas se envía a OpenStreetMap (Nominatim), con tu dirección IP, para encontrar el lugar. No enviamos tu nombre ni tu cuenta. Evita escribir datos que no sean la dirección."
       />
       <Button

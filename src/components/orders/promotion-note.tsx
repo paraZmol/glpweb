@@ -7,12 +7,15 @@ import { type Promotion, promotionBadge, remainingUnits } from '@/domain/pricing
 import { describeValidity } from '@/domain/pricing/validity';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { maxPerOrderText } from '@/features/promotions/promotion-texts';
+import { OfferLeftOut } from './line-offer';
 
 type PromotionNoteProps = {
   product: Product;
   saleMode: SaleMode;
   promotion: Promotion;
   now: Date;
+  /** The order already takes as many offers as it can: this one would not apply. */
+  isLeftOut?: boolean;
 };
 
 /** "Ahorras S/ 4.00 (10 %)" or "Lleva 2, paga 1": what one unit, or one group, saves. */
@@ -29,9 +32,10 @@ function savingText(promotion: Promotion, product: Product, saleMode: SaleMode):
  * The promotion in force on a product of the order form (PLAN 4.2; marketing §3.1, H3 and H4):
  * the seal the system sets, its name, the price and the saving, the cap per order, what is left
  * of a total cap, until when, and its conditions whole. The price struck through stays the list
- * price of the card above.
+ * price of the card above. When the order would leave it out, the saving gives way to the reason.
  */
-export function PromotionNote({ product, saleMode, promotion, now }: PromotionNoteProps) {
+export function PromotionNote(props: PromotionNoteProps) {
+  const { product, saleMode, promotion, now, isLeftOut = false } = props;
   const left = remainingUnits(promotion);
   const facts = [
     maxPerOrderText(promotion.maxUnitsPerOrder),
@@ -46,7 +50,14 @@ export function PromotionNote({ product, saleMode, promotion, now }: PromotionNo
         <PromotionBadge>{promotionBadge(promotion.deal, product.currency)}</PromotionBadge>
         <span className="wrap-anywhere">{promotion.title}</span>
       </p>
-      <p className="font-semibold tabular-nums">{savingText(promotion, product, saleMode)}</p>
+      {isLeftOut ? (
+        <OfferLeftOut
+          listPriceCents={listPriceOf(product, saleMode) ?? 0}
+          currency={product.currency}
+        />
+      ) : (
+        <p className="font-semibold tabular-nums">{savingText(promotion, product, saleMode)}</p>
+      )}
       <p className="text-muted-foreground tabular-nums">{facts}</p>
       {promotion.conditions.trim() && (
         <p className="wrap-anywhere">{promotion.conditions.trim()}</p>

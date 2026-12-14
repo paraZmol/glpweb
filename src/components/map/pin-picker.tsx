@@ -16,6 +16,7 @@ import { useLocate } from './use-locate';
 const WHY =
   'Tu ubicación se usa solo para poner el pin; no se guarda en tu cuenta salvo que guardes la dirección. El mapa se acercará a tu zona y OpenStreetMap recibirá las imágenes de esa zona.';
 const NO_PIN = 'Todavía no marcaste el punto: toca el mapa, busca la dirección o usa tu ubicación.';
+const NO_PIN_FOR_OTHERS = 'Todavía no marcaste el punto: busca la dirección o toca el mapa.';
 
 type PinPickerProps = {
   point: GeoPoint | null;
@@ -29,6 +30,8 @@ type PinPickerProps = {
    * central does for a call: its own position says nothing about where the caller lives.
    */
   canLocate?: boolean;
+  /** The address already typed in the form: the search starts with it. */
+  typedAddress?: string;
 };
 
 /**
@@ -43,6 +46,7 @@ export function PinPicker({
   error,
   search = addressSearch,
   canLocate = true,
+  typedAddress,
 }: PinPickerProps) {
   const { state, locate } = useLocate(onChange);
   const isLocating = state.status === 'locating';
@@ -59,7 +63,11 @@ export function PinPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <AddressSearchBox search={search} onChoose={choose} />
+      <AddressSearchBox
+        search={search}
+        onChoose={choose}
+        {...(typedAddress ? { suggestion: typedAddress } : {})}
+      />
       {canLocate && (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">{WHY}</p>
@@ -94,7 +102,7 @@ export function PinPicker({
           </>
         ) : (
           <span className={error ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
-            {error ?? NO_PIN}
+            {error ?? (canLocate ? NO_PIN : NO_PIN_FOR_OTHERS)}
           </span>
         )}
       </p>

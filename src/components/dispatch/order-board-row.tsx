@@ -17,7 +17,7 @@ type OrderBoardRowProps = {
   onSelect: () => void;
 };
 
-/** One order of the board: who, what, how much and how long it has been waiting. */
+/** One order of the board: who, where to, what, how much and how long it has been waiting. */
 export function OrderBoardRow({
   order,
   contact,
@@ -52,6 +52,9 @@ export function OrderBoardRow({
         </span>
       </span>
       <span className="font-semibold wrap-anywhere">{contact?.customerName ?? 'Cliente'}</span>
+      {contact && (
+        <span className="line-clamp-1 text-sm wrap-anywhere">{contact.address.line}</span>
+      )}
       <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-muted-foreground">
         <span className="tabular-nums">
           {cylinders} {cylinders === 1 ? 'balón' : 'balones'}

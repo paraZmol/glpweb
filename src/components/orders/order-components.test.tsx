@@ -360,7 +360,7 @@ describe('an order whose distributor stopped being listed', () => {
 // summary of the customer says why.
 describe('the summary over the cap of offers', () => {
   const NOTE = 'Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.';
-  const summary = (isOverPromotionCap: boolean) =>
+  const summary = (isLeftOut: boolean) =>
     textOf(
       html(
         <OrderSummary
@@ -370,7 +370,7 @@ describe('the summary over the cap of offers', () => {
           cart={[{ productId: 'p00', saleMode: 'refill', quantity: 1 }]}
           lines={[line({ quantity: 1 })]}
           totalCents={4800}
-          isOverPromotionCap={isOverPromotionCap}
+          leftOut={new Set(isLeftOut ? ['p00:refill'] : [])}
           minutes={null}
         >
           {null}
@@ -381,5 +381,11 @@ describe('the summary over the cap of offers', () => {
   it('says only the offers that save the most apply, only when some were left out', () => {
     expect(summary(true)).toContain(NOTE);
     expect(summary(false)).not.toContain(NOTE);
+  });
+
+  it('names the line that stays at list price', () => {
+    const text = 'Sin oferta: tu pedido ya lleva el máximo de 3.';
+    expect(summary(true)).toContain(text);
+    expect(summary(false)).not.toContain(text);
   });
 });

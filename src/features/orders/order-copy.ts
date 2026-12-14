@@ -15,6 +15,12 @@ export const FULL_NOTICE =
 /** More offers apply than one order takes (MAX_PROMOTIONS_PER_ORDER, user 2026-12-13). */
 export const promotionCapNotice = (max: number) =>
   `Cada pedido lleva como máximo ${max} ofertas distintas: se aplican las que más ahorran.`;
+/** On the product whose offer the cap leaves out, where the offer is read (2026-12-14). */
+export const offerLeftOutNotice = (max: number, listPrice: string) =>
+  `Tu pedido ya lleva el máximo de ${max} ofertas: esta no entra y pagas ${listPrice} cada uno.`;
+/** The same on its line of the summary. */
+export const lineLeftOutNotice = (max: number) =>
+  `Sin oferta: tu pedido ya lleva el máximo de ${max}.`;
 export const CANCEL_NOTICE = 'Puedes cancelar sin costo mientras no tengan repartidor.';
 export const CONNECT_NOTICE =
   'Hornilla solo te conecta con la distribuidora: no cobra ni guarda tu dinero.';

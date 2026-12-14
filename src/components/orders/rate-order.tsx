@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
@@ -102,7 +101,6 @@ export function RatingStep({
       setFailure(null);
       try {
         await rateOrderDelivery(distributorId, order, { uid, role: 'customer' }, stars);
-        toast.success(RATED_THANKS);
         onRated();
       } catch (error) {
         // Already given (from another tab): show it. Any other refusal stays on screen: reading

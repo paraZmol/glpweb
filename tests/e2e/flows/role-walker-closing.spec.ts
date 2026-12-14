@@ -202,8 +202,20 @@ test('four products with an offer each and the cap of 3: form, confirmation and 
       'Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.',
     ),
   ).toBeVisible();
+  // Also where the offer is read and on the line it leaves at list price (2026-12-14).
+  await expect(
+    page.getByText(/^Tu pedido ya lleva el máximo de 3 ofertas: esta no entra/),
+  ).toHaveCount(1);
+  await expect(page.getByText('Sin oferta: tu pedido ya lleva el máximo de 3.')).toBeVisible();
   await expect(page.getByText('Ahorras S/ 35.00 con ofertas.')).toBeVisible();
-  await page.getByRole('button', { name: ORDER_BUTTON, exact: true }).click();
+  // The bar leads to the button with what is paid still in sight, not only the button.
+  await page.getByRole('link', { name: 'Ver resumen' }).click();
+  await page.getByRole('link', { name: 'Ir a pedir' }).click();
+  const placeOrder = page.getByRole('button', { name: ORDER_BUTTON, exact: true });
+  await expect(placeOrder).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Ahorras S/ 35.00 con ofertas.')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: '.private/capturas-cierre-fase4/ir-a-pedir-390.png' });
+  await placeOrder.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Pedido enviado.' })).toBeVisible();
   await page.screenshot({
     path: '.private/capturas-cierre-fase4/cuatro-ofertas-confirmacion-390.png',

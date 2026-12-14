@@ -1,3 +1,4 @@
+import { OfferLeftOut } from '@/components/orders/line-offer';
 import { QuantityStepper } from '@/components/orders/quantity-stepper';
 import { PromotionBadge } from '@/components/promotions/promotion-card';
 import type { Product } from '@/domain/catalog/product';
@@ -7,7 +8,7 @@ import { MAX_ORDER_LINES, MAX_PHONE_ORDER_CYLINDERS } from '@/domain/orders/cons
 import { cylinderCount, lineKey, listPriceOf } from '@/domain/orders/lines';
 import { promotionOnOffer } from '@/domain/pricing/offer';
 import { type Promotion, promotionBadge } from '@/domain/pricing/promotion';
-import { type Cart, quantityOf, withQuantity } from '@/features/orders/order-cart';
+import { type Cart, isOfferLeftOut, quantityOf, withQuantity } from '@/features/orders/order-cart';
 import { useNow } from '@/lib/use-now';
 
 const MODE_NAME: Record<SaleMode, string> = { refill: 'Recarga', full: 'Balón completo' };
@@ -46,9 +47,12 @@ export function PhoneOrderProducts({
               const quantity = quantityOf(cart, product.id, mode);
               const isNewLine = quantity === 0 && !cart.some((l) => lineKey(l) === lineKey(line));
               const promotion = promotionOnOffer(product, mode, promotions, now);
+              const isLeftOut =
+                promotion !== null &&
+                isOfferLeftOut(cart, line, products, MAX_PHONE_ORDER_CYLINDERS, promotions, now);
               return (
                 <div key={mode} className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[0.9375rem]">
+                  <div className="min-w-0 text-[0.9375rem]">
                     {MODE_NAME[mode]}{' '}
                     <span className="font-semibold tabular-nums">
                       {formatMoney(price, product.currency)}
@@ -61,7 +65,10 @@ export function PhoneOrderProducts({
                         <span className="wrap-anywhere">{promotion.title}</span>
                       </span>
                     )}
-                  </p>
+                    {isLeftOut && (
+                      <OfferLeftOut listPriceCents={price} currency={product.currency} />
+                    )}
+                  </div>
                   <QuantityStepper
                     label={`${product.name} ${product.brand}, ${MODE_NAME[mode].toLowerCase()}`}
                     quantity={quantity}

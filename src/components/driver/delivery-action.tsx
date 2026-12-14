@@ -1,5 +1,5 @@
 import { Bike, MapPinCheck, PackageCheck } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { CriticalButton } from '@/components/common/critical-button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { formatMoney } from '@/domain/money/format';
@@ -39,9 +39,9 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const [paymentError, setPaymentError] = useState<string | undefined>();
   const [isTyping, setIsTyping] = useState(false);
   const hintId = useId();
+  const paymentRef = useRef<HTMLDivElement>(null);
   const isDelivery = move === 'delivered';
   const needsPayment = isDelivery && !isPaymentReady(method, order.totalCents, paidWith);
-  const reason = blockedBy ?? (needsPayment ? PAYMENT_HINT : null);
 
   const press = () => {
     if (move !== 'delivered') return onAdvance(move);
@@ -57,24 +57,26 @@ export function DeliveryAction(props: DeliveryActionProps) {
   return (
     <>
       {isDelivery && (
-        <DriverPanel label="Cobro">
-          <PaymentPanel
-            totalCents={order.totalCents}
-            currency={order.currency}
-            method={method}
-            paidWith={paidWith}
-            error={paymentError}
-            onMethod={(next) => {
-              setMethod(next);
-              setPaymentError(undefined);
-            }}
-            onPaidWith={(text) => {
-              setPaidWith(text);
-              setPaymentError(undefined);
-            }}
-            onTyping={setIsTyping}
-          />
-        </DriverPanel>
+        <div ref={paymentRef} tabIndex={-1} className="scroll-mt-24 outline-none">
+          <DriverPanel label="Cobro">
+            <PaymentPanel
+              totalCents={order.totalCents}
+              currency={order.currency}
+              method={method}
+              paidWith={paidWith}
+              error={paymentError}
+              onMethod={(next) => {
+                setMethod(next);
+                setPaymentError(undefined);
+              }}
+              onPaidWith={(text) => {
+                setPaidWith(text);
+                setPaymentError(undefined);
+              }}
+              onTyping={setIsTyping}
+            />
+          </DriverPanel>
+        </div>
       )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {/* With the number pad open the button stops following the screen, so the change stays in view. */}
@@ -85,17 +87,31 @@ export function DeliveryAction(props: DeliveryActionProps) {
             'sticky bottom-[calc(var(--bottom-nav-height)+0.75rem)] bg-background pt-2 pb-1 lg:bg-transparent',
         )}
       >
-        {reason && (
+        {blockedBy && (
           <p id={hintId} className="rounded-lg bg-card px-1 font-semibold">
-            {reason}
+            {blockedBy}
           </p>
+        )}
+        {/* The choice may be above the screen: the words that ask for it lead to it. */}
+        {!blockedBy && needsPayment && (
+          <button
+            id={hintId}
+            type="button"
+            className="press min-h-14 rounded-lg px-1 text-left font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-solid"
+            onClick={() => {
+              paymentRef.current?.scrollIntoView({ block: 'start' });
+              paymentRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            {PAYMENT_HINT}
+          </button>
         )}
         <CriticalButton
           icon={ICONS[move]}
           loading={isRunning}
           loadingLabel="Guardando…"
           disabled={blockedBy !== null || needsPayment}
-          aria-describedby={reason ? hintId : undefined}
+          aria-describedby={blockedBy || needsPayment ? hintId : undefined}
           onClick={press}
         >
           {label}

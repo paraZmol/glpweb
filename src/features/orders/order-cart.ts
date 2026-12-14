@@ -9,7 +9,7 @@ import {
   type OrderLine,
 } from '../../domain/orders/lines';
 import { freezeLines } from '../../domain/orders/pricer';
-import { leavesOutPromotions, promotionPricer } from '../../domain/orders/promotion-pricer';
+import { linesLeftOut, promotionPricer } from '../../domain/orders/promotion-pricer';
 import { type OrderTotals, orderTotals } from '../../domain/orders/totals';
 import type { Promotion } from '../../domain/pricing/promotion';
 
@@ -97,8 +97,11 @@ export interface CartPricing {
   /** The lines as the order would freeze them: a promotion may split one (PLAN 3.5). */
   lines: OrderLine[];
   totals: OrderTotals;
-  /** More offers apply than one order takes: the ones that save the least were left out. */
-  isOverPromotionCap: boolean;
+  /**
+   * The lines (`lineKey`) at list price because more offers apply than one order takes: the ones
+   * that save the least were left out. Empty otherwise.
+   */
+  leftOut: ReadonlySet<string>;
 }
 
 /**
@@ -114,8 +117,27 @@ export function priceCart(
 ): CartPricing | null {
   if (lineRequestsIssue(cart, products, maxCylinders) !== null) return null;
   const lines = freezeLines({ lines: cart, products, at, pricer: promotionPricer(promotions) });
-  const isOverPromotionCap = leavesOutPromotions({ lines: cart, products, at }, promotions);
-  return { lines, totals: orderTotals(lines), isOverPromotionCap };
+  const leftOut = linesLeftOut({ lines: cart, products, at }, promotions);
+  return { lines, totals: orderTotals(lines), leftOut };
+}
+
+/**
+ * Whether the offer of that product would stay out of the order by the cap of promotions, with
+ * the product as it is in the cart or, when it is not there yet, with one unit of it.
+ */
+export function isOfferLeftOut(
+  cart: Cart,
+  line: Pick<LineRequest, 'productId' | 'saleMode'>,
+  products: readonly Product[],
+  maxCylinders: number,
+  promotions: readonly Promotion[],
+  at: Date = new Date(),
+): boolean {
+  const isIn = quantityOf(cart, line.productId, line.saleMode) > 0;
+  const tried = isIn ? cart : withQuantity(cart, line, 1, maxCylinders);
+  return (
+    priceCart(tried, products, maxCylinders, promotions, at)?.leftOut.has(lineKey(line)) ?? false
+  );
 }
 
 /** What the cart costs, promotions applied, or null while it cannot be ordered (`priceCart`). */

@@ -6,6 +6,7 @@ import type { LineRequest } from './lines';
 import { checkPricedLines, freezeLines } from './pricer';
 import {
   leavesOutPromotions,
+  linesLeftOut,
   promotionPricer,
   unitsByPromotion,
   unitsToGiveBack,
@@ -213,5 +214,11 @@ describe('leavesOutPromotions', () => {
       false,
     );
     expect(leavesOutPromotions(input(SIX), [])).toBe(false);
+  });
+
+  it('names the lines that stay at list price: the ones that save the least', () => {
+    const over = SIX.slice(0, MAX_PROMOTIONS_PER_ORDER + 1);
+    expect([...linesLeftOut(input(over), promotions)]).toEqual([`${SIX[0]}:refill`]);
+    expect(linesLeftOut(input(SIX.slice(0, MAX_PROMOTIONS_PER_ORDER)), promotions).size).toBe(0);
   });
 });

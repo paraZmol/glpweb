@@ -104,6 +104,7 @@ export function PhoneOrderPanel({
         <PhoneOrderPin
           point={form.point}
           isOutside={order.isOutside}
+          typedAddress={form.addressLine}
           error={errors.point}
           onPlace={place}
         />

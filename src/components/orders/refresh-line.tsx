@@ -28,7 +28,7 @@ export function RefreshLine({ seenAt, isOffline, onReload }: RefreshLineProps) {
         <RefreshCw aria-hidden="true" strokeWidth={ICON_STROKE} />
         Actualizar
       </Button>
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="text-sm text-muted-foreground in-data-[ambient=driver]:text-base">
         {seenAt && (
           <span className="tabular-nums">Actualizado {formatTime(seenAt, DEFAULT_TIMEZONE)}</span>
         )}

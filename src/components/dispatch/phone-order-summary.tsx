@@ -49,7 +49,7 @@ export function PhoneOrderSummary(props: PhoneOrderSummaryProps) {
         <span className="tabular-nums">{total}</span>
       </p>
       <OrderSaving discountCents={pricing.totals.discountCents} currency={currency} />
-      <PromotionCapNote show={pricing.isOverPromotionCap} />
+      <PromotionCapNote show={pricing.leftOut.size > 0} />
       <PhoneOrderTotalNotice total={total} minutes={minutes} name={distributorName} />
     </div>
   );

@@ -94,7 +94,7 @@ export function OrderLayout({
             cart={cart}
             lines={priced?.lines ?? null}
             totalCents={totalCents}
-            isOverPromotionCap={priced?.isOverPromotionCap ?? false}
+            leftOut={priced?.leftOut}
             minutes={minutes}
           >
             {action}

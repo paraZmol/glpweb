@@ -9,7 +9,7 @@ import { Panel } from '@/components/layout/page-header';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
 import type { PublicDistributor } from '@/domain/tenancy/types';
-import { cancellationNotice, STATUS_COPY } from '@/features/orders/order-copy';
+import { cancellationNotice, estimateNotice, STATUS_COPY } from '@/features/orders/order-copy';
 import { customerOrdersPath } from '@/lib/routes';
 
 type OrderDetailViewProps = {
@@ -45,6 +45,14 @@ export function OrderDetailView({
   onReload,
 }: OrderDetailViewProps) {
   const reason = order.cancellation?.reason;
+  // The first thing whoever waits for the gas wants to know, until the driver is at the door.
+  const isComing =
+    order.status === 'pending' || order.status === 'assigned' || order.status === 'onTheWay';
+  const detail = reason
+    ? cancellationNotice(reason, distributor.name, note)
+    : isComing
+      ? estimateNotice(order.promisedMinutes)
+      : undefined;
   return (
     <BrandTheme color={distributor.brandColor} className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
@@ -58,7 +66,7 @@ export function OrderDetailView({
         <OrderBanner
           isNew={isNew && order.status === 'pending'}
           headline={STATUS_COPY[order.status].headline}
-          detail={reason ? cancellationNotice(reason, distributor.name, note) : undefined}
+          detail={detail}
         />
       </div>
       <div className="grid gap-6 lg:grid-cols-[26rem_minmax(0,1fr)] lg:items-start">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type MouseEvent, useEffect, useState } from 'react';
 import { buttonClassName } from '@/components/common/button';
 import { formatMoney } from '@/domain/money/format';
 
@@ -13,6 +13,18 @@ function useIsOnScreen(id: string): boolean {
     return () => watcher.disconnect();
   }, [id]);
   return isOn;
+}
+
+/**
+ * Leaves the button at the foot of the screen, not at its top: the total, the savings and the
+ * notices above it stay in sight at the moment of ordering (legal review, 2026-12-14).
+ */
+function goToButton(event: MouseEvent) {
+  const button = document.getElementById('hacer-pedido');
+  if (!button) return;
+  event.preventDefault();
+  button.scrollIntoView({ block: 'end' });
+  button.focus({ preventScroll: true });
 }
 
 /**
@@ -35,6 +47,7 @@ export function TotalBar({ totalCents, currency }: { totalCents: number; currenc
       </p>
       <a
         href={isSummaryShown ? '#hacer-pedido' : '#resumen'}
+        onClick={isSummaryShown ? goToButton : undefined}
         className={buttonClassName({ variant: 'primary' })}
       >
         {isSummaryShown ? 'Ir a pedir' : 'Ver resumen'}

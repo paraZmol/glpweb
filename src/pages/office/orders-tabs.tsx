@@ -5,7 +5,7 @@ export type OrdersTab = 'orders' | 'ratings' | 'blocked';
 const TABS: readonly { id: OrdersTab; label: string }[] = [
   { id: 'orders', label: 'En curso' },
   { id: 'ratings', label: 'Calificaciones' },
-  { id: 'blocked', label: 'Cuentas bloqueadas' },
+  { id: 'blocked', label: 'Bloqueadas' },
 ];
 
 type OrdersTabsProps = {
@@ -27,7 +27,7 @@ export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
           aria-pressed={tab.id === value}
           onClick={() => onChange(tab.id)}
           className={cn(
-            'press min-h-11 rounded-full px-4 font-semibold motion-instant',
+            'press min-h-11 rounded-full px-3 sm:px-4 font-semibold motion-instant',
             'inset-ring-[1.5px] inset-ring-input',
             'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
             'aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:inset-ring-foreground',

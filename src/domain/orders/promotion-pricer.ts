@@ -1,6 +1,7 @@
 import { priceOrder, type PricedLine as PromotionLine } from '../pricing/price-order';
 import type { Promotion } from '../pricing/promotion';
 import { MAX_ORDER_LINES, MAX_PROMOTIONS_PER_ORDER } from './constants';
+import { lineKey } from './lines';
 import type { OrderPricer, PricedLine, PricingInput } from './pricer';
 
 // The promotions of PLAN 3.5 applied to an order (PLAN 4.2, user 2026-12-13): `priceOrder` of
@@ -107,4 +108,23 @@ export function leavesOutPromotions(
 ): boolean {
   const all = priceOrder(input.lines, input.products, promotions, input.at).lines;
   return unitsByPromotion(all).size > MAX_PROMOTIONS_PER_ORDER;
+}
+
+/**
+ * The lines (`lineKey`) whose offer the cap of promotions leaves out: the product shows an offer
+ * and the order charges its list price. Empty while the cap leaves nothing out. Each screen says
+ * it on the product itself, not only next to the total (legal and UX review, 2026-12-14).
+ */
+export function linesLeftOut(
+  input: PricingInput,
+  promotions: readonly Promotion[],
+): ReadonlySet<string> {
+  if (!leavesOutPromotions(input, promotions)) return new Set();
+  const taken = unitsByPromotion(promotionPricer(promotions)(input));
+  const all = priceOrder(input.lines, input.products, promotions, input.at).lines;
+  return new Set(
+    all
+      .filter((line) => line.promotionId !== null && !taken.has(line.promotionId))
+      .map((line) => lineKey(line)),
+  );
 }

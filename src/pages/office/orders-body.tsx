@@ -61,7 +61,9 @@ export function OrdersBody(props: OrdersBodyProps) {
             <OrderBoardSkeleton />
           )}
         </div>
-        <div className="lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]">
+        {/* Taller than the window (the phone form, the log) it scrolls by itself: stuck to the top,
+            its end would only be reached at the end of the board. */}
+        <div className="lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:p-2">
           <OrdersSide
             distributor={props.distributor}
             actor={props.actor}

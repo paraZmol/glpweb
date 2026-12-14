@@ -88,9 +88,8 @@ export function RatingsList({
   return (
     <Panel dense>
       <p className="text-sm text-muted-foreground">
-        Cómo calificaron los clientes el trato de quien les entregó el pedido, de la más nueva a la
-        más antigua. Las ven solo quien es titular y la central; el personal de reparto no las ve, y
-        nadie ve las de sus propias entregas.
+        El trato de quien entregó, de la más nueva a la más antigua. Las ven solo quien es titular y
+        la central, y nadie ve las de sus propias entregas.
       </p>
       <ul aria-label="Calificaciones" className="mt-2 flex flex-col divide-y">
         {ratings.data.map((delivery) => (

@@ -44,7 +44,9 @@ la aplicación):
 - Un pedido lleva como máximo 3 promociones distintas (`MAX_PROMOTIONS_PER_ORDER`, aceptado por el
   usuario el 2026-12-13); si aplicarían más, quedan las que más ahorran y junto al total se lee:
   `Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.` (también en
-  el resumen del pedido por teléfono, §3).
+  el resumen del pedido por teléfono, §3). Además, en la tarjeta del producto que se queda fuera,
+  en lugar del ahorro: `Tu pedido ya lleva el máximo de 3 ofertas: esta no entra y pagas S/ [precio]
+  cada uno.`, y en su línea del resumen: `Sin oferta: tu pedido ya lleva el máximo de 3.`
 - Si al enviar la promoción ya terminó, se agotó o cambió un precio, no se envía nada: `Los
   precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar
   «Hacer pedido».` y la pantalla muestra el total nuevo.
@@ -106,7 +108,7 @@ Es del trato de quien llevó el pedido, no de la distribuidora (decisión del us
 - Con el pedido entregado: `¿Cómo te trató la persona que te llevó el gas?` y debajo `Califica la entrega de 1 a 5 (opcional): si fue amable y respetuosa contigo, o si te incomodó o te faltó el respeto.`
 - Bajo las estrellas: `La ven solo [Distribuidora]: su titular y su central de pedidos. Quien te entregó el pedido no la ve ni sabe quién la puso. No se publica en Hornilla. Se da una sola vez y no se cambia.`
 - Después: `Gracias por calificar.` y `Calificaste la entrega. Quien te la entregó no ve tu calificación.`
-- Titular y central, pestaña `Calificaciones` de la pantalla de pedidos: `Cómo calificaron los clientes el trato de quien les entregó el pedido, de la más nueva a la más antigua. Las ven solo quien es titular y la central; el personal de reparto no las ve.` Con 1 o 2 estrellas: `Calificación baja: conversa con quien entregó.` Sin ninguna: `Aún no hay calificaciones.` y `Cuando un cliente califique cómo lo atendió quien le entregó el pedido, la verás aquí. El personal de reparto no ve las calificaciones.`
+- Titular y central, pestaña `Calificaciones` de la pantalla de pedidos: `El trato de quien entregó, de la más nueva a la más antigua. Las ven solo quien es titular y la central, y nadie ve las de sus propias entregas.` Con 1 o 2 estrellas: `Calificación baja: conversa con quien entregó.` Sin ninguna: `Aún no hay calificaciones.` y `Cuando un cliente califique cómo lo atendió quien le entregó el pedido, la verás aquí. El personal de reparto no ve las calificaciones.`
 
 ## 6. Repartidor: antes y después de aceptar un pedido
 

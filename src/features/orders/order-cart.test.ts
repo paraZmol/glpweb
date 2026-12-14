@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../../domain/catalog/product';
-import { cartFromParam, cartToParam, cartTotalCents, quantityOf, withQuantity } from './order-cart';
+import type { Promotion } from '../../domain/pricing/promotion';
+import {
+  cartFromParam,
+  cartToParam,
+  cartTotalCents,
+  isOfferLeftOut,
+  quantityOf,
+  withQuantity,
+} from './order-cart';
 
 const product = (id: string, refill: number, full: number | null, active = true): Product => ({
   id,
@@ -98,5 +106,47 @@ describe('cartTotalCents', () => {
     expect(cartTotalCents([], PRODUCTS, 5)).toBeNull();
     expect(cartTotalCents(line('p00', 6), PRODUCTS, 5)).toBeNull();
     expect(cartTotalCents(line('p02', 1), PRODUCTS, 5)).toBeNull();
+  });
+});
+
+// Legal and UX review, 2026-12-14: the card of a product says when its offer would not apply.
+describe('isOfferLeftOut', () => {
+  const NOW = new Date('2026-12-14T15:00:00Z');
+  const products = [0, 1, 2, 3].map((i) => ({
+    ...product(`p0${i}`, 5000, null),
+    promotedUntil: new Date(NOW.getTime() + 60_000),
+  }));
+  // Each saves more than the one before it.
+  const promotions = products.map(({ id }, i): Promotion => ({
+    id: `o0${i}`,
+    title: `Oferta ${i}`,
+    deal: { type: 'amountOff', amountCents: 100 * (i + 1) },
+    productIds: [id],
+    saleMode: 'refill',
+    startsAt: new Date(NOW.getTime() - 60_000),
+    endsAt: new Date(NOW.getTime() + 60_000),
+    active: true,
+    maxUnitsPerOrder: 1,
+    totalUnits: null,
+    soldUnits: 0,
+    conditions: '',
+    createdBy: 'owner',
+    createdAt: NOW,
+    updatedAt: NOW,
+    switchedOffBy: null,
+    switchedOffAt: null,
+  }));
+  const refill = (id: string) => ({ productId: id, saleMode: 'refill', quantity: 1 }) as const;
+  const leftOut = (ids: readonly string[], asked: string) =>
+    isOfferLeftOut(ids.map(refill), refill(asked), products, 10, promotions, NOW);
+
+  it('is true for the weakest of four, in the cart or about to be added', () => {
+    expect(leftOut(['p00', 'p01', 'p02', 'p03'], 'p00')).toBe(true);
+    expect(leftOut(['p01', 'p02', 'p03'], 'p00')).toBe(true);
+  });
+
+  it('is false for an offer that would take the place of another, and under the cap', () => {
+    expect(leftOut(['p00', 'p01', 'p02'], 'p03')).toBe(false);
+    expect(leftOut(['p01', 'p02'], 'p00')).toBe(false);
   });
 });

@@ -46,7 +46,7 @@ describe('orders and shifts of the central', () => {
       account: as('owner'),
     });
 
-    expect(textOf(html)).toContain('Cuentas bloqueadas');
+    expect(textOf(html)).toContain('Bloqueadas');
     expect(textOf(html)).toContain('Actualizar');
   });
 
