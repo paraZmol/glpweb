@@ -40,7 +40,8 @@ export function isValidScore(score: number): boolean {
 
 /**
  * Why the actor cannot rate the delivery of the order, or null (glp-domain §6.9): only its
- * customer, only once it is delivered by a driver, only once, a whole number from 1 to 5.
+ * customer, only once it is delivered by a driver, only once, a whole number from 1 to 5. A driver
+ * that ordered from its own account and brought the gas itself does not rate itself.
  * `alreadyRated` says whether its rating exists. The same conditions as the rule of `ratings`.
  */
 export function ratingRefusal(
@@ -53,6 +54,7 @@ export function ratingRefusal(
   if (!isItsCustomer) return 'notAllowed';
   if (order.status !== 'delivered') return 'notDelivered';
   if (order.driverUid === null) return 'noDriver';
+  if (order.driverUid === actor.uid) return 'notAllowed';
   if (alreadyRated) return 'alreadyRated';
   return isValidScore(score) ? null : 'invalidRating';
 }

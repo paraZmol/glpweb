@@ -4506,8 +4506,8 @@ const MUTANTS = [
   [
     'RT20',
     'a rating naming another driver',
-    '            && data.driverUid == order.driverUid;',
-    ';',
+    '            && data.driverUid == order.driverUid\n',
+    '',
   ],
   ['RT21', 'a rating without a driver', '            && data.driverUid is string\n', ''],
   [
@@ -4521,6 +4521,18 @@ const MUTANTS = [
     'a rating from any session',
     "          return signedInWithGoogle()\n            && hasExactly(data, ['customerUid'",
     "          return request.auth != null\n            && hasExactly(data, ['customerUid'",
+  ],
+  [
+    'RT24',
+    'a driver rating its own delivery',
+    '\n            && data.driverUid != request.auth.uid;',
+    ';',
+  ],
+  [
+    'PO30',
+    'more promotions in an order than MAX_PROMOTIONS_PER_ORDER',
+    '].toSet().size() <= 4',
+    '].toSet().size() <= 5',
   ],
 ];
 

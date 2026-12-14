@@ -41,6 +41,12 @@ describe('ratingRefusal', () => {
     expect(ratingRefusal(delivered, false, actor, 5)).toBe('notAllowed');
   });
 
+  it('refuses a driver rating its own delivery of an order it placed as a customer', () => {
+    expect(ratingRefusal({ ...delivered, driverUid: CUSTOMER.uid }, false, CUSTOMER, 5)).toBe(
+      'notAllowed',
+    );
+  });
+
   it('refuses a phone order without a customer account', () => {
     expect(ratingRefusal({ ...delivered, customerUid: null }, false, CUSTOMER, 5)).toBe(
       'notAllowed',

@@ -303,7 +303,8 @@ rules_version = '2';
 //                                  order because the driver keeps reading its delivered orders.
 //                                  Read by the customer who gave it, the owner and the dispatcher;
 //                                  never by a driver. Never updated or deleted by the app.
-//   customerUid: the caller, the order's · driverUid: the order's driver · score: int 1..5
+//   customerUid: the caller, the order's · driverUid: the order's driver, never the caller
+//   score: int 1..5
 //   createdAt: request.time
 //
 // /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.2, minimum brought forward on
@@ -2737,14 +2738,24 @@ service cloud.firestore {
         // to what it sold): its lastOrderId is this new order. Each such line freezes the title
         // of its promotion, and a line at list price none (user 2026-12-13); no update branch of
         // the order lets the lines change, so the title stays. Checked here, not in the order's
-        // rule, for the reads: 1 per promotion (MAX_PROMOTIONS_PER_ORDER), up to 6 lines.
+        // rule, for the reads: 1 per promotion, and never more than MAX_PROMOTIONS_PER_ORDER
+        // different ones (3: with them the heaviest app order reads 19 of the 20 documents a
+        // request may; the 4 below counts the null added for the lines at list price).
         function promotionsTaken(lines) {
-          return promotionTakenAt(lines, 0)
+          return [
+              null, promotionIdAt(lines, 0), promotionIdAt(lines, 1), promotionIdAt(lines, 2),
+              promotionIdAt(lines, 3), promotionIdAt(lines, 4), promotionIdAt(lines, 5)
+            ].toSet().size() <= 4
+            && promotionTakenAt(lines, 0)
             && promotionTakenAt(lines, 1)
             && promotionTakenAt(lines, 2)
             && promotionTakenAt(lines, 3)
             && promotionTakenAt(lines, 4)
             && promotionTakenAt(lines, 5);
+        }
+
+        function promotionIdAt(lines, i) {
+          return lines.size() <= i ? null : lines[i].promotionId;
         }
 
         function promotionTakenAt(lines, i) {
@@ -2919,7 +2930,9 @@ service cloud.firestore {
             && order.customerUid == request.auth.uid
             && order.status == 'delivered'
             && data.driverUid is string
-            && data.driverUid == order.driverUid;
+            && data.driverUid == order.driverUid
+            // Nobody rates itself: a driver may have ordered from its own account.
+            && data.driverUid != request.auth.uid;
         }
       }
 
