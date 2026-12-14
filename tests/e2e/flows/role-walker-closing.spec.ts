@@ -360,6 +360,9 @@ test('a customer whose terms became outdated with the form open is not left with
   await page.goto(`/d/${shop.slug}/pedir?c=p00-refill-1`);
   await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
   await patchDocument(`users/${account.uid}`, { terms: OLD, privacy: OLD });
+  // As a new edition leaves it: never accepted, so no line of history for the current ones.
+  await deleteDocument(`users/${account.uid}/acceptances/terms-0.8`);
+  await deleteDocument(`users/${account.uid}/acceptances/privacy-0.9`);
   await button(page, ORDER_BUTTON).click();
   await expect(rawError(page)).toHaveCount(0);
   await expect(page.getByText('Enviando tu pedido…')).toHaveCount(0);
