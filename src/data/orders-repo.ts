@@ -180,7 +180,9 @@ const DRIVER_WATCH_LIMIT = 3;
 /**
  * Follows one filtered, limited query live (never a whole collection). Cost: one read per order
  * when it starts and one per order that changes after, plus the rules' reads once at the start.
- * An empty answer from the local cache is not reported while online: it may only be stale.
+ * An empty answer from the local cache is not reported while online: it may only be stale. The
+ * server confirming that empty list changes no document, only the metadata, so those changes are
+ * asked for: without them a driver with nothing in hand would wait for ever after a reload.
  * Call the returned function to stop; a listener left open keeps being billed.
  */
 function watchOrders(
@@ -192,10 +194,15 @@ function watchOrders(
 ): Unsubscribe {
   const orders = collection(db, paths.orders(d)).withConverter(orderConverter);
   const latest = query(orders, ...filters, orderBy('createdAt', 'desc'), limit(pageSize));
+  let hasReported = false;
   return onSnapshot(
     latest,
+    { includeMetadataChanges: true },
     (snapshot) => {
       if (snapshot.empty && snapshot.metadata.fromCache && navigator.onLine) return;
+      // Nothing but the metadata changed since the last report: the screen has it already.
+      if (hasReported && snapshot.docChanges().length === 0) return;
+      hasReported = true;
       try {
         onChange(snapshot.docs.map((order) => order.data()));
       } catch (error) {

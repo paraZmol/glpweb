@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { DESKTOP, PHONE } from '../support/actors';
 import { placePin } from '../support/central-pin';
-import { lookAway, makeLookable } from '../support/tab-visibility';
+import { freezeScreen, lookAway, makeLookable } from '../support/tab-visibility';
 import {
   createTestAccount,
   findDocumentId,
@@ -26,6 +26,7 @@ import {
   ORDER_BUTTON,
   orderPath,
   ownShop,
+  pendingCards,
   sendOrderTo,
   staffOf,
 } from '../support/own-shop-orders';
@@ -358,22 +359,30 @@ test('a customer whose terms became outdated with the form open is not left with
   });
 });
 
-// Found 2026-12-14. A driver with an approved shift (`approveShiftOf`) and no order in hand who
-// reloads /reparto stays on "Cargando tu reparto" for good (60 s, no console output, no failed
-// request). The seeded driverA reloads fine and so does a driver with an order in hand, so the
-// cause is not established: it may be this shift's fields rather than the screen. Left red.
-test.fail(
-  'a driver with an approved shift reloads /reparto and the list comes back',
-  async ({ actors }, testInfo) => {
-    const shop = await ownShop(testInfo);
-    await approveShiftOf(shop, 'uno');
-    const driver = await staffOf(actors, shop, 'uno', '/reparto');
-    await expect(page_noOrders(driver.page)).toBeVisible();
-    await driver.page.reload();
-    await expect(page_noOrders(driver.page)).toBeVisible();
-  },
-);
-const page_noOrders = (page: Page) => page.getByText('No hay pedidos por tomar.');
+// Found 2026-12-14, fixed the same day: with no order in hand the server only confirms the empty
+// list of the local cache, and the screen waited for ever on "Cargando tu reparto".
+test('a driver on the street with nothing in hand reloads, or comes back to the app, and the list returns', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  const { page } = await staffOf(actors, shop, 'uno', '/reparto');
+  await expect(noOrders(page)).toBeVisible();
+  // The first reload is the one that finds the empty list in the local cache.
+  await freezeScreen(page);
+  await expect(noOrders(page)).toBeVisible();
+  await page.goto('/reparto/jornada');
+  await page.goto('/reparto');
+  await expect(noOrders(page)).toBeVisible();
+  await lookAway(page, 'hidden');
+  await lookAway(page, 'visible');
+
+  // And it is alive, not only painted: an order of the shop shows up by itself.
+  const { actor: customer } = await customerOf(actors, shop, testInfo);
+  await sendOrderTo(customer.page, shop);
+  await expect(pendingCards(page)).toHaveCount(1);
+});
+const noOrders = (page: Page) => page.getByText('No hay pedidos por tomar.');
 
 const REFILL = 'Balón 10 kg Marca Flujo, recarga';
 
