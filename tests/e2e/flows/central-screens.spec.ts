@@ -103,7 +103,8 @@ test('the central takes a phone order, gives it to a driver, passes it to anothe
   await expect(page.getByText(/^Registraste el pedido #/)).toBeVisible();
   await expect(heading(page, /^Pedido #/, 2)).toBeVisible();
   await expect(page.getByText(caller).first()).toBeVisible();
-  await expect(page.getByText('Calle Falsa 123')).toBeVisible();
+  // On its row of the board and in the detail.
+  await expect(page.getByText('Calle Falsa 123')).toHaveCount(2);
   const orderId = (await findDocumentId(
     `distributors/${NORTE.id}/orderContacts`,
     'customerName',

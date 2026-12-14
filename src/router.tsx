@@ -18,6 +18,9 @@ const areas = {
   customer: () => import('./pages/customer'),
   driver: () => import('./pages/driver'),
   office: () => import('./pages/office'),
+  // Screens of the office opened now and then: they stay out of the chunk of every other one.
+  officeTeam: () => import('./pages/office/team'),
+  officePromotions: () => import('./pages/office/promotions'),
   platform: () => import('./pages/platform'),
 };
 
@@ -131,12 +134,12 @@ const accountRoutes: RouteObject = {
         { path: ROUTES.officeHome, lazy: from('office', (m) => m.OfficeHomePage) },
         { path: ROUTES.officeOrders, lazy: from('office', (m) => m.OrdersPage) },
         { path: ROUTES.officeShifts, lazy: from('office', (m) => m.ShiftsPage) },
-        { path: ROUTES.officeProfile, lazy: from('office', (m) => m.EditProfilePage) },
+        { path: ROUTES.officeProfile, lazy: from('officeTeam', (m) => m.EditProfilePage) },
         { path: ROUTES.officeCatalog, lazy: from('office', (m) => m.CatalogPage) },
-        { path: ROUTES.officePromotions, lazy: from('office', (m) => m.PromotionsPage) },
+        { path: ROUTES.officePromotions, lazy: from('officePromotions', (m) => m.PromotionsPage) },
         { path: ROUTES.officeStock, lazy: from('office', (m) => m.PlantStockPage) },
         { path: ROUTES.officeVehicles, lazy: from('office', (m) => m.VehiclesPage) },
-        { path: ROUTES.officeStaff, lazy: from('office', (m) => m.StaffPage) },
+        { path: ROUTES.officeStaff, lazy: from('officeTeam', (m) => m.StaffPage) },
       ],
     ),
     guarded(
