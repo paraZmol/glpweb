@@ -16,12 +16,14 @@ function useIsOnScreen(id: string): boolean {
 }
 
 /**
- * A phone keeps the total in reach and one tap from the summary, where the one button to order
- * lives. Once the summary is on screen the bar steps aside: the button is not said twice.
+ * A phone keeps the total in reach and one tap from the one button to order. Before the summary
+ * the tap leads to the summary; inside it, to the button (the notices the law asks stay in sight
+ * above it). Once the button is on screen the bar steps aside: the button is not said twice.
  */
 export function TotalBar({ totalCents, currency }: { totalCents: number; currency: string }) {
   const isSummaryShown = useIsOnScreen('resumen');
-  if (isSummaryShown) return null;
+  const isButtonShown = useIsOnScreen('hacer-pedido');
+  if (isButtonShown) return null;
   return (
     <div
       data-bottom-nav=""
@@ -31,8 +33,11 @@ export function TotalBar({ totalCents, currency }: { totalCents: number; currenc
         <span className="block text-sm font-semibold text-muted-foreground">Total</span>
         {formatMoney(totalCents, currency)}
       </p>
-      <a href="#resumen" className={buttonClassName({ variant: 'primary' })}>
-        Ver resumen
+      <a
+        href={isSummaryShown ? '#hacer-pedido' : '#resumen'}
+        className={buttonClassName({ variant: 'primary' })}
+      >
+        {isSummaryShown ? 'Ir a pedir' : 'Ver resumen'}
       </a>
     </div>
   );

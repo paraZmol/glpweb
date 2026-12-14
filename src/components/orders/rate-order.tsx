@@ -119,7 +119,7 @@ export function RatingStep({
       <p className="text-sm text-muted-foreground">{RATING_NOTICE(distributorName)}</p>
       <Button
         variant="ink"
-        className="self-start"
+        className="scroll-mb-[calc(var(--bottom-nav-height)+1rem)] self-start"
         disabled={stars === 0 || !isOnline}
         loading={isRunning}
         loadingLabel="Enviando…"

@@ -13,13 +13,19 @@ import {
   phoneTotalNotice,
 } from '@/features/orders/phone-order-copy';
 
+// The wording of these notices comes from docs/legal/avisos-pedidos.md §3 and stays as it is; on a
+// phone they only take less room: denser type and padding, the same words.
+const COMPACT = 'max-lg:gap-2 max-lg:p-3 max-lg:text-sm max-lg:leading-snug';
+
 type PhoneNoticeProps = { name: string; phone: string };
 
 /** What the central tells the caller before noting anything, with the script to read. */
 export function PhoneOrderIntro({ name, phone }: PhoneNoticeProps) {
   return (
     <div className="flex flex-col gap-2">
-      <InlineAlert tone="info">{phoneNotice(name)}</InlineAlert>
+      <InlineAlert tone="info" className={COMPACT}>
+        {phoneNotice(name)}
+      </InlineAlert>
       <details className="text-sm">
         <summary className="cursor-pointer py-2 font-semibold">{PHONE_SCRIPT_TITLE}</summary>
         <ol className="list-decimal space-y-1 pl-6 text-muted-foreground">
@@ -65,7 +71,11 @@ export function PhoneOrderTotalNotice({ total, minutes, name }: PhoneTotalNotice
 
 /** The address is out of the zone: the order is still saved, but the staff must confirm. */
 export function PhoneOrderOutside() {
-  return <InlineAlert tone="info">{PHONE_OUTSIDE_NOTICE}</InlineAlert>;
+  return (
+    <InlineAlert tone="info" className={COMPACT}>
+      {PHONE_OUTSIDE_NOTICE}
+    </InlineAlert>
+  );
 }
 
 /**
@@ -74,9 +84,9 @@ export function PhoneOrderOutside() {
  */
 export function PhoneOrderNoPromotions({ onRetry }: { onRetry: () => void }) {
   return (
-    <InlineAlert tone="info">
+    <InlineAlert tone="info" className={COMPACT}>
       <p>{PHONE_NO_PROMOTIONS_NOTICE}</p>
-      <Button variant="line" size="sm" className="mt-2" onClick={onRetry}>
+      <Button variant="line" size="sm" className="mt-2 max-lg:mt-1.5" onClick={onRetry}>
         {PHONE_NO_PROMOTIONS_RETRY}
       </Button>
     </InlineAlert>
