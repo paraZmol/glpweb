@@ -74,8 +74,8 @@ describe('who reads it', () => {
     for (const member of [ownerA, dispatcherA]) {
       await signInAs(member);
       expect(await getRating(A.id, DELIVERED)).toMatchObject({ score: 1 });
-      expect(await listLatestRatings(A.id)).toHaveLength(1);
-      const [first] = await listRatedDeliveries(A.id);
+      expect(await listLatestRatings(A.id, member.uid)).toHaveLength(1);
+      const [first] = await listRatedDeliveries(A.id, member.uid);
       expect(first).toMatchObject({ driverName: driverA.displayName });
       await signOutSession();
     }
@@ -88,13 +88,15 @@ describe('who reads it', () => {
     await rated();
     await signInAs(driverA);
     await expect(getRating(A.id, DELIVERED)).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(listLatestRatings(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(listLatestRatings(A.id, driverA.uid)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 
   it('refuses the owner of another distributor', async () => {
     await rated();
     await signInAs(ownerB);
     await expect(getRating(A.id, DELIVERED)).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(listLatestRatings(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(listLatestRatings(A.id, ownerB.uid)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });

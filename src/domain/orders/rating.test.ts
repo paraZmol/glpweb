@@ -41,6 +41,12 @@ describe('ratingRefusal', () => {
     expect(ratingRefusal(delivered, false, actor, 5)).toBe('notAllowed');
   });
 
+  it('refuses a driver rating its own delivery of an order it placed as a customer', () => {
+    expect(ratingRefusal({ ...delivered, driverUid: CUSTOMER.uid }, false, CUSTOMER, 5)).toBe(
+      'notAllowed',
+    );
+  });
+
   it('refuses a phone order without a customer account', () => {
     expect(ratingRefusal({ ...delivered, customerUid: null }, false, CUSTOMER, 5)).toBe(
       'notAllowed',
@@ -69,7 +75,7 @@ describe('newRating', () => {
 });
 
 describe('readsRating (user, 2026-12-13)', () => {
-  const rating = { customerUid: CUSTOMER.uid };
+  const rating = { customerUid: CUSTOMER.uid, driverUid: 'driver-1' };
 
   it.each([
     ['the customer who gave it', CUSTOMER],
@@ -81,6 +87,8 @@ describe('readsRating (user, 2026-12-13)', () => {
 
   it.each([
     ['the driver it is about', { uid: 'driver-1', role: 'driver' }],
+    ['who delivered it, now the dispatcher', { uid: 'driver-1', role: 'dispatcher' }],
+    ['who delivered it, now the owner', { uid: 'driver-1', role: 'owner' }],
     ['another driver', { uid: 'driver-2', role: 'driver' }],
     ['another customer', { uid: 'customer-2', role: 'customer' }],
   ] as const)('never lets %s read it', (_case, actor) => {

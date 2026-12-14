@@ -739,7 +739,11 @@ const RATINGS: Case[] = [
     async (db) => {
       await seedRating();
       return getDocs(
-        query(collection(db, `distributors/${A}/ratings`), limit(RATINGS_QUERY_LIMIT)),
+        query(
+          collection(db, `distributors/${A}/ratings`),
+          where('driverUid', '!=', OWNER),
+          limit(RATINGS_QUERY_LIMIT),
+        ),
       );
     },
   ],

@@ -303,7 +303,8 @@ rules_version = '2';
 //                                  order because the driver keeps reading its delivered orders.
 //                                  Read by the customer who gave it, the owner and the dispatcher;
 //                                  never by a driver. Never updated or deleted by the app.
-//   customerUid: the caller, the order's · driverUid: the order's driver · score: int 1..5
+//   customerUid: the caller, the order's · driverUid: the order's driver, never the caller
+//   score: int 1..5
 //   createdAt: request.time
 //
 // /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.2, minimum brought forward on
@@ -1810,7 +1811,12 @@ service cloud.firestore {
           return onlyChanges(['soldUnits', 'lastCancelledOrderId'])
             && order.cancelledAt == request.time
             && before.createdAt < order.createdAt
-            && after.soldUnits == before.soldUnits - units;
+            && after.soldUnits == before.soldUnits - units
+            // What is written is what stays: one return per request, however many writes it has.
+            && after.soldUnits >= 0
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/promotions/$(promotionId)
+            ).data.soldUnits == after.soldUnits;
         }
 
         // ------------------------------------------------------------- taken by an order ----
@@ -2737,14 +2743,24 @@ service cloud.firestore {
         // to what it sold): its lastOrderId is this new order. Each such line freezes the title
         // of its promotion, and a line at list price none (user 2026-12-13); no update branch of
         // the order lets the lines change, so the title stays. Checked here, not in the order's
-        // rule, for the reads: 1 per promotion (MAX_PROMOTIONS_PER_ORDER), up to 6 lines.
+        // rule, for the reads: 1 per promotion, and never more than MAX_PROMOTIONS_PER_ORDER
+        // different ones (3: with them the heaviest app order reads 19 of the 20 documents a
+        // request may; the 4 below counts the null added for the lines at list price).
         function promotionsTaken(lines) {
-          return promotionTakenAt(lines, 0)
+          return [
+              null, promotionIdAt(lines, 0), promotionIdAt(lines, 1), promotionIdAt(lines, 2),
+              promotionIdAt(lines, 3), promotionIdAt(lines, 4), promotionIdAt(lines, 5)
+            ].toSet().size() <= 4
+            && promotionTakenAt(lines, 0)
             && promotionTakenAt(lines, 1)
             && promotionTakenAt(lines, 2)
             && promotionTakenAt(lines, 3)
             && promotionTakenAt(lines, 4)
             && promotionTakenAt(lines, 5);
+        }
+
+        function promotionIdAt(lines, i) {
+          return lines.size() <= i ? null : lines[i].promotionId;
         }
 
         function promotionTakenAt(lines, i) {
@@ -2880,12 +2896,15 @@ service cloud.firestore {
       match /ratings/{orderId} {
         // The customer who gave it, the owner and the dispatcher; also while read-only. One not
         // written yet reads as missing for the order's customer and the office, and is refused to
-        // anyone else, so a driver cannot even learn whether its delivery was rated. Reads added
-        // by rules: 0 for the customer who gave it, 1 (get member) for the office, 1 (get the
-        // order) for the customer asking about one not written yet.
+        // anyone else, so a driver cannot even learn whether its delivery was rated. Whoever made
+        // the delivery never reads its rating, also once it is the owner or the dispatcher (user,
+        // 2026-12-14): a list must carry driverUid != its uid. Reads added by rules: 0 for the
+        // customer who gave it, 1 (get member) for the office, and 1 more (get the order) when
+        // asking about one not written yet.
         allow get: if resource == null ? readsMissingRating() : readsRating(resource.data);
         allow list: if request.query.limit <= 50
-          && hasRole(d, ['owner', 'dispatcher']);
+          && hasRole(d, ['owner', 'dispatcher'])
+          && resource.data.driverUid != request.auth.uid;
 
         // Once, by the order's customer, for its delivered order, naming the driver who delivered
         // it. Not a business write of the distributor: it goes also while read-only and with the
@@ -2896,13 +2915,17 @@ service cloud.firestore {
         // No update, no delete: given once, never changed (glp-domain §6.9).
 
         function readsRating(rating) {
-          return (signedInWithGoogle() && rating.customerUid == request.auth.uid)
-            || hasRole(d, ['owner', 'dispatcher']);
+          return ((signedInWithGoogle() && rating.customerUid == request.auth.uid)
+              || hasRole(d, ['owner', 'dispatcher']))
+            && rating.driverUid != request.auth.uid;
         }
 
         function readsMissingRating() {
-          return (signedInWithGoogle() && ratedOrder().customerUid == request.auth.uid)
-            || hasRole(d, ['owner', 'dispatcher']);
+          let order = get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId));
+          return (signedInWithGoogle() && order != null
+              && order.data.customerUid == request.auth.uid)
+            || (hasRole(d, ['owner', 'dispatcher'])
+              && (order == null || order.data.driverUid != request.auth.uid));
         }
 
         function ratedOrder() {
@@ -2919,7 +2942,9 @@ service cloud.firestore {
             && order.customerUid == request.auth.uid
             && order.status == 'delivered'
             && data.driverUid is string
-            && data.driverUid == order.driverUid;
+            && data.driverUid == order.driverUid
+            // Nobody rates itself: a driver may have ordered from its own account.
+            && data.driverUid != request.auth.uid;
         }
       }
 

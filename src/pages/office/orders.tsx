@@ -106,7 +106,7 @@ export function OrdersPage() {
       {tab === 'blocked' ? (
         <BlockedAccountsList distributorId={distributor.id} actor={actor} canWrite={isWritable} />
       ) : tab === 'ratings' ? (
-        <RatingsList distributorId={distributor.id} />
+        <RatingsList distributorId={distributor.id} readerUid={actor.uid} />
       ) : hasFailed ? (
         <ErrorState
           title={isOnline ? 'No pudimos cargar los pedidos.' : 'Sin conexión.'}

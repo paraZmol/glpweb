@@ -8,6 +8,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  where,
 } from 'firebase/firestore';
 import { OrderNotRatedError } from '../domain/orders/errors';
 import {
@@ -26,7 +27,8 @@ import { paths } from './paths';
 // The rating of a delivery (PLAN 4.6, §11 user's decision of 2026-12-13): how the driver who
 // brought the gas behaved, written once by the order's customer in `ratings/{orderId}`, apart
 // from the order. Read by that customer, the owner and the dispatcher; never by a driver (its
-// reads are refused by the rules).
+// reads are refused by the rules), nor by whoever made that delivery, whatever its role is now
+// (user, 2026-12-14).
 
 const ratingRef = (d: string, orderId: string) =>
   doc(db, paths.rating(d, orderId)).withConverter(deliveryRatingConverter);
@@ -73,17 +75,20 @@ export function getRating(d: string, orderId: string): Promise<DeliveryRating | 
 }
 
 /**
- * The latest ratings of the distributor, newest first, up to `pageSize` (the rules cap 50). The
- * owner and the dispatcher only. Cost: one read per rating (one when there is none), plus 1 by
- * the rules. A single-field order: no composite index.
+ * The latest ratings of the distributor, newest first, up to `pageSize` (the rules cap 50),
+ * without those of the deliveries `readerUid` made (the rules refuse a query that could bring
+ * them). The owner and the dispatcher only. Cost: one read per rating (one when there is none),
+ * plus 1 by the rules. Index: ratings (createdAt desc, driverUid desc).
  */
 export function listLatestRatings(
   d: string,
+  readerUid: string,
   pageSize = RATINGS_QUERY_LIMIT,
 ): Promise<DeliveryRating[]> {
   return guarded(async () => {
     const latest = query(
       collection(db, paths.ratings(d)).withConverter(deliveryRatingConverter),
+      where('driverUid', '!=', readerUid),
       orderBy('createdAt', 'desc'),
       limit(pageSize),
     );
