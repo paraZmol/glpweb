@@ -2,7 +2,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { SEED_USERS } from '../../seed/data';
 import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { sendOrder, signInNewCustomer } from '../support/customer-order';
-import { readDocument, uniqueTag, writeDocument } from '../support/emulator-admin';
+import { readDocument, uniqueAutoId, uniqueTag, writeDocument } from '../support/emulator-admin';
 import { driverWorld } from '../support/driver-world';
 import { NORTE } from '../support/order-fixtures';
 import {
@@ -249,7 +249,7 @@ test('a rejected shift tells why and lets the driver ask again', async ({ actors
   // PLAN 5.1–5.2: the reason of the office reaches the driver
   const account = await createDriverWithoutShift(uniqueTag(testInfo));
   const now = new Date();
-  const shiftId = `E2eRejected${account.uid}`.slice(0, 20);
+  const shiftId = uniqueAutoId('E2eNo');
   await writeDocument(`distributors/${NORTE.id}/shifts/${shiftId}`, {
     driverUid: account.uid,
     driverName: account.displayName,

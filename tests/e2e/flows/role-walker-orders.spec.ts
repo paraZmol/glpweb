@@ -12,6 +12,7 @@ import {
   createTestAccount,
   patchDocument,
   readDocument,
+  uniqueAutoId,
   uniqueTag,
 } from '../support/emulator-admin';
 import {
@@ -43,7 +44,6 @@ const CUSTOMER_BUTTONS = ['Cancelar pedido', 'Enviar calificación', 'Pedir lo m
 
 const bodyText = (page: Page) => page.locator('body').innerText();
 const orderIdOf = (page: Page) => new URL(page.url()).pathname.split('/').pop() ?? '';
-const ownId = (tag: string) => `E2e${tag.replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
 
 // ----------------------------------------------------------------- an order that is not yours ---
 
@@ -507,7 +507,7 @@ test('the history lists only the customer’s own orders and each row opens its 
 }, testInfo) => {
   const tag = uniqueTag(testInfo);
   const account = await createTestAccount(tag);
-  const id = ownId(tag);
+  const id = uniqueAutoId('E2e');
   await writeFinishedOrder(account, {
     id,
     status: 'delivered',

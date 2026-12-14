@@ -4,6 +4,7 @@ import { type Actor, DESKTOP, PHONE, runOncePerActorDevices, test } from '../sup
 import {
   createTestAccount,
   readDocument,
+  uniqueAutoId,
   uniqueTag,
   writeDocument,
 } from '../support/emulator-admin';
@@ -32,9 +33,6 @@ const button = (page: Page | Locator, name: string | RegExp, exact = false) =>
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const linkTo = (code: string, distributorId: string = A.id) =>
   `/unirme#d=${distributorId}&c=${code}`;
-/** 20 letters and digits, the shape of a code: unique per test. */
-const codeOf = (prefix: string, tag: string) =>
-  `${prefix}${tag.replace(/[^A-Za-z0-9]/g, '')}`.padEnd(20, 'x').slice(0, 20);
 
 async function openStaff(owner: Actor) {
   await owner.page.getByRole('link', { name: 'Personal', exact: true }).click();
@@ -218,7 +216,7 @@ test('expired, withdrawn, used and broken invitations say so; a member is told i
   // An open invitation of its own, as the owner leaves it (the seeded one is used only once
   // per seed, and this test runs again on every repetition): the first account uses it, the
   // second finds it used.
-  const once = codeOf('Once', tag);
+  const once = uniqueAutoId('Once');
   const now = new Date();
   await writeDocument(`distributors/${A.id}/invites/${once}`, {
     role: 'driver',
@@ -245,7 +243,7 @@ test('expired, withdrawn, used and broken invitations say so; a member is told i
   await expect(heading(visitor.page)).toHaveText('Esta invitación ya se usó.');
 
   // One past its seven days.
-  const expired = codeOf('Old', tag);
+  const expired = uniqueAutoId('Old');
   const longAgo = new Date(Date.now() - 8 * DAY_MS);
   await writeDocument(`distributors/${A.id}/invites/${expired}`, {
     role: 'driver',
@@ -280,7 +278,7 @@ test('expired, withdrawn, used and broken invitations say so; a member is told i
   // A link cut short, and a code nobody created.
   await visitor.page.goto('/unirme#d=seed-dist-a&c=corto');
   await expect(heading(visitor.page)).toHaveText('Este enlace de invitación no está completo.');
-  await visitor.page.goto(linkTo(codeOf('Nadie', tag)));
+  await visitor.page.goto(linkTo(uniqueAutoId('Nadie')));
   await expect(heading(visitor.page)).toHaveText(NOT_FOR_THIS_ACCOUNT);
 
   // Somebody of the staff opens a fresh one: it is a member already.

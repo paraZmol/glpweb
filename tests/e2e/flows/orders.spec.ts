@@ -3,7 +3,12 @@
 // Runs at 390 and 1440 px, against an emulator build that has ordering open (the closed build is
 // tested in orders-closed.spec.ts).
 import { expect, type Page, test } from '@playwright/test';
-import { createTestAccount, readDocument, uniqueTag } from '../support/emulator-admin';
+import {
+  createTestAccount,
+  readDocument,
+  uniqueAutoId,
+  uniqueTag,
+} from '../support/emulator-admin';
 import {
   NORTE,
   NORTE_PATH,
@@ -314,7 +319,7 @@ test('an order the distributor cancelled shows its reason, and the note comes fr
 }, testInfo) => {
   await dismissStorageNotice(page);
   const account = await createTestAccount(uniqueTag(testInfo));
-  const id = `E2e${uniqueTag(testInfo).replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  const id = uniqueAutoId('E2e');
   await writeFinishedOrder(account, {
     id,
     status: 'cancelled',
@@ -335,7 +340,7 @@ test('a delivered order is rated once, with the words of the notice', async ({
 }, testInfo) => {
   await dismissStorageNotice(page);
   const account = await createTestAccount(uniqueTag(testInfo));
-  const id = `E2e${uniqueTag(testInfo).replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  const id = uniqueAutoId('E2e');
   await writeFinishedOrder(account, {
     id,
     status: 'delivered',
@@ -372,7 +377,7 @@ test('"Pedir lo mismo" opens the form with what is still sold and sends nothing 
   await dismissStorageNotice(page);
   const account = await createTestAccount(uniqueTag(testInfo));
   await saveAddress(account);
-  const id = `E2e${uniqueTag(testInfo).replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  const id = uniqueAutoId('E2e');
   await writeFinishedOrder(account, {
     id,
     status: 'delivered',

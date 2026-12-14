@@ -13,6 +13,7 @@ import {
   deleteDocument,
   patchDocument,
   readDocument,
+  uniqueAutoId,
   uniqueTag,
   writeDocument,
 } from '../support/emulator-admin';
@@ -75,10 +76,7 @@ async function customerOf(
 /** The driver of `own` with a shift the office already approved, carrying `load`. */
 async function approvedShift(own: OwnDistributor, driver: SeedUser, load = { p00: 6 }) {
   const now = new Date();
-  // An id the rules accept: 20 letters and digits (the uid of a test account has hyphens).
-  const shiftId = `E2eWalk${driver.uid.replaceAll(/[^A-Za-z0-9]/g, '')}`
-    .slice(0, 20)
-    .padEnd(20, '0');
+  const shiftId = uniqueAutoId('E2eWalk');
   await writeDocument(`distributors/${own.id}/shifts/${shiftId}`, {
     driverUid: driver.uid,
     driverName: driver.displayName,

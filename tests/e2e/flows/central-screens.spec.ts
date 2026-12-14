@@ -8,6 +8,7 @@ import {
   createTestAccount,
   findDocumentId,
   readDocument,
+  uniqueAutoId,
   writeDocument,
 } from '../support/emulator-admin';
 import { NORTE, stubMapServices } from '../support/order-fixtures';
@@ -284,7 +285,7 @@ test('the central approves a shift, sees what the plant cannot cover, and reject
         ...stamps,
       });
     }
-    const shiftId = `E2eReq${key}${tag}`.slice(0, 20).padEnd(20, '0');
+    const shiftId = uniqueAutoId('E2eReq');
     await writeDocument(`distributors/${own.id}/shifts/${shiftId}`, {
       driverUid: driver.uid,
       driverName: driver.displayName,

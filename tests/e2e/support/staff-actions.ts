@@ -4,7 +4,7 @@
 // (`src/features/auth/e2e-staff-entry.ts`). EVERYTHING HERE IS INVENTED.
 import { expect, type Page } from '@playwright/test';
 import type { SeedUser } from '../../seed/data';
-import { createTestAccount, writeDocument } from './emulator-admin';
+import { createTestAccount, uniqueAutoId, writeDocument } from './emulator-admin';
 import { NORTE } from './order-fixtures';
 import { signInAs } from './sign-in';
 
@@ -135,7 +135,7 @@ export async function createTestDriver(
   const account = await createDriverWithoutShift(tag, distributorId);
   const now = new Date();
   const stamps = { createdAt: now, updatedAt: now };
-  const shiftId = `E2eShift${tag.replaceAll('-', '')}`.slice(0, 20).padEnd(20, '0');
+  const shiftId = uniqueAutoId('E2eShift');
   await writeDocument(`distributors/${distributorId}/shifts/${shiftId}`, {
     driverUid: account.uid,
     driverName: account.displayName,
