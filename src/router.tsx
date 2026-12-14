@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { DistributorSkeleton } from './components/distributor/distributor-cover';
 import { AreaLoading } from './components/layout/area-loading';
 import { PublicShell } from './components/layout/public-shell';
 import { RootLayout } from './components/layout/root-layout';
@@ -53,7 +54,12 @@ const publicRoutes: RouteObject = {
     { path: ROUTES.cookies, lazy: from('public', (m) => m.CookiesPage) },
     { path: ROUTES.contact, lazy: from('public', (m) => m.ContactPage) },
     { path: ROUTES.forDistributors, lazy: from('public', (m) => m.ForDistributorsPage) },
-    { path: ROUTES.distributor, lazy: from('public', (m) => m.DistributorPage) },
+    {
+      path: ROUTES.distributor,
+      lazy: from('public', (m) => m.DistributorPage),
+      // The link people share: its cover paints while the page itself downloads.
+      hydrateFallbackElement: <DistributorSkeleton />,
+    },
     // Registered always; the page itself answers "not open yet" while ordering is closed.
     { path: ROUTES.order, lazy: from('order', (m) => m.OrderPage) },
     { path: '*', lazy: from('public', (m) => m.NotFoundPage) },
