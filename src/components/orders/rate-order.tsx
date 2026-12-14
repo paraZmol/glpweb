@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
+import { OrderNotRatedError } from '@/domain/orders/errors';
 import type { Order } from '@/domain/orders/order';
 import type { DeliveryRating } from '@/domain/orders/rating';
 import { describeOrderError } from '@/features/orders/order-messages';
@@ -102,10 +103,12 @@ export function RatingStep({
       try {
         await rateOrderDelivery(distributorId, order, { uid, role: 'customer' }, stars);
         toast.success(RATED_THANKS);
-      } catch (error) {
-        setFailure(describeOrderError(error));
-      } finally {
         onRated();
+      } catch (error) {
+        // Already given (from another tab): show it. Any other refusal stays on screen: reading
+        // again would take this step, and the reason, away.
+        if (error instanceof OrderNotRatedError && error.reason === 'alreadyRated') onRated();
+        else setFailure(describeOrderError(error));
       }
     });
   return (
