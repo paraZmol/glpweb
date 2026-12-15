@@ -38,6 +38,12 @@ rules_version = '2';
 //
 // /platformAdmins/{uid}            written only by a local Admin SDK script
 //
+// /platform/launch                 written only by scripts/set-orders-open.mjs (Admin SDK);
+//                                  no read or write from the app. The rules read it.
+//   ordersOpen: bool — true lets customers order from the app (PLAN §11, 2026-12-05); false or
+//     a missing document refuses every app order. Phone orders do not look at it.
+//   updatedAt: timestamp of the last switch (informative; the rules do not read it)
+//
 // /slugs/{slug}                    public get, no list; immutable
 //   distributorId: string · createdAt
 //
@@ -181,12 +187,16 @@ rules_version = '2';
 //
 // /distributors/{d}/stockMovements/{id}   the history of the plant stock: one line per change,
 //                                         created with it, never updated or deleted. {id} is an
-//                                         automatic id. Read like the stock.
-//   kind: 'adjustment' (PLAN 5.2 and 5.5 add the movements of a shift) · productId: p00 … p29
+//                                         automatic id for an adjustment. Read like the stock.
+//   kind: 'adjustment' · productId: p00 … p29
 //   reason: 'count' | 'supplier' | 'damaged' | 'other' · note: null (not for 'other') | visible
 //   text 1..200 · fullDelta, emptyDelta: int -9999..9999, not both 0 · fullAfter, emptyAfter:
 //   what the stock holds after it · authorUid: the caller · authorName: the displayName of the
 //   caller's member · createdAt: = request.time
+//   or, for the full cylinders a shift takes out when it is approved (PLAN 5.2), with the id
+//   {shiftId}-out-{productId} (one per shift and product, so it is never written twice):
+//   kind: 'shiftOut' · reason: 'departure' · note: null · shiftId · fullDelta: minus the
+//   approved quantity of that product · emptyDelta: 0 · and the same fullAfter … createdAt
 // /distributors/{d}/promotions/{s} promotions (PLAN 3.5, §11 2026-10-16). {s} is a slot, o00 …
 //                                  o19 (caps those alive at 20); a slot is written anew once its
 //                                  promotion ended, was switched off or was never published.
@@ -196,7 +206,10 @@ rules_version = '2';
 //   title: visible text 1..40 · productIds: list 1..30 of product slots, no repeats
 //   saleMode: refill | full · startsAt, endsAt: timestamps — starts now or later (≤ 30 days
 //     ahead), ends after it starts and within 30 days of the start · active: bool
-//   maxUnitsPerOrder: int 1..20 · totalUnits: null | int 1..9999 · soldUnits: int (0 when written)
+//   maxUnitsPerOrder: int 1..20 · totalUnits: null | int 1..9999 · soldUnits: int (0 when written;
+//     up by the order that takes it, down by its cancellation, PLAN 4.2)
+//   lastOrderId, lastCancelledOrderId: absent until an order takes it / a cancelled order gives
+//     its units back (user 2026-12-13); written only by those requests
 //   conditions: '' | visible text ≤ 140 without the blocked phrases of hasNoBlockedPhrase()
 //   createdBy (the owner) · createdAt, updatedAt · switchedOffBy, switchedOffAt: null until an
 //     owner switches it off (then its uid and request.time; final)
@@ -207,6 +220,116 @@ rules_version = '2';
 //     buyXPayY: buyUnits/payUnits 2/1 or 3/2, total cap, maxUnitsPerOrder a multiple of buyUnits
 //   After it is written only the title, a later end, publishing (draft → published) and the
 //   switch-off may change.
+//
+// /distributors/{d}/orders/{id}    orders (PLAN 4.3; glp-domain §1). {id} is an automatic id.
+//                                  Read by its customer, by the owner and the dispatcher, by the
+//                                  driver in driverUid (also once delivered or cancelled) and,
+//                                  while pending, by a driver on an approved shift. Never
+//                                  deleted. Who it is for lives apart, in orderContacts (user,
+//                                  2026-11-22).
+//   status: pending | assigned | onTheWay | arrived | delivered | cancelled — only the changes of
+//     ORDER_TRANSITIONS (src/domain/orders/transitions.ts), each by its actor, each stamping its
+//     timestamp and naming its log entry
+//   origin: 'app' (the customer: customerUid = its uid, inside the coverage circle, within the
+//     distributor's maxCylindersPerOrder, listing approved and writable, one live order) |
+//     'phone' (owner or dispatcher: customerUid null, up to 99 cylinders, writable; may lie
+//     outside the circle and then says so in outsideCoverage)
+//   zone: { lat, lng } — the centre of the hundredth-of-a-degree cell (~1.1 km) of the address
+//     point of its contact (zoneOf in src/domain/orders/contact.ts): all a driver sees of where
+//     it goes before the order is its own
+//   lines: list 1..6 of { productId: p00..p29, saleMode: refill | full, quantity: int 1..99,
+//     brand, name, weightKg: copies of the product, listPriceCents: its list price now,
+//     unitPriceCents, discountCents: (list − unit) × quantity, promotionId: null | o00..o19,
+//     promotionTitle: null | the title of that promotion (frozen, user 2026-12-13; absent in
+//     older orders) } — at most 6 (MAX_ORDER_LINES: what one rule evaluation can price, PLAN §11
+//     2026-11-22); below the list price only inside a promotion taken in the same request
+//     (PLAN 4.2), and cancelling gives its units back (returnsUnits)
+//   currency: the distributor's · totalCents: the sum of the lines (frozen with them)
+//   outsideCoverage: bool · promisedMinutes: int, promisedMinutesFor() ± 1 (both checked against
+//     the exact point by the rule of its contact)
+//   driverUid: null | an active driver of {d}, with an approved shift that names this order in
+//     currentOrderId in the same request · shiftId: null | that shift (back to null when the
+//     driver is taken off; absent in orders written before the field) · createdBy: the caller
+//   createdAt, updatedAt · assignedAt, onTheWayAt, arrivedAt, deliveredAt, cancelledAt: null
+//     until that change (= request.time then; assignedAt back to null when the driver is taken
+//     off)
+//   payment: null until delivered, then { method: cash, amountCents = totalCents, paidWithCents
+//     (≤ total + 20000), changeCents } or { method: yape | plin, amountCents }
+//   cancellation: null | { reason: one of CANCEL_REASONS } — the customer only
+//     'customerRequest'; its note, if any, lives only in the log entry below (PLAN §11,
+//     2026-11-28)
+//   lastEntryId: the entry below written with the latest change
+//   (No rating since 2026-12-13: it lives in ratings/{orderId}. An order written before may
+//   still hold a rating field; no rule reads it and no write can change it.)
+//
+// /distributors/{d}/orders/{id}/history/{e}   the log of an order: one entry per change, created
+//                                  with it, never updated or deleted. {e} is an automatic id.
+//                                  Read by whoever reads its contact (a note may name the
+//                                  customer).
+//   from: null (creation) | status · to: status · at: = request.time · byUid: the caller
+//   byRole: customer | owner | dispatcher | driver (the role it holds) · driverUid: the order's
+//   after the change · previousDriverUid: the one it had when taken off or reassigned, else null
+//   reason: the cancellation's, else null · note: visible text 1..200 — demanded when the
+//   driver is taken off or replaced and when the reason is 'other', optional in any other
+//   cancellation, null in every other change
+//
+// /distributors/{d}/orderContacts/{orderId}   who an order is for (user, 2026-11-22: a driver
+//                                  sees products, zone and time before accepting; the person only
+//                                  once the order is its own). Created in the request that creates
+//                                  the order, never rewritten or deleted by the app. Read by the
+//                                  order's customer, the owner and the dispatcher, and by a driver
+//                                  only while the order is with it (assigned, onTheWay, arrived).
+//   customerUid: the order's (null for a phone order) · customerName: visible text 1..80
+//   customerPhone: '9' + 8 digits · createdAt: the order's (= request.time)
+//   address: { point: { lat, lng }, line: visible text 1..160, reference: null | visible 1..160 }
+//
+// /distributors/{d}/liveOrders/{uid}   the customer's latest app order there: { orderId,
+//                                  updatedAt }. Replaced only once that order is delivered or
+//                                  cancelled (one live order per customer). The customer only.
+//
+// /distributors/{d}/blockedCustomers/{uid}   an account this distributor no longer serves from the
+//                                  app (PLAN 4.4, user's decision of 2026-12-05): while it exists,
+//                                  that account places no app order here. Phone orders, cancelling
+//                                  and rating are untouched. Created by the owner or the dispatcher
+//                                  (also while read-only), deleted by them while writable, read
+//                                  only by them: not by the account itself, nor a driver.
+//   orderId: an app order of that account at this distributor, where it was decided (its contact
+//     says who it is) · blockedBy: the caller · blockedAt: request.time
+//   reason: null | visible text 1..200, for the staff only
+//
+// /distributors/{d}/ratings/{orderId}   the rating of a delivery (PLAN 4.6, user's decision of
+//                                  2026-12-13): how the driver who brought the gas behaved, by the
+//                                  order's customer, once, for its delivered order. Apart from the
+//                                  order because the driver keeps reading its delivered orders.
+//                                  Read by the customer who gave it, the owner and the dispatcher;
+//                                  never by a driver. Never updated or deleted by the app.
+//   customerUid: the caller, the order's · driverUid: the order's driver, never the caller
+//   score: int 1..5
+//   createdAt: request.time
+//
+// /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.2, minimum brought forward on
+//                                  2026-11-22; glp-domain §2). {id} is an automatic id. Opened
+//                                  by the driver itself, approved or rejected by the owner or the
+//                                  dispatcher, never deleted. Read by the office and its driver.
+//   driverUid: the driver · driverName: the displayName of its member · status: requested |
+//     approved | rejected (paused and closed come with phase 5)
+//   vehicle: { vehicleId: v00 … v29, kind, name, plate, capacityCylinders } — a copy of an
+//     active vehicle when the shift is opened; never rewritten
+//   helper: null | { helperId: h00 … h29, name } — an active helper, only with a truck
+//   declaredLoad: { productId: int 1..999 } — 1 to 6 products, no more cylinders than the copy
+//     of the vehicle carries; never rewritten · approvedLoad: null until approved, then the
+//     same shape (what the office counted), each product leaving the plant stock in the same
+//     request by a 'shiftOut' movement
+//   startOdometerKm: int 0..9999999 · decidedBy, decidedAt: null until approved or rejected
+//     (then the caller and request.time) · rejectionNote: null | visible text 1..200 to reject
+//   currentOrderId: null | the last order given to it, set in the request that gives the order;
+//     the driver is busy while that order is in assigned, onTheWay or arrived and still names it
+//   createdAt, updatedAt
+//
+// /distributors/{d}/driverShifts/{uid}   the driver's latest shift there: { shiftId, updatedAt }.
+//                                  Replaced only once that shift is rejected or closed (one open
+//                                  shift per driver). Written by the driver with its shift; read
+//                                  by that driver and the office.
 //
 // Billed reads added by the rules (get / exists / getAfter) are noted on each `allow`.
 // ===============================================================================================
@@ -252,6 +375,13 @@ service cloud.firestore {
     function isPlatformAdmin() {
       return signedInWithGoogle()
         && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid));
+    }
+
+    // The launch switch of ordering from the app (PLAN §11, 2026-12-05), the server side of
+    // src/lib/launch-switch.ts: a build switch alone stops no one calling the SDK. A missing
+    // document fails to evaluate, so it counts as closed.
+    function appOrdersOpen() {
+      return get(/databases/$(database)/documents/platform/launch).data.ordersOpen == true;
     }
 
     // ------------------------------------------------------------------------- tenant state ----
@@ -413,12 +543,12 @@ service cloud.firestore {
     // Acceptance of the terms (docs/legal). Same list as TERMS_VERSIONS in
     // src/domain/legal/versions.ts.
     function acceptedTermsVersions() {
-      return ['0.7'];
+      return ['0.8'];
     }
 
     // Same list as PRIVACY_VERSIONS in src/domain/legal/versions.ts.
     function acceptedPrivacyVersions() {
-      return ['0.7'];
+      return ['0.9'];
     }
 
     function isAcceptance(acceptance, versions) {
@@ -434,6 +564,16 @@ service cloud.firestore {
 
     function isPrivacyAcceptance(privacy) {
       return isAcceptance(privacy, acceptedPrivacyVersions());
+    }
+
+    // Holds the CURRENT edition of both texts: the last of each list, not any older one an account
+    // may still hold (needsTermsAcceptance in src/domain/legal/versions.ts). A profile without one
+    // of them fails to evaluate, which denies.
+    function holdsCurrentTexts(profile) {
+      let terms = acceptedTermsVersions();
+      let privacy = acceptedPrivacyVersions();
+      return profile.terms.version == terms[terms.size() - 1]
+        && profile.privacy.version == privacy[privacy.size() - 1];
     }
 
     // One line of the history of acceptances: which text, which of its versions, when.
@@ -743,8 +883,39 @@ service cloud.firestore {
       return hasExactly(data, ['full', 'empty', 'lastMovementId', 'updatedAt'])
         && isStockCount(data.full)
         && isStockCount(data.empty)
-        && isAutoId(data.lastMovementId)
+        && isMovementId(data.lastMovementId)
         && data.updatedAt == request.time;
+    }
+
+    // An adjustment has an automatic id; a shift's departure {shiftId}-out-{productId}
+    // (departureMovementIdOf in src/domain/shifts/decision.ts).
+    function isMovementId(value) {
+      return isAutoId(value) || value.matches('^[A-Za-z0-9]{20}-out-p[0-2][0-9]$');
+    }
+
+    // ---------------------------------------------------------------------------- shifts ----
+    // A load of a shift (loadIssue in src/domain/shifts/load.ts): 1 to 6 products by slot, each
+    // 1 to 999 full cylinders, no more in all than `capacity`. A map cannot be walked, but its
+    // keys can be read by position: a product that is not there costs nothing.
+    function isLoad(load, capacity) {
+      let ids = load.keys();
+      let n = ids.size();
+      return n >= 1 && n <= 6
+        && isLoadEntry(load, ids[0])
+        && (n < 2 || isLoadEntry(load, ids[1]))
+        && (n < 3 || isLoadEntry(load, ids[2]))
+        && (n < 4 || isLoadEntry(load, ids[3]))
+        && (n < 5 || isLoadEntry(load, ids[4]))
+        && (n < 6 || isLoadEntry(load, ids[5]))
+        && load[ids[0]] + (n < 2 ? 0 : load[ids[1]]) + (n < 3 ? 0 : load[ids[2]])
+          + (n < 4 ? 0 : load[ids[3]]) + (n < 5 ? 0 : load[ids[4]]) + (n < 6 ? 0 : load[ids[5]])
+          <= capacity;
+    }
+
+    function isLoadEntry(load, productId) {
+      return isProductSlot(productId)
+        && load[productId] is int
+        && load[productId] >= 1 && load[productId] <= 999;
     }
 
     function isStockDelta(value) {
@@ -808,11 +979,19 @@ service cloud.firestore {
         && isPromotionDeal(data);
     }
 
+    // The fields of a promotion of that kind and nothing else; `lastOrderId` (the latest order
+    // that took it, PLAN 4.2) only once an order did, and `lastCancelledOrderId` (the latest
+    // cancelled order that gave its units back, user 2026-12-13) only once one was.
+    function hasPromotionKeys(data, own) {
+      return data.keys().hasAll(promotionKeys(own))
+        && data.keys().hasOnly(promotionKeys(own.concat(['lastOrderId', 'lastCancelledOrderId'])));
+    }
+
     // The kind and its parameters, and nothing else.
     function isPromotionDeal(data) {
       return (
           data.type == 'fixedPrice'
-          && hasExactly(data, promotionKeys(['priceSource', 'priceCents']))
+          && hasPromotionKeys(data, ['priceSource', 'priceCents'])
           && data.productIds.size() == 1
           && (
             (data.priceSource == 'own' && isPriceCents(data.priceCents))
@@ -827,17 +1006,17 @@ service cloud.firestore {
         )
         || (
           data.type == 'percentOff'
-          && hasExactly(data, promotionKeys(['percent']))
+          && hasPromotionKeys(data, ['percent'])
           && data.percent is int && data.percent >= 1 && data.percent <= 30
         )
         || (
           data.type == 'amountOff'
-          && hasExactly(data, promotionKeys(['amountCents']))
+          && hasPromotionKeys(data, ['amountCents'])
           && isPriceCents(data.amountCents)
         )
         || (
           data.type == 'buyXPayY'
-          && hasExactly(data, promotionKeys(['buyUnits', 'payUnits']))
+          && hasPromotionKeys(data, ['buyUnits', 'payUnits'])
           && (
             (data.buyUnits == 2 && data.payUnits == 1)
             || (data.buyUnits == 3 && data.payUnits == 2)
@@ -970,6 +1149,14 @@ service cloud.firestore {
           return held.version == entry.version && held.acceptedAt == request.time;
         }
       }
+    }
+
+    // ============================================================================= platform ====
+    // Switches of the whole platform, written only with a local Admin SDK script
+    // (scripts/set-orders-open.mjs). The app neither reads nor writes them, not even a platform
+    // admin; the rules read them with get() (appOrdersOpen).
+    match /platform/{document} {
+      allow read, write: if false;
     }
 
     // ======================================================================= platformAdmins ====
@@ -1525,6 +1712,32 @@ service cloud.firestore {
           && hasRole(d, ['owner', 'dispatcher'])
           && writable(d);
 
+        // An order takes it (PLAN 4.2, user 2026-12-13): the request that creates the order
+        // `lastOrderId` adds the units of its lines that name this promotion to `soldUnits`, and
+        // changes nothing else, while the promotion is live, within its cap per order and its
+        // total cap; every such line must carry exactly the price the promotion gives (the
+        // order's rules check who may create the order, so a customer writes here too). The
+        // contact of the order demands this write for every promotion its lines name, so no
+        // line takes a discount without it. Reads added by rules: 1 (getAfter the order) + 1 per
+        // product of the lines that name it (the order's entry reads them too). The first
+        // comparison lets every edit of the staff (which never moves lastOrderId) skip the rest
+        // cheaply: the expressions spent here count against the staff's rule below.
+        allow update: if request.resource.data.get('lastOrderId', null)
+            != resource.data.get('lastOrderId', null)
+          && takenByOrder(resource.data, request.resource.data);
+
+        // An order it took is cancelled (user 2026-12-13): the request that cancels the order
+        // `lastCancelledOrderId` gives back exactly the units of its lines that name this
+        // promotion, and changes nothing else. The order's rule checks who may cancel it, and
+        // demands this write where someone could still take the promotion. Nobody lowers
+        // soldUnits otherwise: the order is cancelled once, and this write needs that change.
+        // Reads added by rules: 1 (getAfter the order). The first two comparisons let every edit
+        // of the staff skip the rest cheaply, as above: a promotion written over a used slot
+        // never carries lastCancelledOrderId, and the other edits never lower soldUnits.
+        allow update: if 'lastCancelledOrderId' in request.resource.data
+          && request.resource.data.soldUnits < resource.data.soldUnits
+          && returnedByCancel(resource.data, request.resource.data);
+
         // A slot whose promotion ended, was switched off or was never published takes a whole
         // new one. Otherwise one of three edits: rename or extend (not shorten: customers saw the
         // end) while it is open; publish one saved unpublished; switch off a published one,
@@ -1557,6 +1770,7 @@ service cloud.firestore {
         // Written now, by the caller, with nothing sold nor switched off, within its window.
         function isNewPromotion(data) {
           return isValidPromotion(data)
+            && !data.keys().hasAny(['lastOrderId', 'lastCancelledOrderId'])
             && stampedNow(data)
             && hasNoBlockedPhrase(data.title)
             && data.createdBy == request.auth.uid
@@ -1591,6 +1805,139 @@ service cloud.firestore {
             && request.resource.data.active == false
             && request.resource.data.switchedOffBy == request.auth.uid
             && request.resource.data.switchedOffAt == request.time;
+        }
+
+        // The units of the cancelled order go back, only from its cancellation in this request,
+        // and only to the promotion it took: one created after the order holds a reused slot.
+        function returnedByCancel(before, after) {
+          let order = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(after.lastCancelledOrderId)
+          ).data;
+          let lines = order.lines;
+          let n = lines.size();
+          let units = unitsOf(lines, 0, n) + unitsOf(lines, 1, n) + unitsOf(lines, 2, n)
+            + unitsOf(lines, 3, n) + unitsOf(lines, 4, n) + unitsOf(lines, 5, n);
+          // Only a cancellation writes cancelledAt, so the order was cancelled in this request.
+          return onlyChanges(['soldUnits', 'lastCancelledOrderId'])
+            && order.cancelledAt == request.time
+            && before.createdAt < order.createdAt
+            && after.soldUnits == before.soldUnits - units
+            // What is written is what stays: one return per request, however many writes it has.
+            && after.soldUnits >= 0
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/promotions/$(promotionId)
+            ).data.soldUnits == after.soldUnits;
+        }
+
+        // ------------------------------------------------------------- taken by an order ----
+        // Same as priceOrder in src/domain/pricing/price-order.ts for the lines that name it, and
+        // unitsByPromotion in src/domain/orders/promotion-pricer.ts for what it sold. Written
+        // line by line (at most 6, MAX_ORDER_LINES) and without helpers where it can: each line
+        // that names it costs about 15 % of the limit of 1 000 expressions (PLAN §11, 2026-12-13).
+        function takenByOrder(before, after) {
+          let order = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(after.lastOrderId)
+          ).data;
+          let lines = order.lines;
+          let n = lines.size();
+          let units = unitsOf(lines, 0, n) + unitsOf(lines, 1, n) + unitsOf(lines, 2, n)
+            + unitsOf(lines, 3, n) + unitsOf(lines, 4, n) + unitsOf(lines, 5, n);
+          // An order created in this same request was created by the caller, with an automatic
+          // id and a session of Google (the order's rules demand all three): no need to check
+          // them again here, where every expression counts.
+          return onlyChanges(['soldUnits', 'lastOrderId'])
+            && order.createdAt == request.time
+            && before.active == true
+            && before.startsAt <= request.time
+            && request.time < before.endsAt
+            && units >= 1
+            && units <= before.maxUnitsPerOrder
+            && after.soldUnits == before.soldUnits + units
+            && (before.totalUnits == null || after.soldUnits <= before.totalUnits)
+            && (before.type == 'buyXPayY'
+              ? groupsHold(lines, n, before, units)
+              : pricedAt(lines, 0, before)
+                && (n < 2 || pricedAt(lines, 1, before))
+                && (n < 3 || pricedAt(lines, 2, before))
+                && (n < 4 || pricedAt(lines, 3, before))
+                && (n < 5 || pricedAt(lines, 4, before))
+                && (n < 6 || pricedAt(lines, 5, before)));
+        }
+
+        function unitsOf(lines, i, n) {
+          return i < n && lines[i].promotionId == promotionId ? lines[i].quantity : 0;
+        }
+
+        // A line that names it: a product and the way of selling of the promotion, whose price
+        // lock reaches its end (PLAN 3.5), at the price it gives (unitPromoPriceCents in
+        // src/domain/pricing/discount.ts: a percentage rounds the discount of each unit up to the
+        // cent), below the list price and above 0. The entry of the order checked the list price.
+        function pricedAt(lines, i, promo) {
+          return lines[i].promotionId != promotionId || isPromotionPrice(lines[i], promo);
+        }
+
+        function isPromotionPrice(line, promo) {
+          let product = get(
+            /databases/$(database)/documents/distributors/$(d)/products/$(line.productId)
+          ).data;
+          let list = line.listPriceCents;
+          let unit = promo.type == 'fixedPrice'
+            ? (promo.priceSource == 'refill' ? product.refillPriceCents : promo.priceCents)
+            : (promo.type == 'percentOff'
+              ? list - math.ceil(list * promo.percent / 100.0)
+              : list - promo.amountCents);
+          return line.unitPriceCents == unit
+            && unit > 0
+            && unit < list
+            && line.saleMode == promo.saleMode
+            && line.productId in promo.productIds
+            && product.promotedUntil >= promo.endsAt;
+        }
+
+        // "Lleva X, paga Y": the paid units at list price and the free ones at 0, each free line
+        // right after the line of the units that pay for it, and as many free units as the
+        // groups give (X − Y = 1 in both kinds).
+        function groupsHold(lines, n, promo, units) {
+          return (freeOf(lines, 0, n) + freeOf(lines, 1, n) + freeOf(lines, 2, n)
+              + freeOf(lines, 3, n) + freeOf(lines, 4, n) + freeOf(lines, 5, n))
+              * promo.buyUnits == units
+            && groupAt(lines, 0, promo)
+            && (n < 2 || groupAt(lines, 1, promo))
+            && (n < 3 || groupAt(lines, 2, promo))
+            && (n < 4 || groupAt(lines, 3, promo))
+            && (n < 5 || groupAt(lines, 4, promo))
+            && (n < 6 || groupAt(lines, 5, promo));
+        }
+
+        function freeOf(lines, i, n) {
+          return i < n && lines[i].promotionId == promotionId && lines[i].unitPriceCents == 0
+            ? lines[i].quantity
+            : 0;
+        }
+
+        function groupAt(lines, i, promo) {
+          return lines[i].promotionId != promotionId || isGroupLine(lines, i, promo);
+        }
+
+        function isGroupLine(lines, i, promo) {
+          let line = lines[i];
+          return line.saleMode == promo.saleMode
+            && line.productId in promo.productIds
+            && get(
+              /databases/$(database)/documents/distributors/$(d)/products/$(line.productId)
+            ).data.promotedUntil >= promo.endsAt
+            && (
+              line.unitPriceCents == line.listPriceCents
+              || (line.unitPriceCents == 0 && i > 0 && paysFor(lines[i - 1], line, promo))
+            );
+        }
+
+        function paysFor(paid, free, promo) {
+          return paid.promotionId == promotionId
+            && paid.productId == free.productId
+            && paid.saleMode == free.saleMode
+            && paid.unitPriceCents == paid.listPriceCents
+            && paid.quantity == free.quantity * promo.payUnits;
         }
       }
 
@@ -1755,7 +2102,8 @@ service cloud.firestore {
       // src/domain/stock/permissions.ts), while the distributor is writable. Every change names,
       // in lastMovementId, the movement created in the same request, and must move the counts by
       // exactly what that movement says: the history cannot be skipped, and it cannot lie about
-      // the change. PLAN 5.2 and 5.5 add here a branch for the movements of a shift.
+      // the change. The departure of an approved shift (PLAN 5.2) moves it the same way, with a
+      // movement of kind 'shiftOut'; the settlement (5.5) will add the return.
       match /plantStock/{productId} {
         // Reads added by rules: 1 (get member).
         allow get: if hasRole(d, ['owner', 'dispatcher']);
@@ -1812,6 +2160,39 @@ service cloud.firestore {
             /databases/$(database)/documents/distributors/$(d)/plantStock/$(request.resource.data.productId)
           ).data.lastMovementId == movementId;
 
+        // The full cylinders of one product an approved shift takes out (PLAN 5.2): created in
+        // the request that approves the shift, for exactly the approved quantity, and named by
+        // the stock of that product. Its id is fixed by the shift and the product, so a
+        // departure is never written twice. Reads added by rules: 4 (get member, get control,
+        // getAfter shift, getAfter stock).
+        allow create: if recordsDeparture(request.resource.data);
+
+        function recordsDeparture(data) {
+          let shift = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(data.shiftId)
+          ).data;
+          return hasExactly(data, [
+              'kind', 'productId', 'reason', 'note', 'shiftId', 'fullDelta', 'emptyDelta',
+              'fullAfter', 'emptyAfter', 'authorUid', 'authorName', 'createdAt'
+            ])
+            && data.kind == 'shiftOut'
+            && data.reason == 'departure'
+            && data.note == null
+            && isAutoId(data.shiftId)
+            && movementId == data.shiftId + '-out-' + data.productId
+            && data.emptyDelta == 0
+            && data.authorUid == request.auth.uid && data.createdAt == request.time
+            && signedInWithGoogle()
+            && writtenByAdjuster(member(d), data)
+            && writable(d)
+            && shift.status == 'approved'
+            && shift.decidedAt == request.time
+            && data.fullDelta == -shift.approvedLoad[data.productId]
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/plantStock/$(data.productId)
+            ).data.lastMovementId == movementId;
+        }
+
         // An owner or the dispatcher, under the name the staff knows it by (read once with the
         // role).
         function writtenByAdjuster(held, data) {
@@ -1819,7 +2200,960 @@ service cloud.firestore {
         }
       }
 
-      // customers, orders, shifts: closed until their phase opens them.
+      // -------------------------------------------------------------------------- orders ----
+      // The order is with this driver now: what lets a driver read who it is for and its log
+      // (readsContact in src/domain/orders/contact.ts). Delivered, cancelled, taken off or given
+      // to another driver, and it reads them no more.
+      function carriesNow(order) {
+        return order.driverUid == request.auth.uid
+          && order.status in ['assigned', 'onTheWay', 'arrived'];
+      }
+
+      function contactPath(orderId) {
+        return /databases/$(database)/documents/distributors/$(d)/orderContacts/$(orderId);
+      }
+
+      // Orders (PLAN 4.3; glp-domain §1; ORDER_TRANSITIONS in src/domain/orders/transitions.ts),
+      // in a match of their own: the profile rule is close to the limit of expressions. Every
+      // change of status names, in lastEntryId, the entry of its log created in the same request
+      // (the entry's rule checks it tells the truth about the change); lines, currency and total
+      // are frozen at creation, because no update branch lets them change.
+      match /orders/{orderId} {
+        // The customer reads its own orders (a query must filter customerUid == its uid), the
+        // owner and the dispatcher read every order, the driver the ones it carries (a query
+        // must filter driverUid == its uid) and, while its shift is approved, the pending ones
+        // it may accept (a query must filter status == 'pending'; PLAN 4.5): the order holds no
+        // name, phone, address or pin (orderContacts below). Also while read-only. Reads added by rules: 0 for the customer, 1 (get member) for the staff, +2
+        // (get its driverShifts, get the shift) for a driver reading a pending order. The owner
+        // and the dispatcher may also ask for an id that does not exist yet: a phone order
+        // retried after a lost answer looks for the id it reserved and is not taken twice.
+        allow get: if resource == null
+          ? signedInWithGoogle() && holdsRole(member(d), ['owner', 'dispatcher'])
+          : readsOrder(resource.data);
+        allow list: if request.query.limit <= 50 && readsOrder(resource.data);
+
+        // The customer from the app, or the owner or the dispatcher taking a call (PLAN 4.2,
+        // 4.4). The prices of the lines are checked by the rule of the creation entry, and the
+        // coverage, the promised time and the zone by the rule of the contact, both written in
+        // the same request. An app order also needs the launch switch open (appOrdersOpen) and an
+        // account this distributor has not blocked; a phone order needs neither (user,
+        // 2026-12-05). Reads added by rules: app 6 (get platform/launch, get control, exists
+        // blockedCustomers, getAfter liveOrders, getAfter entry, existsAfter contact); phone 4
+        // (get member, get control, getAfter entry, existsAfter contact).
+        allow create: if isAutoId(orderId)
+          && isNewOrder(request.resource.data)
+          && (placesAppOrder(request.resource.data) || takesPhoneOrder(request.resource.data));
+
+        // One change of status with its log entry. The rating of the delivery is not a field of
+        // the order since 2026-12-13 (ratings/{orderId} below). Reads added by rules: customer 1
+        // (getAfter entry); driver 3 (get member, get control, getAfter entry), 4 to accept
+        // (getAfter its shift); office 3, or 5 to assign (get the driver's member, getAfter its
+        // shift). Cancelling adds 1 per promotion of the lines, and more for those not given
+        // back (returnsUnits).
+        allow update: if request.resource.data.updatedAt == request.time
+          && changesStatus(resource.data, request.resource.data);
+
+        // No delete: the log and the reports (phase 8) count every order.
+
+        function orderPath() {
+          return /databases/$(database)/documents/distributors/$(d)/orders/$(orderId);
+        }
+
+        function readsOrder(order) {
+          return isOwnOrder(order) || readsAsStaff(order);
+        }
+
+        function isOwnOrder(order) {
+          return signedInWithGoogle() && order.customerUid == request.auth.uid;
+        }
+
+        function readsAsStaff(order) {
+          let held = member(d);
+          return signedInWithGoogle()
+            && (
+              holdsRole(held, ['owner', 'dispatcher'])
+              || (holdsRole(held, ['driver']) && order.driverUid == request.auth.uid)
+              || (holdsRole(held, ['driver']) && order.status == 'pending' && onApprovedShift())
+            );
+        }
+
+        // The caller's latest shift (its driverShifts pointer) is approved: not requested,
+        // paused, rejected or closed.
+        function onApprovedShift() {
+          let pointer = get(
+            /databases/$(database)/documents/distributors/$(d)/driverShifts/$(request.auth.uid)
+          ).data;
+          return get(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(pointer.shiftId)
+          ).data.status == 'approved';
+        }
+
+        // ------------------------------------------------------------------ creation ----
+        // Pending, with nothing of a later status, written now by the caller with the first
+        // entry of its log and its contact (whose rule checks the zone against the exact point).
+        function isNewOrder(data) {
+          return data.size() == 22
+            && data.keys().hasOnly([
+              'status', 'origin', 'customerUid', 'zone', 'lines', 'currency', 'totalCents',
+              'outsideCoverage', 'promisedMinutes', 'driverUid', 'shiftId', 'createdBy',
+              'createdAt', 'updatedAt', 'assignedAt', 'onTheWayAt', 'arrivedAt', 'deliveredAt',
+              'cancelledAt', 'payment', 'cancellation', 'lastEntryId'
+            ])
+            && data.status == 'pending'
+            && data.outsideCoverage is bool
+            && data.promisedMinutes is int
+            && data.createdBy == request.auth.uid
+            && stampedNow(data)
+            && [
+              data.driverUid, data.shiftId, data.assignedAt, data.onTheWayAt, data.arrivedAt,
+              data.deliveredAt, data.cancelledAt, data.payment, data.cancellation
+            ].toSet() == [null].toSet()
+            && data.lines is list
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/orders/$(orderId)/history/$(data.lastEntryId)
+            ).data.at == request.time
+            && existsAfter(contactPath(orderId));
+        }
+
+        function placesAppOrder(data) {
+          return signedInWithGoogle()
+            && data.origin == 'app'
+            && data.customerUid == request.auth.uid
+            && data.outsideCoverage == false
+            && appOrdersOpen()
+            // Not an account this distributor blocked (PLAN 4.4, user's decision of 2026-12-05).
+            && !exists(/databases/$(database)/documents/distributors/$(d)/blockedCustomers/$(request.auth.uid))
+            && isOpenData(get(controlPath(d)).data)
+            // One live order per customer and distributor (liveOrders names this one).
+            && getAfter(/databases/$(database)/documents/distributors/$(d)/liveOrders/$(request.auth.uid)).data.orderId == orderId;
+        }
+
+        // A phone order has no customer account (PLAN §11, 2026-10-16): only what the office
+        // typed identifies the customer, so no account is tied to an order it did not place.
+        function takesPhoneOrder(data) {
+          return data.origin == 'phone'
+            && data.customerUid == null
+            && hasRole(d, ['owner', 'dispatcher'])
+            && writable(d);
+        }
+
+        // Every line at the list price of the catalogue right now, with its copy of the product;
+        // the total is the sum, in the distributor's currency, within the cylinder cap. Checked by
+        // the rule of the creation entry (recordsTheCreation), which has its own reads and its own
+        // limit of expressions. A line that names a promotion (PLAN 4.2) may cost less: the rule
+        // of that promotion, written in the same request, checks its exact price (takenByOrder).
+        // One branch per number of lines (1 to 6, MAX_ORDER_LINES), so a line that is not there
+        // costs nothing.
+        function pricesHold(data, profile, maxCylinders) {
+          let lines = data.lines;
+          return data.currency == profile.currency
+            && (
+              (lines.size() == 1 && linesHold1(lines, data.totalCents, maxCylinders))
+              || (lines.size() == 2 && linesHold2(lines, data.totalCents, maxCylinders))
+              || (lines.size() == 3 && linesHold3(lines, data.totalCents, maxCylinders))
+              || (lines.size() == 4 && linesHold4(lines, data.totalCents, maxCylinders))
+              || (lines.size() == 5 && linesHold5(lines, data.totalCents, maxCylinders))
+              || (lines.size() == 6 && linesHold6(lines, data.totalCents, maxCylinders))
+            );
+        }
+
+        function linesHold1(lines, total, maxCylinders) {
+          return isPricedLine(lines[0])
+            && total == linePaid(lines[0])
+            && lines[0].quantity <= maxCylinders;
+        }
+
+        function linesHold2(lines, total, maxCylinders) {
+          return isPricedLine(lines[0])
+            && isPricedLine(lines[1])
+            && total == linePaid(lines[0]) + linePaid(lines[1])
+            && lines[0].quantity + lines[1].quantity <= maxCylinders;
+        }
+
+        function linesHold3(lines, total, maxCylinders) {
+          return isPricedLine(lines[0])
+            && isPricedLine(lines[1])
+            && isPricedLine(lines[2])
+            && total == linePaid(lines[0]) + linePaid(lines[1]) + linePaid(lines[2])
+            && lines[0].quantity + lines[1].quantity + lines[2].quantity <= maxCylinders;
+        }
+
+        function linesHold4(lines, total, maxCylinders) {
+          return isPricedLine(lines[0])
+            && isPricedLine(lines[1])
+            && isPricedLine(lines[2])
+            && isPricedLine(lines[3])
+            && total == linePaid(lines[0]) + linePaid(lines[1]) + linePaid(lines[2])
+              + linePaid(lines[3])
+            && lines[0].quantity + lines[1].quantity + lines[2].quantity + lines[3].quantity
+              <= maxCylinders;
+        }
+
+        function linesHold5(lines, total, maxCylinders) {
+          return isPricedLine(lines[0])
+            && isPricedLine(lines[1])
+            && isPricedLine(lines[2])
+            && isPricedLine(lines[3])
+            && isPricedLine(lines[4])
+            && total == linePaid(lines[0]) + linePaid(lines[1]) + linePaid(lines[2])
+              + linePaid(lines[3]) + linePaid(lines[4])
+            && lines[0].quantity + lines[1].quantity + lines[2].quantity + lines[3].quantity
+              + lines[4].quantity <= maxCylinders;
+        }
+
+        function linesHold6(lines, total, maxCylinders) {
+          return isPricedLine(lines[0])
+            && isPricedLine(lines[1])
+            && isPricedLine(lines[2])
+            && isPricedLine(lines[3])
+            && isPricedLine(lines[4])
+            && isPricedLine(lines[5])
+            && total == linePaid(lines[0]) + linePaid(lines[1]) + linePaid(lines[2])
+              + linePaid(lines[3]) + linePaid(lines[4]) + linePaid(lines[5])
+            && lines[0].quantity + lines[1].quantity + lines[2].quantity + lines[3].quantity
+              + lines[4].quantity + lines[5].quantity <= maxCylinders;
+        }
+
+        function linePaid(line) {
+          return line.unitPriceCents * line.quantity;
+        }
+
+        // A line is exactly what the repository writes from the product read now: one map
+        // comparison checks every key and value. The sale mode names the price field
+        // (refillPriceCents, fullPriceCents), so an unknown mode, or a full cylinder the catalogue
+        // does not sell (null), has no whole price. A product id that is not a product of {d} has
+        // no document to read, which denies. Without a promotion the line pays the list price;
+        // with one, the price is the promotion's, which its own rule checks (takenByOrder: the
+        // contact demands that write, and only slots o00 … o19 can hold a promotion). Every new
+        // line carries `promotionTitle` (user 2026-12-13): the contact checks it is the title of
+        // its promotion, or null at list price. Older orders lack it and are only read.
+        function isPricedLine(line) {
+          let product = get(/databases/$(database)/documents/distributors/$(d)/products/$(line.productId)).data;
+          let price = product.get(line.saleMode + 'PriceCents', null);
+          let unit = line.unitPriceCents;
+          return product.active == true
+            && price is int
+            && line.quantity is int && line.quantity > 0
+            && (line.promotionId != null || unit == price)
+            && line == {
+              'productId': line.productId,
+              'saleMode': line.saleMode,
+              'quantity': line.quantity,
+              'brand': product.brand,
+              'name': product.name,
+              'weightKg': product.weightKg,
+              'listPriceCents': price,
+              'unitPriceCents': unit,
+              'discountCents': (price - unit) * line.quantity,
+              'promotionId': line.promotionId,
+              'promotionTitle': line.promotionTitle
+            };
+        }
+
+        // ---------------------------------------------------------------- transitions ----
+        function changesStatus(before, after) {
+          return getAfter(
+              /databases/$(database)/documents/distributors/$(d)/orders/$(orderId)/history/$(after.lastEntryId)
+            ).data.at == request.time
+            && (
+              customerCancels(before, after)
+              || (before.driverUid == request.auth.uid && driverMoves(before, after))
+              || driverAccepts(before, after)
+              || officeMoves(before, after)
+            );
+        }
+
+        // The customer cancels its own pending order: the one change a read-only distributor
+        // still takes (decided by the user on 2026-10-16). It writes no other reason.
+        function customerCancels(before, after) {
+          return isOwnOrder(before)
+            && before.status == 'pending'
+            && cancels(after)
+            && after.cancellation.reason == 'customerRequest';
+        }
+
+        // assigned → onTheWay → arrived → delivered, by the driver carrying it, while writable;
+        // delivering records how it was paid (no delivery without payment, glp-domain §6.3).
+        function driverMoves(before, after) {
+          return hasRole(d, ['driver'])
+            && writable(d)
+            && (
+              (before.status == 'assigned' && after.status == 'onTheWay'
+                && onlyChanges(['status', 'onTheWayAt', 'updatedAt', 'lastEntryId'])
+                && after.onTheWayAt == request.time)
+              || (before.status == 'onTheWay' && after.status == 'arrived'
+                && onlyChanges(['status', 'arrivedAt', 'updatedAt', 'lastEntryId'])
+                && after.arrivedAt == request.time)
+              || (before.status == 'arrived' && after.status == 'delivered'
+                && onlyChanges(['status', 'deliveredAt', 'payment', 'updatedAt', 'lastEntryId'])
+                && after.deliveredAt == request.time
+                && isPayment(after.payment, before.totalCents))
+            );
+        }
+
+        // A driver takes a pending order for itself (PLAN 4.5): only with its approved shift,
+        // free, while writable (assigns). Two drivers at once: the second finds it assigned.
+        function driverAccepts(before, after) {
+          return after.status == 'assigned'
+            && before.status == 'pending'
+            && after.driverUid == request.auth.uid
+            && hasRole(d, ['driver'])
+            && writable(d)
+            && assigns(after);
+        }
+
+        // The owner or the dispatcher, while writable: assign, take the driver off, reassign in
+        // one write (user, 2026-10-16), cancel anything alive with a reason. Every note lives in
+        // the log entry, whose rule checks it (recordsAChange).
+        function officeMoves(before, after) {
+          return hasRole(d, ['owner', 'dispatcher'])
+            && writable(d)
+            && (
+              (before.status == 'pending' && after.status == 'assigned' && assigns(after))
+              || (before.status == 'assigned' && after.status == 'assigned'
+                && after.driverUid != before.driverUid && assigns(after))
+              || (before.status == 'assigned' && after.status == 'pending'
+                && onlyChanges([
+                  'status', 'driverUid', 'shiftId', 'assignedAt', 'updatedAt', 'lastEntryId'
+                ])
+                && after.get('shiftId', null) == null
+                && after.driverUid == null
+                && after.assignedAt == null)
+              || (before.status in ['pending', 'assigned', 'onTheWay', 'arrived'] && cancels(after))
+            );
+        }
+
+        // To an active driver of this distributor, on its approved shift, which names this order
+        // in the same request: the shift's own rule then checks that the driver was free
+        // (PLAN 4.5, user 2026-11-22).
+        function assigns(after) {
+          let shift = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(after.shiftId)
+          ).data;
+          return onlyChanges([
+              'status', 'driverUid', 'shiftId', 'assignedAt', 'updatedAt', 'lastEntryId'
+            ])
+            && after.assignedAt == request.time
+            && after.driverUid is string
+            && holdsRole(
+              get(/databases/$(database)/documents/distributors/$(d)/members/$(after.driverUid)).data,
+              ['driver']
+            )
+            && isAutoId(after.shiftId)
+            && shift.driverUid == after.driverUid
+            && shift.status == 'approved'
+            && shift.currentOrderId == orderId
+            && shift.updatedAt == request.time;
+        }
+
+        // The order keeps the reason alone (Cancellation in src/domain/orders/reasons.ts): a note
+        // may name the customer, and whoever reads the order does not always read its log.
+        // With the note checks of recordsAChange, the same as cancellationIssue there.
+        function cancels(after) {
+          let c = after.cancellation;
+          return after.status == 'cancelled'
+            && onlyChanges(['status', 'cancelledAt', 'cancellation', 'updatedAt', 'lastEntryId'])
+            && after.cancelledAt == request.time
+            && c is map
+            && hasExactly(c, ['reason'])
+            && c.reason in [
+              'customerRequest', 'noEmptyCylinder', 'customerUnreachable', 'outOfStock',
+              'outOfCoverage', 'duplicate', 'other'
+            ]
+            && returnsUnits(resource.data.lines);
+        }
+
+        // Cancelling gives each promotion its lines name its units back, in the same request
+        // (user 2026-12-13; the promotion's rule, returnedByCancel, checks how many): ordering
+        // and cancelling do not use up an offer. Not required where nobody could take the
+        // promotion now, which is also where a customer cannot read it (mustReturn). Reads added
+        // by rules: 1 per promotion (getAfter it); +1 (get it) for each one not given back, and
+        // then +1 (get distributor).
+        function returnsUnits(lines) {
+          return unitsBack(lines, 0) && unitsBack(lines, 1) && unitsBack(lines, 2)
+            && unitsBack(lines, 3) && unitsBack(lines, 4) && unitsBack(lines, 5);
+        }
+
+        function unitsBack(lines, i) {
+          return lines.size() <= i
+            || lines[i].promotionId == null
+            || getAfter(promotionPathOf(lines[i].promotionId)).data
+              .get('lastCancelledOrderId', null) == orderId
+            || !mustReturn(get(promotionPathOf(lines[i].promotionId)).data);
+        }
+
+        function promotionPathOf(promotionId) {
+          return /databases/$(database)/documents/distributors/$(d)/promotions/$(promotionId);
+        }
+
+        // The promotion this order took (its slot was not reused since: created before the
+        // order), published, still running, of a distributor that takes orders.
+        function mustReturn(promo) {
+          return get(distributorPath(d)).data.acceptingOrders == true
+            && promo.active == true
+            && promo.endsAt > request.time
+            && promo.createdAt < resource.data.createdAt;
+        }
+
+        // Same checks as paymentIssue in src/domain/orders/payment.ts: the frozen total, and in
+        // cash what was handed over (up to S/ 200 more) and the change it leaves.
+        function isPayment(p, total) {
+          return p is map
+            && p.amountCents == total
+            && (
+              (p.method == 'cash'
+                && hasExactly(p, ['method', 'amountCents', 'paidWithCents', 'changeCents'])
+                && p.paidWithCents is int
+                && p.paidWithCents >= total
+                && p.paidWithCents - total <= 20000
+                && p.changeCents == p.paidWithCents - total)
+              || (p.method in ['yape', 'plin'] && hasExactly(p, ['method', 'amountCents']))
+            );
+        }
+
+        // ------------------------------------------------------------------- the log ----
+        // One entry per change, created with it (the order names it in lastEntryId), never
+        // updated or deleted. Read by whoever reads the order's contact: a note may name the
+        // customer, so not a driver that only sees it pending, nor once it left the driver.
+        match /history/{entryId} {
+          // Reads added by rules: 1 (get order), 2 for the staff (get member).
+          allow get: if readsLog(get(orderPath()).data);
+          allow list: if request.query.limit <= 50 && readsLog(get(orderPath()).data);
+
+          function readsLog(order) {
+            return isOwnOrder(order) || (signedInWithGoogle() && staffReadsLog(order));
+          }
+
+          function staffReadsLog(order) {
+            let held = member(d);
+            return holdsRole(held, ['owner', 'dispatcher'])
+              || (holdsRole(held, ['driver']) && carriesNow(order));
+          }
+
+          // Reads added by rules: 2 (exists order before, getAfter order; get order when it
+          // existed: the same document), +1 (get member) for the staff; creating an order adds 1
+          // (get distributor) + 1 per distinct product.
+          allow create: if isAutoId(entryId)
+            && signedInWithGoogle()
+            && recordsTheChange(request.resource.data, getAfter(orderPath()).data);
+
+          // The entry is exactly OrderLogEntry (src/domain/orders/history.ts) for what the order
+          // became in this same request, made now by the caller in a role it holds: one map
+          // comparison checks every key and value.
+          function recordsTheChange(entry, after) {
+            return after.lastEntryId == entryId
+              && after.updatedAt == request.time
+              && (entry.byRole == 'customer'
+                ? after.customerUid == request.auth.uid
+                : holdsRole(member(d), [entry.byRole]))
+              && (exists(orderPath())
+                ? recordsAChange(entry, get(orderPath()).data, after)
+                : recordsTheCreation(entry, after));
+          }
+
+          function entryOf(entry, from, after, previousDriverUid, note) {
+            return {
+              'from': from,
+              'to': after.status,
+              'at': request.time,
+              'byUid': request.auth.uid,
+              'byRole': entry.byRole,
+              'driverUid': after.driverUid,
+              'previousDriverUid': previousDriverUid,
+              'reason': after.status == 'cancelled' ? after.cancellation.reason : null,
+              'note': note
+            };
+          }
+
+          // The lines of a new order are priced here, not in the order's rule: each line costs
+          // about 70 expressions and one read, and each document of a request has its own
+          // 1 000 expressions and 10 reads (measured 2026-11-22, PLAN §11).
+          function recordsTheCreation(entry, after) {
+            let profile = get(distributorPath(d)).data;
+            return entry == entryOf(entry, null, after, null, null)
+              && after.createdAt == request.time
+              && pricesHold(after, profile,
+                after.origin == 'app' ? profile.maxCylindersPerOrder : 99);
+          }
+
+          // Taking the driver off or giving the order to another one carries a note, and names
+          // the driver it had. Cancelling may carry one and must with 'other' (entryOf makes
+          // entry.reason the one of the order, null in any other change). No other change does.
+          function recordsAChange(entry, before, after) {
+            let movesTheDriver = before.status == 'assigned'
+              && after.status in ['pending', 'assigned'];
+            return entry == entryOf(entry, before.status, after,
+                movesTheDriver ? before.driverUid : null, entry.note)
+              && (entry.note == null
+                ? !movesTheDriver && entry.reason != 'other'
+                : (movesTheDriver || after.status == 'cancelled')
+                  && isVisibleText(entry.note, 1, 200));
+          }
+        }
+      }
+
+      // ----------------------------------------------------------------- order contacts ----
+      // Who an order is for (user, 2026-11-22): name, phone, address and pin, apart from the
+      // order because Firestore hands over whole documents. Same id as the order. Its customer
+      // and the office read it always; a driver only while the order is with it (carriesNow):
+      // never while it is pending for everyone, never once delivered (least
+      // data). Also while read-only. Never rewritten or deleted by the app.
+      match /orderContacts/{orderId} {
+        // A query of the customer must filter customerUid == its uid; the office's goes by id.
+        // Reads added by rules: 0 for the customer; 1 for the office (get member); 2 for a
+        // driver (get member, get the order).
+        allow get: if signedInWithGoogle()
+          && (resource.data.customerUid == request.auth.uid || staffReadsContact());
+        allow list: if request.query.limit <= 50
+          && signedInWithGoogle()
+          && (
+            resource.data.customerUid == request.auth.uid
+            || hasRole(d, ['owner', 'dispatcher'])
+          );
+
+        // Only with its order, in the request that creates it (the order demands this document
+        // with existsAfter, and this rule demands the order created now): whoever may create the
+        // order writes its contact. Here, not in the order's rule, go the checks that need the
+        // exact point: the zone, the coverage circle and the promised time, and that every
+        // promotion its lines name was taken in the same request (PLAN 4.2). Reads added by
+        // rules: 2 (getAfter the order, get distributor) + 1 per line that names a promotion
+        // (getAfter it; the same document for lines of one promotion).
+        allow create: if signedInWithGoogle()
+          && isNewContact(request.resource.data, getAfter(orderPathOf()).data);
+
+        // No update, no delete: only the account scripts anonymise it.
+
+        function orderPathOf() {
+          return /databases/$(database)/documents/distributors/$(d)/orders/$(orderId);
+        }
+
+        function staffReadsContact() {
+          let held = member(d);
+          return holdsRole(held, ['owner', 'dispatcher'])
+            || (holdsRole(held, ['driver']) && carriesNow(get(orderPathOf()).data));
+        }
+
+        function isNewContact(data, order) {
+          return hasExactly(data, [
+              'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt'
+            ])
+            && order.createdAt == request.time
+            && data.createdAt == request.time
+            && data.customerUid == order.customerUid
+            && isVisibleText(data.customerName, 1, 80)
+            && isPhone(data.customerPhone)
+            && isDeliveryAddress(data.address)
+            && isZoneOf(order.zone, data.address.point)
+            && coverageHolds(order, data.address.point, get(distributorPath(d)).data)
+            && promotionsTaken(order.lines);
+        }
+
+        // Every promotion a line of the order names was written in this same request by an
+        // order taking it (its rule, takenByOrder, checks the price of those lines and adds them
+        // to what it sold): its lastOrderId is this new order. Each such line freezes the title
+        // of its promotion, and a line at list price none (user 2026-12-13); no update branch of
+        // the order lets the lines change, so the title stays. Checked here, not in the order's
+        // rule, for the reads: 1 per promotion, and never more than MAX_PROMOTIONS_PER_ORDER
+        // different ones (3: with them the heaviest app order reads 19 of the 20 documents a
+        // request may; the 4 below counts the null added for the lines at list price).
+        function promotionsTaken(lines) {
+          return [
+              null, promotionIdAt(lines, 0), promotionIdAt(lines, 1), promotionIdAt(lines, 2),
+              promotionIdAt(lines, 3), promotionIdAt(lines, 4), promotionIdAt(lines, 5)
+            ].toSet().size() <= 4
+            && promotionTakenAt(lines, 0)
+            && promotionTakenAt(lines, 1)
+            && promotionTakenAt(lines, 2)
+            && promotionTakenAt(lines, 3)
+            && promotionTakenAt(lines, 4)
+            && promotionTakenAt(lines, 5);
+        }
+
+        function promotionIdAt(lines, i) {
+          return lines.size() <= i ? null : lines[i].promotionId;
+        }
+
+        function promotionTakenAt(lines, i) {
+          return lines.size() <= i
+            || (lines[i].promotionId == null
+              ? lines[i].promotionTitle == null
+              : takenNow(getAfter(
+                /databases/$(database)/documents/distributors/$(d)/promotions/$(lines[i].promotionId)
+              ).data, lines[i]));
+        }
+
+        function takenNow(promo, line) {
+          return promo.lastOrderId == orderId && line.promotionTitle == promo.title;
+        }
+
+        function isDeliveryAddress(address) {
+          return address is map
+            && hasExactly(address, ['point', 'line', 'reference'])
+            && isGeoPoint(address.point)
+            && isVisibleText(address.line, 1, 160)
+            && (address.reference == null || isVisibleText(address.reference, 1, 160));
+        }
+
+        // The centre of the hundredth-of-a-degree cell of the point (zoneOf in
+        // src/domain/orders/contact.ts), to a millionth of a degree: the client computes it
+        // with the same floor, so the zone cannot be the pin itself.
+        function isZoneOf(zone, point) {
+          return zone is map
+            && hasExactly(zone, ['lat', 'lng'])
+            && math.abs(zone.lat - (math.floor(point.lat * 100) + 0.5) / 100) < 0.000001
+            && math.abs(zone.lng - (math.floor(point.lng * 100) + 0.5) / 100) < 0.000001;
+        }
+
+        // Squared distance in km² from the plant: equirectangular, with cos(latitude) by its
+        // series (rules have no trigonometry). Within 50 km it differs from haversineKm in
+        // src/domain/geo/distance.ts by far less than the 0.1 % margin below.
+        function squaredKmFrom(plant, point) {
+          let kmPerDegree = 111.19508;
+          let meanLat = (plant.lat + point.lat) * 0.00872665;
+          let x2 = meanLat * meanLat;
+          let cosLat = 1 - x2 / 2 + x2 * x2 / 24 - x2 * x2 * x2 / 720;
+          let dLat = (point.lat - plant.lat) * kmPerDegree;
+          let dLng = (point.lng - plant.lng) * kmPerDegree * cosLat;
+          return dLat * dLat + dLng * dLng;
+        }
+
+        // An app order lies inside the circle; a phone order says truly whether it does
+        // ("Fuera de tu zona"); within 0.1 % of the edge either answer goes. The promised time
+        // is promisedMinutesFor() of the domain, give or take a minute of rounding.
+        function coverageHolds(order, point, profile) {
+          let d2 = squaredKmFrom(profile.plant, point);
+          let r = profile.coverageRadiusKm;
+          let promised = math.ceil(math.sqrt(d2 < 0.25 ? 0.25 : d2) * 3) + 5;
+          return (order.outsideCoverage == true
+              ? d2 > (r * 0.999) * (r * 0.999)
+              : d2 <= (r * 1.001) * (r * 1.001))
+            && math.abs(order.promisedMinutes - promised) <= 1;
+        }
+      }
+
+      // ------------------------------------------------------------------ live orders ----
+      // One live order per customer and distributor (glp-domain §1): this document names the
+      // customer's latest app order, and a new one may only replace it once that order is
+      // delivered or cancelled. The order demands it in the same request (placesAppOrder).
+      // Only the customer reads and writes it; it is never deleted.
+      match /liveOrders/{customerUid} {
+        // Reads added by rules: 0.
+        allow get: if isSelf(customerUid);
+
+        // An order needs a profile: the address and phone are personal data, stored only for an
+        // account that accepted the current terms and privacy policy (PLAN 2.1; user, 2026-12-14).
+        // Reads added by rules: 2 (getAfter order, get profile); +1 (get the previous order) to
+        // replace one.
+        allow create: if isSelf(customerUid)
+          && namesNewOrder(request.resource.data);
+        allow update: if isSelf(customerUid)
+          && namesNewOrder(request.resource.data)
+          && get(/databases/$(database)/documents/distributors/$(d)/orders/$(resource.data.orderId)).data.status
+            in ['delivered', 'cancelled'];
+
+        function namesNewOrder(data) {
+          let order = getAfter(/databases/$(database)/documents/distributors/$(d)/orders/$(data.orderId)).data;
+          return hasExactly(data, ['orderId', 'updatedAt'])
+            && isAutoId(data.orderId)
+            && data.updatedAt == request.time
+            && order.customerUid == customerUid
+            && order.createdAt == request.time
+            && holdsCurrentTexts(get(/databases/$(database)/documents/users/$(customerUid)).data);
+        }
+      }
+
+      // -------------------------------------------------------------- blocked customers ----
+      // An account this distributor no longer serves from the app (PLAN 4.4, user's decision of
+      // 2026-12-05; blockRefusal and unblockRefusal in src/domain/customers/blocking.ts). The id
+      // is the uid, so the app order finds it with one exists. Only the owner and the dispatcher
+      // read it: the account is not told (the order is refused like any other refusal).
+      match /blockedCustomers/{customerUid} {
+        // Also while read-only. Reads added by rules: 1 (get member).
+        allow get: if hasRole(d, ['owner', 'dispatcher']);
+        allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 50;
+
+        // Blocking protects the distributor, so it goes also while read-only, like withdrawing an
+        // invitation. Only an account that ordered here from the app: the order it was decided
+        // from must be one of that account. Reads added by rules: 2 (get member, get the order).
+        allow create: if hasRole(d, ['owner', 'dispatcher'])
+          && isNewBlock(request.resource.data);
+
+        // Lifting it opens the app to that account again: a business write, so only while
+        // writable. Reads added by rules: 2 (get member, get control).
+        allow delete: if hasRole(d, ['owner', 'dispatcher']) && writable(d);
+
+        // No update: a new reason is a new block (lift it, then block again).
+
+        function isNewBlock(data) {
+          return hasExactly(data, ['orderId', 'blockedBy', 'blockedAt', 'reason'])
+            && data.blockedBy == request.auth.uid
+            && data.blockedAt == request.time
+            && (data.reason == null || isVisibleText(data.reason, 1, 200))
+            && isAutoId(data.orderId) && orderOfTheAccount(data.orderId);
+        }
+
+        // An app order of this account here: a phone order has no account, a missing one denies.
+        function orderOfTheAccount(orderId) {
+          return get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data.customerUid == customerUid;
+        }
+      }
+
+      // ------------------------------------------------------------------------- ratings ----
+      // The rating of a delivery (PLAN 4.6, §11 user's decision of 2026-12-13; ratingRefusal and
+      // readsRating in src/domain/orders/rating.ts): how the driver who brought the gas behaved.
+      // Apart from the order because the driver keeps reading its delivered orders and saw whom
+      // it delivered to: no driver reads a rating, nor who gave it. The id is the order's, so
+      // there is one per order and nobody needs a query to find it.
+      match /ratings/{orderId} {
+        // The customer who gave it, the owner and the dispatcher; also while read-only. One not
+        // written yet reads as missing for the order's customer and the office, and is refused to
+        // anyone else, so a driver cannot even learn whether its delivery was rated. Whoever made
+        // the delivery never reads its rating, also once it is the owner or the dispatcher (user,
+        // 2026-12-14): a list must carry driverUid != its uid. Reads added by rules: 0 for the
+        // customer who gave it, 1 (get member) for the office, and 1 more (get the order) when
+        // asking about one not written yet.
+        allow get: if resource == null ? readsMissingRating() : readsRating(resource.data);
+        allow list: if request.query.limit <= 50
+          && hasRole(d, ['owner', 'dispatcher'])
+          && resource.data.driverUid != request.auth.uid;
+
+        // Once, by the order's customer, for its delivered order, naming the driver who delivered
+        // it. Not a business write of the distributor: it goes also while read-only and with the
+        // account blocked, like the customer's own cancellation. Reads added by rules: 1 (get
+        // the order).
+        allow create: if ratesTheDelivery(request.resource.data);
+
+        // No update, no delete: given once, never changed (glp-domain §6.9).
+
+        function readsRating(rating) {
+          return ((signedInWithGoogle() && rating.customerUid == request.auth.uid)
+              || hasRole(d, ['owner', 'dispatcher']))
+            && rating.driverUid != request.auth.uid;
+        }
+
+        function readsMissingRating() {
+          let order = get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId));
+          return (signedInWithGoogle() && order != null
+              && order.data.customerUid == request.auth.uid)
+            || (hasRole(d, ['owner', 'dispatcher'])
+              && (order == null || order.data.driverUid != request.auth.uid));
+        }
+
+        function ratedOrder() {
+          return get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data;
+        }
+
+        function ratesTheDelivery(data) {
+          let order = ratedOrder();
+          return signedInWithGoogle()
+            && hasExactly(data, ['customerUid', 'driverUid', 'score', 'createdAt'])
+            && data.customerUid == request.auth.uid
+            && data.createdAt == request.time
+            && data.score is int && data.score >= 1 && data.score <= 5
+            && order.customerUid == request.auth.uid
+            && order.status == 'delivered'
+            && data.driverUid is string
+            && data.driverUid == order.driverUid
+            // Nobody rates itself: a driver may have ordered from its own account.
+            && data.driverUid != request.auth.uid;
+        }
+      }
+
+      // -------------------------------------------------------------------------- shifts ----
+      // A driver's shift (PLAN 5.1–5.2, minimum brought forward on 2026-11-22; glp-domain §2).
+      // The driver opens it declaring its load; the owner or the dispatcher approves it, taking
+      // the approved load out of the plant stock in the same request, or rejects it. Then each
+      // order given to the driver names this shift and the shift names the order. Pausing,
+      // closing and the settlement come with phase 5 (no branch for them yet).
+      match /shifts/{shiftId} {
+        // The office reads every shift (a query must carry a limit), a driver its own (a query
+        // must filter driverUid == its uid). Also while read-only. Reads added by rules: 1.
+        allow get: if signedInWithGoogle() && readsShift(resource.data);
+        allow list: if request.query.limit <= 50
+          && signedInWithGoogle()
+          && readsShift(resource.data);
+
+        // The driver opens it, while writable, with its driverShifts pointer naming it in the
+        // same request (one open shift per driver). Reads added by rules: 4, 5 with a helper
+        // (get member, get control, get vehicle, get helper, getAfter driverShifts).
+        allow create: if isAutoId(shiftId)
+          && isNewShift(request.resource.data);
+
+        // Approve or reject (owner or dispatcher, never the driver of the shift, whatever its
+        // role now: glp-domain §2 and §6.5), or take an order. Reads added by rules: approve
+        // 2 + 1 per product (getAfter its movement); reject 2; take an order 4 (get member, get
+        // control, getAfter the order, get the order it named before).
+        allow update: if request.resource.data.updatedAt == request.time
+          && (
+            approves(resource.data, request.resource.data)
+            || rejects(resource.data, request.resource.data)
+            || takesOrder(resource.data, request.resource.data)
+          );
+
+        // No delete: the settlement (phase 5) and the reports count every shift.
+
+        function readsShift(shift) {
+          let held = member(d);
+          return holdsRole(held, ['owner', 'dispatcher'])
+            || (holdsRole(held, ['driver']) && shift.driverUid == request.auth.uid);
+        }
+
+        // Same checks as prepareShiftOpening in src/domain/shifts/opening.ts: a copy of an active
+        // vehicle, an active helper only with a truck, a load that fits, the odometer.
+        function isNewShift(data) {
+          let held = member(d);
+          let vehicle = get(
+            /databases/$(database)/documents/distributors/$(d)/vehicles/$(data.vehicle.vehicleId)
+          ).data;
+          return data.size() == 14
+            && data.keys().hasOnly([
+              'driverUid', 'driverName', 'status', 'vehicle', 'helper', 'declaredLoad',
+              'approvedLoad', 'startOdometerKm', 'decidedBy', 'decidedAt', 'rejectionNote',
+              'currentOrderId', 'createdAt', 'updatedAt'
+            ])
+            && signedInWithGoogle()
+            && holdsRole(held, ['driver'])
+            && writable(d)
+            && data.driverUid == request.auth.uid
+            && data.driverName == held.displayName
+            && data.status == 'requested'
+            && data.vehicle.vehicleId.matches('^v[012][0-9]$')
+            && vehicle.active == true
+            && data.vehicle == {
+              'vehicleId': data.vehicle.vehicleId,
+              'kind': vehicle.kind,
+              'name': vehicle.name,
+              'plate': vehicle.plate,
+              'capacityCylinders': vehicle.capacityCylinders
+            }
+            && (data.helper == null || (vehicle.kind == 'truck' && isHelperCopy(data.helper)))
+            && isLoad(data.declaredLoad, vehicle.capacityCylinders)
+            && data.startOdometerKm is int
+            && data.startOdometerKm >= 0 && data.startOdometerKm <= 9999999
+            && [
+              data.approvedLoad, data.decidedBy, data.decidedAt, data.rejectionNote,
+              data.currentOrderId
+            ].hasOnly([null])
+            && stampedNow(data)
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/driverShifts/$(request.auth.uid)
+            ).data.shiftId == shiftId;
+        }
+
+        function isHelperCopy(helper) {
+          let stored = get(
+            /databases/$(database)/documents/distributors/$(d)/helpers/$(helper.helperId)
+          ).data;
+          return helper.helperId.matches('^h[012][0-9]$')
+            && stored.active == true
+            && helper == { 'helperId': helper.helperId, 'name': stored.name };
+        }
+
+        // The office approves a waiting shift with what it counted (glp-domain §2: it may
+        // change the quantities; the declared load stays). Each product of the approved load
+        // leaves the plant in this request by its movement {shiftId}-out-{productId}, whose
+        // rule demands the exact quantity and the stock that names it.
+        function approves(before, after) {
+          let load = after.approvedLoad;
+          let ids = load.keys();
+          let n = ids.size();
+          return before.status == 'requested'
+            && after.status == 'approved'
+            && onlyChanges(['status', 'approvedLoad', 'decidedBy', 'decidedAt', 'updatedAt'])
+            && decidedNow(before, after)
+            && isLoad(load, before.vehicle.capacityCylinders)
+            && leavesThePlant(ids[0])
+            && (n < 2 || leavesThePlant(ids[1]))
+            && (n < 3 || leavesThePlant(ids[2]))
+            && (n < 4 || leavesThePlant(ids[3]))
+            && (n < 5 || leavesThePlant(ids[4]))
+            && (n < 6 || leavesThePlant(ids[5]));
+        }
+
+        function leavesThePlant(productId) {
+          return getAfter(
+            /databases/$(database)/documents/distributors/$(d)/stockMovements/$(shiftId + '-out-' + productId)
+          ).data.createdAt == request.time;
+        }
+
+        // Rejecting needs a reason the driver can read (prepareRejectionNote).
+        function rejects(before, after) {
+          return before.status == 'requested'
+            && after.status == 'rejected'
+            && onlyChanges(['status', 'rejectionNote', 'decidedBy', 'decidedAt', 'updatedAt'])
+            && decidedNow(before, after)
+            && isVisibleText(after.rejectionNote, 1, 200);
+        }
+
+        // Signed by the caller now, an owner or the dispatcher, while writable, and never by
+        // the driver of the shift: a driver that became owner or dispatcher while its shift
+        // waited does not decide its own departure (glp-domain §2; rules-breaker, 2026-12-05).
+        function decidedNow(before, after) {
+          return after.decidedBy == request.auth.uid
+            && after.decidedAt == request.time
+            && before.driverUid != request.auth.uid
+            && hasRole(d, ['owner', 'dispatcher'])
+            && writable(d);
+        }
+
+        // An order is given to this approved shift in this request (PLAN 4.5): by its driver
+        // accepting it or by the office, and only while the driver is free, that is while the
+        // order it named before is no longer with it (delivered, cancelled, taken off or given
+        // to another driver: none of them writes the shift).
+        function takesOrder(before, after) {
+          let order = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(after.currentOrderId)
+          ).data;
+          return before.status == 'approved'
+            && onlyChanges(['currentOrderId', 'updatedAt'])
+            && (
+              hasRole(d, ['owner', 'dispatcher'])
+              || (request.auth.uid == before.driverUid && hasRole(d, ['driver']))
+            )
+            && writable(d)
+            && order.driverUid == before.driverUid
+            && order.shiftId == shiftId
+            && order.status == 'assigned'
+            && order.assignedAt == request.time
+            && (before.currentOrderId == null || freedFrom(before.currentOrderId, before.driverUid));
+        }
+
+        function freedFrom(orderId, driverUid) {
+          let order = get(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(orderId)
+          ).data;
+          return order.driverUid != driverUid
+            || !(order.status in ['assigned', 'onTheWay', 'arrived']);
+        }
+      }
+
+      // --------------------------------------------------------------------- driver shifts ----
+      // The driver's latest shift: a new one may only replace it once that shift is rejected or
+      // closed (one open shift per driver, glp-domain §2). The shift demands it in the same
+      // request (isNewShift). Read by that driver and the office; never deleted.
+      match /driverShifts/{driverUid} {
+        // Reads added by rules: 0 for the driver, 1 (get member) for the office.
+        allow get: if isSelf(driverUid) || hasRole(d, ['owner', 'dispatcher']);
+
+        // Reads added by rules: 1 (getAfter the shift); +1 (get the previous shift) to replace.
+        allow create: if isSelf(driverUid)
+          && namesNewShift(request.resource.data);
+        allow update: if isSelf(driverUid)
+          && namesNewShift(request.resource.data)
+          && get(/databases/$(database)/documents/distributors/$(d)/shifts/$(resource.data.shiftId)).data.status
+            in ['rejected', 'closed'];
+
+        function namesNewShift(data) {
+          let shift = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(data.shiftId)
+          ).data;
+          return hasExactly(data, ['shiftId', 'updatedAt'])
+            && isAutoId(data.shiftId)
+            && data.updatedAt == request.time
+            && shift.driverUid == driverUid
+            && shift.createdAt == request.time;
+        }
+      }
     }
 
     // "My memberships" (selector of distributors): a collection-group query that must filter

@@ -38,8 +38,38 @@ export const paths = {
   stockMovement: (d: string, id: string) => `distributors/${d}/stockMovements/${id}`,
   customers: (d: string) => `distributors/${d}/customers`,
   orders: (d: string) => `distributors/${d}/orders`,
+  /** `id` is an automatic id (PLAN 4.3). */
+  order: (d: string, id: string) => `distributors/${d}/orders/${id}`,
+  /** The log of an order: one entry per change, never rewritten (PLAN 4.3). */
   orderHistory: (d: string, orderId: string) => `distributors/${d}/orders/${orderId}/history`,
+  orderEntry: (d: string, orderId: string, entryId: string) =>
+    `distributors/${d}/orders/${orderId}/history/${entryId}`,
+  /**
+   * Who receives an order and where, by the id of the order (PLAN §11, 2026-11-22): written with
+   * it; a driver reads it only while the order is with it.
+   */
+  orderContacts: (d: string) => `distributors/${d}/orderContacts`,
+  orderContact: (d: string, orderId: string) => `distributors/${d}/orderContacts/${orderId}`,
+  /** The customer's latest app order there: one live order per customer (glp-domain §1). */
+  liveOrder: (d: string, customerUid: string) => `distributors/${d}/liveOrders/${customerUid}`,
+  /**
+   * Accounts the distributor no longer serves from the app (PLAN 4.4, user 2026-12-05). The id is
+   * the uid of the account; only the owner and the dispatcher read them.
+   */
+  blockedCustomers: (d: string) => `distributors/${d}/blockedCustomers`,
+  blockedCustomer: (d: string, customerUid: string) =>
+    `distributors/${d}/blockedCustomers/${customerUid}`,
+  /**
+   * The rating of a delivery, by the id of its order (user 2026-12-13): apart from the order, so a
+   * driver never reads it. The customer who gave it, the owner and the dispatcher read it.
+   */
+  ratings: (d: string) => `distributors/${d}/ratings`,
+  rating: (d: string, orderId: string) => `distributors/${d}/ratings/${orderId}`,
   shifts: (d: string) => `distributors/${d}/shifts`,
+  /** `id` is an automatic id (PLAN 5.1). */
+  shift: (d: string, id: string) => `distributors/${d}/shifts/${id}`,
+  /** The driver's latest shift there: one open shift per driver (glp-domain §2). */
+  driverShift: (d: string, driverUid: string) => `distributors/${d}/driverShifts/${driverUid}`,
 } as const;
 
 /** Collection ids for collection-group queries. */

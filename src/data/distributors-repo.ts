@@ -353,13 +353,29 @@ export function getOwnedControls(
  * its phones (PLAN 2.11). Its own staff and platform admins still get it.
  */
 export async function getDistributorBySlug(slug: string): Promise<PublicDistributor | null> {
+  return (await resolveDistributorLink(slug))?.distributor ?? null;
+}
+
+/** What a slug leads to: the id (public) and the profile, null while it is not readable. */
+export interface DistributorLink {
+  id: string;
+  distributor: PublicDistributor | null;
+}
+
+/**
+ * Like `getDistributorBySlug`, but keeps the id when the profile is refused: `slugs/{slug}` is
+ * public, and a customer with an order at a distributor that stopped being listed still may read,
+ * cancel and rate it (PLAN §11, 2026-10-16). Null only when no distributor has that link. The
+ * id of an unlisted distributor is no secret (the link is public) and reveals nothing else.
+ */
+export async function resolveDistributorLink(slug: string): Promise<DistributorLink | null> {
   const link = await guarded(() => getDoc(slugRef(slug)));
   const id: unknown = link.data()?.distributorId;
   if (typeof id !== 'string') return null;
   try {
-    return await getDistributor(id);
+    return { id, distributor: await getDistributor(id) };
   } catch (error) {
-    if (error instanceof PermissionDeniedError) return null;
+    if (error instanceof PermissionDeniedError) return { id, distributor: null };
     throw error;
   }
 }

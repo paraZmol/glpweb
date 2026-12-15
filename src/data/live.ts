@@ -1,4 +1,9 @@
-import { type DocumentReference, type DocumentSnapshot, onSnapshot } from 'firebase/firestore';
+import {
+  type DocumentReference,
+  type DocumentSnapshot,
+  onSnapshot,
+  type Query,
+} from 'firebase/firestore';
 import { toDataError } from './errors';
 
 export type Unsubscribe = () => void;
@@ -72,4 +77,45 @@ export function watchDocuments<T extends readonly unknown[]>(
     ),
   );
   return stop;
+}
+
+/**
+ * Listens to ONE filtered, limited query (never a whole collection) and reports its documents
+ * each time they change, from the local cache first (the screen paints at once and, offline,
+ * keeps what it last had) and from the server as soon as it answers. A failure stops the
+ * listener and is reported once, translated.
+ * Cost: one billed read per document the query returns when it starts (a listener that comes
+ * back within 30 minutes of its last one is billed only for what changed meanwhile), then one
+ * per document that enters, changes or leaves it, plus what the rules read once per start.
+ * Call the returned function to stop: a listener left open keeps being billed.
+ */
+export function watchQuery<T>(
+  query: Query<T>,
+  onChange: (items: T[]) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  let hasStopped = false;
+  let stop: Unsubscribe = () => {};
+  const fail = (error: unknown) => {
+    if (hasStopped) return;
+    hasStopped = true;
+    stop();
+    onError(toDataError(error));
+  };
+  stop = onSnapshot(
+    query,
+    (snapshot) => {
+      if (hasStopped) return;
+      try {
+        onChange(snapshot.docs.map((found) => found.data()));
+      } catch (error) {
+        fail(error);
+      }
+    },
+    fail,
+  );
+  return () => {
+    hasStopped = true;
+    stop();
+  };
 }

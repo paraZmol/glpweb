@@ -5,11 +5,10 @@ import type { PublicDistributor } from '@/domain/tenancy/types';
 import { KITCHEN_PHOTO } from '@/lib/photos';
 import { useIsDesktop } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
+import { PHOTO_CLASS, PhoneCover } from './distributor-cover';
 import { DistributorFacts } from './distributor-facts';
 
 const PHOTO_ALT = 'Persona cocinando con ollas sobre una cocina a gas';
-const PHOTO_CLASS =
-  'absolute inset-0 size-full object-cover object-[50%_22%] brightness-(--photo-brightness)';
 const KIND = 'Distribuidora de gas';
 
 export type HeroProps = {
@@ -28,17 +27,7 @@ function PhoneHero({ distributor, status }: HeroProps) {
   return (
     <header>
       <div className="relative h-82 overflow-hidden rounded-b-2xl bg-muted">
-        <img
-          {...KITCHEN_PHOTO}
-          sizes="100vw"
-          alt={PHOTO_ALT}
-          fetchPriority="high"
-          className={PHOTO_CLASS}
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-linear-to-b from-band/0 from-15% to-band/85"
-        />
+        <PhoneCover alt={PHOTO_ALT} />
         <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 pb-14 text-band-foreground">
           <Monogram
             name={distributor.name}

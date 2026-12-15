@@ -60,6 +60,7 @@ export function CatalogPage() {
               : 'Algo falló de nuestro lado o en la conexión. Vuelve a intentar en un momento.'
           }
           onRetry={catalog.reload}
+          error={catalog.error}
           className="rounded-lg"
         />
       ) : (

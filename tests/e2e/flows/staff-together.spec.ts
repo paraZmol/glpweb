@@ -26,7 +26,7 @@ test.slow();
 
 const STAFF_PATH = '/central/personal';
 const CATALOG_PATH = '/central/catalogo';
-const DENIED_NOTICE = 'Esa sección no está disponible para tu cuenta. Te llevamos a la tuya.';
+const OWNERS_ONLY = 'Esta parte es solo para quien es titular de la distribuidora.';
 const NO_INVITES = 'Ninguna invitación espera. Cada una sirve una sola vez y vence a los 7 días.';
 const PRODUCTS = [{ id: 'p00', brand: 'Marca Flujo', weightKg: 10, refillPriceCents: 5000 }];
 const TEN = 'Balón 10 kg · Marca Flujo';
@@ -188,9 +188,11 @@ test('the founder makes a co-owner a dispatcher while it has the staff open: it 
     founder.page.getByText(`${partner.displayName} ahora tiene el rol Central.`),
   ).toBeVisible();
 
-  // Live: the staff screen is for owners, so it leaves it with the notice.
-  await expect(coOwner.page).toHaveURL(/\/central$/);
-  await expect(coOwner.page.getByText(DENIED_NOTICE)).toBeVisible();
+  // Live: the staff screen is for owners, so it is replaced by the 403 screen, on the spot.
+  await expect(coOwner.page.getByRole('heading', { level: 1 })).toHaveText(
+    'Esta parte no es para tu cuenta.',
+  );
+  await expect(coOwner.page.getByText(OWNERS_ONLY)).toBeVisible();
   await expect(coOwner.page.getByRole('link', { name: 'Personal' })).toHaveCount(0);
   await expect(button(coOwner.page, 'Crear invitación')).toHaveCount(0);
   expect(await readDocument(`distributors/${shop.id}/members/${partner.uid}`)).toMatchObject({

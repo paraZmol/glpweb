@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { DeliveryAction } from '@/components/driver/delivery-action';
+import { CurrentOrder } from '@/components/driver/current-order';
+import { RefreshLine } from '@/components/orders/refresh-line';
+import { formatMoney } from '@/domain/money/format';
+import type { Order } from '@/domain/orders/order';
+import type { Payment } from '@/domain/orders/payment';
+import type { OrderActor } from '@/domain/orders/transitions';
+import type { Distributor } from '@/domain/tenancy/types';
+import { driverMove } from '@/features/orders/delivery-steps';
+import { describeDriverOrderError, isStaleDeliveryError } from '@/features/orders/driver-messages';
+import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
+import { useOrderContact } from '@/features/orders/use-orders';
+import { useAsyncAction } from '@/lib/use-async-action';
+import { useOnlineStatus } from '@/lib/use-online-status';
+
+type CurrentDeliveryProps = {
+  order: Order;
+  distributor: Distributor;
+  actor: OrderActor;
+  isWritable: boolean;
+  /** The live read is starting again: nothing is pressed until it lands. */
+  isRefreshing: boolean;
+  /** When the order in hand was last read live. */
+  seenAt: Date | null;
+  /** The order was changed behind our back, or "Actualizar": read what the driver carries again. */
+  onStale: () => void;
+};
+
+/** The order in hand: its contact, the next step the domain allows and the writes of it. */
+export function CurrentDelivery({
+  order,
+  distributor,
+  actor,
+  isWritable,
+  isRefreshing,
+  seenAt,
+  onStale,
+}: CurrentDeliveryProps) {
+  const contact = useOrderContact(distributor.id, order.id);
+  const isOnline = useOnlineStatus();
+  const { isRunning, run } = useAsyncAction();
+  const [error, setError] = useState<string | null>(null);
+  const move = driverMove(order, actor);
+
+  let blockedBy: string | null = null;
+  if (!isWritable) blockedBy = 'La distribuidora está en solo lectura: el pedido no puede avanzar.';
+  else if (!isOnline) blockedBy = 'Sin conexión: no se puede marcar todavía';
+
+  const attempt = (write: () => Promise<void>, done: () => void) => {
+    setError(null);
+    void run(async () => {
+      try {
+        await write();
+        done();
+      } catch (failure) {
+        setError(describeDriverOrderError(failure));
+        if (isStaleDeliveryError(failure)) onStale();
+      }
+    });
+  };
+
+  const advance = (to: 'onTheWay' | 'arrived') =>
+    attempt(
+      () => advanceDelivery(distributor.id, order, actor, to),
+      () => toast.success(to === 'onTheWay' ? 'Vas en camino.' : 'Avisamos que llegaste.'),
+    );
+  const deliver = (payment: Payment) =>
+    attempt(
+      () => deliverOrder(distributor.id, order, actor, payment),
+      () => toast.success(`Entregado. Cobraste ${formatMoney(order.totalCents, order.currency)}.`),
+    );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <RefreshLine seenAt={seenAt} isOffline={!isOnline} onReload={onStale} />
+      <CurrentOrder
+        order={order}
+        contact={contact}
+        distributor={distributor}
+        action={
+          move && (
+            // A new step is a new payment form: the fields never carry over.
+            <DeliveryAction
+              key={order.status}
+              order={order}
+              move={move}
+              blockedBy={blockedBy}
+              isRunning={isRunning || isRefreshing}
+              error={error}
+              onAdvance={advance}
+              onDeliver={deliver}
+            />
+          )
+        }
+      />
+    </div>
+  );
+}

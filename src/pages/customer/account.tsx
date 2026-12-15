@@ -11,6 +11,7 @@ import { useFoundingAvailability } from '@/features/tenancy/use-founding-availab
 import { ICON_STROKE } from '@/lib/icons';
 import { usePageTitle } from '@/lib/page-title';
 import { ROUTES } from '@/lib/routes';
+import { AddressesLink } from './addresses-link';
 import { OwnersPanel } from './owners-panel';
 import { ProfileForm } from './profile-form';
 import { WorkAreas } from './work-areas';
@@ -81,6 +82,7 @@ export function AccountPage() {
           )}
         </Panel>
         <Stagger className="flex flex-col gap-5">
+          <AddressesLink />
           {workAreasOf(account).length > 0 && (
             <WorkAreas role={account.role} isPlatformAdmin={account.isPlatformAdmin} />
           )}

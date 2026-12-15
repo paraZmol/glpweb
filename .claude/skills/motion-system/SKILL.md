@@ -81,7 +81,7 @@ ajustarse cuando `design-director` fije la dirección; los nombres no cambian.
 - **Aviso de pedido nuevo al repartidor**: tarjeta que entra desde arriba con resorte, pulso suave
   del borde mientras espera respuesta, cuenta atrás como anillo que se vacía.
 - **Sin conexión / sin señal**: el banner baja con `base`; el marcador se atenúa con `slow`.
-- **Avisos (toast)**: `sonner`, entran desde abajo en celular y arriba a la derecha en escritorio.
+- **Avisos (toast)**: `sonner`, entran desde abajo en celular (arriba en el reparto, cubriendo la barra superior) y arriba a la derecha en escritorio, por debajo del encabezado de la página para no tapar su acción principal.
 
 ## 6. Mapa
 - El marcador se **desliza** entre posiciones (`map`, lineal) y gira hacia el rumbo; nunca salta.

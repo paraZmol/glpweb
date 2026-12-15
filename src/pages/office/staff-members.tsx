@@ -79,6 +79,7 @@ export function StaffMembers({ distributor, actor, canEdit, isOnline }: StaffMem
         title="No pudimos cargar tu personal."
         description="Puede ser la conexión. Vuelve a intentar en un momento."
         onRetry={staff.reload}
+        error={staff.error}
         className="rounded-lg"
       />
     );

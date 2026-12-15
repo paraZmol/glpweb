@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { DistributorSkeleton } from './components/distributor/distributor-cover';
 import { AreaLoading } from './components/layout/area-loading';
 import { PublicShell } from './components/layout/public-shell';
 import { RootLayout } from './components/layout/root-layout';
@@ -12,10 +13,14 @@ import { HomePage } from './pages/public/home';
 // needs the session or the database (the search of the home loads it once there is a point).
 const areas = {
   public: () => import('./pages/public'),
+  order: () => import('./pages/order'),
   account: () => import('./pages/account'),
   customer: () => import('./pages/customer'),
   driver: () => import('./pages/driver'),
   office: () => import('./pages/office'),
+  // Screens of the office opened now and then: they stay out of the chunk of every other one.
+  officeTeam: () => import('./pages/office/team'),
+  officePromotions: () => import('./pages/office/promotions'),
   platform: () => import('./pages/platform'),
 };
 
@@ -42,6 +47,7 @@ function guarded<Area extends keyof Areas>(
 
 const publicRoutes: RouteObject = {
   element: <PublicShell />,
+  errorElement: <RouteError />,
   children: [
     { index: true, element: <HomePage /> },
     { path: ROUTES.signIn, lazy: from('public', (m) => m.SignInPage) },
@@ -51,13 +57,28 @@ const publicRoutes: RouteObject = {
     { path: ROUTES.cookies, lazy: from('public', (m) => m.CookiesPage) },
     { path: ROUTES.contact, lazy: from('public', (m) => m.ContactPage) },
     { path: ROUTES.forDistributors, lazy: from('public', (m) => m.ForDistributorsPage) },
-    { path: ROUTES.distributor, lazy: from('public', (m) => m.DistributorPage) },
+    {
+      path: ROUTES.distributor,
+      lazy: from('public', (m) => m.DistributorPage),
+      // The link people share: its cover paints while the page itself downloads.
+      hydrateFallbackElement: <DistributorSkeleton />,
+    },
+    // Registered always; the page itself answers "not open yet" while ordering is closed.
+    { path: ROUTES.order, lazy: from('order', (m) => m.OrderPage) },
     { path: '*', lazy: from('public', (m) => m.NotFoundPage) },
   ],
 };
 
+// Screens that fail on purpose so a browser test can see the error screens (PLAN 4.7). Like the
+// test-only sign-in, they exist only in a build made with that switch; check-dist refuses them.
+const forcedFailures: RouteObject[] =
+  import.meta.env.VITE_E2E_SIGN_IN === 'true'
+    ? [{ path: '/__e2e/fallo/:kind', lazy: async () => import('./pages/e2e-failures') }]
+    : [];
+
 const accountRoutes: RouteObject = {
   lazy: from('account', (m) => m.AccountLayout),
+  errorElement: <RouteError />,
   children: [
     { path: ROUTES.appEntry, lazy: from('account', (m) => m.HomeGate) },
     guarded(
@@ -73,6 +94,8 @@ const accountRoutes: RouteObject = {
       [
         { path: ROUTES.customerHome, lazy: from('customer', (m) => m.CustomerHomePage) },
         { path: ROUTES.customerOrders, lazy: from('customer', (m) => m.CustomerOrdersPage) },
+        { path: ROUTES.customerOrder, lazy: from('customer', (m) => m.OrderDetailPage) },
+        { path: ROUTES.customerAddresses, lazy: from('customer', (m) => m.AddressesPage) },
         { path: ROUTES.account, lazy: from('customer', (m) => m.AccountPage) },
       ],
     ),
@@ -97,6 +120,7 @@ const accountRoutes: RouteObject = {
       (m) => m.DriverShell,
       [
         { path: ROUTES.driverHome, lazy: from('driver', (m) => m.DriverHomePage) },
+        { path: ROUTES.driverShift, lazy: from('driver', (m) => m.DriverShiftPage) },
         { path: ROUTES.driverCatalog, lazy: from('driver', (m) => m.DriverCatalogPage) },
         { path: ROUTES.driverPromotions, lazy: from('driver', (m) => m.DriverPromotionsPage) },
         { path: ROUTES.driverVehicles, lazy: from('driver', (m) => m.DriverVehiclesPage) },
@@ -108,12 +132,14 @@ const accountRoutes: RouteObject = {
       (m) => m.OfficeShell,
       [
         { path: ROUTES.officeHome, lazy: from('office', (m) => m.OfficeHomePage) },
-        { path: ROUTES.officeProfile, lazy: from('office', (m) => m.EditProfilePage) },
+        { path: ROUTES.officeOrders, lazy: from('office', (m) => m.OrdersPage) },
+        { path: ROUTES.officeShifts, lazy: from('office', (m) => m.ShiftsPage) },
+        { path: ROUTES.officeProfile, lazy: from('officeTeam', (m) => m.EditProfilePage) },
         { path: ROUTES.officeCatalog, lazy: from('office', (m) => m.CatalogPage) },
-        { path: ROUTES.officePromotions, lazy: from('office', (m) => m.PromotionsPage) },
+        { path: ROUTES.officePromotions, lazy: from('officePromotions', (m) => m.PromotionsPage) },
         { path: ROUTES.officeStock, lazy: from('office', (m) => m.PlantStockPage) },
         { path: ROUTES.officeVehicles, lazy: from('office', (m) => m.VehiclesPage) },
-        { path: ROUTES.officeStaff, lazy: from('office', (m) => m.StaffPage) },
+        { path: ROUTES.officeStaff, lazy: from('officeTeam', (m) => m.StaffPage) },
       ],
     ),
     guarded(
@@ -131,12 +157,17 @@ const accountRoutes: RouteObject = {
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
-    errorElement: <RouteError />,
+    // Only when the frame itself fails (the areas have their own boundary, inside the frame).
+    errorElement: (
+      <div className="flex min-h-dvh flex-col">
+        <RouteError />
+      </div>
+    ),
     hydrateFallbackElement: (
       <div className="flex min-h-dvh flex-col">
         <AreaLoading />
       </div>
     ),
-    children: [publicRoutes, accountRoutes],
+    children: [publicRoutes, accountRoutes, ...forcedFailures],
   },
 ]);

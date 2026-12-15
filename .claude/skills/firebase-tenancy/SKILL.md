@@ -339,3 +339,68 @@ correos.
   documento caro mantiene, y que quien usa los dos exige**. La marca solo crece mientras corre y
   bloquea subir precios (`keepsPromotionLock`). Las fechas de los tests de reglas se calculan al
   cargar las tablas: márgenes de una hora, no de un minuto.
+  En el pedido (PLAN 4.2, usuario 2026-12-13): la petición que crea el pedido sube `soldUnits` y
+  nombra el pedido en `lastOrderId` (`takenByOrder`); la que lo cancela los baja exactamente y lo
+  nombra en `lastCancelledOrderId` (`returnedByCancel`, que exige `cancelledAt == request.time`
+  vía `getAfter` y que la promoción sea anterior al pedido: un hueco reutilizado no recibe nada).
+  La regla del pedido exige la devolución salvo donde nadie podría tomar la promoción (apagada,
+  terminada, hueco reutilizado, distribuidora sin pedidos: justo lo que un cliente no puede leer).
+  Cada línea congela `promotionTitle` (el contacto lo compara con el título de la promoción).
+- **Pedidos** (PLAN 4.3, §11 2026-11-22). `orders/{id}` (id automático, todos los campos de
+  `Order` siempre presentes, `null` hasta su cambio), `orders/{id}/history/{e}` (bitácora: solo
+  se crea) y `liveOrders/{uid}` (el último pedido de la app del cliente; solo se reemplaza si ese
+  pedido terminó: así las reglas hacen cumplir "un pedido vivo por cliente" sin consultar; su regla
+  lee el perfil y exige los términos y la privacidad **vigentes**, `holdsCurrentTexts`).
+  Patrón **cambio + entrada**: cada cambio de estado nombra en `lastEntryId` la entrada creada en
+  la misma petición (`getAfter(...).at == request.time`), y la regla de la entrada la compara
+  **entera** (una sola comparación de mapa) con lo que el pedido pasó a ser (`get` antes,
+  `getAfter` después). Lee su cliente, titular y central todo, el repartidor lo que lleva (y los
+  pendientes con jornada aprobada); el pedido telefónico va sin cuenta (`customerUid: null`).
+- **Interruptor de lanzamiento en reglas** (PLAN §11, 2026-12-05): `/platform/launch`
+  (`{ ordersOpen, updatedAt }`) solo lo escribe `scripts/set-orders-open.mjs` (Admin SDK); desde
+  la app nadie lo lee ni lo escribe. `placesAppOrder` exige `ordersOpen == true` (sin documento =
+  cerrado; +1 lectura); el pedido telefónico, cancelar y calificar no lo miran. La semilla y
+  `seedWorld` lo dejan abierto. Patrón: **un interruptor de la interfaz se respalda con un
+  documento de plataforma que solo escribe el Admin SDK**.
+- **Bloqueo de cuentas** (PLAN 4.4, §11 2026-12-05): `blockedCustomers/{uid}` = `{ orderId, blockedBy, blockedAt, reason }`; lo crean titular y central (también en solo lectura), lo borran con la distribuidora escribible, lo leen solo ellos. `placesAppOrder` exige que no exista (+1 lectura). La cuenta no lo lee: su pedido se rechaza con el mensaje genérico. Borrar la cuenta borra sus bloqueos; la copia de datos los incluye.
+- **Calificación aparte** (PLAN §11 2026-12-13, decisión del usuario): `ratings/{orderId}` (mismo
+  id que el pedido) = `{ customerUid, driverUid, score, createdAt }`. La crea una vez el cliente
+  del pedido entregado, con el `driverUid` del pedido (1 `get` del pedido); también en solo lectura
+  y con la cuenta bloqueada; sin `update` ni `delete`. Lee: quien la dio (0 lecturas), titular y
+  central (1; `list` con tope 50); **ningún repartidor**. Una que no existe se lee como ausente
+  para el cliente del pedido (1 `get` del pedido) y para la oficina, y se niega a los demás: un
+  repartidor ni siquiera sabe si su entrega fue calificada. El pedido ya no tiene `rating`
+  (`isNewOrder` con 22 claves; uno anterior que lo tenga se sigue leyendo y moviendo).
+- **Contacto del pedido aparte** (PLAN §11 2026-11-22, decisión (d) del usuario). Las reglas no
+  ocultan campos: lo que un lector no debe ver va en **otro documento**. Nombre, teléfono,
+  dirección, referencia y pin viven en `orderContacts/{orderId}` (mismo id); el pedido lleva solo
+  `zone` (celda de una centésima de grado, ~1 km, `zoneOf`). Patrón **documento hermano atado**:
+  se crea en la misma petición (el pedido exige `existsAfter` del contacto; el contacto, el pedido
+  con `createdAt == request.time` vía `getAfter`), y las comprobaciones que necesitan el dato
+  oculto (cobertura, tiempo prometido, zona) van en la regla del hermano, que además tiene su
+  propio presupuesto. Lectura: cliente por la copia `customerUid` (0 lecturas, también `list`
+  con ese filtro), titular y central (1; `list` por `documentId() in`), repartidor solo `get` y
+  solo mientras `carriesNow(order)` (2: miembro y pedido). Perder el pedido (entregado,
+  cancelado, quitado, reasignado) quita el acceso sin escribir nada. La bitácora sigue la misma
+  lectura (sus notas pueden nombrar al cliente) y **las notas viven solo en ella** (2026-11-28):
+  el pedido cancelado guarda `cancellation: { reason }`, y la nota la valida `recordsAChange`. Lo que la caché del equipo ya tiene no lo borran
+  las reglas (riesgo en PLAN §9).
+- **Presupuesto por documento** (medido el 2026-11-22): cada documento de un lote tiene sus
+  propias 1 000 expresiones y 10 lecturas; los argumentos y los `let` se evalúan una vez, cuenta
+  cada nodo. Una línea de pedido cuesta ~85 expresiones y una lectura, así que **los precios los
+  comprueba la regla de la entrada de creación** y el pedido tiene **hasta 6 líneas**. Para
+  validar mucho: una rama por tamaño de la lista (lo que no está no cuesta) y comparar mapas
+  enteros (`line == { ... }`) en lugar de campo por campo. Medir con N copias de
+  `request.time == request.time` antes de añadir condiciones.
+- **Jornada y aceptación** (PLAN 4.5 y mínimo de 5.1–5.2, §11 2026-11-22). `shifts/{id}` y el
+  puntero `driverShifts/{uid}` (una jornada abierta por repartidor, mismo patrón que
+  `liveOrders`). Aprobar una salida mueve el stock con movimientos de **id fijo**
+  (`{jornada}-out-{producto}`): la regla de la jornada los encuentra sin consulta (1 `getAfter`
+  por producto, tope de 6) y no pueden escribirse dos veces. Patrón **liberar sin escribir**: la
+  jornada nombra su último pedido y la regla que le da otro mira si ese pedido sigue con el
+  repartidor (`get` del pedido anterior); entregar o cancelar no tocan la jornada. Un mapa no se
+  recorre, pero `keys()[i]` sí: validar un mapa pequeño con una condición por posición
+  (`n < k || …`). Límite del servicio: **20 documentos distintos por petición de varios documentos**
+  (el emulador no lo aplica): aprobar 6 productos lee 15.
+- **Cobertura en reglas**: sin trigonometría; distancia equirectangular con el coseno por serie
+  y 0,1 % de margen (`coverageHolds`), igual que `haversineKm` dentro de 50 km.

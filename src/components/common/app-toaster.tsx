@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
+import { useLocation } from 'react-router';
 import { Toaster } from 'sonner';
+import { ROUTES } from '@/lib/routes';
 import { useIsDesktop } from '@/lib/use-media-query';
 
 // Sonner reads its colours from these variables: every toast uses the tokens of the theme.
@@ -14,19 +16,45 @@ const TOKENS = {
 const OFFSET = '1rem';
 const ABOVE_BOTTOM_NAV = 'calc(var(--bottom-nav-height) + 0.75rem)';
 const BELOW_TOP_CHROME = 'calc(var(--top-inset) + 1rem)';
+/** On desktop the page header holds its main action on the right: the toast comes in below it. */
+const BELOW_PAGE_HEADER = 'calc(var(--top-inset) + 7rem)';
+/** On the driver's phone the top bar (3.5 rem) is covered whole, never half hidden by the toast. */
+const OVER_TOP_BAR = '0.5rem';
+
+/** The driver's screens keep their big buttons at the bottom, under the thumb. */
+const isDriverScreen = (pathname: string) =>
+  pathname === ROUTES.driverHome || pathname.startsWith(`${ROUTES.driverHome}/`);
 
 /**
  * Container of the toasts (motion-system §5): they rise from the bottom on a phone, above the
- * bottom bar, and come in at the top right on desktop. Show one with `toast` from `sonner`.
+ * bottom bar, and come in at the top right on desktop. On the driver's phone they come in at
+ * the top: at the bottom they would land where the thumb just pressed (a touch leaves the
+ * toast "hovered", so it stays open) and cover the next button. Show one with `toast`.
  */
 export function AppToaster() {
   const isDesktop = useIsDesktop();
+  const { pathname } = useLocation();
+  const position = isDesktop
+    ? 'top-right'
+    : isDriverScreen(pathname)
+      ? 'top-center'
+      : 'bottom-center';
+  const top = isDesktop
+    ? BELOW_PAGE_HEADER
+    : isDriverScreen(pathname)
+      ? OVER_TOP_BAR
+      : BELOW_TOP_CHROME;
   return (
     <Toaster
       theme="system"
-      position={isDesktop ? 'top-right' : 'bottom-center'}
-      offset={{ top: BELOW_TOP_CHROME, right: OFFSET, bottom: OFFSET, left: OFFSET }}
-      mobileOffset={{ bottom: ABOVE_BOTTOM_NAV, left: OFFSET, right: OFFSET }}
+      position={position}
+      offset={{ top, right: OFFSET, bottom: OFFSET, left: OFFSET }}
+      mobileOffset={{
+        top,
+        bottom: ABOVE_BOTTOM_NAV,
+        left: OFFSET,
+        right: OFFSET,
+      }}
       containerAriaLabel="Avisos"
       style={TOKENS}
       toastOptions={{

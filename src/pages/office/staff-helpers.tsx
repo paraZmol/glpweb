@@ -31,6 +31,7 @@ export function StaffHelpers({ distributorId, canEdit, isOnline }: StaffHelpersP
         title="No pudimos cargar a tus ayudantes."
         description="Puede ser la conexión. Vuelve a intentar en un momento."
         onRetry={helpers.reload}
+        error={helpers.error}
         className="rounded-lg"
       />
     );

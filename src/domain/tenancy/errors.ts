@@ -70,6 +70,13 @@ export class AddressLimitError extends DomainError {
   }
 }
 
+/** The address was deleted (from another tab or device) while it was being edited. */
+export class AddressNotFoundError extends DomainError {
+  constructor() {
+    super('The address no longer exists');
+  }
+}
+
 /**
  * The listing changed after the platform admin opened its review: the approval was for a version
  * that is no longer the stored one, so nothing was approved (PLAN 2.11).
@@ -101,6 +108,16 @@ export class PermissionDeniedError extends DomainError {
 export class OfflineError extends DomainError {
   constructor(options?: ErrorOptions) {
     super('The operation needs a connection', options);
+  }
+}
+
+/**
+ * The service answered that it has no room left right now (the free daily quota is spent):
+ * nothing is wrong with the request, and trying again later works (PLAN 4.7).
+ */
+export class ServiceBusyError extends DomainError {
+  constructor(options?: ErrorOptions) {
+    super('The service is too busy right now', options);
   }
 }
 

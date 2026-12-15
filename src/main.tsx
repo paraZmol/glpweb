@@ -12,6 +12,7 @@ followSystemTheme();
 // the bundle at all. `scripts/check-dist.mjs` checks that before every deploy.
 if (import.meta.env.VITE_E2E_SIGN_IN === 'true') {
   void import('./features/auth/e2e-entry').then((entry) => entry.installE2eSignIn());
+  void import('./features/auth/e2e-staff-entry').then((entry) => entry.installE2eStaff());
 }
 
 const root = document.getElementById('root');

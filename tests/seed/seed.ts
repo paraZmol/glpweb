@@ -20,6 +20,7 @@ import {
   SEED_USERS,
   seedMovementIdOf,
   type SeedDistributor,
+  type SeedOrder,
   type SeedUser,
 } from './data.ts';
 
@@ -242,6 +243,184 @@ function writeFleetAndStock(batch: Batch, db: Db, distributor: SeedDistributor) 
   }
 }
 
+const ORDER_STEPS = ['assigned', 'onTheWay', 'arrived', 'delivered'] as const;
+const STEP_TIMESTAMP = {
+  assigned: 'assignedAt',
+  onTheWay: 'onTheWayAt',
+  arrived: 'arrivedAt',
+  delivered: 'deliveredAt',
+} as const;
+const MINUTE_MS = 60_000;
+
+/**
+ * `zoneOf` of src/domain/orders/contact.ts (this file runs in plain Node and cannot import the
+ * domain): the centre of the hundredth-of-a-degree cell. The rules accept nothing else.
+ */
+const zoneOf = (point: { lat: number; lng: number }) => ({
+  lat: (Math.floor(point.lat * 100) + 0.5) / 100,
+  lng: (Math.floor(point.lng * 100) + 0.5) / 100,
+});
+
+/** The id of the n-th log entry of a seeded order: the shape of an automatic id. */
+const seedEntryIdOf = (orderId: string, step: number) => `${orderId.slice(0, 18)}E${step}`;
+
+/**
+ * Orders (PLAN 4.3) as the repository leaves them: lines priced from the catalogue at list
+ * price, the timestamp of every status reached, one log entry per change (one minute apart) and,
+ * for an app order, the customer's live order.
+ */
+function writeOrders(batch: Batch, db: Db, distributor: SeedDistributor) {
+  for (const order of distributor.orders ?? []) writeOrder(batch, db, distributor, order);
+}
+
+function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: SeedOrder) {
+  const { id: d, products } = distributor;
+  const lines = order.lines.map(({ productId, saleMode, quantity }) => {
+    const product = products.find((candidate) => candidate.id === productId);
+    const price = saleMode === 'full' ? product?.fullPriceCents : product?.refillPriceCents;
+    if (!product || typeof price !== 'number')
+      throw new Error(`Seed order: no price for ${productId}`);
+    const { brand, name, weightKg } = product;
+    const listPriceCents = price;
+    return {
+      productId,
+      saleMode,
+      quantity,
+      brand,
+      name,
+      weightKg,
+      listPriceCents,
+      unitPriceCents: price,
+      discountCents: 0,
+      promotionId: null,
+      promotionTitle: null,
+    };
+  });
+  const totalCents = lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+  const at = (step: number) => Timestamp.fromMillis(createdAt.toMillis() + step * MINUTE_MS);
+  const author = order.customer ?? order.takenBy?.user;
+  if (!author) throw new Error(`Seed order ${order.id}: nobody placed it`);
+  const steps = ORDER_STEPS.slice(
+    0,
+    ORDER_STEPS.indexOf(order.status as (typeof ORDER_STEPS)[number]) + 1,
+  );
+  const timestamps = Object.fromEntries(
+    steps.map((step, index) => [STEP_TIMESTAMP[step], at(index + 1)]),
+  );
+  const delivered = order.status === 'delivered' && order.paidWithCents !== undefined;
+  const last = steps.length;
+  batch.set(doc(db, `distributors/${d}/orders/${order.id}`), {
+    status: order.status,
+    origin: order.customer ? 'app' : 'phone',
+    customerUid: order.customer?.uid ?? null,
+    zone: zoneOf(order.point),
+    lines,
+    currency: 'PEN',
+    totalCents,
+    outsideCoverage: false,
+    promisedMinutes: order.promisedMinutes,
+    driverUid: order.driver?.uid ?? null,
+    shiftId: order.shift ?? null,
+    createdBy: author.uid,
+    createdAt,
+    updatedAt: at(last),
+    assignedAt: null,
+    onTheWayAt: null,
+    arrivedAt: null,
+    deliveredAt: null,
+    cancelledAt: null,
+    ...timestamps,
+    payment: delivered
+      ? {
+          method: 'cash',
+          amountCents: totalCents,
+          paidWithCents: order.paidWithCents,
+          changeCents: (order.paidWithCents ?? 0) - totalCents,
+        }
+      : null,
+    cancellation: null,
+    lastEntryId: seedEntryIdOf(order.id, last),
+  });
+  // Who it is for lives apart (user, 2026-11-22): a driver reads it only while it carries the order.
+  batch.set(doc(db, `distributors/${d}/orderContacts/${order.id}`), {
+    customerUid: order.customer?.uid ?? null,
+    customerName: order.customer?.displayName ?? order.contact?.name ?? '',
+    customerPhone: order.customer?.phone ?? order.contact?.phone ?? '',
+    address: { point: order.point, line: order.addressLine, reference: null },
+    createdAt,
+  });
+  const entry = { previousDriverUid: null, reason: null, note: null };
+  batch.set(doc(db, `distributors/${d}/orders/${order.id}/history/${seedEntryIdOf(order.id, 0)}`), {
+    ...entry,
+    from: null,
+    to: 'pending',
+    at: createdAt,
+    byUid: author.uid,
+    byRole: order.customer ? 'customer' : (order.takenBy?.role ?? 'owner'),
+    driverUid: null,
+  });
+  steps.forEach((step, index) => {
+    const byDriver = step !== 'assigned';
+    const by = byDriver ? order.driver : founderOf(distributor);
+    batch.set(
+      doc(db, `distributors/${d}/orders/${order.id}/history/${seedEntryIdOf(order.id, index + 1)}`),
+      {
+        ...entry,
+        from: index === 0 ? 'pending' : steps[index - 1],
+        to: step,
+        at: at(index + 1),
+        byUid: by?.uid ?? '',
+        byRole: byDriver ? 'driver' : 'owner',
+        driverUid: order.driver?.uid ?? null,
+      },
+    );
+  });
+  if (order.customer) {
+    batch.set(doc(db, `distributors/${d}/liveOrders/${order.customer.uid}`), {
+      orderId: order.id,
+      updatedAt: createdAt,
+    });
+  }
+}
+
+/**
+ * Shifts (PLAN 5.1–5.2) with the pointer of each driver naming its shift, as the repository
+ * leaves them; the copies of the vehicle and the helper come from the seeded ones.
+ */
+function writeShifts(batch: Batch, db: Db, distributor: SeedDistributor) {
+  const { id: d } = distributor;
+  for (const shift of distributor.shifts ?? []) {
+    const vehicle = distributor.vehicles?.find((candidate) => candidate.id === shift.vehicleId);
+    const helper = distributor.helpers?.find((candidate) => candidate.id === shift.helperId);
+    if (!vehicle) throw new Error(`Seed shift ${shift.id}: no vehicle ${shift.vehicleId}`);
+    batch.set(doc(db, `distributors/${d}/shifts/${shift.id}`), {
+      driverUid: shift.driver.uid,
+      driverName: shift.driver.displayName,
+      status: shift.status,
+      vehicle: {
+        vehicleId: vehicle.id,
+        kind: vehicle.kind,
+        name: vehicle.name,
+        plate: vehicle.plate,
+        capacityCylinders: vehicle.capacityCylinders,
+      },
+      helper: helper ? { helperId: helper.id, name: helper.name } : null,
+      declaredLoad: shift.declaredLoad,
+      approvedLoad: shift.approvedLoad,
+      startOdometerKm: shift.startOdometerKm,
+      decidedBy: shift.decidedBy?.uid ?? null,
+      decidedAt: shift.decidedBy ? createdAt : null,
+      rejectionNote: null,
+      currentOrderId: shift.currentOrderId,
+      ...stamps,
+    });
+    batch.set(doc(db, `distributors/${d}/driverShifts/${shift.driver.uid}`), {
+      shiftId: shift.id,
+      updatedAt: createdAt,
+    });
+  }
+}
+
 function writeProfiles(batch: Batch, db: Db, distributors: SeedDistributor[]) {
   for (const user of Object.values(SEED_USERS)) {
     if (!user.hasProfile) continue;
@@ -261,6 +440,14 @@ function writeProfiles(batch: Batch, db: Db, distributors: SeedDistributor[]) {
     }
   }
   batch.set(doc(db, `platformAdmins/${SEED_USERS.admin.uid}`), { createdAt });
+}
+
+/**
+ * The launch switch of the rules (PLAN §11, 2026-12-05), open in the emulators so the order flows
+ * can be tried; the real project opens it only with scripts/set-orders-open.mjs.
+ */
+function writePlatform(batch: Batch, db: Db) {
+  batch.set(doc(db, 'platform/launch'), { ordersOpen: true, updatedAt: createdAt });
 }
 
 async function authRequest(authPort: number, method: string, path: string, body?: unknown) {
@@ -323,8 +510,11 @@ export async function seedEmulators(options: SeedOptions = {}): Promise<SeedSumm
         writeDistributor(batch, db, distributor);
         writeStaffExtras(batch, db, distributor);
         writeFleetAndStock(batch, db, distributor);
+        writeOrders(batch, db, distributor);
+        writeShifts(batch, db, distributor);
       }
       writeProfiles(batch, db, distributors);
+      writePlatform(batch, db);
       await batch.commit();
     });
   } finally {

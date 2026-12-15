@@ -10,7 +10,7 @@
 import { PRIVACY_VERSION, TERMS_VERSION } from './versions';
 
 /** Nobody accepts the cookie notice, but it is published with a version and a date like the others. */
-export const COOKIES_VERSION = '0.5';
+export const COOKIES_VERSION = '0.6';
 
 export const LEGAL_TEXT_IDS = ['terms', 'privacy', 'cookies'] as const;
 export type LegalTextId = (typeof LEGAL_TEXT_IDS)[number];
@@ -66,6 +66,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       publishedOn: '2026-11-15',
       sha256: '8be1020551d74b3b9f1041b3d119d47abd9fa0fe611832fdb4f8526d57add5aa',
     },
+    {
+      version: '0.8',
+      publishedOn: '2026-12-13',
+      sha256: '4703f5fb3e12fc6dd44f9623c0964b67ac15d37450fd9032bbf154311971bee5',
+    },
   ],
   privacy: [
     {
@@ -98,6 +103,16 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       publishedOn: '2026-11-15',
       sha256: 'b01df29079f42e58b882039b02b55bea69448fac7e32b2a68f5ee09082838377',
     },
+    {
+      version: '0.8',
+      publishedOn: '2026-11-22',
+      sha256: 'f984cbc3f886341c083ec5ebbc85a22890e7a4a8ec43970902e766da3e75e836',
+    },
+    {
+      version: '0.9',
+      publishedOn: '2026-12-13',
+      sha256: '958d64e361907d2124a82c547398f137e8ef8484b59fc3139b51b73a3259886e',
+    },
   ],
   cookies: [
     {
@@ -119,6 +134,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       version: '0.5',
       publishedOn: '2026-11-15',
       sha256: 'dafe50de043ff3fd08bdd18a4d3c07f2ed07c9b81979a3a9732a51d3b3544196',
+    },
+    {
+      version: '0.6',
+      publishedOn: '2026-11-22',
+      sha256: '34196c955f860e2642f99ca457055bd445d9c0ae6132737e411251e00c350171',
     },
   ],
 };

@@ -27,6 +27,7 @@ interface RenderOptions {
  */
 export function renderStatic(page: ReactElement, options: RenderOptions = {}): string {
   const { path = '/', at = path, state, shell, account } = options;
+  const [pathname = '/', search] = at.split('?');
   const screen = { path, element: page };
   const framed = shell ? { element: shell, children: [screen] } : screen;
   const router = createMemoryRouter(
@@ -36,7 +37,7 @@ export function renderStatic(page: ReactElement, options: RenderOptions = {}): s
         children: [framed, { path: '*', element: <p>otra pantalla</p> }],
       },
     ],
-    { initialEntries: [{ pathname: at, state }] },
+    { initialEntries: [{ pathname, search: search ? `?${search}` : '', state }] },
   );
   const app = <RouterProvider router={router} />;
   return renderToString(

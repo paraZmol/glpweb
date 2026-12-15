@@ -6,17 +6,18 @@ import {
   StockProductNotFoundError,
 } from '../../domain/stock/errors';
 import type { StockLevels } from '../../domain/stock/plant-stock';
-import type { AdjustmentReason } from '../../domain/stock/movement';
+import type { MovementReason } from '../../domain/stock/movement';
 import { InvalidInputError, NothingChangedError } from '../../domain/tenancy/errors';
 import type { FieldIssue } from '../../domain/tenancy/field-checks';
 import { describeFieldIssue, describeTenancyError } from '../tenancy/tenancy-messages';
 
-/** How each reason of an adjustment is called on screen. */
-export const ADJUSTMENT_REASON_LABELS: Record<AdjustmentReason, string> = {
+/** How the reason of each movement is called on screen: the adjustments, and a shift leaving. */
+export const ADJUSTMENT_REASON_LABELS: Record<MovementReason, string> = {
   count: 'Conteo físico',
   supplier: 'Proveedor: llegaron llenos o se llevaron vacíos',
   damaged: 'Balón dañado o con fuga',
   other: 'Otro motivo',
+  departure: 'Salida de jornada',
 };
 
 const CHANGE_RANGE = `Escribe un número entero de balones, hasta ${MAX_ADJUSTMENT_UNITS} de una vez.`;

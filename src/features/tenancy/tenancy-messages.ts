@@ -1,6 +1,7 @@
 import {
   AccountInUseError,
   AddressLimitError,
+  AddressNotFoundError,
   DistributorLimitError,
   EmailNotVerifiedError,
   FoundingBlockedError,
@@ -85,6 +86,9 @@ export function describeTenancyError(error: unknown): string {
   }
   if (error instanceof AddressLimitError) {
     return `Puedes guardar hasta ${error.limit} direcciones. Borra una para agregar otra.`;
+  }
+  if (error instanceof AddressNotFoundError) {
+    return 'Esa dirección ya no existe: la borraste desde otro dispositivo.';
   }
   if (error instanceof ProfileRequiredError) return 'Completa tu perfil antes de continuar.';
   if (error instanceof AccountInUseError) {

@@ -102,7 +102,7 @@ describe('pending step of an account (PLAN 2.1, 2.7)', () => {
       'Si una distribuidora no cumple un precio o una promoción, el reclamo se le hace a ella; Hornilla no responde por esa oferta. Esto no te quita los derechos que la ley te da como consumidor.',
     );
     expect(text).toContain(
-      'Términos versión 0.7 y Política de privacidad versión 0.7, preliminares y en revisión.',
+      'Términos versión 0.8 y Política de privacidad versión 0.9, preliminares y en revisión.',
     );
   });
 
@@ -236,9 +236,9 @@ describe('my account (PLAN 2.1)', () => {
 describe('home of each area: an empty state that says what is going on', () => {
   it.each([
     ['customer', <CustomerHomePage key="c" />, accountOf(), 'Dinos dónde y vemos quién llega.'],
-    ['driver', <DriverHomePage key="d" />, DRIVER, 'Sin jornada abierta.'],
-    ['office', <OfficeHomePage key="o" />, OWNER, 'Todavía no entra ningún pedido.'],
-    // Its list needs the database: the first HTML holds its place (platform-pages.test.tsx).
+    ['driver', <DriverHomePage key="d" />, DRIVER, 'Cargando tu reparto'],
+    ['office', <OfficeHomePage key="o" />, OWNER, 'Para atender hoy'],
+    // Its list needs the database: the first HTML holds its place (platform-pages.test.tsx); the driver's too.
     ['platform', <PlatformHomePage key="p" />, accountOf(), 'Cargando la lista'],
   ] as const)('%s', (area, page, account, sentence) => {
     const html = inArea(area, page, account);

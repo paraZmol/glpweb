@@ -47,3 +47,13 @@ export function relativeDayOf(date: Date, now: Date, timeZone: string): 'hoy' | 
   if (day === dayKeyOf(new Date(now.getTime() - MS_PER_DAY), timeZone)) return 'ayer';
   return null;
 }
+
+/**
+ * "Hoy, 11:13 a. m." and "Ayer, 6:29 p. m." for the last two days of the business; the full
+ * date and hour ("11 oct 2026, 3:30 p. m.") before that. `now` is only for tests.
+ */
+export function formatDayTime(date: Date, timeZone: string, now: Date = new Date()): string {
+  const day = relativeDayOf(date, now, timeZone);
+  if (day === null) return formatDateTime(date, timeZone);
+  return `${day === 'hoy' ? 'Hoy' : 'Ayer'}, ${formatTime(date, timeZone)}`;
+}

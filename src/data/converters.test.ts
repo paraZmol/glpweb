@@ -15,6 +15,7 @@ import {
   parseInvite,
   parsePublicDistributor,
   parseMember,
+  parseOrder,
   parsePrivateSettings,
   parseProduct,
   parseReviewNote,
@@ -490,6 +491,91 @@ describe('parseProduct', () => {
     ['no weight', { weightKg: undefined }],
   ])('refuses a document with %s', (_case, change) => {
     expect(() => parseProduct('p00', PATH, { ...STORED, ...change })).toThrow(CorruptDocumentError);
+  });
+});
+
+// PLAN §11, 2026-11-28: a cancelled order keeps the reason alone.
+describe('parseOrder', () => {
+  const cancelledWith = (cancellation: unknown) =>
+    parseOrder('order-1', 'distributors/dist-a/orders/order-1', {
+      status: 'cancelled',
+      origin: 'phone',
+      customerUid: null,
+      zone: { lat: -12.055, lng: -77.045 },
+      lines: [
+        {
+          productId: 'p00',
+          saleMode: 'refill',
+          quantity: 1,
+          brand: 'Marca Uno',
+          name: 'Balón 10 kg',
+          weightKg: 10,
+          listPriceCents: 5200,
+          unitPriceCents: 5200,
+          discountCents: 0,
+          promotionId: null,
+        },
+      ],
+      totalCents: 5200,
+      promisedMinutes: 8,
+      createdBy: 'owner-1',
+      createdAt: stamp,
+      cancelledAt: stamp,
+      cancellation,
+    }).cancellation;
+
+  it('reads the reason of a cancellation and nothing else', () => {
+    expect(cancelledWith({ reason: 'other' })).toEqual({ reason: 'other' });
+    expect(cancelledWith({ reason: 'other', note: 'Hola' })).toEqual({ reason: 'other' });
+  });
+
+  it.each([
+    ['none', null],
+    ['an unknown reason', { reason: 'bored' }],
+  ])('reads no cancellation when there is %s', (_case, cancellation) => {
+    expect(cancelledWith(cancellation)).toBeNull();
+  });
+});
+
+// PLAN 4.2 (user 2026-12-13): the title of the promotion frozen in the line, optional when read.
+describe('parseOrder — the frozen title of a promotion', () => {
+  const lineRead = (line: Record<string, unknown>) =>
+    parseOrder('order-2', 'distributors/dist-a/orders/order-2', {
+      status: 'pending',
+      origin: 'app',
+      customerUid: 'u1',
+      zone: { lat: -12.055, lng: -77.045 },
+      lines: [
+        {
+          productId: 'p00',
+          saleMode: 'refill',
+          quantity: 1,
+          brand: 'Marca Uno',
+          name: 'Balón 10 kg',
+          weightKg: 10,
+          listPriceCents: 5200,
+          unitPriceCents: 4800,
+          discountCents: 400,
+          promotionId: 'o00',
+          ...line,
+        },
+      ],
+      totalCents: 4800,
+      promisedMinutes: 8,
+      createdBy: 'u1',
+      createdAt: stamp,
+    }).lines[0]?.promotionTitle;
+
+  it('reads the title frozen with the promotion', () => {
+    expect(lineRead({ promotionTitle: 'Semana del gas' })).toBe('Semana del gas');
+  });
+
+  it('reads none in an order made before it was stored', () => {
+    expect(lineRead({})).toBeNull();
+  });
+
+  it('never puts a title on a line at list price', () => {
+    expect(lineRead({ promotionId: null, promotionTitle: 'Falsa oferta' })).toBeNull();
   });
 });
 

@@ -91,6 +91,7 @@ export function DistributorList({ filter, list }: ListProps) {
         title={isOffline ? 'Sin conexión.' : 'No pudimos cargar esta lista.'}
         description="Vuelve a intentar en un momento."
         onRetry={list.reload}
+        error={list.error}
       />
     );
   }

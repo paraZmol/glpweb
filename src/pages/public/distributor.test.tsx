@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { publicDistributorOf } from '../../../tests/support/account-fixtures';
 import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
 import { DistributorView } from '../../components/distributor/distributor-view';
@@ -155,5 +155,41 @@ describe('link of no distributor (PLAN 2.5)', () => {
 
     expect(textOf(html)).toContain('Esta distribuidora no existe.');
     expect(hrefs(html)).toContain('/');
+  });
+});
+
+// PLAN 4.2: ordering opens only when the launch switch says so; until then the page is as it was.
+describe('the way to order from the page (PLAN 4.2)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('keeps calling and writing as its action while ordering is closed', () => {
+    vi.stubEnv('VITE_ORDERS_OPEN', 'false');
+    const html = page({}, SATURDAY_NOON, true);
+
+    expect(textOf(html)).toContain('Pedir desde Hornilla llega pronto');
+    expect(hrefs(html).some((href) => href?.endsWith('/pedir'))).toBe(false);
+    expect(hrefs(page())).not.toContain('/d/gas-demo-norte/pedir');
+  });
+
+  it.each([
+    ['phone', false],
+    ['desktop', true],
+  ])('offers the order first when it is open (%s)', (_size, isDesktop) => {
+    vi.stubEnv('VITE_USE_EMULATORS', 'true');
+    vi.stubEnv('VITE_ORDERS_OPEN', 'true');
+    const html = page({}, SATURDAY_NOON, isDesktop);
+
+    expect(hrefs(html)).toContain('/d/gas-demo-norte/pedir');
+    expect(textOf(html)).toContain('Hacer un pedido');
+    expect(textOf(html)).not.toContain('Pedir desde Hornilla llega pronto');
+    // The direct way stays beside it.
+    expect(hrefs(html)).toContain('tel:+51900000011');
+  });
+
+  it('does not offer the order for a page that does not take orders', () => {
+    vi.stubEnv('VITE_USE_EMULATORS', 'true');
+    vi.stubEnv('VITE_ORDERS_OPEN', 'true');
+
+    expect(hrefs(page({ acceptingOrders: false }))).not.toContain('/d/gas-demo-norte/pedir');
   });
 });

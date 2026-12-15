@@ -14,8 +14,10 @@ type ProductCardProps = {
   /** Refill on arrival; the card shows refill anyway when the product has no full price. */
   mode: SaleMode;
   onModeChange: (mode: SaleMode) => void;
-  /** Where the +/− stepper will go once orders exist (phase 4). */
+  /** The +/− stepper of the order form (PLAN 4.2). */
   action?: ReactNode;
+  /** What goes above the stepper: the promotion in force on the way shown (PLAN 4.2). */
+  note?: ReactNode;
 };
 
 /**
@@ -23,7 +25,7 @@ type ProductCardProps = {
  * brand, and the choice between refill and full cylinder with the price of each
  * (docs/marketing/oferta-y-promociones.md §2.2). Ordering arrives with phase 4.
  */
-export function ProductCard({ product, mode, onModeChange, action }: ProductCardProps) {
+export function ProductCard({ product, mode, onModeChange, action, note }: ProductCardProps) {
   const { weightKg, brandName, refillPriceCents, fullPriceCents, currency } = product;
   const shownMode = availableSaleMode(product, mode);
   const name = product.name ?? defaultProductName(weightKg);
@@ -58,6 +60,7 @@ export function ProductCard({ product, mode, onModeChange, action }: ProductCard
           <p className="text-sm text-muted-foreground">
             {fullPriceCents === null ? REFILL_ONLY_NOTE : SALE_MODE_SUPPORT[shownMode]}
           </p>
+          {note}
           {action && <div className="mt-auto flex justify-end">{action}</div>}
         </div>
       </article>

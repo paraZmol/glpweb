@@ -92,7 +92,7 @@ test('works with the location permission denied: the point can be typed by hand'
   await page
     .getByLabel('Coordenadas del punto')
     .fill(`${SEED_CUSTOMER_LOCATION.lat}, ${SEED_CUSTOMER_LOCATION.lng}`);
-  await page.getByRole('button', { name: 'Buscar aquí' }).click();
+  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
 
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
@@ -105,7 +105,7 @@ test('refuses text that holds no coordinates, and says how they look', async ({ 
   await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
 
   await page.getByLabel('Coordenadas del punto').fill('Jr. Los Cedros 245');
-  await page.getByRole('button', { name: 'Buscar aquí' }).click();
+  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
 
   await expect(page.getByText(/No reconocimos esas coordenadas/)).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);

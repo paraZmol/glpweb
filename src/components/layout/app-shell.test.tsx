@@ -59,7 +59,8 @@ describe('AppShell', () => {
     expect(count(phone, /<aside\b/)).toBe(0);
     expect(desktop).not.toContain('data-bottom-nav');
     expect(count(desktop, /<aside\b/)).toBe(1);
-    expect(count(phone, /<nav\b/)).toBe(1);
+    // The monitor of the office is the first of three tabs on a phone: a second navigation.
+    expect(count(phone, /<nav\b/)).toBe(area === 'office' ? 2 : 1);
     expect(count(desktop, /<nav\b/)).toBe(1);
   });
 

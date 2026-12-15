@@ -24,6 +24,19 @@ function channel(): BroadcastChannel | null {
   return sharedChannel;
 }
 
+/**
+ * Whether the account still has to accept a text, read now: the rules refuse an app order for it
+ * (user, 2026-12-14), and a new edition may come out while the form is open. False when it cannot
+ * be read: the refusal keeps its own message.
+ */
+export async function owesTerms(uid: string): Promise<boolean> {
+  try {
+    return needsTermsAcceptance(await getUserProfile(uid));
+  } catch {
+    return false;
+  }
+}
+
 /** Tells the other tabs of this browser that `uid` has just accepted the terms. */
 export function announceTermsAccepted(uid: string): void {
   channel()?.postMessage({ uid } satisfies TermsAccepted);

@@ -43,6 +43,7 @@ export function DriverCatalogPage() {
           title="No pudimos cargar el catálogo."
           description="Revisa la señal y vuelve a intentar."
           onRetry={catalog.reload}
+          error={catalog.error}
           className="max-w-4xl rounded-lg"
         />
       ) : (

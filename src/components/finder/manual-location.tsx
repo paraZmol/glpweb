@@ -57,7 +57,7 @@ export function ManualLocation({ onSubmit, startsOpen }: ManualLocationProps) {
         hint="En tu app de mapas, mantén presionado el lugar y copia los dos números que aparecen."
       />
       <Button type="submit" variant="ink">
-        Buscar aquí
+        Ir a estas coordenadas
       </Button>
     </form>
   );

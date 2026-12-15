@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { AuthError, SignInCancelledError, TooManyAttemptsError } from '../domain/auth/errors';
-import { OfflineError, PermissionDeniedError, SlugTakenError } from '../domain/tenancy/errors';
+import {
+  OfflineError,
+  PermissionDeniedError,
+  ServiceBusyError,
+  SlugTakenError,
+} from '../domain/tenancy/errors';
 import {
   authErrorCodeFor,
   firebaseCodeOf,
@@ -77,6 +82,10 @@ describe('toDataError and guarded', () => {
   it('translates permission and connection failures', () => {
     expect(toDataError(firebaseError('permission-denied'))).toBeInstanceOf(PermissionDeniedError);
     expect(toDataError(firebaseError('unavailable'))).toBeInstanceOf(OfflineError);
+  });
+
+  it('translates a spent quota into "the service is busy"', () => {
+    expect(toDataError(firebaseError('resource-exhausted'))).toBeInstanceOf(ServiceBusyError);
   });
 
   it('leaves unknown failures and domain errors untouched', () => {

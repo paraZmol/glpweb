@@ -4,12 +4,12 @@ import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { PageHeader, Panel } from '@/components/layout/page-header';
-import { DeniedRedirect } from '@/components/layout/require-access';
+import { ForbiddenScreen } from '@/components/errors/forbidden-screen';
 import { useAccount } from '@/features/account/account-context';
 import { usePendingInvites } from '@/features/staff/use-staff';
 import { ICON_STROKE } from '@/lib/icons';
 import { usePageTitle } from '@/lib/page-title';
-import { AREA_HOME, ROUTES } from '@/lib/routes';
+import { ROUTES } from '@/lib/routes';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { InviteForm } from './invite-form';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
@@ -54,7 +54,7 @@ export function StaffPage() {
   const [invitingAt, setInvitingAt] = useState<string | null>(null);
   if (current.status !== 'ready') return <StaffPageSkeleton />;
   const { distributor, membership, isWritable } = current;
-  if (membership.role !== 'owner') return <DeniedRedirect to={AREA_HOME.office} />;
+  if (membership.role !== 'owner') return <ForbiddenScreen audience="owners" homeArea="office" />;
 
   const actor = { uid: session.uid, email: session.email };
   const isInviting = isWritable && invitingAt === distributor.id;

@@ -87,8 +87,13 @@ test('a customer who signs in after the owner of A finds nothing of that account
   for (const trace of TRACES_OF_OWNER)
     expect.soft(stored, `storage keeps ${trace}`).not.toContain(trace);
   // The customer cannot walk into the office the owner left open either.
+  // Since the error screens (PLAN 4.7) it is told so in place, with nothing of the office.
   await page.goto('/central');
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page.getByText('Error 403')).toBeVisible();
+  for (const trace of TRACES_OF_OWNER)
+    expect
+      .soft(await page.locator('body').innerText(), `/central shows ${trace}`)
+      .not.toContain(trace);
 });
 
 test('the owner of A who signs in after a customer finds nothing of that account', async ({

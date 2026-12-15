@@ -1,6 +1,7 @@
 // PLAN 2.11: the local scripts of the platform (approve, suspend and reactivate a distributor;
-// grant the platform admin role), run as a person would run them, against the emulators of this
-// lane only. Also the arguments every admin script refuses before it touches anything.
+// grant the platform admin role; open or close ordering from the app, PLAN §11 2026-12-05),
+// run as a person would run them, against the emulators of this lane only. Also the arguments
+// every admin script refuses before it touches anything.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,6 +23,7 @@ const { a: A, c: SUSPENDED, d: EXPIRED, e: PENDING } = SEED_DISTRIBUTORS;
 const ADMIN = SEED_USERS.admin.uid;
 const STATUS = 'set-distributor-status.mjs';
 const GRANT = 'grant-platform-admin.mjs';
+const LAUNCH = 'set-orders-open.mjs';
 
 interface Run {
   code: number;
@@ -318,6 +320,52 @@ describe('grant-platform-admin.mjs', () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(mention);
     expect(await grantOf(customer)).toBeUndefined();
+  });
+});
+
+describe('set-orders-open.mjs', () => {
+  const launch = () => stored('platform/launch');
+
+  it('closes and opens ordering from the app (the seed leaves it open)', async () => {
+    const closed = await run(LAUNCH, onDemo('--close'));
+
+    expect(closed.code).toBe(0);
+    expect(closed.stdout).toContain(
+      'Orders from the app on demo-glpweb (emulator): OPEN → closed.',
+    );
+    expect(await launch()).toMatchObject({ ordersOpen: false });
+
+    const opened = await run(LAUNCH, onDemo('--open'));
+
+    expect(opened.stdout).toContain('closed → OPEN.');
+    expect(await launch()).toMatchObject({ ordersOpen: true });
+  });
+
+  it('changes nothing in a dry run, and says what it would do', async () => {
+    const result = await run(LAUNCH, onDemo('--close', '--dry-run'));
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('DRY RUN — nothing was written.');
+    expect(result.stdout).toContain('OPEN → closed (would be).');
+    expect(await launch()).toMatchObject({ ordersOpen: true });
+  });
+
+  it('refuses a real project without the explicit confirmation', async () => {
+    const result = await run(LAUNCH, ['--project', NOT_A_DEMO_PROJECT, '--open'], {});
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('--yes-real-project');
+  });
+
+  it.each([
+    ['neither --open nor --close', onDemo()],
+    ['both --open and --close', onDemo('--open', '--close')],
+    ['an option it does not know', onDemo('--close', '--force')],
+  ])('refuses %s', async (_case, args) => {
+    const result = await run(LAUNCH, args);
+
+    expect(result.code).toBe(1);
+    expect(await launch()).toMatchObject({ ordersOpen: true });
   });
 });
 

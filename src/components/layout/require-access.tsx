@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
+import { ErrorFrame } from '@/components/errors/error-frame';
+import { type Audience, ForbiddenScreen } from '@/components/errors/forbidden-screen';
 import { ErrorState } from '@/components/common/state-views';
 import { type AccessGate, decideAccess } from '@/domain/auth/access';
 import { accessInputFor } from '@/features/account/access-input';
@@ -19,7 +21,6 @@ import {
 import { AreaLoading } from './area-loading';
 import { UnconfirmedEmail } from './unconfirmed-email';
 
-const DENIED_NOTICE = 'Esa sección no está disponible para tu cuenta. Te llevamos a la tuya.';
 const DENIED_TOAST_ID = 'access-denied';
 /** Losing the access is news that needs reading: it stays longer and can be closed. */
 const WITHDRAWN_NOTICE_MS = 12_000;
@@ -27,21 +28,26 @@ const WITHDRAWN_NOTICE_MS = 12_000;
 export const SIGN_IN_REQUIRED = 'signInRequired';
 
 /**
- * Leaves an area the account has no role for, saying why (never a blank page). `withdrawnFrom`
- * names the distributor that switched the account off, when that is the reason (PLAN 3.2).
+ * Leaves an area the account lost its access to, saying why (never a blank page): the
+ * distributor switched the account off (PLAN 3.2). Any other "not for your account" is the
+ * 403 screen (PLAN 4.7), which stays on the address instead of redirecting.
  */
-export function DeniedRedirect({ to, withdrawnFrom }: { to: string; withdrawnFrom?: string }) {
+function WithdrawnRedirect({ to, from }: { to: string; from: string }) {
   useEffect(() => {
-    if (withdrawnFrom) {
-      toast.warning(withdrawnNoticeOf(withdrawnFrom), {
-        id: DENIED_TOAST_ID,
-        duration: WITHDRAWN_NOTICE_MS,
-        closeButton: true,
-      });
-    } else toast.info(DENIED_NOTICE, { id: DENIED_TOAST_ID });
-  }, [withdrawnFrom]);
+    toast.warning(withdrawnNoticeOf(from), {
+      id: DENIED_TOAST_ID,
+      duration: WITHDRAWN_NOTICE_MS,
+      closeButton: true,
+    });
+  }, [from]);
   return <Navigate to={to} replace />;
 }
+
+const GATE_AUDIENCE: Partial<Record<AccessGate, Audience>> = {
+  driver: 'driver',
+  office: 'office',
+  platform: 'platform',
+};
 
 function reloadAll(account: AccountGateValue) {
   account.profile.reload();
@@ -86,8 +92,12 @@ export function RequireAccess({ gate }: { gate: AccessGate }) {
   if (decision.to === 'area') {
     const home = AREA_HOME[decision.area];
     if (decision.denied) {
+      const withdrawnFrom = withdrawnAccessOf(gate, account);
+      if (withdrawnFrom) return <WithdrawnRedirect to={home} from={withdrawnFrom} />;
       return (
-        <DeniedRedirect to={home} withdrawnFrom={withdrawnAccessOf(gate, account) ?? undefined} />
+        <ErrorFrame>
+          <ForbiddenScreen audience={GATE_AUDIENCE[gate] ?? 'customer'} homeArea={decision.area} />
+        </ErrorFrame>
       );
     }
     // A finished step goes on to where the account was heading before it (PLAN 2.11).

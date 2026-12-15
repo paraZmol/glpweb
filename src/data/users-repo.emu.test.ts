@@ -12,6 +12,7 @@ import {
 } from '../../tests/support/emulator';
 import {
   AddressLimitError,
+  AddressNotFoundError,
   OfflineError,
   PermissionDeniedError,
   ProfileRequiredError,
@@ -352,6 +353,30 @@ describe('addresses', () => {
 
     expect(reused).toBe('a4');
     expect(await listAddresses(uid)).toHaveLength(MAX_ADDRESSES_PER_USER);
+  });
+
+  it('refuses to edit an address that was deleted, and deleting twice is harmless', async () => {
+    const { uid } = await signInAs(SEED_USERS.customer);
+    const slot = await addAddress(uid, HOME);
+    await deleteAddress(uid, slot);
+
+    await expect(updateAddress(uid, slot, HOME)).rejects.toBeInstanceOf(AddressNotFoundError);
+    await expect(deleteAddress(uid, slot)).resolves.toBeUndefined();
+  });
+
+  it('keeps the pin and the text as given and refuses a pin outside the globe', async () => {
+    const { uid } = await signInAs(SEED_USERS.customer);
+    const slot = await addAddress(uid, { ...HOME, reference: 'Frente al parque' });
+    const [stored] = await listAddresses(uid);
+
+    expect(stored).toMatchObject({
+      id: slot,
+      reference: 'Frente al parque',
+      location: HOME.location,
+    });
+    await expect(
+      updateAddress(uid, slot, { ...HOME, location: { lat: 91, lng: 0 } }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it('cannot list or edit addresses of another account', async () => {

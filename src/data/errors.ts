@@ -1,5 +1,5 @@
 import { AuthError, type AuthErrorCode, authErrorFor } from '../domain/auth/errors';
-import { OfflineError, PermissionDeniedError } from '../domain/tenancy/errors';
+import { OfflineError, PermissionDeniedError, ServiceBusyError } from '../domain/tenancy/errors';
 
 /** Firebase errors carry a string `code` such as `permission-denied` or `auth/user-disabled`. */
 export function firebaseCodeOf(error: unknown): string | null {
@@ -49,6 +49,7 @@ const OFFLINE_CODES = ['unavailable', 'deadline-exceeded'];
 export function toDataError(error: unknown): unknown {
   const code = firebaseCodeOf(error);
   if (code === 'permission-denied') return new PermissionDeniedError({ cause: error });
+  if (code === 'resource-exhausted') return new ServiceBusyError({ cause: error });
   if (code && OFFLINE_CODES.includes(code)) return new OfflineError({ cause: error });
   return error;
 }

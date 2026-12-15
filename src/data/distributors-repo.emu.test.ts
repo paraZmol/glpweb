@@ -20,6 +20,7 @@ import {
   createDistributor,
   getDistributor,
   getDistributorBySlug,
+  resolveDistributorLink,
   getDistributorControl,
   getDistributorPrivateSettings,
   getStaffDistributor,
@@ -256,6 +257,27 @@ describe('getDistributorBySlug', () => {
 
     await signInAs(SEED_USERS.customer);
     expect(await getDistributorBySlug(seeded.slug)).toBeNull();
+  });
+
+  // A customer with an order there keeps its id to read, cancel and rate it (PLAN §11).
+  it.each([
+    ['is suspended', SUSPENDED],
+    ['ran out of trial', EXPIRED],
+    ['waits for its review', PENDING],
+  ])('keeps the id, and no profile, of a distributor that %s', async (_case, seeded) => {
+    await signOutSession();
+
+    expect(await resolveDistributorLink(seeded.slug)).toEqual({ id: seeded.id, distributor: null });
+  });
+
+  it('gives the profile and the id of a listed one, and null for a link nobody has', async () => {
+    await signOutSession();
+
+    expect(await resolveDistributorLink(A.slug)).toMatchObject({
+      id: A.id,
+      distributor: { name: A.name },
+    });
+    expect(await resolveDistributorLink('nadie-tiene-este-enlace')).toBeNull();
   });
 
   it.each([

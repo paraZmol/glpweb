@@ -438,9 +438,14 @@ describe('everything not opened yet stays closed', () => {
     // Opened in PLAN 3.1 (catalog.rules.test.ts); what hangs below a product stays closed.
     'products/p00/history/h1',
     'customers/c1',
-    'orders/o1',
-    'orders/o1/history/h1',
-    'shifts/s1',
+    // Opened in PLAN 4.3 (orders.rules.test.ts); what hangs below an order or its log stays closed.
+    'orders/o1/notes/n1',
+    'orders/o1/history/h1/notes/n1',
+    'liveOrders/owner-a/notes/n1',
+    // Opened in PLAN 4.5 with the minimum of 5.1–5.2 (shifts.rules.test.ts); what hangs below a
+    // shift or a driver's pointer stays closed.
+    'shifts/s1/notes/n1',
+    'driverShifts/driver-a/notes/n1',
     'members/owner-a/secrets/s1',
   ])('blocks the owner and the admin on distributors/{d}/%s', async (suffix) => {
     const path = `distributors/${A}/${suffix}`;

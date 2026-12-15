@@ -14,6 +14,7 @@ import {
 const ADMIN_HEADERS = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 const NOT_FOUND = 404;
 const TAG_RANDOM_LENGTH = 8;
+const AUTO_ID_LENGTH = 20;
 /** A version no account can hold any more: whoever has it must accept again. */
 const OUTDATED_VERSION = '0.0';
 /** Follows the fake pattern 9000000xx of the seed. */
@@ -40,6 +41,16 @@ async function mustSucceed(response: Response, what: string): Promise<unknown> {
 export function uniqueTag(testInfo: TestInfo): string {
   const random = randomUUID().replaceAll('-', '').slice(0, TAG_RANDOM_LENGTH);
   return `${testInfo.project.name}-${random}`;
+}
+
+/**
+ * A document id with the shape of an automatic one (20 letters and digits, what the rules
+ * accept), starting with a short readable prefix. All the rest is random: an id cut out of a
+ * tag keeps mostly the name of the project, and two tests that draw the same id overwrite each
+ * other's documents.
+ */
+export function uniqueAutoId(prefix: string): string {
+  return `${prefix}${randomUUID().replaceAll('-', '')}`.slice(0, AUTO_ID_LENGTH);
 }
 
 // ------------------------------------------------------------------------------ Firestore ---
@@ -84,6 +95,19 @@ function decodeFields(fields: Record<string, FirestoreValue>): Record<string, un
 /** Writes a document with the security rules bypassed, like the seed does. */
 export async function writeDocument(path: string, data: Record<string, unknown>): Promise<void> {
   const response = await adminRequest(documentUrl(path), 'PATCH', { fields: encodeFields(data) });
+  await mustSucceed(response, `Firestore emulator PATCH ${path}`);
+}
+
+/**
+ * Changes only the named fields of a document that exists, with the security rules bypassed:
+ * `writeDocument` would replace the whole document.
+ */
+export async function patchDocument(path: string, data: Record<string, unknown>): Promise<void> {
+  const mask = Object.keys(data)
+    .map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`)
+    .join('&');
+  const url = `${documentUrl(path)}?${mask}&currentDocument.exists=true`;
+  const response = await adminRequest(url, 'PATCH', { fields: encodeFields(data) });
   await mustSucceed(response, `Firestore emulator PATCH ${path}`);
 }
 
@@ -137,6 +161,43 @@ export async function readDocument(path: string): Promise<Record<string, unknown
     fields?: Record<string, FirestoreValue>;
   };
   return decodeFields(fields);
+}
+
+/**
+ * The id of the first document of `collectionPath` (under a document, like `distributors/d/orderContacts`)
+ * whose `field` holds exactly `value`, or null: how a flow finds the order it just made on screen.
+ */
+export async function findDocumentId(
+  collectionPath: string,
+  field: string,
+  value: string,
+): Promise<string | null> {
+  const slash = collectionPath.lastIndexOf('/');
+  const url = `${documentUrl(collectionPath.slice(0, slash))}:runQuery`;
+  const response = await adminRequest(url, 'POST', {
+    structuredQuery: {
+      from: [{ collectionId: collectionPath.slice(slash + 1) }],
+      where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: encode(value) } },
+      limit: 1,
+    },
+  });
+  const rows = (await mustSucceed(response, `Firestore emulator query ${collectionPath}`)) as {
+    document?: { name: string };
+  }[];
+  return rows[0]?.document?.name.split('/').pop() ?? null;
+}
+
+/** How many documents `collectionPath` holds (a test's own subcollection, so it stays small). */
+export async function countDocuments(collectionPath: string): Promise<number> {
+  const slash = collectionPath.lastIndexOf('/');
+  const url = `${documentUrl(collectionPath.slice(0, slash))}:runQuery`;
+  const response = await adminRequest(url, 'POST', {
+    structuredQuery: { from: [{ collectionId: collectionPath.slice(slash + 1) }], limit: 500 },
+  });
+  const rows = (await mustSucceed(response, `Firestore emulator query ${collectionPath}`)) as {
+    document?: unknown;
+  }[];
+  return rows.filter((row) => row.document !== undefined).length;
 }
 
 // ----------------------------------------------------------------------------------- Auth ---

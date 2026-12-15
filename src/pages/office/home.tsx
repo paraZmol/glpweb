@@ -1,6 +1,5 @@
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
-import { EmptyState } from '@/components/common/state-views';
 import { PageHeader, Panel } from '@/components/layout/page-header';
 import { ROLE_LABELS } from '@/components/layout/role-labels';
 import type { Distributor } from '@/domain/tenancy/types';
@@ -9,6 +8,7 @@ import { usePageTitle } from '@/lib/page-title';
 import { FoundedWelcome } from './founded-welcome';
 import { ListingStatus } from './listing-status';
 import { OfficeShortcuts } from './office-shortcuts';
+import { OfficeToday } from './office-today';
 import { PlanChip } from './plan-chip';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
 import { SetupChecklist } from './setup-checklist';
@@ -52,7 +52,8 @@ function OfficeHomeSkeleton() {
 /**
  * Home of the office (owner and dispatcher). The live monitor arrives with phase 6; for now it
  * shows where the distributor stands with the review of the platform (PLAN 2.11), what its
- * owner has left to set up (PLAN 2.2) and that no order has come in, in the dense office ambient.
+ * owner has left to set up (PLAN 2.2) and the way to the orders and the shifts, in the dense
+ * office ambient.
  */
 export function OfficeHomePage() {
   usePageTitle('Monitor');
@@ -103,12 +104,7 @@ export function OfficeHomePage() {
               canEdit={isWritable}
             />
           )}
-          <Panel dense>
-            <EmptyState
-              title="Todavía no entra ningún pedido."
-              description="Cuando tu catálogo esté cargado y los pedidos existan, los de hoy se van a ver aquí."
-            />
-          </Panel>
+          <OfficeToday />
         </div>
         <DistributorFacts distributor={distributor} role={ROLE_LABELS[membership.role]} />
       </div>
