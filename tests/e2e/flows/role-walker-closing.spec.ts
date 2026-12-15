@@ -204,9 +204,9 @@ test('four products with an offer each and the cap of 3: form, confirmation and 
   ).toBeVisible();
   // Also where the offer is read and on the line it leaves at list price (2026-12-14).
   await expect(
-    page.getByText(/^Tu pedido ya lleva el máximo de 3 ofertas: esta no entra/),
+    page.getByText(/^Esta oferta no entra: tu pedido ya tiene 3 ofertas distintas\./),
   ).toHaveCount(1);
-  await expect(page.getByText('Sin oferta: tu pedido ya lleva el máximo de 3.')).toBeVisible();
+  await expect(page.getByText('Sin oferta: el pedido ya tiene 3 ofertas distintas.')).toBeVisible();
   await expect(page.getByText('Ahorras S/ 35.00 con ofertas.')).toBeVisible();
   // The bar leads to the button with what is paid still in sight, not only the button.
   await page.getByRole('link', { name: 'Ver resumen' }).click();

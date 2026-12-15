@@ -369,7 +369,7 @@ describe('the promotions of an order', () => {
     const text = textOf(
       renderStatic(
         <PhoneOrderSummary
-          pricing={{ lines, totals, leftOut: new Set() }}
+          pricing={{ lines, totals, leftOut: new Map() }}
           promotions={promotions}
           currency="PEN"
           minutes={25}
@@ -416,7 +416,11 @@ describe('the phone order over the cap of offers', () => {
       textOf(
         renderStatic(
           <PhoneOrderSummary
-            pricing={{ lines: [line()], totals, leftOut: new Set(isLeftOut ? ['p00:refill'] : []) }}
+            pricing={{
+              lines: [line()],
+              totals,
+              leftOut: new Map(isLeftOut ? [['p00:refill', 'offerCap' as const]] : []),
+            }}
             promotions={[]}
             currency="PEN"
             minutes={25}

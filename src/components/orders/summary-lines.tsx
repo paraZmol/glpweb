@@ -1,3 +1,4 @@
+import type { LeftOutCause } from '@/domain/orders/promotion-pricer';
 import { lineKey, type OrderLine } from '@/domain/orders/lines';
 import type { Promotion } from '@/domain/pricing/promotion';
 import { SALE_MODE_LABEL } from '@/features/orders/order-copy';
@@ -9,7 +10,7 @@ type SummaryLinesProps = {
   promotions: readonly Promotion[];
   currency: string;
   /** The lines the cap of offers leaves at list price (`CartPricing.leftOut`). */
-  leftOut: ReadonlySet<string>;
+  leftOut: ReadonlyMap<string, LeftOutCause>;
 };
 
 /**
@@ -29,7 +30,9 @@ export function SummaryLines({ lines, promotions, currency, leftOut }: SummaryLi
             </p>
             <p className="text-sm text-muted-foreground">{SALE_MODE_LABEL[line.saleMode]}</p>
             <LineOffer line={line} currency={currency} title={titleOf(line.promotionId)} />
-            {leftOut.has(lineKey(line)) && <LineLeftOut />}
+            {leftOut.has(lineKey(line)) && (
+              <LineLeftOut cause={leftOut.get(lineKey(line)) ?? 'lineCap'} />
+            )}
           </div>
           <LinePrice line={line} currency={currency} />
         </li>

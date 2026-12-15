@@ -7,6 +7,7 @@ import { type Promotion, promotionBadge, remainingUnits } from '@/domain/pricing
 import { describeValidity } from '@/domain/pricing/validity';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { maxPerOrderText } from '@/features/promotions/promotion-texts';
+import type { LeftOutCause } from '@/domain/orders/promotion-pricer';
 import { OfferLeftOut } from './line-offer';
 
 type PromotionNoteProps = {
@@ -14,8 +15,8 @@ type PromotionNoteProps = {
   saleMode: SaleMode;
   promotion: Promotion;
   now: Date;
-  /** The order already takes as many offers as it can: this one would not apply. */
-  isLeftOut?: boolean;
+  /** Why the order would leave this offer out (it would charge the list price); null when not. */
+  leftOut?: LeftOutCause | null;
 };
 
 /** What one unit costs and what it saves, as two phrases: "S/ 45.00 cada uno" and "Ahorras S/ 5.00". */
@@ -36,7 +37,7 @@ function savingParts(promotion: Promotion, product: Product, saleMode: SaleMode)
  * price of the card above. When the order would leave it out, the saving gives way to the reason.
  */
 export function PromotionNote(props: PromotionNoteProps) {
-  const { product, saleMode, promotion, now, isLeftOut = false } = props;
+  const { product, saleMode, promotion, now, leftOut = null } = props;
   const left = remainingUnits(promotion);
   const facts = [
     maxPerOrderText(promotion.maxUnitsPerOrder),
@@ -49,11 +50,15 @@ export function PromotionNote(props: PromotionNoteProps) {
   return (
     <div className="flex flex-col items-start gap-2.5 rounded-lg bg-aji/10 p-3.5 text-sm">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold">
-        <PromotionBadge>{promotionBadge(promotion.deal, product.currency)}</PromotionBadge>
+        {/* An offer that does not apply must not promise a saving: the seal goes quiet. */}
+        <PromotionBadge className={leftOut ? 'bg-muted text-muted-foreground' : undefined}>
+          {promotionBadge(promotion.deal, product.currency)}
+        </PromotionBadge>
         <span className="wrap-anywhere">{promotion.title}</span>
       </p>
-      {isLeftOut ? (
+      {leftOut ? (
         <OfferLeftOut
+          cause={leftOut}
           listPriceCents={listPriceOf(product, saleMode) ?? 0}
           currency={product.currency}
         />

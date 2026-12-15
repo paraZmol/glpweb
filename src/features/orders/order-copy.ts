@@ -1,3 +1,4 @@
+import type { LeftOutCause } from '../../domain/orders/promotion-pricer';
 import type { CancelReason } from '../../domain/orders/reasons';
 import type { OrderStatus } from '../../domain/orders/status';
 
@@ -15,12 +16,16 @@ export const FULL_NOTICE =
 /** More offers apply than one order takes (MAX_PROMOTIONS_PER_ORDER, user 2026-12-13). */
 export const promotionCapNotice = (max: number) =>
   `Cada pedido lleva como máximo ${max} ofertas distintas: se aplican las que más ahorran.`;
-/** On the product whose offer the cap leaves out, where the offer is read (2026-12-14). */
-export const offerLeftOutNotice = (max: number, listPrice: string) =>
-  `Tu pedido ya lleva el máximo de ${max} ofertas: esta no entra y pagas ${listPrice} cada uno.`;
+/** On the product whose offer the order leaves out, where the offer is read (2026-12-14, 12-15). */
+export const offerLeftOutNotice = (cause: LeftOutCause, max: number, listPrice: string) =>
+  cause === 'offerCap'
+    ? `Esta oferta no entra: tu pedido ya tiene ${max} ofertas distintas. Pagas ${listPrice} cada uno.`
+    : `Esta oferta no entra en tu pedido. Pagas ${listPrice} cada uno.`;
 /** The same on its line of the summary. */
-export const lineLeftOutNotice = (max: number) =>
-  `Sin oferta: tu pedido ya lleva el máximo de ${max}.`;
+export const lineLeftOutNotice = (cause: LeftOutCause, max: number) =>
+  cause === 'offerCap'
+    ? `Sin oferta: el pedido ya tiene ${max} ofertas distintas.`
+    : 'Sin oferta en esta línea.';
 export const CANCEL_NOTICE = 'Puedes cancelar sin costo mientras no tengan repartidor.';
 export const CONNECT_NOTICE =
   'Hornilla solo te conecta con la distribuidora: no cobra ni guarda tu dinero.';

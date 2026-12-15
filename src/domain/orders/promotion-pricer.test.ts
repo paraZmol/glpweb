@@ -218,7 +218,7 @@ describe('leavesOutPromotions', () => {
 
   it('names the lines that stay at list price: the ones that save the least', () => {
     const over = SIX.slice(0, MAX_PROMOTIONS_PER_ORDER + 1);
-    expect([...linesLeftOut(input(over), promotions)]).toEqual([`${SIX[0]}:refill`]);
+    expect([...linesLeftOut(input(over), promotions)]).toEqual([[`${SIX[0]}:refill`, 'offerCap']]);
     expect(linesLeftOut(input(SIX.slice(0, MAX_PROMOTIONS_PER_ORDER)), promotions).size).toBe(0);
   });
 
@@ -239,6 +239,7 @@ describe('leavesOutPromotions', () => {
       (id) => !priced.some((l) => l.productId === id && l.promotionId),
     );
     expect(atList.length).toBeGreaterThan(0);
-    expect([...left].sort()).toEqual(atList.map((id) => `${id}:refill`).sort());
+    expect([...left.keys()].sort()).toEqual(atList.map((id) => `${id}:refill`).sort());
+    expect([...left.values()]).toEqual(atList.map(() => 'lineCap'));
   });
 });
