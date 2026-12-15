@@ -194,6 +194,8 @@ test('a phone order is not lost: it asks before discarding, also on the way back
   await expect(asking).toBeVisible();
   await noViolations(page);
   await asking.getByRole('button', { name: 'Seguir con el pedido' }).click();
+  // The question goes once answered (on a slow device it takes a moment to leave the screen).
+  await expect(asking).toBeHidden();
   await expect(page.getByLabel('Nombre de quien llama')).toHaveValue('Z. Borrador');
   await expect(page.getByText(/^Coordenadas: /)).toBeVisible();
 
@@ -201,6 +203,7 @@ test('a phone order is not lost: it asks before discarding, also on the way back
   await page.goBack();
   await expect(asking).toBeVisible();
   await asking.getByRole('button', { name: 'Seguir con el pedido' }).click();
+  await expect(asking).toBeHidden();
   await expect(page.getByLabel('Nombre de quien llama')).toHaveValue('Z. Borrador');
 
   // "Descartar" asks, and once confirmed the next phone order starts empty.
