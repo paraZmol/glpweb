@@ -123,6 +123,8 @@ interface Settling {
   force?: string[];
   /** Products whose movement is written without its stock. */
   movementOnly?: string[];
+  /** What the stock and the movement of a product really move, when not the line's. */
+  moved?: Record<string, [number, number]>;
   /** Odometers of other vehicles written along. */
   alsoOdometers?: string[];
   /** Fields of every return movement to change or add. */
@@ -174,11 +176,15 @@ function settle(db: Db, settling: Settling = {}): Promise<void> {
     if (nothingBack && !settling.force?.includes(productId)) continue;
     if (settling.skip?.includes(productId)) continue;
     const [full, empty] = (settling.before ?? SEEDED_STOCK)[productId] ?? [0, 0];
+    const [fullDelta, emptyDelta] = settling.moved?.[productId] ?? [
+      line.returnedFull,
+      line.emptiesReceived,
+    ];
     const movementId = returnIdOf(id, productId);
     if (!settling.movementOnly?.includes(productId)) {
       batch.set(doc(db, plantStockPath(d, productId)), {
-        full: full + line.returnedFull,
-        empty: empty + line.emptiesReceived,
+        full: full + fullDelta,
+        empty: empty + emptyDelta,
         lastMovementId: movementId,
         updatedAt: serverTimestamp(),
       });
@@ -189,10 +195,10 @@ function settle(db: Db, settling: Settling = {}): Promise<void> {
       reason: 'settlement',
       note: null,
       shiftId: id,
-      fullDelta: line.returnedFull,
-      emptyDelta: line.emptiesReceived,
-      fullAfter: full + line.returnedFull,
-      emptyAfter: empty + line.emptiesReceived,
+      fullDelta,
+      emptyDelta,
+      fullAfter: full + fullDelta,
+      emptyAfter: empty + emptyDelta,
       authorUid: by,
       authorName: MEMBER_NAME,
       createdAt: serverTimestamp(),
@@ -422,6 +428,11 @@ describe('the figures of the settlement', () => {
 describe('what came back goes to the plant (shiftReturn movements)', () => {
   it('refuses a return without its movement and stock', async () => {
     await assertFails(settle(as('owner-a'), { skip: ['p01'] }));
+  });
+
+  it('refuses a return of other quantities than the settlement counted', async () => {
+    await assertFails(settle(as('owner-a'), { moved: { p01: [1, 0] } }));
+    await assertFails(settle(as('owner-a'), { moved: { p00: [2, 3] } }));
   });
 
   it('refuses a movement that does not say what the settlement counted', async () => {

@@ -19,7 +19,15 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAX_ODOMETER_KM } from '../../src/domain/shifts/constants';
 import { MIN_SECONDS_BEFORE_DELIVERED } from '../../src/domain/orders/constants';
-import { createEnv, CUSTOMER_UID, seedDoc, seedWorld, verified, WORLD } from './helpers';
+import {
+  createEnv,
+  CUSTOMER_UID,
+  seedDoc,
+  seedWorld,
+  verified,
+  verifiedThrough,
+  WORLD,
+} from './helpers';
 import {
   line,
   logEntry,
@@ -121,6 +129,13 @@ describe('pausing and resuming (PLAN 5.3)', () => {
     for (const uid of [OTHER_DRIVER, CUSTOMER_UID, 'owner-b', 'dispatcher-b', 'driver-b']) {
       await assertFails(setStatus(uid, 'paused'));
     }
+  });
+
+  it('refuses a session that did not come in through Google', async () => {
+    const db = verifiedThrough(env, 'driver-a', 'password');
+    await assertFails(
+      updateDoc(doc(db, shiftPath(A, SHIFT)), { status: 'paused', updatedAt: serverTimestamp() }),
+    );
   });
 
   it('refuses a driver switched off, even on its own shift', async () => {
@@ -572,6 +587,20 @@ describe("the vehicle's odometer (PLAN 5.1)", () => {
     await assertSucceeds(openShift(as('driver-a'), { id: MINE, shift: onMoto(5000) }));
   });
 
+  it('a new shift starts with nothing counted and nothing back', async () => {
+    for (const change of [
+      { soldLoad: { p00: 1 } },
+      { lastDeliveredOrderId: orderId('x') },
+      { endOdometerKm: 1300 },
+      { endedBy: 'driver-a' },
+      { endedAt: OLD },
+    ]) {
+      await assertFails(
+        openShift(as('driver-a'), { id: MINE, shift: { ...onMoto(0), ...change } }),
+      );
+    }
+  });
+
   it('a vehicle never settled takes any odometer', async () => {
     await assertSucceeds(openShift(as('driver-a'), { id: MINE, shift: onMoto(0) }));
   });
@@ -579,7 +608,8 @@ describe("the vehicle's odometer (PLAN 5.1)", () => {
   it('nobody writes it apart from a settlement', async () => {
     // Along with another change of a shift of that vehicle, written now: still refused.
     const out = shiftId('Out');
-    await seedShift(env, out, storedShift(OTHER_DRIVER, { vehicle: MOTO_COPY, helper: null }));
+    const outOnMoto = { vehicle: MOTO_COPY, helper: null, endOdometerKm: 1200 };
+    await seedShift(env, out, storedShift(OTHER_DRIVER, outOnMoto));
     const db = as('owner-a');
     const batch = writeBatch(db);
     batch.update(doc(db, shiftPath(A, out)), { status: 'paused', updatedAt: serverTimestamp() });

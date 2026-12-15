@@ -5206,6 +5206,8 @@ const EQUIVALENT = {
   B08: 'the shift is read at the path after.shiftId and must name this order with updatedAt == request.time: only a real shift document written in this request passes',
   B09: `${ORDER_SHIFT_PAIR}: the shift takes only an order whose driverUid is its driver (T51)`,
   B10: `${ORDER_SHIFT_PAIR}: the shift takes an order only while approved (T47)`,
+  T90: "the count needs the order delivered in this request by its driver (the order rule: only the driver carrying it delivers) and that driver is the shift's (order.driverUid == before.driverUid): nobody else can write it (PLAN 5.4)",
+  SS32: 'a return movement must equal its line of the settlement and move something; without a settlement there is no line to read, and a line with something back already has its movement at the fixed id, which is only created (PLAN 5.5)',
 };
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
