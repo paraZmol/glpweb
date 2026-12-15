@@ -107,7 +107,8 @@ export function profilePatchOf(
   if (normalizeComplaintsBookUrl(form.complaintsBookUrl) !== stored.complaintsBookUrl) {
     patch.complaintsBookUrl = form.complaintsBookUrl;
   }
-  // Nor is the number to pay to (user 2026-12-15): an emptied field removes it.
+  // The number to pay to sends the listing back to review like a phone (legal review,
+  // 2026-12-15): an emptied field removes it.
   const yapePlinPhone = normalizePeruvianMobile(form.yapePlinPhone);
   if ((yapePlinPhone === '' ? null : yapePlinPhone) !== stored.yapePlinPhone) {
     patch.yapePlinPhone = form.yapePlinPhone;
@@ -116,7 +117,13 @@ export function profilePatchOf(
 }
 
 /** The fields of the form whose change sends an approved listing back to review. */
-export const IDENTITY_INPUTS = ['name', 'contactPhone', 'whatsapp', 'addressLine'] as const;
+export const IDENTITY_INPUTS = [
+  'name',
+  'contactPhone',
+  'whatsapp',
+  'addressLine',
+  'yapePlinPhone',
+] as const;
 export type IdentityInput = (typeof IDENTITY_INPUTS)[number];
 
 export function isIdentityInput(field: string): field is IdentityInput {

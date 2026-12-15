@@ -9,11 +9,11 @@ import { ADJUSTMENT_NOTE_MAX_LENGTH, MAX_ADJUSTMENT_UNITS } from './constants';
 import type { StockChange } from './plant-stock';
 
 /**
- * What moved the plant stock: a manual adjustment, or the approval of a shift's departure (PLAN
- * 5.2, `shiftOut`: the full cylinders the driver takes). The settlement (5.5) will add the
- * return of a shift with its own kind.
+ * What moved the plant stock: a manual adjustment, the approval of a shift's departure (PLAN
+ * 5.2, `shiftOut`: the full cylinders the driver takes), or its settlement (PLAN 5.5,
+ * `shiftReturn`: the full cylinders and the empties it brought back).
  */
-export const STOCK_MOVEMENT_KINDS = ['adjustment', 'shiftOut'] as const;
+export const STOCK_MOVEMENT_KINDS = ['adjustment', 'shiftOut', 'shiftReturn'] as const;
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
 
 /**
@@ -27,10 +27,11 @@ export const ADJUSTMENT_REASONS = ['count', 'supplier', 'damaged', 'other'] as c
 export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number];
 
 /**
- * The reason of any movement: those of an adjustment, or `departure` for the full cylinders a
- * shift takes out (a `shiftOut` movement, which never carries a note).
+ * The reason of any movement: those of an adjustment, `departure` for the full cylinders a shift
+ * takes out (`shiftOut`) and `settlement` for what it brings back (`shiftReturn`); neither of the
+ * last two carries a note (the settlement keeps its own).
  */
-export const MOVEMENT_REASONS = [...ADJUSTMENT_REASONS, 'departure'] as const;
+export const MOVEMENT_REASONS = [...ADJUSTMENT_REASONS, 'departure', 'settlement'] as const;
 export type MovementReason = (typeof MOVEMENT_REASONS)[number];
 
 /** The reason that cannot go without a note (firebase/firestore.rules checks the same). */
@@ -47,7 +48,7 @@ export interface StockMovement extends StockChange {
   productId: string;
   reason: MovementReason;
   note: string | null;
-  /** The shift of a `shiftOut` movement; null for an adjustment. */
+  /** The shift of a `shiftOut` or `shiftReturn` movement; null for an adjustment. */
   shiftId: string | null;
   /** What the stock held right after this movement. */
   fullAfter: number;

@@ -1,4 +1,7 @@
+import * as lifecycleRepo from '../../data/shift-lifecycle-repo';
+import * as settlementRepo from '../../data/shift-settlement-repo';
 import * as shiftsRepo from '../../data/shifts-repo';
+import type { SettlementCount } from '../../domain/shifts/settlement';
 import type { ShiftOpeningInput } from '../../domain/shifts/opening';
 import type { Load } from '../../domain/shifts/shift';
 
@@ -44,4 +47,55 @@ export function rejectShift(
   note: string,
 ): Promise<void> {
   return shiftsRepo.rejectShift({ distributorId, shiftId, actor, note });
+}
+
+// Phase 5 (PLAN 5.3, 5.5; user 2026-12-15). Errors besides the above: `ShiftChangeError`,
+// `ShiftSettlementError` (see shift-messages.ts).
+
+/**
+ * Its driver, the owner or the dispatcher pause an approved shift: no new orders until it is
+ * resumed; the order in hand is still delivered.
+ */
+export function pauseShift(
+  distributorId: string,
+  shiftId: string,
+  actor: shiftsRepo.ShiftActor,
+): Promise<void> {
+  return lifecycleRepo.pauseShift({ distributorId, shiftId, actor, to: 'paused' });
+}
+
+/** Its driver, the owner or the dispatcher resume a paused shift. */
+export function resumeShift(
+  distributorId: string,
+  shiftId: string,
+  actor: shiftsRepo.ShiftActor,
+): Promise<void> {
+  return lifecycleRepo.pauseShift({ distributorId, shiftId, actor, to: 'approved' });
+}
+
+/**
+ * Its driver or the office end the delivery round with the arrival odometer: the shift waits
+ * for the owner's settlement ("por liquidar"). Refused while the driver still carries an order.
+ */
+export function bringShiftBack(
+  distributorId: string,
+  shiftId: string,
+  actor: shiftsRepo.ShiftActor,
+  endOdometerKm: number,
+): Promise<void> {
+  return lifecycleRepo.bringShiftBack({ distributorId, shiftId, actor, endOdometerKm });
+}
+
+/**
+ * The owner settles a shift that came back with what it counted: full cylinders back and empties
+ * by product, the cash received and, with any difference, a note. Closes the shift, puts the
+ * cylinders back in the plant stock and records the odometer of the vehicle, in one transaction.
+ */
+export function settleShift(
+  distributorId: string,
+  shiftId: string,
+  actor: shiftsRepo.ShiftActor,
+  count: SettlementCount,
+): Promise<void> {
+  return settlementRepo.settleShift({ distributorId, shiftId, actor, count });
 }

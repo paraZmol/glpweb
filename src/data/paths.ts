@@ -70,6 +70,14 @@ export const paths = {
   shift: (d: string, id: string) => `distributors/${d}/shifts/${id}`,
   /** The driver's latest shift there: one open shift per driver (glp-domain §2). */
   driverShift: (d: string, driverUid: string) => `distributors/${d}/driverShifts/${driverUid}`,
+  /** The helper's latest shift: one open shift per helper (PLAN 5.1). `helperId` is a slot. */
+  helperShift: (d: string, helperId: string) => `distributors/${d}/helperShifts/${helperId}`,
+  /** Arrival of the last settled shift of a vehicle (PLAN 5.1). `vehicleId` is a slot. */
+  vehicleOdometer: (d: string, vehicleId: string) =>
+    `distributors/${d}/vehicleOdometers/${vehicleId}`,
+  /** The owner's settlement of a shift, by the id of the shift (PLAN 5.5). */
+  shiftSettlements: (d: string) => `distributors/${d}/shiftSettlements`,
+  shiftSettlement: (d: string, shiftId: string) => `distributors/${d}/shiftSettlements/${shiftId}`,
 } as const;
 
 /** Collection ids for collection-group queries. */

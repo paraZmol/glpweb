@@ -25,6 +25,7 @@ import {
 } from '../domain/shifts/errors';
 import { loadLines, plantShortfall } from '../domain/shifts/load';
 import {
+  type Fleet,
   openingRefusal,
   prepareShiftOpening,
   type ShiftOpeningInput,
@@ -46,11 +47,15 @@ import { guarded } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
 import { paths } from './paths';
-import { shiftConverter, shiftPointerConverter } from './shift-converters';
+import {
+  shiftConverter,
+  shiftPointerConverter,
+  vehicleOdometerConverter,
+} from './shift-converters';
 
-// Shifts (PLAN 5.1–5.2, minimum brought forward on 2026-11-22): the driver opens one, the owner
-// or the dispatcher approves its departure (the plant stock goes down in the same transaction)
-// or rejects it. Pausing, closing and the settlement come with phase 5.
+// Shifts (PLAN 5.1–5.2): the driver opens one, the owner or the dispatcher approves its departure
+// (the plant stock goes down in the same transaction) or rejects it. Pausing and bringing it back
+// are in shift-lifecycle-repo.ts, the settlement in shift-settlement-repo.ts (PLAN 5.3, 5.5).
 
 type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 
@@ -170,47 +175,97 @@ export interface ShiftOpeningRequest {
 
 /**
  * The driver opens its shift (PLAN 5.1): one transaction reads its member, the control
- * document, its latest shift, the vehicle and the helper as they are now, and writes the shift
- * (`requested`) and its pointer (one open shift per driver: the rules refuse the pointer while
- * the previous shift is open). Returns the id. Throws `InvalidInputError` (the form against the
- * fleet of the moment), `ShiftNotOpenedError` (`notDriver`, `readOnly`, `shiftOpen`),
- * `PermissionDeniedError` or `OfflineError`. Cost: 5–6 reads and 2 writes; the rules add 5–6.
+ * document, its latest shift, the vehicle, its odometer and the helper as they are now, and
+ * writes the shift (`requested`), its pointer (one open shift per driver: the rules refuse the
+ * pointer while the previous shift is open) and, with a helper, the helper's pointer (one open
+ * shift per helper). Returns the id. Throws `InvalidInputError` (the form against the fleet of
+ * the moment; `startOdometerKm: notAbove` below the vehicle's last arrival),
+ * `ShiftNotOpenedError` (`notDriver`, `readOnly`, `shiftOpen`, `helperBusy`),
+ * `PermissionDeniedError` or `OfflineError`. Cost: 6–9 reads and 2–3 writes; the rules add 5–7.
  */
 export async function openShift(request: ShiftOpeningRequest): Promise<string> {
   const { distributorId: d, driverUid, input } = request;
   const shiftRef = doc(collection(db, paths.shifts(d)));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const member = await tx.get(
-        doc(db, paths.member(d, driverUid)).withConverter(memberConverter),
-      );
-      if (!member.exists() || !member.data().active) throw new PermissionDeniedError();
-      const writable = await isWritableNow(tx, d);
-      const previous = await readLatestShift(tx, d, driverUid);
-      const refusal = openingRefusal({ role: member.data().role, writable, previous });
-      if (refusal) throw new ShiftNotOpenedError(refusal);
-      const prepared = prepareShiftOpening(input, await readFleet(tx, d, input));
-      if (!prepared.ok) throw new InvalidInputError(prepared.issues);
-      tx.set(shiftRef, {
-        driverUid,
-        driverName: member.data().displayName,
-        status: 'requested',
-        ...prepared.value,
-        approvedLoad: null,
-        decidedBy: null,
-        decidedAt: null,
-        rejectionNote: null,
-        currentOrderId: null,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      tx.set(doc(db, paths.driverShift(d, driverUid)), {
-        shiftId: shiftRef.id,
-        updatedAt: serverTimestamp(),
-      });
-    }),
-  );
+  // Another driver's shift is not readable: whether the helper is out is known only when the
+  // pointer names one of this driver's own shifts, or none; otherwise the rules decide.
+  const helperShift = input.helperId === null ? null : await helperShiftOf(d, input.helperId);
+  try {
+    await guarded(() =>
+      runTransaction(db, async (tx) => {
+        const member = await tx.get(
+          doc(db, paths.member(d, driverUid)).withConverter(memberConverter),
+        );
+        if (!member.exists() || !member.data().active) throw new PermissionDeniedError();
+        const writable = await isWritableNow(tx, d);
+        const previous = await readLatestShift(tx, d, driverUid);
+        const refusal = openingRefusal({
+          role: member.data().role,
+          writable,
+          previous,
+          helperShift: helperShift?.shift ?? null,
+        });
+        if (refusal) throw new ShiftNotOpenedError(refusal);
+        const prepared = prepareShiftOpening(input, await readFleet(tx, d, input));
+        if (!prepared.ok) throw new InvalidInputError(prepared.issues);
+        tx.set(shiftRef, {
+          driverUid,
+          driverName: member.data().displayName,
+          status: 'requested',
+          ...prepared.value,
+          ...EMPTY_UNTIL_DECIDED,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        const pointer = { shiftId: shiftRef.id, updatedAt: serverTimestamp() };
+        tx.set(doc(db, paths.driverShift(d, driverUid)), pointer);
+        if (input.helperId !== null) tx.set(doc(db, paths.helperShift(d, input.helperId)), pointer);
+      }),
+    );
+  } catch (error) {
+    // The helper's pointer names a shift this driver cannot read: the rules found it open.
+    if (error instanceof PermissionDeniedError && helperShift?.unreadable) {
+      throw new ShiftNotOpenedError('helperBusy');
+    }
+    throw error;
+  }
   return shiftRef.id;
+}
+
+/** Every field of a new shift that a later step fills (PLAN 5.1–5.5): the rules demand them. */
+const EMPTY_UNTIL_DECIDED = {
+  approvedLoad: null,
+  decidedBy: null,
+  decidedAt: null,
+  rejectionNote: null,
+  currentOrderId: null,
+  soldLoad: {},
+  lastDeliveredOrderId: null,
+  endOdometerKm: null,
+  endedBy: null,
+  endedAt: null,
+} as const;
+
+/**
+ * The shift the helper's pointer names: `shift` when there is none or this caller can read it
+ * (its own, or the office), `unreadable` when it names another driver's shift.
+ */
+async function helperShiftOf(
+  d: string,
+  helperId: string,
+): Promise<{ shift: Shift | null; unreadable: boolean }> {
+  const shiftId = await guarded(async () => {
+    const pointer = await getDoc(
+      doc(db, paths.helperShift(d, helperId)).withConverter(shiftPointerConverter),
+    );
+    return pointer.exists() ? pointer.data() : null;
+  });
+  if (shiftId === null) return { shift: null, unreadable: false };
+  try {
+    return { shift: await getShift(d, shiftId), unreadable: false };
+  } catch (error) {
+    if (error instanceof PermissionDeniedError) return { shift: null, unreadable: true };
+    throw error;
+  }
 }
 
 async function readLatestShift(tx: Transaction, d: string, driverUid: string) {
@@ -223,11 +278,19 @@ async function readLatestShift(tx: Transaction, d: string, driverUid: string) {
   return shift.exists() ? shift.data() : null;
 }
 
-/** The vehicle and the helper the form names, read in the transaction (copies of now). */
-async function readFleet(tx: Transaction, d: string, input: ShiftOpeningInput) {
+/**
+ * The vehicle, the arrival of its last settled shift and the helper the form names, read in the
+ * transaction (copies of now).
+ */
+async function readFleet(tx: Transaction, d: string, input: ShiftOpeningInput): Promise<Fleet> {
   const vehicle = await tx.get(
     doc(db, paths.vehicle(d, input.vehicleId)).withConverter(vehicleConverter),
   );
+  const odometer = vehicle.exists()
+    ? await tx.get(
+        doc(db, paths.vehicleOdometer(d, input.vehicleId)).withConverter(vehicleOdometerConverter),
+      )
+    : null;
   const helper =
     input.helperId === null
       ? null
@@ -235,6 +298,7 @@ async function readFleet(tx: Transaction, d: string, input: ShiftOpeningInput) {
   return {
     vehicles: vehicle.exists() ? [vehicle.data()] : [],
     helpers: helper?.exists() ? [helper.data()] : [],
+    lastOdometerKm: odometer?.exists() ? odometer.data() : null,
   };
 }
 

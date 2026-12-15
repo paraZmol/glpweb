@@ -206,11 +206,12 @@ describe('the Yape or Plin number in the edit of the profile', () => {
     expect(profilePatchOf(form, WITH_NUMBER)).toEqual({});
   });
 
-  it('carries a new number, which does not touch the identity of the business', () => {
+  it('carries a new number, which sends the listing back to review like a phone', () => {
     const patch = profilePatchOf({ ...FORM, yapePlinPhone: '900000024' }, STORED);
 
     expect(patch).toEqual({ yapePlinPhone: '900000024' });
-    expect(touchesIdentity(patch)).toBe(false);
+    expect(touchesIdentity(patch)).toBe(true);
+    expect(identityNoticeFieldOf(patch, null)).toBe('yapePlinPhone');
   });
 
   it('carries an emptied field, which removes the number', () => {

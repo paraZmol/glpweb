@@ -1,0 +1,114 @@
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import type { Order } from '../domain/orders/order';
+import { ShiftChangeError, ShiftNotFoundError } from '../domain/shifts/errors';
+import { closingRefusal, endOdometerIssue, pauseRefusal } from '../domain/shifts/lifecycle';
+import { isCarrying } from '../domain/shifts/readiness';
+import type { Shift } from '../domain/shifts/shift';
+import { InvalidInputError, PermissionDeniedError } from '../domain/tenancy/errors';
+import { memberConverter } from './converters';
+import { guarded } from './errors';
+import { db } from './firebase';
+import { getOrder, isWritableNow, type Transaction } from './orders-repo';
+import { paths } from './paths';
+import { shiftConverter } from './shift-converters';
+import { getShift, type ShiftActor } from './shifts-repo';
+
+// A shift that is out (PLAN 5.3 and 5.5, user 2026-12-15): its driver, the owner or the
+// dispatcher pause and resume it, and bring it back to be settled with the arrival odometer.
+// Each change is one transaction that reads the member, the control document and the shift, so
+// it is judged against the status it writes over; the rules check the same.
+
+export interface ShiftPause {
+  distributorId: string;
+  shiftId: string;
+  actor: ShiftActor;
+  /** `paused` to pause, `approved` to resume. */
+  to: 'paused' | 'approved';
+}
+
+/**
+ * Pauses (`approved → paused`) or resumes (`paused → approved`) a shift. Paused, the driver
+ * takes no orders and the office cannot give it one; it still finishes the order in hand.
+ * Throws `ShiftChangeError` (`notAllowed`, `readOnly`, `notApproved`, `notPaused`),
+ * `ShiftNotFoundError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads and 1 write;
+ * the rules add 2.
+ */
+export async function pauseShift(pause: ShiftPause): Promise<void> {
+  const { distributorId: d, shiftId, actor, to } = pause;
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const { role, writable, shift } = await readChange(tx, d, shiftId, actor);
+      const refusal = pauseRefusal({ actorUid: actor.uid, role, writable, shift, to });
+      if (refusal) throw new ShiftChangeError(refusal);
+      tx.update(doc(db, paths.shift(d, shiftId)), { status: to, updatedAt: serverTimestamp() });
+    }),
+  );
+}
+
+export interface ShiftReturn {
+  distributorId: string;
+  shiftId: string;
+  actor: ShiftActor;
+  /** The odometer when the driver came back: whole km, not below the departure. */
+  endOdometerKm: number;
+}
+
+/**
+ * Brings the shift back to be settled (`approved | paused → closing`, PLAN 5.5): its driver or
+ * the office, with the arrival odometer, once the order it named last is no longer with the
+ * driver. The order is read before the transaction (a driver can no longer read an order taken
+ * from it, which then is not with it). Throws `InvalidInputError` (`endOdometerKm`),
+ * `ShiftChangeError` (`notAllowed`, `readOnly`, `notOut`, `carryingOrder`), `ShiftNotFoundError`,
+ * `PermissionDeniedError` or `OfflineError`. Cost: 4–5 reads and 1 write; the rules add 3–4.
+ */
+export async function bringShiftBack(request: ShiftReturn): Promise<void> {
+  const { distributorId: d, shiftId, actor, endOdometerKm } = request;
+  const seen = await getShift(d, shiftId);
+  if (!seen) throw new ShiftNotFoundError();
+  const lastOrder = seen.currentOrderId ? await readableOrder(d, seen.currentOrderId) : null;
+  await guarded(() =>
+    runTransaction(db, async (tx) => {
+      const { role, writable, shift } = await readChange(tx, d, shiftId, actor);
+      // Taking an order writes the shift: then this transaction runs again on the new one.
+      const order = shift.currentOrderId === seen.currentOrderId ? lastOrder : undefined;
+      if (order === undefined) throw new ShiftChangeError('carryingOrder');
+      const carryingOrder = isCarrying(shift.driverUid, order);
+      const refusal = closingRefusal({ actorUid: actor.uid, role, writable, shift, carryingOrder });
+      if (refusal) throw new ShiftChangeError(refusal);
+      const issue = endOdometerIssue(endOdometerKm, shift.startOdometerKm);
+      if (issue) throw new InvalidInputError([{ field: 'endOdometerKm', code: issue }]);
+      tx.update(doc(db, paths.shift(d, shiftId)), {
+        status: 'closing',
+        endOdometerKm,
+        endedBy: actor.uid,
+        endedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }),
+  );
+}
+
+/** The member's role, whether the distributor is writable, and the shift, in that order. */
+async function readChange(
+  tx: Transaction,
+  d: string,
+  shiftId: string,
+  actor: ShiftActor,
+): Promise<{ role: ShiftActor['role']; writable: boolean; shift: Shift }> {
+  const member = await tx.get(doc(db, paths.member(d, actor.uid)).withConverter(memberConverter));
+  if (!member.exists() || !member.data().active) throw new PermissionDeniedError();
+  const writable = await isWritableNow(tx, d);
+  const shift = await tx.get(doc(db, paths.shift(d, shiftId)).withConverter(shiftConverter));
+  if (!shift.exists()) throw new ShiftNotFoundError();
+  return { role: member.data().role, writable, shift: shift.data() };
+}
+
+/** The order, or null when the caller cannot read it: a driver whose order was taken from it. */
+async function readableOrder(d: string, orderId: string): Promise<Order | null> {
+  try {
+    return await getOrder(d, orderId);
+  } catch (error) {
+    if (error instanceof PermissionDeniedError) return null;
+    throw error;
+  }
+}

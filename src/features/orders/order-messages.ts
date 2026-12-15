@@ -52,6 +52,8 @@ const TRANSITION_MESSAGES: Record<OrderRefusal, string> = {
   notATransition: 'El pedido ya no está en un estado que permita ese cambio.',
   notAllowed: 'No puedes hacer ese cambio en este pedido.',
   noteRequired: `Cuenta por qué. ${NOTE_RULE}`,
+  tooSoon: 'Espera unos segundos después de «Ya llegué» para marcar «Entregado».',
+  overLoad: 'Ese pedido lleva más balones de los que quedan de la carga aprobada de la jornada.',
   driverRequired: 'Elige a quién se lo das.',
   sameDriver: 'El pedido ya lo tiene esa persona.',
   driverNotOnShift: 'Esa persona no tiene una jornada aprobada.',

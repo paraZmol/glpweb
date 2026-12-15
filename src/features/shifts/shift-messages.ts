@@ -109,12 +109,12 @@ const CHANGE_MESSAGES: Record<PauseRefusal | ClosingRefusal, string> = {
     'Todavía lleva un pedido: entrégalo o pide a la central que lo quite antes de terminar.',
 };
 
-const SETTLEMENT_MESSAGES: Record<SettlementRefusal | 'stockMoved', string> = {
+const SETTLEMENT_MESSAGES: Record<SettlementRefusal | 'ordersChanged', string> = {
   notOwner: 'Solo el titular liquida las jornadas.',
   ownShift: 'Nadie liquida su propia jornada.',
   readOnly: 'La distribuidora está en solo lectura: no se puede liquidar.',
   notClosing: 'Esta jornada no está por liquidar. Actualizamos la lista.',
-  stockMoved: 'El stock de planta cambió mientras liquidabas. Vuelve a intentarlo.',
+  ordersChanged: 'Los pedidos de la jornada cambiaron mientras liquidabas. Vuelve a intentarlo.',
 };
 
 const DECISION_MESSAGES: Record<ApprovalRefusal, string> = {

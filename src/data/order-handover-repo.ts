@@ -52,15 +52,16 @@ export interface OrderHandover {
 
 /**
  * Gives the order to a driver (PLAN 4.5): the driver accepting it, or the office assigning or
- * reassigning it. Outside the transaction it finds the driver's latest shift and what that shift
- * delivered; then one transaction, in the order distributor → shift → order, judges the change
+ * reassigning it. Outside the transaction it finds the driver's latest shift, the order it named
+ * last and, only for a shift older than its delivery counter (`soldLoad`, PLAN 5.4), what that
+ * shift delivered; then one transaction, in the order distributor → shift → order, judges the change
  * with the domain (shift approved, driver free, cylinders for the whole order: glp-domain §1)
  * and writes the order (`driverUid`, `shiftId`), its log entry and the shift naming the order.
  * The rules accept none without the others (PLAN §11, 2026-11-22). Two drivers at once: one
  * wins, the other gets `OrderAlreadyTakenError`. Throws also `OrderChangedError`,
  * `OrderTransitionError` (`driverNotOnShift`, `driverBusy`, `notEnoughStock`, …),
- * `PermissionDeniedError` or `OfflineError`. Cost: 3–4 reads + one per order it delivered in
- * the shift, 3 writes; the rules add up to 5 + 3 + 4.
+ * `PermissionDeniedError` or `OfflineError`. Cost: 4–5 reads (+ one per order it delivered in
+ * a shift older than its counter), 3 writes; the rules add up to 5 + 3 + 4.
  */
 export async function giveOrderToDriver(handover: OrderHandover): Promise<void> {
   const { distributorId: d, driverUid } = handover;
@@ -170,14 +171,16 @@ const DELIVERED_PAGE = ORDERS_QUERY_LIMIT;
 
 /**
  * What decides whether the driver is free and what it still carries: the last order given to
- * its shift (null when it can no longer read it: then it is not its order any more) and the
- * lines of every order it delivered in the shift (index `orders (driverUid, shiftId, status,
- * createdAt desc)`). Read outside the transaction (queries cannot run inside one): the driver
- * carries one order at a time, so only that one can be delivered meanwhile, and it is counted
- * here when it was.
+ * its shift (null when it can no longer read it: then it is not its order any more) and, for a
+ * shift older than its delivery counter, the lines of every order it delivered in the shift
+ * (index `orders (driverUid, shiftId, status, createdAt desc)`); a shift with the counter is
+ * judged by the counter read in the transaction. Read outside the transaction (queries cannot run
+ * inside one): the driver carries one order at a time, so only that one can be delivered
+ * meanwhile, and it is counted here when it was.
  */
 async function deliveredLinesOf(d: string, shift: Shift) {
   const current = shift.currentOrderId ? await readOwnOrder(d, shift.currentOrderId) : null;
+  if (shift.soldLoad !== null) return { current, lines: [] };
   const orders = await guarded(async () => {
     const found: Order[] = [];
     for (;;) {

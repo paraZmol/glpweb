@@ -1,0 +1,190 @@
+// PLAN 5.3–5.5 (user 2026-12-15) against the emulators, through the rules: pausing, bringing a
+// shift back, the tally, the owner's settlement (with the stock it returns and the odometer it
+// leaves), who reads a settlement, and the helper and odometer checks of the next opening. The
+// seed gives A a driver out on the truck with helper h00 (approvedA, with its order assignedA)
+// and a second driver back on the motorcycle with two delivered orders (closingA).
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { SEED_DISTRIBUTORS, SEED_SHIFT_IDS, SEED_USERS } from '../../tests/seed/data';
+import { seedEmulators } from '../../tests/seed/seed';
+import { signInAs } from '../../tests/support/emulated-session';
+import { returnMovementIdOf } from '../domain/shifts/settlement';
+import {
+  ShiftChangeError,
+  ShiftNotOpenedError,
+  ShiftSettlementError,
+} from '../domain/shifts/errors';
+import { InvalidInputError, PermissionDeniedError } from '../domain/tenancy/errors';
+import { signOutSession } from './auth-repo';
+import { listPlantStock, listStockMovements } from './plant-stock-repo';
+import { bringShiftBack, pauseShift } from './shift-lifecycle-repo';
+import {
+  getSettlement,
+  listDriverSettlements,
+  settleShift,
+  tallyOfShift,
+} from './shift-settlement-repo';
+import { getShift, openShift } from './shifts-repo';
+
+const { a: A } = SEED_DISTRIBUTORS;
+const { ownerA, dispatcherA, driverA, driverA2, ownerB } = SEED_USERS;
+const AS_OWNER = { uid: ownerA.uid, role: 'owner' } as const;
+const AS_DISPATCHER = { uid: dispatcherA.uid, role: 'dispatcher' } as const;
+const AS_DRIVER = { uid: driverA.uid, role: 'driver' } as const;
+const OUT = SEED_SHIFT_IDS.approvedA;
+const BACK = SEED_SHIFT_IDS.closingA;
+/** What the second driver brought back: no full cylinders, every empty, all the cash. */
+const BALANCED = {
+  returnedFull: {},
+  emptiesReceived: { p00: 2, p02: 1 },
+  cashReceivedCents: 13400,
+  note: '',
+};
+
+const stockOf = async (productId: string) =>
+  (await listPlantStock(A.id)).find((stock) => stock.productId === productId);
+
+beforeEach(async () => {
+  await signOutSession();
+  await seedEmulators();
+});
+
+afterAll(async () => {
+  await signOutSession();
+});
+
+describe('pausing and bringing a shift back', () => {
+  it('the driver pauses and resumes its shift; the office too', async () => {
+    await signInAs(driverA);
+    await pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DRIVER, to: 'paused' });
+    expect(await getShift(A.id, OUT)).toMatchObject({ status: 'paused' });
+    await expect(
+      pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DRIVER, to: 'paused' }),
+    ).rejects.toEqual(new ShiftChangeError('notApproved'));
+
+    await signInAs(dispatcherA);
+    await pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DISPATCHER, to: 'approved' });
+    expect(await getShift(A.id, OUT)).toMatchObject({ status: 'approved' });
+  });
+
+  it('is not brought back while the driver carries an order, nor below the departure', async () => {
+    await signInAs(driverA);
+    const back = (endOdometerKm: number) =>
+      bringShiftBack({ distributorId: A.id, shiftId: OUT, actor: AS_DRIVER, endOdometerKm });
+    await expect(back(48300)).rejects.toEqual(new ShiftChangeError('carryingOrder'));
+
+    await signInAs(ownerA);
+    const owner = (endOdometerKm: number) =>
+      bringShiftBack({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, endOdometerKm });
+    await expect(owner(12100)).rejects.toEqual(new ShiftChangeError('notOut'));
+  });
+});
+
+describe('the tally and the settlement (only the owner)', () => {
+  it('tallies what the shift took, delivered, still has and collected', async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift) throw new Error('The seed has no closing shift');
+    expect(await tallyOfShift(A.id, shift)).toMatchObject({
+      leftWith: { p00: 2, p02: 1 },
+      delivered: { p00: 2, p02: 1 },
+      stillHas: { p00: 0, p02: 0 },
+      emptiesExpected: { p00: 2, p02: 1 },
+      cashToHandOverCents: 13400,
+    });
+  });
+
+  it('the owner settles it: closed, empties to the plant, odometer kept', async () => {
+    await signInAs(ownerA);
+    const p00Before = await stockOf('p00');
+    await settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: BALANCED });
+
+    expect(await getShift(A.id, BACK)).toMatchObject({ status: 'closed' });
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      driverUid: driverA2.uid,
+      cashReceivedCents: 13400,
+      expectedCashCents: 13400,
+      cashMismatchCents: 0,
+      note: null,
+      settledBy: ownerA.uid,
+      lines: {
+        p00: { returnedFull: 0, expectedFull: 0, emptiesReceived: 2, expectedEmpties: 2 },
+        p02: { returnedFull: 0, expectedFull: 0, emptiesReceived: 1, expectedEmpties: 1 },
+      },
+    });
+    expect(await stockOf('p00')).toMatchObject({
+      full: p00Before?.full,
+      empty: (p00Before?.empty ?? 0) + 2,
+    });
+    expect(await stockOf('p02')).toMatchObject({ full: 0, empty: 1 });
+    const movements = await listStockMovements(A.id);
+    expect(movements.map((movement) => movement.id)).toContain(returnMovementIdOf(BACK, 'p02'));
+
+    // The driver reads its own settlement; the dispatcher does not.
+    await signInAs(driverA2);
+    expect(await getSettlement(A.id, BACK)).toMatchObject({ driverUid: driverA2.uid });
+    expect((await listDriverSettlements(A.id, driverA2.uid)).map((s) => s.shiftId)).toEqual([BACK]);
+    await signInAs(dispatcherA);
+    await expect(getSettlement(A.id, BACK)).rejects.toBeInstanceOf(PermissionDeniedError);
+
+    // Next departure of the motorcycle: never below the arrival the settlement kept.
+    await signInAs(driverA2);
+    const input = (startOdometerKm: number) => ({
+      vehicleId: 'v00',
+      helperId: null,
+      load: { p00: 1 },
+      startOdometerKm,
+    });
+    await expect(
+      openShift({ distributorId: A.id, driverUid: driverA2.uid, input: input(12066) }),
+    ).rejects.toBeInstanceOf(InvalidInputError);
+    await openShift({ distributorId: A.id, driverUid: driverA2.uid, input: input(12067) });
+  });
+
+  it('a helper out with another shift cannot leave again', async () => {
+    await signInAs(ownerA);
+    await settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: BALANCED });
+
+    await signInAs(driverA2);
+    await expect(
+      openShift({
+        distributorId: A.id,
+        driverUid: driverA2.uid,
+        input: { vehicleId: 'v01', helperId: 'h00', load: { p00: 1 }, startOdometerKm: 48300 },
+      }),
+    ).rejects.toEqual(new ShiftNotOpenedError('helperBusy'));
+  });
+
+  it('refuses the dispatcher, and a mismatch without a note', async () => {
+    await signInAs(dispatcherA);
+    await expect(
+      settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_DISPATCHER, count: BALANCED }),
+    ).rejects.toEqual(new ShiftSettlementError('notOwner'));
+
+    await signInAs(ownerA);
+    const short = { ...BALANCED, cashReceivedCents: 13000 };
+    await expect(
+      settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: short }),
+    ).rejects.toBeInstanceOf(InvalidInputError);
+    await settleShift({
+      distributorId: A.id,
+      shiftId: BACK,
+      actor: AS_OWNER,
+      count: { ...short, note: 'Faltan S/ 4.00' },
+    });
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      cashMismatchCents: -400,
+      note: 'Faltan S/ 4.00',
+    });
+    await expect(
+      settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: BALANCED }),
+    ).rejects.toEqual(new ShiftSettlementError('notClosing'));
+  });
+
+  it('the owner of another distributor reads nothing of it', async () => {
+    await signInAs(ownerA);
+    await settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: BALANCED });
+
+    await signInAs(ownerB);
+    await expect(getSettlement(A.id, BACK)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});

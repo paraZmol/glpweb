@@ -14,14 +14,24 @@ import {
   where,
 } from 'firebase/firestore';
 import type { Product } from '../domain/catalog/product';
-import { ORDER_HISTORY_LIMIT, ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
+import {
+  MIN_SECONDS_BEFORE_DELIVERED,
+  ORDER_HISTORY_LIMIT,
+  ORDERS_QUERY_LIMIT,
+} from '../domain/orders/constants';
 import {
   creationRefusal,
   isOutsideCoverage,
   originFor,
   promisedMinutesFor,
 } from '../domain/orders/creation';
-import { OrderChangedError, OrderNotCreatedError } from '../domain/orders/errors';
+import { mayMarkDelivered } from '../domain/orders/delivery-wait';
+import {
+  OrderChangedError,
+  OrderNotCreatedError,
+  OrderTransitionError,
+} from '../domain/orders/errors';
+import { deliveryOverload, soldLoadAfter } from '../domain/shifts/sold-load';
 import { applyTransition, creationEntry, type OrderLogEntry } from '../domain/orders/history';
 import type { LineRequest } from '../domain/orders/lines';
 import { type ContactDetails, type OrderContact, zoneOf } from '../domain/orders/contact';
@@ -55,6 +65,7 @@ import {
   writeUnitsGivenBack,
 } from './order-promotions';
 import { paths } from './paths';
+import { shiftConverter } from './shift-converters';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 
@@ -567,34 +578,89 @@ export interface StatusChange {
  * Moves an order to another status (glp-domain §1) and writes its log entry, in one
  * transaction that reads the order first, so the change is judged against the status it writes
  * over. Cancelling also gives each promotion the order took its units back (user 2026-12-13).
+ * Delivering also adds the order's units to its shift's counter (`soldLoad`, PLAN 5.4) and is
+ * refused before 30 s after "Ya llegué" (`tooSoon`) or past the approved load (`overLoad`).
  * Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
  * moved meanwhile), `OrderTransitionError` with the domain's reason, `PermissionDeniedError` or
- * `OfflineError`. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
+ * `OfflineError`. Delivering costs one more read and one more write (the shift), and the rules
+ * 1 more. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
  * add up to 4 + 3. Cancelling adds one read and one write per promotion of the lines, and the
  * rules 1 per promotion (2 for the order, 1 for the promotion).
  */
 export async function changeOrderStatus(change: StatusChange): Promise<void> {
   const { distributorId: d, orderId, actor } = change;
   const orderRef = doc(db, paths.order(d, orderId));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const stored = await tx.get(orderRef.withConverter(orderConverter));
-      if (!stored.exists()) throw new PermissionDeniedError();
-      const order = stored.data();
-      if (order.status !== change.from) throw new OrderChangedError();
-      const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
-      const unitsBack = change.to === 'cancelled' ? await readUnitsToGiveBack(tx, d, order) : [];
-      const { patch, entry } = applyTransition({ ...change, order, writable }, new Date());
-      const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
-      tx.update(orderRef, {
-        ...withServerTime(patch),
-        updatedAt: serverTimestamp(),
-        lastEntryId: entryRef.id,
-      });
-      tx.set(entryRef, { ...entry, at: serverTimestamp() });
-      writeUnitsGivenBack(tx, d, orderId, unitsBack);
-    }),
-  );
+  let arrivedAt: Date | null = null;
+  try {
+    await guarded(() =>
+      runTransaction(db, async (tx) => {
+        const stored = await tx.get(orderRef.withConverter(orderConverter));
+        if (!stored.exists()) throw new PermissionDeniedError();
+        const order = stored.data();
+        arrivedAt = order.arrivedAt;
+        if (order.status !== change.from) throw new OrderChangedError();
+        const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
+        const unitsBack = change.to === 'cancelled' ? await readUnitsToGiveBack(tx, d, order) : [];
+        const counted = change.to === 'delivered' ? await readDeliveryCount(tx, d, order) : null;
+        const now = new Date();
+        const { patch, entry } = applyTransition({ ...change, order, writable }, now);
+        if (counted && !mayMarkDelivered(order.arrivedAt, now)) {
+          throw new OrderTransitionError('tooSoon');
+        }
+        const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
+        tx.update(orderRef, {
+          ...withServerTime(patch),
+          updatedAt: serverTimestamp(),
+          lastEntryId: entryRef.id,
+        });
+        tx.set(entryRef, { ...entry, at: serverTimestamp() });
+        writeUnitsGivenBack(tx, d, orderId, unitsBack);
+        if (counted) writeDeliveryCount(tx, d, orderId, counted);
+      }),
+    );
+  } catch (error) {
+    // The server's clock is the one that counts: a device behind it is refused for a moment.
+    if (error instanceof PermissionDeniedError && change.to === 'delivered' && arrivedAt) {
+      const lateBy = Date.now() - (arrivedAt as Date).getTime();
+      if (lateBy < (MIN_SECONDS_BEFORE_DELIVERED + CLOCK_SLACK_SECONDS) * 1000) {
+        throw new OrderTransitionError('tooSoon');
+      }
+    }
+    throw error;
+  }
+}
+
+/** How far a device's clock may run behind the server's before a refusal is not "too soon". */
+const CLOCK_SLACK_SECONDS = 5;
+
+interface DeliveryCount {
+  shiftId: string;
+  soldLoad: Record<string, number>;
+}
+
+/**
+ * The shift's delivery counter after this order (PLAN 5.4): read in the transaction, after the
+ * order. Throws `OrderTransitionError('overLoad')` when the order takes it past the approved load,
+ * and `PermissionDeniedError` for an order with no shift (the rules refuse it too).
+ */
+async function readDeliveryCount(tx: Transaction, d: string, order: Order): Promise<DeliveryCount> {
+  if (order.shiftId === null) throw new PermissionDeniedError();
+  const stored = await tx.get(doc(db, paths.shift(d, order.shiftId)).withConverter(shiftConverter));
+  if (!stored.exists()) throw new PermissionDeniedError();
+  const shift = stored.data();
+  const sold = shift.soldLoad ?? {};
+  if (deliveryOverload(shift.approvedLoad ?? {}, sold, order.lines).length > 0) {
+    throw new OrderTransitionError('overLoad');
+  }
+  return { shiftId: shift.id, soldLoad: soldLoadAfter(sold, order.lines) };
+}
+
+function writeDeliveryCount(tx: Transaction, d: string, orderId: string, count: DeliveryCount) {
+  tx.update(doc(db, paths.shift(d, count.shiftId)), {
+    soldLoad: count.soldLoad,
+    lastDeliveredOrderId: orderId,
+    updatedAt: serverTimestamp(),
+  });
 }
 
 /**

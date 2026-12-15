@@ -38,9 +38,12 @@ export class ShiftChangeError extends DomainError {
   }
 }
 
-/** The shift cannot be settled (PLAN 5.5). With `stockMoved`, the plant stock changed meanwhile. */
+/**
+ * The shift cannot be settled (PLAN 5.5). With `ordersChanged`, the delivered orders read do not
+ * add up to the shift's counter (one was delivered while they were read): read them again.
+ */
 export class ShiftSettlementError extends DomainError {
-  constructor(readonly reason: SettlementRefusal | 'stockMoved') {
+  constructor(readonly reason: SettlementRefusal | 'ordersChanged') {
     super(`The shift cannot be settled: ${reason}`);
   }
 }

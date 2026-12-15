@@ -5,13 +5,20 @@ import {
   listOpenShifts,
   watchShift,
 } from '../../data/shifts-repo';
+import {
+  getSettlement,
+  listDriverSettlements,
+  tallyOfShift,
+} from '../../data/shift-settlement-repo';
+import type { ShiftSettlement } from '../../domain/shifts/settlement';
 import type { Shift } from '../../domain/shifts/shift';
+import type { ShiftTally } from '../../domain/shifts/tally';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
 import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
 import { useVisibleLiveResource } from '../../lib/use-visible-live-resource';
 import { type DecisionNotice, decisionNotice, isAwaitingDecision } from './shift-decision';
 
-// Shifts (PLAN 5.1–5.2). Not live (but for the driver's own shift while it waits): read when the screen opens and each time the person comes back
+// Shifts (PLAN 5.1–5.5). Not live (but for the driver's own shift while it waits): read when the screen opens and each time the person comes back
 // to it; call `reload()` after a write. Pass null while the distributor or the account is not
 // known. `PermissionDeniedError` for an account that may not read them.
 
@@ -89,4 +96,43 @@ export function useDriverShifts(
   const shifts = useAsyncResource(key, () => listDriverShifts(d ?? '', driverUid ?? ''));
   useRefreshOnReturn(shifts.reload, key !== null);
   return shifts;
+}
+
+/**
+ * The "cuadre" of a shift (PLAN 5.5): went out with, delivered, still has, empties to bring back,
+ * collected by method and cash to hand over, from the orders it delivered. For its driver and the
+ * office (the owner settles from it). Pass null for no shift. Cost: one read per delivered order
+ * (one when there is none), plus 1 by the rules per page of 50.
+ */
+export function useShiftTally(
+  d: string | null,
+  shift: Shift | null,
+): ReloadableResource<ShiftTally> {
+  const key = d && shift && `shiftTally:${d}:${shift.id}:${shift.updatedAt.getTime()}`;
+  const tally = useAsyncResource(key, () => tallyOfShift(d ?? '', shift as Shift));
+  useRefreshOnReturn(tally.reload, key !== null);
+  return tally;
+}
+
+/**
+ * The settlement of a shift, or null while it has none: the owner, and the driver of that shift
+ * (glp-domain §6.14; anybody else gets `PermissionDeniedError`). Cost: 1 read, plus 1 by the rules.
+ */
+export function useShiftSettlement(
+  d: string | null,
+  shiftId: string | null,
+): ReloadableResource<ShiftSettlement | null> {
+  const key = d && shiftId && `shiftSettlement:${d}:${shiftId}`;
+  return useAsyncResource(key, () => getSettlement(d ?? '', shiftId ?? ''));
+}
+
+/** A driver's settlements, newest first: that driver or the owner. Cost: one read each, plus 1. */
+export function useDriverSettlements(
+  d: string | null,
+  driverUid: string | null,
+): ReloadableResource<ShiftSettlement[]> {
+  const key = d && driverUid && `driverSettlements:${d}:${driverUid}`;
+  const settlements = useAsyncResource(key, () => listDriverSettlements(d ?? '', driverUid ?? ''));
+  useRefreshOnReturn(settlements.reload, key !== null);
+  return settlements;
 }
