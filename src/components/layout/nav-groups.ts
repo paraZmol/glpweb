@@ -20,9 +20,15 @@ export type WorkArea = Exclude<AppArea, 'customer'>;
  * the catalogue with its promotions, and the plant (stock and vehicles). The driver reads the
  * vehicles and never sees the plant stock (PLAN §11, 2026-10-16), and has its shift (PLAN 5.1).
  */
-const navItem = (to: string, label: string, icon: LucideIcon): NavItem => ({ to, label, icon });
-const PROMOTIONS = (to: string) => navItem(to, 'Promociones', BadgePercent);
-const VEHICLES = (to: string) => navItem(to, 'Vehículos', Truck);
+const navItem = (to: string, label: string, icon: LucideIcon, detail?: string): NavItem => ({
+  to,
+  label,
+  icon,
+  detail,
+});
+const PROMOTIONS = (to: string) =>
+  navItem(to, 'Promociones', BadgePercent, 'Rebajas con fecha de cierre');
+const VEHICLES = (to: string) => navItem(to, 'Vehículos', Truck, 'Cuántos balones lleva cada uno');
 
 export const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: NavItem[] }[]> = {
   office: [
@@ -39,12 +45,18 @@ export const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: Na
     {
       label: 'Catálogo',
       icon: Tags,
-      items: [navItem(ROUTES.officeCatalog, 'Catálogo', Tags), PROMOTIONS(ROUTES.officePromotions)],
+      items: [
+        navItem(ROUTES.officeCatalog, 'Catálogo', Tags, 'Productos y precios'),
+        PROMOTIONS(ROUTES.officePromotions),
+      ],
     },
     {
       label: 'Planta',
       icon: Warehouse,
-      items: [navItem(ROUTES.officeStock, 'Stock', Warehouse), VEHICLES(ROUTES.officeVehicles)],
+      items: [
+        navItem(ROUTES.officeStock, 'Stock', Warehouse, 'Balones en planta'),
+        VEHICLES(ROUTES.officeVehicles),
+      ],
     },
   ],
   // The driver's catalogue is read for its prices and promotions; it is called the same everywhere.

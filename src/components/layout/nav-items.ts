@@ -28,6 +28,8 @@ export interface NavItem {
    * then only a key, not a route.
    */
   more?: readonly NavItem[];
+  /** A grey second line under the label where there is room for it (the panel of "Más"). */
+  detail?: string;
 }
 
 /** The bottom bar of a phone or the side bar of a desktop: only the phone groups screens. */
@@ -47,7 +49,12 @@ const CUSTOMER: NavItem[] = [
 ];
 
 /** The staff of the distributor: only its owners manage it (PLAN 3.2). */
-const STAFF: NavItem = { to: ROUTES.officeStaff, label: 'Personal', icon: Users };
+const STAFF: NavItem = {
+  to: ROUTES.officeStaff,
+  label: 'Personal',
+  icon: Users,
+  detail: 'Quién trabaja contigo',
+};
 
 function moreOf(area: WorkArea, layout: NavLayout): NavItem[] {
   return MORE[area].flatMap(({ label, icon, items }) => {
