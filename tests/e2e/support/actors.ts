@@ -43,6 +43,18 @@ export interface Actors {
  * and their contexts are closed when the test ends (a context opened by hand with
  * `browser.newContext()` would stay open for the next test of the worker).
  */
+/**
+ * `E2E_CPU_SLOW=4` runs the browser of every actor four times slower (Chromium only): how a
+ * failure seen only in CI, on slower machines, is reproduced on a fast one (a race between the
+ * test and a screen that takes a moment). Off unless asked; never set in CI.
+ */
+async function slowDownIfAsked(page: Page): Promise<void> {
+  const rate = Number(process.env.E2E_CPU_SLOW ?? 1);
+  if (!(rate > 1)) return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+}
+
 export const test = base.extend<{ actors: Actors; finderAsFound: void }>({
   // Every test leaves the search as it found it (testing-strategy §4): see `listedInFinder`.
   finderAsFound: [
@@ -61,7 +73,9 @@ export const test = base.extend<{ actors: Actors; finderAsFound: void }>({
       await dismissStorageNotice(context);
       const errors: string[] = [];
       context.on('weberror', (webError) => errors.push(webError.error().message));
-      return { context, page: await context.newPage(), errors };
+      const page = await context.newPage();
+      await slowDownIfAsked(page);
+      return { context, page, errors };
     };
     const openSeed = async (key: SeedUserKey): Promise<SeedActor> => {
       const actor = await open(deviceOf(key));

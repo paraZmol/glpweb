@@ -16,11 +16,18 @@ import type { Page } from '@playwright/test';
  */
 export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
   await page.addInitScript(() => {
-    const counter = { documents: 0, requests: 0, finished: 0, open: new Set<number>() };
+    const counter = {
+      documents: 0,
+      requests: 0,
+      finished: 0,
+      open: new Set<number>(),
+      names: [] as string[],
+    };
     (window as unknown as { hornillaReads: typeof counter }).hornillaReads = counter;
     // One message may arrive split between two chunks: what follows the last complete match
     // is kept (up to a bound) and read again with the next chunk.
-    const TOKEN = /"documentChange"|"targetChange"\s*:\s*\{[^{}]*\}/g;
+    const TOKEN =
+      /"documentChange"\s*:\s*\{\s*"document"\s*:\s*\{\s*"name"\s*:\s*"[^"]*"|"documentChange"|"targetChange"\s*:\s*\{[^{}]*\}/g;
     const KEPT_TAIL = 2_000;
     const onTarget = (message: string) => {
       const type = /"targetChangeType"\s*:\s*"(\w+)"/.exec(message)?.[1];
@@ -52,8 +59,12 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
             text += decoder.decode(value, { stream: true });
             let end = 0;
             for (const match of text.matchAll(TOKEN)) {
-              if (match[0] === '"documentChange"') counter.documents += 1;
-              else onTarget(match[0]);
+              if (match[0].startsWith('"documentChange"')) {
+                counter.documents += 1;
+                const name = /"name"\s*:\s*"([^"]*)"/.exec(match[0])?.[1];
+                // The path inside the database, which says what was read when a budget fails.
+                counter.names.push(name ? name.replace(/^.*?\/documents\//, '') : '?');
+              } else onTarget(match[0]);
               end = (match.index ?? 0) + match[0].length;
             }
             text = text.slice(Math.max(end, text.length - KEPT_TAIL));
@@ -63,7 +74,13 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       return response;
     };
   });
-  type Counter = { documents: number; finished: number; open: Set<number> };
+  type Counter = {
+    documents: number;
+    requests: number;
+    finished: number;
+    open: Set<number>;
+    names: string[];
+  };
   const counterOf = () =>
     page.evaluate(() => {
       const counter = (window as unknown as { hornillaReads?: Counter }).hornillaReads;
@@ -71,12 +88,16 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
         documents: counter?.documents ?? 0,
         finished: counter?.finished ?? 0,
         unanswered: counter?.open.size ?? 0,
+        requests: counter?.requests ?? 0,
+        names: counter?.names ?? [],
       };
     });
   return {
     total: async () => (await counterOf()).documents,
     finishedReads: async () => (await counterOf()).finished,
     unansweredQueries: async () => (await counterOf()).unanswered,
+    listenRequests: async () => (await counterOf()).requests,
+    documentNames: async () => (await counterOf()).names,
   };
 }
 
@@ -87,4 +108,8 @@ export interface FirestoreReads {
   finishedReads: () => Promise<number>;
   /** Queries the server acknowledged and has not finished answering yet. */
   unansweredQueries: () => Promise<number>;
+  /** Streaming requests the SDK opened: more than usual means a stream was cut and reopened. */
+  listenRequests: () => Promise<number>;
+  /** The path of each document that arrived, in order (a document read twice shows twice). */
+  documentNames: () => Promise<string[]>;
 }

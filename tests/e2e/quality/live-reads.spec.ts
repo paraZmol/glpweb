@@ -121,7 +121,11 @@ for (const screen of SCREENS) {
       'reads',
       `${screen.who} ${screen.path}: ${onOpen} on opening, ${whileOpen} in ${OBSERVATION_MS / 1000} s open, ${whileHidden} hidden, ${onReturn} on return; overflow at 360 px: ${overflow}`,
     );
-    expect(onOpen).toBeLessThanOrEqual(screen.opens);
+    const opened = (await reads.documentNames()).slice(0, onOpen);
+    expect(
+      onOpen,
+      `read on opening, over ${await reads.listenRequests()} streams: ${opened.join(', ')}`,
+    ).toBeLessThanOrEqual(screen.opens);
     expect(whileOpen, 'a quiet listener reads nothing').toBe(0);
     expect(whileHidden, 'a hidden tab reads nothing').toBe(0);
     expect(overflow, 'sideways scroll at 360 px').toBeLessThanOrEqual(0);
