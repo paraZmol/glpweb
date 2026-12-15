@@ -24,6 +24,12 @@ export const shiftId = (label: string) => `Shift${label}`.padEnd(20, '0').slice(
 
 export const shiftPath = (d: string, id: string) => `distributors/${d}/shifts/${id}`;
 export const pointerPath = (d: string, uid: string) => `distributors/${d}/driverShifts/${uid}`;
+export const helperPointerPath = (d: string, helperId: string) =>
+  `distributors/${d}/helperShifts/${helperId}`;
+export const odometerPath = (d: string, vehicleId: string) =>
+  `distributors/${d}/vehicleOdometers/${vehicleId}`;
+export const settlementPath = (d: string, id: string) => `distributors/${d}/shiftSettlements/${id}`;
+export const returnIdOf = (shift: string, productId: string) => `${shift}-in-${productId}`;
 export const departureIdOf = (shift: string, productId: string) => `${shift}-out-${productId}`;
 
 /** The copy of the truck `v01` of `seedFleet`. */
@@ -92,6 +98,11 @@ export function newShift(driverUid: string, change: Record<string, unknown> = {}
     decidedAt: null,
     rejectionNote: null,
     currentOrderId: null,
+    soldLoad: {},
+    lastDeliveredOrderId: null,
+    endOdometerKm: null,
+    endedBy: null,
+    endedAt: null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     ...change,
@@ -111,7 +122,7 @@ export function storedShift(driverUid: string, change: Record<string, unknown> =
   });
 }
 
-/** Seeds a shift with the rules off, and the pointer of its driver naming it. */
+/** Seeds a shift with the rules off, and the pointers of its driver and helper naming it. */
 export async function seedShift(
   env: RulesTestEnvironment,
   id: string,
@@ -120,6 +131,9 @@ export async function seedShift(
 ): Promise<void> {
   await seedDoc(env, shiftPath(d, id), data);
   await seedDoc(env, pointerPath(d, String(data.driverUid)), { shiftId: id, updatedAt: PAST });
+  const helper = data.helper as { helperId?: unknown } | null | undefined;
+  if (typeof helper?.helperId === 'string')
+    await seedDoc(env, helperPointerPath(d, helper.helperId), { shiftId: id, updatedAt: PAST });
 }
 
 export interface Opening {
@@ -129,6 +143,11 @@ export interface Opening {
   shift?: Record<string, unknown>;
   /** The pointer; `null` leaves it out. Defaults to naming the shift. */
   pointer?: Record<string, unknown> | null;
+  /**
+   * The helper's pointer; `null` leaves it out. Defaults to naming the shift when the shift
+   * names a helper.
+   */
+  helperPointer?: Record<string, unknown> | null;
 }
 
 /** The batch of a driver opening its shift: the shift and its pointer. */
@@ -136,12 +155,23 @@ export function openShift(db: Db, opening: Opening = {}): Promise<void> {
   const d = opening.d ?? WORLD.a.d;
   const id = opening.id ?? shiftId('new');
   const driverUid = opening.driverUid ?? 'driver-a';
+  const shift = opening.shift ?? newShift(driverUid);
   const batch = writeBatch(db);
-  batch.set(doc(db, shiftPath(d, id)), opening.shift ?? newShift(driverUid));
+  batch.set(doc(db, shiftPath(d, id)), shift);
   if (opening.pointer !== null) {
     batch.set(
       doc(db, pointerPath(d, driverUid)),
       opening.pointer ?? { shiftId: id, updatedAt: serverTimestamp() },
+    );
+  }
+  const helper = shift.helper as { helperId?: unknown } | null | undefined;
+  if (
+    opening.helperPointer !== null &&
+    (opening.helperPointer || typeof helper?.helperId === 'string')
+  ) {
+    batch.set(
+      doc(db, helperPointerPath(d, String(helper?.helperId ?? 'h00'))),
+      opening.helperPointer ?? { shiftId: id, updatedAt: serverTimestamp() },
     );
   }
   return batch.commit();

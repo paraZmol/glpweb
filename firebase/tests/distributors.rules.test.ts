@@ -441,6 +441,11 @@ describe('field validation, on founding and on editing', () => {
     ['landline contact phone', { contactPhone: '012345678' }],
     ['numeric contact phone', { contactPhone: 900000001 }],
     ['WhatsApp with prefix', { whatsapp: '+51900000001' }],
+    // PLAN 5.6 (legal review, 2026-12-15): a Peruvian mobile of 9 digits, or nothing.
+    ['landline Yape/Plin number', { yapePlinPhone: '012345678' }],
+    ['numeric Yape/Plin number', { yapePlinPhone: 900000001 }],
+    ['Yape/Plin number with prefix', { yapePlinPhone: '+51900000001' }],
+    ['empty Yape/Plin number', { yapePlinPhone: '' }],
     ['oversized address line', { addressLine: 'a'.repeat(161) }],
     ['numeric address line', { addressLine: 1 }],
     ['plant off the globe', { plant: { lat: 91, lng: 0 } }],
@@ -759,6 +764,12 @@ describe('/distributors/{d} — owner edit', () => {
         await assertFails(getDoc(doc(anonymous(env), `distributors/${WORLD.a.d}`)));
       },
     );
+
+    it('lets the owner remove its Yape/Plin number, also with the return to review', async () => {
+      const db = verified(env, 'owner-a');
+      await assertSucceeds(editIdentity(db, WORLD.a.d, { yapePlinPhone: '900000023' }));
+      await assertSucceeds(editIdentity(db, WORLD.a.d, { yapePlinPhone: null }));
+    });
 
     it('lets the owner edit the whole profile at once, eight brands included', async () => {
       const brands = Array.from({ length: MAX_BRANDS }, (_, index) => `Marca ${index + 1}`);

@@ -389,8 +389,11 @@ describe('assigning and reassigning (owner or dispatcher)', () => {
 });
 
 describe('delivering needs the payment (glp-domain §6.3)', () => {
-  const deliver = (payment: unknown) =>
-    tryMove(DRIVER, 'arrived', 'delivered', { patch: { payment } });
+  // Each delivery is counted in the driver's shift (PLAN 5.4): from what it had sold before.
+  const deliver = async (payment: unknown) => {
+    await seedShiftOf(env, 'driver-a');
+    return tryMove(DRIVER, 'arrived', 'delivered', { patch: { payment } });
+  };
 
   it('takes Yape, Plin and cash with its change', async () => {
     await assertSucceeds(deliver({ method: 'plin', amountCents: TOTAL }));

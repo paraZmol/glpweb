@@ -61,7 +61,7 @@ rules_version = '2';
 //     search filters by and what opens the document to visitors. Nobody flips it when a trial
 //     runs out, so it can stay true after the trial ended until the staff or a platform admin
 //     corrects it; no rule that guards a write trusts it (they all read the control document).
-//     Changing name, contactPhone, whatsapp, addressLine or plant sends the listing back to
+//     Changing name, contactPhone, whatsapp, addressLine, plant or yapePlinPhone sends it back to
 //     review: that edit must leave acceptingOrders false and the control document with
 //     listingApproved false. Staff may only write the flag when its value really changes.
 //   schedule: { days: list 1..7 of 0..6 without repeats, opensAt: 'HH:MM', closesAt: 'HH:MM' }
@@ -71,6 +71,8 @@ rules_version = '2';
 //     the rules cannot check (null at founding)
 //   complaintsBookUrl: optional, null | https link ≤ 300 to its virtual complaints book (not part
 //     of what identifies the business: no new review)
+//   yapePlinPhone: optional, null | '9' + 8 digits — the number customers pay to with Yape or
+//     Plin (PLAN 5.4); part of what identifies the business: changing it returns to review
 //   currency: 'PEN' · createdAt (immutable), updatedAt
 //
 // /distributors/{d}/private/control    staff of {d} and platform admins only; read by the rules
@@ -197,6 +199,10 @@ rules_version = '2';
 //   {shiftId}-out-{productId} (one per shift and product, so it is never written twice):
 //   kind: 'shiftOut' · reason: 'departure' · note: null · shiftId · fullDelta: minus the
 //   approved quantity of that product · emptyDelta: 0 · and the same fullAfter … createdAt
+//   or, for what a settled shift brings back (PLAN 5.5), with the id {shiftId}-in-{productId}
+//   (only when something of that product came back): kind: 'shiftReturn' · reason:
+//   'settlement' · note: null · shiftId · fullDelta, emptyDelta: the full cylinders and empties
+//   of its settlement line (≥ 0, not both 0) · and the same fullAfter … createdAt (the owner)
 // /distributors/{d}/promotions/{s} promotions (PLAN 3.5, §11 2026-10-16). {s} is a slot, o00 …
 //                                  o19 (caps those alive at 20); a slot is written anew once its
 //                                  promotion ended, was switched off or was never published.
@@ -307,12 +313,13 @@ rules_version = '2';
 //   score: int 1..5
 //   createdAt: request.time
 //
-// /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.2, minimum brought forward on
-//                                  2026-11-22; glp-domain §2). {id} is an automatic id. Opened
-//                                  by the driver itself, approved or rejected by the owner or the
-//                                  dispatcher, never deleted. Read by the office and its driver.
-//   driverUid: the driver · driverName: the displayName of its member · status: requested |
-//     approved | rejected (paused and closed come with phase 5)
+// /distributors/{d}/shifts/{id}    a driver's shift (PLAN 5.1–5.5; glp-domain §2). {id} is an
+//                                  automatic id. Opened by the driver itself, approved or rejected
+//                                  by the owner or the dispatcher, paused, resumed and brought
+//                                  back by its driver or the office, settled by the owner only;
+//                                  never deleted. Read by the office and its driver.
+//   driverUid: the driver · driverName: the displayName of its member · status: requested →
+//     approved | rejected; approved ⇄ paused; approved | paused → closing → closed
 //   vehicle: { vehicleId: v00 … v29, kind, name, plate, capacityCylinders } — a copy of an
 //     active vehicle when the shift is opened; never rewritten
 //   helper: null | { helperId: h00 … h29, name } — an active helper, only with a truck
@@ -324,12 +331,36 @@ rules_version = '2';
 //     (then the caller and request.time) · rejectionNote: null | visible text 1..200 to reject
 //   currentOrderId: null | the last order given to it, set in the request that gives the order;
 //     the driver is busy while that order is in assigned, onTheWay or arrived and still names it
+//   soldLoad: { productId: int } — {} when opened; each delivery adds its units in the request
+//     that marks the order delivered, never past approvedLoad (absent in older shifts)
+//   lastDeliveredOrderId: null | the order of the latest of those requests
+//   endOdometerKm: null | int ≥ startOdometerKm, set when it is brought back (closing) ·
+//     endedBy, endedAt: null until then (the caller, request.time)
 //   createdAt, updatedAt
 //
 // /distributors/{d}/driverShifts/{uid}   the driver's latest shift there: { shiftId, updatedAt }.
 //                                  Replaced only once that shift is rejected or closed (one open
 //                                  shift per driver). Written by the driver with its shift; read
 //                                  by that driver and the office.
+//
+// /distributors/{d}/helperShifts/{h}     the helper's latest shift: { shiftId, updatedAt } (PLAN
+//                                  5.1). Same rule as driverShifts: one open shift per helper.
+//                                  Written by the driver opening a shift with that helper; read by
+//                                  the staff.
+//
+// /distributors/{d}/vehicleOdometers/{v} the arrival of the last settled shift of vehicle {v}:
+//                                  { km, shiftId, updatedAt }, written by the settlement only,
+//                                  never lowered; read by the staff (PLAN 5.1).
+//
+// /distributors/{d}/shiftSettlements/{shiftId}   the owner's settlement of a shift (PLAN 5.5),
+//                                  created with the shift going closed, never changed. Read by the
+//                                  owner and the driver of the shift only (glp-domain §6.14).
+//   driverUid: the shift's · settledBy: the caller (the owner) · settledAt: request.time
+//   lines: { productId: { returnedFull: 0..approved, expectedFull: approved − soldLoad,
+//     fullMismatch, emptiesReceived: 0..999, expectedEmpties: 0..soldLoad, emptiesMismatch } }
+//     — one per product of the approved load
+//   cashReceivedCents, expectedCashCents: int 0..99999999 · cashMismatchCents: received − expected
+//   note: null (only when nothing differs) | visible text 1..200
 //
 // Billed reads added by the rules (get / exists / getAfter) are noted on each `allow`.
 // ===============================================================================================
@@ -652,7 +683,8 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Two optional fields (PLAN §11, 2026-10-15): absent in profiles written before, and null
+    // Three optional fields (PLAN §11, 2026-10-15; the Yape/Plin number, PLAN 5.4, 2026-12-15):
+    // absent in profiles written before, and null
     // means "none". Validated in one comparison each while absent: this runs in the update rule
     // of the public profile, close to the limit of expressions (PLAN §9). The whitelist is
     // written once: every field it names, and all 16 that are not optional (once the optional
@@ -662,10 +694,12 @@ service cloud.firestore {
           'name', 'slug', 'contactPhone', 'whatsapp', 'addressLine', 'plant',
           'coverageRadiusKm', 'brandColor', 'acceptingOrders', 'schedule',
           'maxCylindersPerOrder', 'brands', 'priceFromCents', 'priceFromWeightKg',
-          'complaintsBookUrl', 'currency', 'createdAt', 'updatedAt'
+          'complaintsBookUrl', 'yapePlinPhone', 'currency', 'createdAt', 'updatedAt'
         ])
-        && data.keys().removeAll(['priceFromWeightKg', 'complaintsBookUrl']).size() == 16
+        && data.keys().removeAll(['priceFromWeightKg', 'complaintsBookUrl', 'yapePlinPhone'])
+          .size() == 16
         && (data.get('priceFromWeightKg', null) == null || isWeightKg(data.priceFromWeightKg))
+        && (data.get('yapePlinPhone', null) == null || isPhone(data.yapePlinPhone))
         && (data.get('complaintsBookUrl', null) == null
           || isComplaintsBookUrl(data.complaintsBookUrl))
         && isBusinessName(data.name)
@@ -888,9 +922,10 @@ service cloud.firestore {
     }
 
     // An adjustment has an automatic id; a shift's departure {shiftId}-out-{productId}
-    // (departureMovementIdOf in src/domain/shifts/decision.ts).
+    // (departureMovementIdOf in src/domain/shifts/decision.ts) and its return at the settlement
+    // {shiftId}-in-{productId} (returnMovementIdOf in src/domain/shifts/settlement.ts).
     function isMovementId(value) {
-      return isAutoId(value) || value.matches('^[A-Za-z0-9]{20}-out-p[0-2][0-9]$');
+      return isAutoId(value) || value.matches('^[A-Za-z0-9]{20}-(out|in)-p[0-2][0-9]$');
     }
 
     // ---------------------------------------------------------------------------- shifts ----
@@ -1269,10 +1304,10 @@ service cloud.firestore {
       // No delete from the app.
 
       // Same list as IDENTITY_FIELDS in src/domain/tenancy/listing.ts: who the business is, how
-      // it is reached and where it is. The radius and the schedule are routine adjustments.
+      // it is reached and paid (the Yape/Plin number, PLAN 5.4) and where it is. The radius and the schedule are routine adjustments.
       function changesIdentity() {
         return request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['name', 'contactPhone', 'whatsapp', 'addressLine', 'plant']);
+          .hasAny(['name', 'contactPhone', 'whatsapp', 'addressLine', 'plant', 'yapePlinPhone']);
       }
 
       function flipsTheFlag() {
@@ -2103,7 +2138,7 @@ service cloud.firestore {
       // in lastMovementId, the movement created in the same request, and must move the counts by
       // exactly what that movement says: the history cannot be skipped, and it cannot lie about
       // the change. The departure of an approved shift (PLAN 5.2) moves it the same way, with a
-      // movement of kind 'shiftOut'; the settlement (5.5) will add the return.
+      // movement of kind 'shiftOut'; the settlement (5.5) brings cylinders back with 'shiftReturn'.
       match /plantStock/{productId} {
         // Reads added by rules: 1 (get member).
         allow get: if hasRole(d, ['owner', 'dispatcher']);
@@ -2193,6 +2228,41 @@ service cloud.firestore {
             ).data.lastMovementId == movementId;
         }
 
+        // What a settled shift brings back of one product (PLAN 5.5): created in the request
+        // that settles it, for exactly the full cylinders and empties of its settlement line,
+        // and named by the stock of that product (whose rule demands the owner or the dispatcher
+        // and a writable distributor). Fixed id, so a return is never applied twice; it only
+        // adds, so the stock never goes below zero. Reads added by rules: 4 (get member, getAfter
+        // settlement, getAfter stock; get control by the stock's rule).
+        allow create: if recordsReturn(request.resource.data);
+
+        function recordsReturn(data) {
+          let settlement = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shiftSettlements/$(data.shiftId)
+          ).data;
+          let line = settlement.lines[data.productId];
+          return hasExactly(data, [
+              'kind', 'productId', 'reason', 'note', 'shiftId', 'fullDelta', 'emptyDelta',
+              'fullAfter', 'emptyAfter', 'authorUid', 'authorName', 'createdAt'
+            ])
+            && data.kind == 'shiftReturn'
+            && data.reason == 'settlement'
+            && isAutoId(data.shiftId)
+            && data.note == null
+            && movementId == data.shiftId + '-in-' + data.productId
+            && settlement.settledAt == request.time
+            && data.fullDelta == line.returnedFull
+            && data.emptyDelta == line.emptiesReceived
+            && (data.fullDelta != 0 || data.emptyDelta != 0)
+            && request.auth.uid == data.authorUid
+            && data.createdAt == request.time
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/plantStock/$(data.productId)
+            ).data.lastMovementId == movementId
+            && writtenByAdjuster(member(d), data)
+            && signedInWithGoogle();
+        }
+
         // An owner or the dispatcher, under the name the staff knows it by (read once with the
         // role).
         function writtenByAdjuster(held, data) {
@@ -2246,8 +2316,8 @@ service cloud.firestore {
 
         // One change of status with its log entry. The rating of the delivery is not a field of
         // the order since 2026-12-13 (ratings/{orderId} below). Reads added by rules: customer 1
-        // (getAfter entry); driver 3 (get member, get control, getAfter entry), 4 to accept
-        // (getAfter its shift); office 3, or 5 to assign (get the driver's member, getAfter its
+        // (getAfter entry); driver 3 (get member, get control, getAfter entry), 4 to accept or
+        // to deliver (getAfter its shift); office 3, or 5 to assign (get the driver's member, getAfter its
         // shift). Cancelling adds 1 per promotion of the lines, and more for those not given
         // back (returnsUnits).
         allow update: if request.resource.data.updatedAt == request.time
@@ -2473,7 +2543,10 @@ service cloud.firestore {
         }
 
         // assigned → onTheWay → arrived → delivered, by the driver carrying it, while writable;
-        // delivering records how it was paid (no delivery without payment, glp-domain §6.3).
+        // delivering records how it was paid (no delivery without payment, glp-domain §6.3), at
+        // least 30 s after arriving (MIN_SECONDS_BEFORE_DELIVERED, PLAN 5.4) and with the count
+        // of its shift. None of them looks at the status of the shift: paused, the driver still
+        // finishes the order in hand (PLAN 5.3).
         function driverMoves(before, after) {
           return hasRole(d, ['driver'])
             && writable(d)
@@ -2487,8 +2560,20 @@ service cloud.firestore {
               || (before.status == 'arrived' && after.status == 'delivered'
                 && onlyChanges(['status', 'deliveredAt', 'payment', 'updatedAt', 'lastEntryId'])
                 && after.deliveredAt == request.time
-                && isPayment(after.payment, before.totalCents))
+                && request.time >= before.arrivedAt + duration.value(30, 's')
+                && isPayment(after.payment, before.totalCents)
+                && countedByItsShift(before.shiftId))
             );
+        }
+
+        // The delivery adds the order's units to its shift's counter in this request (PLAN 5.4,
+        // user 2026-12-15): the shift names this order in lastDeliveredOrderId, which only its
+        // countsDelivery branch writes, checking the units against the approved load. An order
+        // with no shift (written before PLAN 4.5) cannot be delivered.
+        function countedByItsShift(shiftId) {
+          return getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(shiftId)
+          ).data.get('lastDeliveredOrderId', null) == orderId;
         }
 
         // A driver takes a pending order for itself (PLAN 4.5): only with its approved shift,
@@ -2960,11 +3045,14 @@ service cloud.firestore {
       }
 
       // -------------------------------------------------------------------------- shifts ----
-      // A driver's shift (PLAN 5.1–5.2, minimum brought forward on 2026-11-22; glp-domain §2).
-      // The driver opens it declaring its load; the owner or the dispatcher approves it, taking
-      // the approved load out of the plant stock in the same request, or rejects it. Then each
-      // order given to the driver names this shift and the shift names the order. Pausing,
-      // closing and the settlement come with phase 5 (no branch for them yet).
+      // A driver's shift (PLAN 5.1–5.5; glp-domain §2). The driver opens it declaring its load;
+      // the owner or the dispatcher approves it, taking the approved load out of the plant stock
+      // in the same request, or rejects it. Then each order given to the driver names this shift
+      // and the shift names the order; each delivery adds its units to soldLoad. Its driver, the
+      // owner or the dispatcher pause and resume it and bring it back to be settled (closing);
+      // only the owner settles it (closed), with its settlement, the cylinders back to the plant
+      // and the odometer of the vehicle in the same request (user, 2026-12-15). Every change
+      // needs the distributor writable, like the rest of the shift (glp-domain §6.10).
       match /shifts/{shiftId} {
         // The office reads every shift (a query must carry a limit), a driver its own (a query
         // must filter driverUid == its uid). Also while read-only. Reads added by rules: 1.
@@ -2974,23 +3062,32 @@ service cloud.firestore {
           && readsShift(resource.data);
 
         // The driver opens it, while writable, with its driverShifts pointer naming it in the
-        // same request (one open shift per driver). Reads added by rules: 4, 5 with a helper
-        // (get member, get control, get vehicle, get helper, getAfter driverShifts).
+        // same request (one open shift per driver), and with a helper the helperShifts pointer
+        // of the helper (one open shift per helper, PLAN 5.1). Reads added by rules: 5, 7 with a
+        // helper (get member, get control, get vehicle, get vehicleOdometers, getAfter
+        // driverShifts; get helper, getAfter helperShifts).
         allow create: if isAutoId(shiftId)
           && isNewShift(request.resource.data);
 
         // Approve or reject (owner or dispatcher, never the driver of the shift, whatever its
-        // role now: glp-domain §2 and §6.5), or take an order. Reads added by rules: approve
-        // 2 + 1 per product (getAfter its movement); reject 2; take an order 4 (get member, get
-        // control, getAfter the order, get the order it named before).
+        // role now: glp-domain §2 and §6.5), take an order, count a delivery, pause or resume,
+        // bring it back, settle it. Reads added by rules: approve 2 + 1 per product (getAfter its
+        // movement); reject 2; take an order 4 (get member, get control, getAfter the order, get
+        // the order it named before); count a delivery 1 (getAfter the order); pause or resume 2
+        // (get member, get control); bring back 3 (and get the order it named last); settle 4
+        // (get member, get control, getAfter settlement, getAfter vehicleOdometers).
         allow update: if request.resource.data.updatedAt == request.time
           && (
             approves(resource.data, request.resource.data)
             || rejects(resource.data, request.resource.data)
             || takesOrder(resource.data, request.resource.data)
+            || countsDelivery(resource.data, request.resource.data)
+            || pausesOrResumes(resource.data, request.resource.data)
+            || bringsBack(resource.data, request.resource.data)
+            || settles(resource.data, request.resource.data)
           );
 
-        // No delete: the settlement (phase 5) and the reports count every shift.
+        // No delete: the settlement and the reports count every shift.
 
         function readsShift(shift) {
           let held = member(d);
@@ -2999,17 +3096,20 @@ service cloud.firestore {
         }
 
         // Same checks as prepareShiftOpening in src/domain/shifts/opening.ts: a copy of an active
-        // vehicle, an active helper only with a truck, a load that fits, the odometer.
+        // vehicle, an active helper only with a truck and in no other open shift, a load that
+        // fits, the odometer, not below the arrival of the last settled shift of the vehicle.
+        // Every field of phase 5 is there from the start, empty (soldLoad {}, the rest null).
         function isNewShift(data) {
           let held = member(d);
           let vehicle = get(
             /databases/$(database)/documents/distributors/$(d)/vehicles/$(data.vehicle.vehicleId)
           ).data;
-          return data.size() == 14
+          return data.size() == 19
             && data.keys().hasOnly([
               'driverUid', 'driverName', 'status', 'vehicle', 'helper', 'declaredLoad',
               'approvedLoad', 'startOdometerKm', 'decidedBy', 'decidedAt', 'rejectionNote',
-              'currentOrderId', 'createdAt', 'updatedAt'
+              'currentOrderId', 'soldLoad', 'lastDeliveredOrderId', 'endOdometerKm', 'endedBy',
+              'endedAt', 'createdAt', 'updatedAt'
             ])
             && signedInWithGoogle()
             && holdsRole(held, ['driver'])
@@ -3030,23 +3130,40 @@ service cloud.firestore {
             && isLoad(data.declaredLoad, vehicle.capacityCylinders)
             && data.startOdometerKm is int
             && data.startOdometerKm >= 0 && data.startOdometerKm <= 9999999
+            && keepsTheOdometer(data.vehicle.vehicleId, data.startOdometerKm)
             && [
               data.approvedLoad, data.decidedBy, data.decidedAt, data.rejectionNote,
-              data.currentOrderId
+              data.currentOrderId, data.lastDeliveredOrderId, data.endOdometerKm, data.endedBy,
+              data.endedAt
             ].hasOnly([null])
+            && data.soldLoad == {}
             && stampedNow(data)
             && getAfter(
               /databases/$(database)/documents/distributors/$(d)/driverShifts/$(request.auth.uid)
             ).data.shiftId == shiftId;
         }
 
+        // An active helper, as it is called now, whose pointer names this shift in the same
+        // request (its rule refuses it while the shift it named is open).
         function isHelperCopy(helper) {
           let stored = get(
             /databases/$(database)/documents/distributors/$(d)/helpers/$(helper.helperId)
           ).data;
           return helper.helperId.matches('^h[012][0-9]$')
             && stored.active == true
-            && helper == { 'helperId': helper.helperId, 'name': stored.name };
+            && helper == { 'helperId': helper.helperId, 'name': stored.name }
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/helperShifts/$(helper.helperId)
+            ).data.shiftId == shiftId;
+        }
+
+        // The departure odometer is not below the arrival of the last settled shift of that
+        // vehicle (PLAN 5.1, user 2026-12-15); a vehicle never settled has no such document.
+        function keepsTheOdometer(vehicleId, startKm) {
+          let last = get(
+            /databases/$(database)/documents/distributors/$(d)/vehicleOdometers/$(vehicleId)
+          );
+          return last == null || startKm >= last.data.km;
         }
 
         // The office approves a waiting shift with what it counted (glp-domain §2: it may
@@ -3125,6 +3242,161 @@ service cloud.firestore {
           return order.driverUid != driverUid
             || !(order.status in ['assigned', 'onTheWay', 'arrived']);
         }
+
+        // The driver marks an order of this shift delivered in this request (PLAN 5.4, user
+        // 2026-12-15): soldLoad adds exactly its units, product by product, and never goes past
+        // the approved load; the shift names the order in lastDeliveredOrderId, which the
+        // order's rule demands. Also while paused: the driver finishes the order in hand.
+        function countsDelivery(before, after) {
+          let order = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/orders/$(after.lastDeliveredOrderId)
+          ).data;
+          return before.status in ['approved', 'paused']
+            && onlyChanges(['soldLoad', 'lastDeliveredOrderId', 'updatedAt'])
+            && request.auth.uid == before.driverUid
+            && order.status == 'delivered'
+            && order.deliveredAt == request.time
+            && shiftId == order.shiftId
+            && before.driverUid == order.driverUid
+            && addsTheOrder(order.lines, before.get('soldLoad', {}), after.soldLoad, before.approvedLoad);
+        }
+
+        // An order has 1 to 6 lines, and two lines may name the same product: each product of
+        // the order goes up by the units of all its lines, and nothing else changes. A product
+        // that is not in the approved load has no cap to read, which denies. The lines past the
+        // last repeat the first product with 0 units, so every sum has six terms and no guard
+        // (each line costs a handful of expressions: 6 lines must fit the limit of 1 000).
+        function addsTheOrder(lines, sold, now, approved) {
+          let n = lines.size();
+          let p0 = lines[0].productId;
+          let ps = [
+            p0,
+            n < 2 ? p0 : lines[1].productId,
+            n < 3 ? p0 : lines[2].productId,
+            n < 4 ? p0 : lines[3].productId,
+            n < 5 ? p0 : lines[4].productId,
+            n < 6 ? p0 : lines[5].productId
+          ];
+          let qs = [
+            lines[0].quantity,
+            n < 2 ? 0 : lines[1].quantity,
+            n < 3 ? 0 : lines[2].quantity,
+            n < 4 ? 0 : lines[3].quantity,
+            n < 5 ? 0 : lines[4].quantity,
+            n < 6 ? 0 : lines[5].quantity
+          ];
+          return now.diff(sold).affectedKeys().hasOnly(ps)
+            && countsProduct(ps[0], ps, qs, sold, now, approved)
+            && (n < 2 || countsProduct(ps[1], ps, qs, sold, now, approved))
+            && (n < 3 || countsProduct(ps[2], ps, qs, sold, now, approved))
+            && (n < 4 || countsProduct(ps[3], ps, qs, sold, now, approved))
+            && (n < 5 || countsProduct(ps[4], ps, qs, sold, now, approved))
+            && (n < 6 || countsProduct(ps[5], ps, qs, sold, now, approved));
+        }
+
+        function countsProduct(productId, ps, qs, sold, now, approved) {
+          return now[productId] == sold.get(productId, 0)
+              + (ps[0] == productId ? qs[0] : 0) + (ps[1] == productId ? qs[1] : 0)
+              + (ps[2] == productId ? qs[2] : 0) + (ps[3] == productId ? qs[3] : 0)
+              + (ps[4] == productId ? qs[4] : 0) + (ps[5] == productId ? qs[5] : 0)
+            && now[productId] <= approved[productId];
+        }
+
+        // Its driver (with the driver role), the owner or the dispatcher (user, 2026-12-15).
+        function actsOnIt(before) {
+          let held = member(d);
+          return (
+              holdsRole(held, ['owner', 'dispatcher'])
+              || (request.auth.uid == before.driverUid && holdsRole(held, ['driver']))
+            )
+            && signedInWithGoogle();
+        }
+
+        // approved ⇄ paused (PLAN 5.3): paused, it takes no orders (takesOrder, the order's
+        // assigns() and the read of pending orders want it approved); the order in hand still
+        // moves, because the driver's changes of an order never look at the shift.
+        function pausesOrResumes(before, after) {
+          return (
+              (before.status == 'approved' && after.status == 'paused')
+              || (before.status == 'paused' && after.status == 'approved')
+            )
+            && onlyChanges(['status', 'updatedAt'])
+            && actsOnIt(before)
+            && writable(d);
+        }
+
+        // approved | paused → closing (PLAN 5.5): back with the arrival odometer, signed by the
+        // caller, and only once the order it named last is no longer with its driver.
+        function bringsBack(before, after) {
+          return before.status in ['approved', 'paused']
+            && after.status == 'closing'
+            && onlyChanges(['status', 'endOdometerKm', 'endedBy', 'endedAt', 'updatedAt'])
+            && after.endOdometerKm is int
+            && after.endOdometerKm >= before.startOdometerKm
+            && after.endOdometerKm <= 9999999
+            && after.endedBy == request.auth.uid
+            && after.endedAt == request.time
+            && (before.currentOrderId == null || freedFrom(before.currentOrderId, before.driverUid))
+            && actsOnIt(before)
+            && writable(d);
+        }
+
+        // closing → closed (PLAN 5.5): only the owner, never the driver of the shift whatever its
+        // role now (glp-domain §6.5), while writable, with its settlement and the odometer of
+        // the vehicle written in this request. The settlement's rule checks its lines and the
+        // returns to the plant; this one its cash and its note (a settlement is only created
+        // by this request, and the settlement rule alone would pass the limit of expressions).
+        function settles(before, after) {
+          let settlement = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shiftSettlements/$(shiftId)
+          ).data;
+          return before.status == 'closing'
+            && after.status == 'closed'
+            && onlyChanges(['status', 'updatedAt'])
+            && request.auth.uid != before.driverUid
+            && writable(d)
+            && hasRole(d, ['owner'])
+            && settlement.settledAt == request.time
+            && getAfter(
+              /databases/$(database)/documents/distributors/$(d)/vehicleOdometers/$(before.vehicle.vehicleId)
+            ).data.shiftId == shiftId
+            && settlesTheCash(settlement, before.approvedLoad.keys());
+        }
+
+        // Same figures as prepareSettlement in src/domain/shifts/settlement.ts: cash in whole
+        // cents up to MAX_SETTLEMENT_CASH_CENTS, its difference, and a note whenever anything
+        // differs. The expected cash comes from the owner's app (the rules cannot read the
+        // orders) and is only bounded.
+        function settlesTheCash(settlement, ids) {
+          return isSettledCash(settlement.cashReceivedCents)
+            && isSettledCash(settlement.expectedCashCents)
+            && settlement.cashMismatchCents
+              == settlement.cashReceivedCents - settlement.expectedCashCents
+            && (settlement.note == null
+              ? isBalanced(settlement, ids, ids.size())
+              : explainsMismatch(settlement.note));
+        }
+
+        function isSettledCash(value) {
+          return value is int && 0 <= value && value <= 99999999;
+        }
+
+        // Nothing differs: the cash, and every product's full cylinders and empties.
+        function isBalanced(settlement, ids, n) {
+          let lines = settlement.lines;
+          return settlement.cashMismatchCents == 0
+            && lines[ids[0]].fullMismatch == 0 && lines[ids[0]].emptiesMismatch == 0
+            && (n < 2 || (lines[ids[1]].fullMismatch == 0 && lines[ids[1]].emptiesMismatch == 0))
+            && (n < 3 || (lines[ids[2]].fullMismatch == 0 && lines[ids[2]].emptiesMismatch == 0))
+            && (n < 4 || (lines[ids[3]].fullMismatch == 0 && lines[ids[3]].emptiesMismatch == 0))
+            && (n < 5 || (lines[ids[4]].fullMismatch == 0 && lines[ids[4]].emptiesMismatch == 0))
+            && (n < 6 || (lines[ids[5]].fullMismatch == 0 && lines[ids[5]].emptiesMismatch == 0));
+        }
+
+        // The owner's note (SETTLEMENT_NOTE_MAX_LENGTH): required with any mismatch.
+        function explainsMismatch(note) {
+          return isVisibleText(note, 1, 200);
+        }
       }
 
       // --------------------------------------------------------------------- driver shifts ----
@@ -3152,6 +3424,153 @@ service cloud.firestore {
             && data.updatedAt == request.time
             && shift.driverUid == driverUid
             && shift.createdAt == request.time;
+        }
+      }
+
+      // --------------------------------------------------------------------- helper shifts ----
+      // The helper's latest shift (PLAN 5.1, user 2026-12-15: a helper is never in two open
+      // shifts at once, two the same day with different drivers are fine). Same pattern as
+      // driverShifts: written by the driver opening the shift that names the helper, replaced
+      // only once the shift it named is rejected or closed. Holds no name: { shiftId, updatedAt }.
+      // Read by the staff, so a driver's form can tell whether the helper is out. Never deleted.
+      match /helperShifts/{helperId} {
+        // Reads added by rules: 1 (get member).
+        allow get: if isStaff(d);
+
+        // Reads added by rules: 1 (getAfter the shift); +1 (get the previous shift) to replace.
+        allow create: if namesNewHelperShift(request.resource.data);
+        allow update: if namesNewHelperShift(request.resource.data)
+          && get(/databases/$(database)/documents/distributors/$(d)/shifts/$(resource.data.shiftId)).data.status
+            in ['closed', 'rejected'];
+
+        // The shift is created now, by the caller, and names this helper (whose rule demands
+        // the driver role, an active helper and a truck).
+        function namesNewHelperShift(data) {
+          let shift = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(data.shiftId)
+          ).data;
+          return isAutoId(data.shiftId)
+            && hasExactly(data, ['shiftId', 'updatedAt'])
+            && data.updatedAt == request.time
+            && signedInWithGoogle()
+            && shift.driverUid == request.auth.uid
+            && shift.helper.helperId == helperId
+            && shift.createdAt == request.time;
+        }
+      }
+
+      // ------------------------------------------------------------------ vehicle odometers ----
+      // The arrival odometer of the last settled shift of a vehicle (PLAN 5.1, user 2026-12-15):
+      // { km, shiftId, updatedAt }, written only by the request that settles a shift of that
+      // vehicle (the shift is closed now), never lowered; a new shift of that vehicle cannot
+      // leave with less (keepsTheOdometer). Read by the staff. Never deleted.
+      match /vehicleOdometers/{vehicleId} {
+        // Reads added by rules: 1 (get member).
+        allow get: if isStaff(d);
+        allow list: if isStaff(d) && request.query.limit <= 30;
+
+        // Reads added by rules: 1 (getAfter the shift).
+        allow create: if recordsArrival(request.resource.data, 0);
+        allow update: if recordsArrival(request.resource.data, resource.data.km);
+
+        // Two shifts of one vehicle may be out at once: the later arrival stays.
+        function recordsArrival(data, lastKm) {
+          let shift = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(data.shiftId)
+          ).data;
+          return hasExactly(data, ['km', 'shiftId', 'updatedAt'])
+            && data.updatedAt == request.time
+            && isAutoId(data.shiftId)
+            && shift.status == 'closed'
+            && shift.updatedAt == request.time
+            && shift.vehicle.vehicleId == vehicleId
+            && data.km == (shift.endOdometerKm > lastKm ? shift.endOdometerKm : lastKm);
+        }
+      }
+
+      // ---------------------------------------------------------------- shift settlements ----
+      // The owner's settlement of a shift (PLAN 5.5, user 2026-12-15), under the shift's id:
+      // created in the request that settles the shift (closing → closed: only the owner, never
+      // the driver of the shift, while writable; the shift's rule), never updated or deleted.
+      // Read only by the owner and the driver of that shift (glp-domain §6.14: never the
+      // dispatcher, never another driver). Holds uids, no names.
+      match /shiftSettlements/{shiftId} {
+        // Reads added by rules: 1 (get member). A driver's query must filter driverUid == its uid.
+        allow get: if signedInWithGoogle() && readsSettlement(resource.data);
+        allow list: if request.query.limit <= 50
+          && signedInWithGoogle()
+          && readsSettlement(resource.data);
+
+        // Reads added by rules: 1 (getAfter the shift) + 1 per product counted back (getAfter
+        // its movement): 7 at most.
+        allow create: if isNewSettlement(request.resource.data);
+
+        function readsSettlement(settlement) {
+          let held = member(d);
+          return holdsRole(held, ['owner'])
+            || (holdsRole(held, ['driver']) && settlement.driverUid == request.auth.uid);
+        }
+
+        // Same lines as prepareSettlement in src/domain/shifts/settlement.ts: one per product of
+        // the approved load; the expected full cylinders are the approved load minus the shift's
+        // counter, checked here; the expected empties come from the owner's app (the rules
+        // cannot read the orders) and are only bounded. The cash and the note are checked by the
+        // shift's rule (settles), in the same request.
+        function isNewSettlement(data) {
+          let shift = getAfter(
+            /databases/$(database)/documents/distributors/$(d)/shifts/$(shiftId)
+          ).data;
+          let approved = shift.approvedLoad;
+          let sold = shift.get('soldLoad', {});
+          let ids = approved.keys();
+          let n = ids.size();
+          let lines = data.lines;
+          return hasExactly(data, [
+              'driverUid', 'lines', 'cashReceivedCents', 'expectedCashCents',
+              'cashMismatchCents', 'note', 'settledBy', 'settledAt'
+            ])
+            && data.settledBy == request.auth.uid
+            && data.settledAt == request.time
+            && shift.status == 'closed'
+            && shift.updatedAt == request.time
+            && data.driverUid == shift.driverUid
+            && lines.keys().hasOnly(ids)
+            && settlesProduct(lines, ids[0], approved, sold)
+            && (n < 2 || settlesProduct(lines, ids[1], approved, sold))
+            && (n < 3 || settlesProduct(lines, ids[2], approved, sold))
+            && (n < 4 || settlesProduct(lines, ids[3], approved, sold))
+            && (n < 5 || settlesProduct(lines, ids[4], approved, sold))
+            && (n < 6 || settlesProduct(lines, ids[5], approved, sold));
+        }
+
+        // Never more full cylinders back than went out, nor more empties expected than units
+        // delivered; the line holds exactly these keys and differences. What came back goes to
+        // the plant by its movement {shiftId}-in-{productId}, unless nothing came back.
+        function settlesProduct(lines, productId, approved, sold) {
+          let line = lines[productId];
+          let went = approved[productId];
+          let delivered = sold.get(productId, 0);
+          let expectedFull = went - delivered;
+          return line.returnedFull is int
+            && line.returnedFull >= 0 && line.returnedFull <= went
+            && line.emptiesReceived is int
+            && line.emptiesReceived >= 0 && line.emptiesReceived <= 999
+            && line.expectedEmpties is int
+            && line.expectedEmpties >= 0 && line.expectedEmpties <= delivered
+            && line == {
+              'returnedFull': line.returnedFull,
+              'expectedFull': expectedFull,
+              'fullMismatch': line.returnedFull - expectedFull,
+              'emptiesReceived': line.emptiesReceived,
+              'expectedEmpties': line.expectedEmpties,
+              'emptiesMismatch': line.emptiesReceived - line.expectedEmpties
+            }
+            && (
+              (line.returnedFull == 0 && line.emptiesReceived == 0)
+              || getAfter(
+                /databases/$(database)/documents/distributors/$(d)/stockMovements/$(shiftId + '-in-' + productId)
+              ).data.createdAt == request.time
+            );
         }
       }
     }

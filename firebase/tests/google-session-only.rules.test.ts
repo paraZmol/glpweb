@@ -100,10 +100,13 @@ import {
 } from './order-helpers';
 import {
   approveShift,
+  helperPointerPath,
+  odometerPath,
   openShift,
   pointerPath,
   seedFleet,
   seedShift,
+  settlementPath,
   shiftId,
   shiftPath,
   storedShift,
@@ -633,6 +636,61 @@ const SHIFTS: Case[] = [
         },
         shift: shiftOf('driver-a'),
       });
+    },
+  ],
+  // PLAN 5.1 and 5.3–5.5 (user 2026-12-15).
+  [
+    'pause its shift (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedShiftOf(env, 'driver-a');
+      return updateDoc(doc(db, shiftPath(A, shiftOf('driver-a'))), { status: 'paused', ...stamp });
+    },
+  ],
+  [
+    'bring a shift back to be settled',
+    OWNER,
+    async (db) => {
+      await seedShiftOf(env, 'driver-a');
+      return updateDoc(doc(db, shiftPath(A, shiftOf('driver-a'))), {
+        status: 'closing',
+        endOdometerKm: 1300,
+        endedBy: OWNER,
+        endedAt: serverTimestamp(),
+        ...stamp,
+      });
+    },
+  ],
+  [
+    'read the settlement of a shift (the owner)',
+    OWNER,
+    async (db) => {
+      await seedDoc(env, settlementPath(A, SHIFT), { driverUid: 'driver-a', settledAt: AT });
+      return getDoc(doc(db, settlementPath(A, SHIFT)));
+    },
+  ],
+  [
+    'read the settlement of its shift (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedDoc(env, settlementPath(A, SHIFT), { driverUid: 'driver-a', settledAt: AT });
+      return getDoc(doc(db, settlementPath(A, SHIFT)));
+    },
+  ],
+  [
+    'read whether a helper is out (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedDoc(env, helperPointerPath(A, 'h00'), { shiftId: SHIFT, updatedAt: AT });
+      return getDoc(doc(db, helperPointerPath(A, 'h00')));
+    },
+  ],
+  [
+    "read a vehicle's last odometer (a driver)",
+    'driver-a',
+    async (db) => {
+      await seedDoc(env, odometerPath(A, 'v00'), { km: 10, shiftId: SHIFT, updatedAt: AT });
+      return getDoc(doc(db, odometerPath(A, 'v00')));
     },
   ],
 ];

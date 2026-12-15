@@ -70,6 +70,7 @@ import {
 import {
   approveShift,
   departureIdOf,
+  helperPointerPath,
   MOTO_COPY,
   newShift,
   openShift,
@@ -895,8 +896,9 @@ describe('6. shifts and taking an order', () => {
     );
   });
 
-  it('a driver cannot close, pause or reopen its approved shift', async () => {
-    for (const status of ['closed', 'paused', 'requested']) {
+  // Pausing its own shift is allowed since PLAN 5.3 (user 2026-12-15): shift-lifecycle tests.
+  it('a driver cannot close, settle or reopen its approved shift', async () => {
+    for (const status of ['closed', 'closing', 'requested']) {
       await assertFails(
         updateDoc(doc(as('driver-a'), shiftPath(A, shiftOf('driver-a'))), {
           status,
@@ -1596,7 +1598,14 @@ describe('14. junk data', () => {
       openShift(as(uid), { id: shiftId(`Junk${uid.slice(-2)}`), driverUid: uid, shift });
     const junk = (change: Record<string, unknown>) =>
       open('driver-a4', newShift('driver-a4', change));
+    // The helper h00 is free: the last shift it went out on is closed (PLAN 5.1).
+    const done = shiftId('Done');
+    await seedDoc(env, shiftPath(A, done), newShift('driver-a2', { status: 'closed' }));
+    await seedDoc(env, helperPointerPath(A, 'h00'), { shiftId: done, updatedAt: PAST });
     await assertFails(junk({ extra: 1 }));
+    await assertFails(junk({ soldLoad: { p00: 1 } }));
+    await assertFails(junk({ endOdometerKm: 1300 }));
+    await assertFails(junk({ lastDeliveredOrderId: shiftId('Order') }));
     await assertFails(junk({ createdAt: PAST }));
     await assertFails(junk({ vehicle: MOTO, declaredLoad: { p00: 1 } }));
     await assertFails(junk({ declaredLoad: { p00: 0 } }));
