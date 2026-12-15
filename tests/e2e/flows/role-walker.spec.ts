@@ -830,14 +830,21 @@ test.describe('fourth pass: catalogue and staff', () => {
 
   async function openCatalog(page: Page) {
     await openMore(page);
-    await page.getByRole('link', { name: 'Catálogo' }).first().click();
+    // In the bar (or the panel of "Más"), not the "Cargar catálogo" link of the page behind.
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Catálogo' })
+      .click();
     await expect(page).toHaveURL(/\/central\/catalogo$/);
   }
 
   /** The owner of a fresh distributor invites from its staff screen; returns the link path. */
   async function inviteFromStaff(page: Page, role: 'Central' | 'Reparto', email = '') {
     await openMore(page);
-    await page.getByRole('link', { name: 'Personal' }).first().click();
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Personal' })
+      .click();
     await expect(page).toHaveURL(/\/central\/personal$/);
     await page.getByRole('button', { name: 'Invitar a alguien' }).click();
     await page.getByRole('radio', { name: new RegExp(`^${role}`) }).click();
@@ -1004,7 +1011,10 @@ test.describe('fourth pass: catalogue and staff', () => {
   }, testInfo) => {
     const { owner } = await foundedOffice(actors, uniqueTag(testInfo), PHONE);
     await openMore(owner.page);
-    await owner.page.getByRole('link', { name: 'Personal' }).first().click();
+    await owner.page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Personal' })
+      .click();
     const field = owner.page.getByLabel('Nombre del ayudante');
     await field.fill('​');
     await field.press('Enter');

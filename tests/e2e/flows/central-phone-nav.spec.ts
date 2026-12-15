@@ -40,5 +40,12 @@ test('the central on a phone has one bar and reaches every destination from it',
   await page.keyboard.press('Escape');
   await expect(bar.getByRole('link', { name: 'Stock' })).toHaveCount(0);
   await expect(bar.getByRole('button', { name: 'Más' })).toBeFocused();
+
+  // A tap outside the panel only closes it: it does not reach the page behind.
+  await bar.getByRole('button', { name: 'Más' }).click();
+  await expect(bar.getByRole('link', { name: 'Stock' })).toBeVisible();
+  await page.mouse.click(195, 200);
+  await expect(bar.getByRole('link', { name: 'Stock' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/central\/vehiculos$/);
   expect(owner.errors).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
@@ -36,10 +36,13 @@ export function RateOrder({ distributorId, distributorName, order, uid }: RateOr
   // The step stays on screen while the rating is read again: its notice (a refusal) and the
   // stars picked are the person's, and a reload must not take them away.
   const key = `${distributorId}:${order.id}`;
-  const { data: given, isRefreshing } = useLastReady(
-    rating.status === 'ready' ? { status: 'ready', data: { score: rating.data } } : rating,
-    key,
+  const score = rating.status === 'ready' ? rating.data : null;
+  // One box per rating read: a new object on every render would look like new data each time.
+  const boxed = useMemo(
+    () => (rating.status === 'ready' ? { status: 'ready' as const, data: { score } } : null),
+    [rating.status, score],
   );
+  const { data: given, isRefreshing } = useLastReady(boxed ?? { status: 'loading' }, key);
   if (given === null && rating.status === 'error') {
     return (
       <div className="flex flex-col items-start gap-2">
