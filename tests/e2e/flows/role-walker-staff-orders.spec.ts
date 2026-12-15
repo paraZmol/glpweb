@@ -38,6 +38,13 @@ async function shot(page: Page, name: string) {
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const h1 = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
+
+/** Where a page is and what it shows at the top, for a failure message read from CI. */
+async function onScreen(page: Page): Promise<string> {
+  const headings = await page.getByRole('heading', { level: 1 }).allInnerTexts();
+  const alerts = await page.getByRole('alert').allInnerTexts();
+  return `On screen: ${page.url()} · h1: ${headings.join(' | ') || '(none)'} · alerts: ${alerts.join(' | ') || '(none)'}`;
+}
 const refresh = (page: Page) => button(page, 'Actualizar').click();
 const RAW = /FirebaseError|Missing or insufficient|permission-denied|\[object|undefined|TypeError/;
 const NEW_ORDER_URL = /\/pedidos\/[^/?]+\?d=/;
@@ -651,7 +658,12 @@ test('with the board open, the distributor is suspended and the central role is 
     role: 'driver',
   });
   // The screen stays where it is and says, in its own words, that it is not for this account.
-  await expect(h1(page, FORBIDDEN)).toBeVisible({ timeout: 20_000 });
+  await expect(h1(page, FORBIDDEN))
+    .toBeVisible({ timeout: 20_000 })
+    .catch(async (failure: Error) => {
+      // Seen once in CI only: say where the screen was instead of only that it was elsewhere.
+      throw new Error(`${failure.message}\n${await onScreen(page)}`);
+    });
   await expect(page.getByText('Error 403')).toBeVisible();
   await expectNoRawError(page);
   await shot(page, 'central-demoted-1440');
