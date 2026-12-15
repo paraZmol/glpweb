@@ -25,6 +25,9 @@ test.skip(
   'Needs the seeded emulators with ordering open: run with E2E_EMULATORS=true',
 );
 runOncePerActorDevices();
+// About 16 s of each test is watching that nothing is read (the windows below), and the office
+// first sets up a shop of its own with an order: 30 s was not enough with four workers in CI.
+test.slow();
 
 /** Windows of observation (nothing is waited for: what they show is that nothing arrives). */
 const OBSERVATION_MS = 8_000;
