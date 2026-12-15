@@ -10,6 +10,7 @@ export const SEED_HOME_PATH: Record<SeedUserKey, string> = {
   ownerA: '/central',
   dispatcherA: '/central',
   driverA: '/reparto',
+  driverA2: '/reparto',
   ownerB: '/central',
   dispatcherB: '/central',
   driverB: '/reparto',

@@ -62,7 +62,11 @@
 //      record of the stock that left the plant with it, and so does `driverUid`. Its
 //      `driverShifts/{uid}` pointers are deleted (step 3 switches the member off: it opens no
 //      other shift). A helper has no account: see `--helper` above (its slot and the copies of
-//      its name in shifts become "Cuenta eliminada").
+//      its name in shifts become "Cuenta eliminada"). The settlements of its shifts
+//      (`shiftSettlements`, PLAN 5.5) are kept untouched, `driverUid` and the owner's note
+//      included: they carry no name and are the record of the stock and cash it brought back
+//      (legal review, 2026-12-15); the script only counts them. The return movements of a
+//      settlement it made as owner carry its name like any movement: step 6 replaces it.
 //   9. The Firebase Auth account: deleted.
 // Steps 1 to 5, and the pointers of step 8, are one atomic batch. Steps 6, 7 and 8 follow in
 // batches of their own, because an account may have made more adjustments than one batch can
@@ -79,6 +83,7 @@ import {
   applyUpdates,
   driverNameUpdates,
   driverShiftPointersOf,
+  settlementsOfDriver,
   forgetHelper,
   shiftsOfDriver,
 } from './account-shifts.mjs';
@@ -244,6 +249,7 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
   const stockMovements = await namedStockMovementsOf(db, uid);
   const orderPlan = await planCustomerOrders(db, uid, await ordersOfCustomer(db, uid));
   const shiftRenames = driverNameUpdates(await shiftsOfDriver(db, uid));
+  const settlementsKept = await settlementsOfDriver(db, uid);
   const shiftPointers = await driverShiftPointersOf(
     db,
     uid,
@@ -305,6 +311,7 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
     blocksDeleted: orderPlan.blocks.map((ref) => ref.path),
     shiftsRenamed: shiftRenames.map(({ ref }) => ref.path),
     driverShiftPointersDeleted: shiftPointers.map((pointer) => pointer.ref.path),
+    settlementsKept: settlementsKept.map((settlement) => settlement.ref.path),
     authAccount: dryRun ? 'not touched (dry run)' : await deleteAuthAccount(sdk, uid),
   };
 }
@@ -338,6 +345,7 @@ function describe(summary, label) {
     `  blocks of the account by a distributor, deleted: ${summary.blocksDeleted.length}`,
     `  shifts it drove, its name replaced: ${summary.shiftsRenamed.length}`,
     `  shift pointers deleted: ${summary.driverShiftPointersDeleted.length}`,
+    `  settlements of its shifts, kept as they are (no name in them): ${summary.settlementsKept.length}`,
     `  sign-in account: ${summary.authAccount}`,
   ];
   if (!summary.dryRun) {

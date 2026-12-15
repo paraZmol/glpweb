@@ -83,3 +83,21 @@ export async function renameProfileAsAdmin(uid: string, displayName: string): Pr
     fields: { displayName: { stringValue: displayName } },
   });
 }
+
+/**
+ * Moves the arrival of an order back by `seconds` (PLAN 5.4, user 2026-12-15: the rules want
+ * 30 s between arrived and delivered). Rules bypassed: a repository test does not wait out the
+ * real 30 s; the refusal itself has its own test.
+ */
+export async function backdateArrivalAsAdmin(
+  distributorId: string,
+  orderId: string,
+  seconds = 60,
+): Promise<void> {
+  const at = new Date(Date.now() - seconds * 1000).toISOString();
+  await firestoreAdmin(
+    'PATCH',
+    `distributors/${distributorId}/orders/${orderId}?updateMask.fieldPaths=arrivedAt`,
+    { fields: { arrivedAt: { timestampValue: at } } },
+  );
+}

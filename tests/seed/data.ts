@@ -127,6 +127,8 @@ export interface SeedDistributor {
   priceFromWeightKg: number | null;
   /** Link to its virtual complaints book (PLAN §11, 2026-10-15); invented, on example.com. */
   complaintsBookUrl?: string;
+  /** The Yape/Plin number shown to customers (PLAN 5.6, user 2026-12-15); invented. */
+  yapePlinPhone?: string;
   products: SeedProduct[];
   /** The first owner listed is the founder. */
   members: { user: SeedUser; role: SeedRole }[];
@@ -159,7 +161,7 @@ export interface SeedDistributor {
 export interface SeedShift {
   id: string;
   driver: SeedUser;
-  status: 'requested' | 'approved';
+  status: 'requested' | 'approved' | 'closing';
   vehicleId: string;
   helperId: string | null;
   declaredLoad: Record<string, number>;
@@ -169,6 +171,11 @@ export interface SeedShift {
   decidedBy: SeedUser | null;
   /** The last order given to it. */
   currentOrderId: string | null;
+  /** Units delivered by product (PLAN 5.4), and the last order delivered; none by default. */
+  soldLoad?: Record<string, number>;
+  lastDeliveredOrderId?: string;
+  /** Back at the plant (closing, PLAN 5.5): the arrival odometer, and who brought it back. */
+  end?: { odometerKm: number; by: SeedUser };
 }
 
 /** The ids of the seeded shifts, so tests can name them (the shape of an automatic id). */
@@ -177,6 +184,8 @@ export const SEED_SHIFT_IDS = {
   approvedA: 'SeedShiftA0000000001',
   /** The driver of B asked to go out on the motorcycle and waits. */
   requestedB: 'SeedShiftB0000000001',
+  /** The second driver of A is back with two delivered orders: the owner may settle it. */
+  closingA: 'SeedShiftA0000000002',
 } as const;
 
 /**
@@ -214,6 +223,9 @@ export const SEED_ORDER_IDS = {
   assignedA: 'SeedOrderA0000000003',
   /** The customer's live order in B. */
   pendingB: 'SeedOrderB0000000001',
+  /** Taken by phone in A and delivered by the second driver in its closing shift. */
+  deliveredClosingA: 'SeedOrderA0000000004',
+  deliveredClosingA2: 'SeedOrderA0000000005',
 } as const;
 
 export interface SeedPromotion {
@@ -247,6 +259,8 @@ export const SEED_USERS = {
   ownerA: user('owner-a', 'A. Dueña', '11'),
   dispatcherA: user('central-a', 'B. Central', '12'),
   driverA: user('repartidor-a', 'C. Repartidor', '13'),
+  /** Second driver of A, back from a shift the owner has not settled yet (PLAN 5.5). */
+  driverA2: user('repartidor-a2', 'O. Repartidora', '14'),
   ownerB: user('owner-b', 'D. Dueño', '21'),
   dispatcherB: user('central-b', 'E. Central', '22'),
   driverB: user('repartidor-b', 'F. Repartidora', '23'),
@@ -320,6 +334,7 @@ export const SEED_DISTRIBUTORS = {
     priceFromCents: 3800,
     priceFromWeightKg: 5,
     complaintsBookUrl: 'https://example.com/libro-de-reclamaciones/gas-demo-norte',
+    yapePlinPhone: '900000019',
     products: [
       product('p00', 0, 'Marca Uno', 10, { refill: 4800, full: 17500 }, { brandColor: '#1757d6' }),
       product('p01', 1, 'Marca Dos', 10, { refill: 5200, full: 18500 }, { brandColor: '#2f9e44' }),
@@ -332,6 +347,7 @@ export const SEED_DISTRIBUTORS = {
       { user: SEED_USERS.ownerA, role: 'owner' },
       { user: SEED_USERS.dispatcherA, role: 'dispatcher' },
       { user: SEED_USERS.driverA, role: 'driver' },
+      { user: SEED_USERS.driverA2, role: 'driver' },
     ],
     invites: [{ code: SEED_INVITE_CODE, role: 'driver', email: null }],
     helpers: [
@@ -391,6 +407,34 @@ export const SEED_DISTRIBUTORS = {
         promisedMinutes: 9,
         shift: SEED_SHIFT_IDS.approvedA,
       },
+      {
+        id: SEED_ORDER_IDS.deliveredClosingA,
+        status: 'delivered',
+        customer: null,
+        takenBy: { user: SEED_USERS.dispatcherA, role: 'dispatcher' },
+        contact: { name: 'T. Vecino', phone: '900000054' },
+        driver: SEED_USERS.driverA2,
+        lines: [{ productId: 'p00', saleMode: 'refill', quantity: 2 }],
+        point: { lat: -12.035, lng: -77.045 },
+        addressLine: 'Calle Imaginaria 12',
+        promisedMinutes: 9,
+        paidWithCents: 10000,
+        shift: SEED_SHIFT_IDS.closingA,
+      },
+      {
+        id: SEED_ORDER_IDS.deliveredClosingA2,
+        status: 'delivered',
+        customer: null,
+        takenBy: { user: SEED_USERS.dispatcherA, role: 'dispatcher' },
+        contact: { name: 'U. Vecina', phone: '900000055' },
+        driver: SEED_USERS.driverA2,
+        lines: [{ productId: 'p02', saleMode: 'refill', quantity: 1 }],
+        point: { lat: -12.045, lng: -77.035 },
+        addressLine: 'Pasaje Supuesto 7',
+        promisedMinutes: 9,
+        paidWithCents: 4000,
+        shift: SEED_SHIFT_IDS.closingA,
+      },
     ],
     shifts: [
       {
@@ -404,6 +448,23 @@ export const SEED_DISTRIBUTORS = {
         startOdometerKm: 48210,
         decidedBy: SEED_USERS.dispatcherA,
         currentOrderId: SEED_ORDER_IDS.assignedA,
+        soldLoad: { p00: 2 },
+        lastDeliveredOrderId: SEED_ORDER_IDS.deliveredA,
+      },
+      {
+        id: SEED_SHIFT_IDS.closingA,
+        driver: SEED_USERS.driverA2,
+        status: 'closing',
+        vehicleId: 'v00',
+        helperId: null,
+        declaredLoad: { p00: 2, p02: 1 },
+        approvedLoad: { p00: 2, p02: 1 },
+        startOdometerKm: 12040,
+        decidedBy: SEED_USERS.ownerA,
+        currentOrderId: SEED_ORDER_IDS.deliveredClosingA2,
+        soldLoad: { p00: 2, p02: 1 },
+        lastDeliveredOrderId: SEED_ORDER_IDS.deliveredClosingA2,
+        end: { odometerKm: 12067, by: SEED_USERS.driverA2 },
       },
     ],
   },

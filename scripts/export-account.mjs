@@ -29,8 +29,10 @@
 // orders (user 2026-12-13), and, as staff, the log entries it wrote (not the orders:
 // they hold other customers' personal data). Shifts (PLAN 5.1–5.2): the ones it opened as a
 // driver, with the copy of its name, the vehicle, the helper, the loads and the decision, and its
-// `driverShifts` pointers. Not the shifts it decided as owner or dispatcher: they are another
-// driver's, and name the account only by uid in `decidedBy`.
+// `driverShifts` pointers, and the settlements of those shifts (PLAN 5.5: counts, cash,
+// differences and the owner's note). Not the shifts it decided or settled as owner or
+// dispatcher: they are another driver's, and name the account only by uid (`decidedBy`,
+// `settledBy`).
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -42,7 +44,7 @@ import {
   ratingsOfCustomer,
   staffEntriesOf,
 } from './account-orders.mjs';
-import { driverShiftPointersOf, shiftsOfDriver } from './account-shifts.mjs';
+import { driverShiftPointersOf, settlementsOfDriver, shiftsOfDriver } from './account-shifts.mjs';
 import {
   allDocuments,
   isMissingAccount,
@@ -169,6 +171,7 @@ export async function exportAccount(sdk, uid) {
   const ratings = await ratingsOfCustomer(db, uid, customerOrders);
   const staffEntries = await staffEntriesOf(db, uid);
   const shifts = await shiftsOfDriver(db, uid);
+  const settlements = await settlementsOfDriver(db, uid);
   const shiftPointers = await driverShiftPointersOf(
     db,
     uid,
@@ -200,6 +203,10 @@ export async function exportAccount(sdk, uid) {
     driverShiftPointers: shiftPointers.map((pointer) => ({
       path: pointer.ref.path,
       ...pointer.data(),
+    })),
+    shiftSettlements: settlements.map((settlement) => ({
+      path: settlement.ref.path,
+      ...settlement.data(),
     })),
     foundedDistributors: founded.filter((entry) => entry.control?.ownerUid === uid),
   });
