@@ -42,6 +42,8 @@ const MOVEMENT_OF_OWNER_B = `distributors/${SEED_DISTRIBUTORS.b.id}/stockMovemen
 const ORDER_DELIVERED_A = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.deliveredA}`;
 const ORDER_PENDING_B = `distributors/${SEED_DISTRIBUTORS.b.id}/orders/${SEED_ORDER_IDS.pendingB}`;
 const ORDER_PHONE_A = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.pendingPhoneA}`;
+const ORDER_CLOSING_A = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.deliveredClosingA}`;
+const ORDER_CLOSING_A2 = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.deliveredClosingA2}`;
 const LIVE_ORDER_B = `distributors/${SEED_DISTRIBUTORS.b.id}/liveOrders/${SEED_USERS.customer.uid}`;
 /** User 2026-11-22: who an order is for lives apart, by the id of the order. */
 const contactOf = (orderPath: string) => orderPath.replace('/orders/', '/orderContacts/');
@@ -420,8 +422,11 @@ describe('export-account.mjs', () => {
     };
     expect(exported.orders).toEqual([]);
     expect(exported.liveOrders).toEqual([]);
+    // PLAN 5.5: it also took the two phone orders of the closing shift of the seed.
     expect(exported.orderLogEntriesAsStaff.map((entry) => entry.path)).toEqual([
       firstEntryOf(ORDER_PHONE_A),
+      firstEntryOf(ORDER_CLOSING_A),
+      firstEntryOf(ORDER_CLOSING_A2),
     ]);
     expect(exported.orderLogEntriesAsStaff[0]).toMatchObject({
       byUid: dispatcherA.uid,
@@ -643,7 +648,7 @@ describe('delete-account.mjs', () => {
 
     const result = await run('delete-account.mjs', forUid(ownerA.uid));
 
-    expect(result.stdout).toContain(`${a.id} (2 other active member(s)`);
+    expect(result.stdout).toContain(`${a.id} (3 other active member(s)`);
     expect(await stored(`distributors/${a.id}/private/control`)).toMatchObject({
       status: 'suspended',
       ownerUid: ownerA.uid,
