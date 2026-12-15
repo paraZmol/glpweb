@@ -822,13 +822,21 @@ test.describe('fourth pass: catalogue and staff', () => {
     await expect(page.getByRole('heading', { name: new RegExp(`· ${brand}$`) })).toBeVisible();
   }
 
+  /** On a phone the office bar keeps its main screens; the rest opens from "Más". */
+  async function openMore(page: Page) {
+    const more = page.getByRole('button', { name: 'Más', exact: true });
+    if (await more.isVisible()) await more.click();
+  }
+
   async function openCatalog(page: Page) {
+    await openMore(page);
     await page.getByRole('link', { name: 'Catálogo' }).first().click();
     await expect(page).toHaveURL(/\/central\/catalogo$/);
   }
 
   /** The owner of a fresh distributor invites from its staff screen; returns the link path. */
   async function inviteFromStaff(page: Page, role: 'Central' | 'Reparto', email = '') {
+    await openMore(page);
     await page.getByRole('link', { name: 'Personal' }).first().click();
     await expect(page).toHaveURL(/\/central\/personal$/);
     await page.getByRole('button', { name: 'Invitar a alguien' }).click();
@@ -995,6 +1003,7 @@ test.describe('fourth pass: catalogue and staff', () => {
     actors,
   }, testInfo) => {
     const { owner } = await foundedOffice(actors, uniqueTag(testInfo), PHONE);
+    await openMore(owner.page);
     await owner.page.getByRole('link', { name: 'Personal' }).first().click();
     const field = owner.page.getByLabel('Nombre del ayudante');
     await field.fill('​');

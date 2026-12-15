@@ -80,7 +80,7 @@ describe('navItemsFor', () => {
   });
 
   it.each([
-    ['office', ['Monitor', 'Catálogo', 'Planta', 'Personal', 'Cuenta']],
+    ['office', ['Monitor', 'Pedidos', 'Jornadas', 'Más', 'Cuenta']],
     ['driver', ['Reparto', 'Jornada', 'Catálogo', 'Vehículos', 'Cuenta']],
   ] as const)('groups the screens of the %s area on a phone', (area, expected) => {
     expect(labels(area, { role: 'owner', isPlatformAdmin: false }, 'phone')).toEqual(expected);
@@ -97,27 +97,47 @@ describe('navItemsFor', () => {
   });
 });
 
-describe('sectionTabsFor', () => {
-  it('shows the monitor, the orders and the shifts as tabs of one destination', () => {
-    expect(sectionTabsFor('office', ROUTES.officeOrders)?.map((item) => item.label)).toEqual([
-      'Monitor',
-      'Pedidos',
-      'Jornadas',
+// The office has one bar on a phone (user, 2026-12-15): three screens in it, the rest under "Más".
+describe('the office on a phone', () => {
+  const owner = { role: 'owner', isPlatformAdmin: false } as const;
+  const more = (account: Parameters<typeof navItemsFor>[1]) =>
+    navItemsFor('office', account, 'phone').find((item) => item.more)?.more ?? [];
+
+  it('loses no destination: what the desktop lists is in the bar or under "Más"', () => {
+    const reachable = navItemsFor('office', owner, 'phone').flatMap((item) => [
+      item.to,
+      ...(item.more ?? []).map((inner) => inner.to),
     ]);
-    expect(sectionTabsFor('office', ROUTES.officeHome)?.length).toBe(3);
+    const onDesktop = navItemsFor('office', owner, 'desktop').map((item) => item.to);
+
+    expect(onDesktop.filter((to) => !reachable.includes(to))).toEqual([]);
   });
 
-  it('shows the catalogue and its promotions as tabs of one destination', () => {
-    expect(sectionTabsFor('office', ROUTES.officePromotions)?.map((item) => item.label)).toEqual([
+  it('keeps "Personal" for its owners under "Más"', () => {
+    expect(more(owner).map((item) => item.label)).toEqual([
       'Catálogo',
       'Promociones',
-    ]);
-  });
-
-  it('shows the plant stock and the vehicles as tabs of the plant', () => {
-    expect(sectionTabsFor('office', ROUTES.officeVehicles)?.map((item) => item.label)).toEqual([
       'Stock',
       'Vehículos',
+      'Personal',
+    ]);
+    expect(more({ role: 'dispatcher', isPlatformAdmin: false }).map((i) => i.label)).not.toContain(
+      'Personal',
+    );
+  });
+
+  it('shows no second bar of tabs on top of any screen', () => {
+    expect(sectionTabsFor('office', ROUTES.officeOrders)).toBeNull();
+    expect(sectionTabsFor('office', ROUTES.officePromotions)).toBeNull();
+    expect(sectionTabsFor('office', ROUTES.officeVehicles)).toBeNull();
+  });
+});
+
+describe('sectionTabsFor', () => {
+  it('shows the catalogue and its promotions as tabs of one destination for the driver', () => {
+    expect(sectionTabsFor('driver', ROUTES.driverPromotions)?.map((item) => item.label)).toEqual([
+      'Catálogo',
+      'Promociones',
     ]);
   });
 
