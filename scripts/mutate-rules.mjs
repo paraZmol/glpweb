@@ -699,7 +699,7 @@ const MUTANTS = [
     ".hasAny(['name', 'contactPhone', 'whatsapp', 'addressLine', 'yapePlinPhone'])",
   ],
   [
-    'D35',
+    'D37',
     'a new Yape/Plin number is not an identity edit (legal review, 2026-12-15)',
     ".hasAny(['name', 'contactPhone', 'whatsapp', 'addressLine', 'plant', 'yapePlinPhone'])",
     ".hasAny(['name', 'contactPhone', 'whatsapp', 'addressLine', 'plant'])",
@@ -4573,7 +4573,7 @@ const MUTANTS = [
   // PLAN 5.1 and 5.3–5.6 (user 2026-12-15): Yape/Plin number, the 30 s before delivered,
   // the delivery counter, pause, closing, settlement, helper pointers and odometers.
   [
-    'Y01',
+    'Y22',
     'a Yape/Plin number of any shape',
     "(data.get('yapePlinPhone', null) == null || isPhone(data.yapePlinPhone))",
     'true',
@@ -5179,11 +5179,11 @@ const EQUIVALENT = {
   L07: 'replacing a live order needs the order it named to be over, and the app order of the same request demands that liveOrders names it: pointing it at an old order gains no second live order',
   // PLAN 4.5 and the minimum of 5.1–5.2: the shift and what is written with it vouch for each
   // other (the pointer, the departures, the order given to it).
-  T01: 'the stock reads the movement it names with getAfter and demands it created now, and a movement is only created under an automatic id (adjustment) or the departure id {shiftId}-out-{productId}: the shape is a second lock (same as Z25)',
+  T01: 'the stock reads the movement it names with getAfter and demands it created now, and a movement is only created under an automatic id (adjustment), the departure id {shiftId}-out-{productId} or the return id {shiftId}-in-{productId}: the shape is a second lock (same as Z25)',
   T02: 'an empty map has no ids[0]: isLoadEntry(load, ids[0]) fails to evaluate, which denies',
   T07: 'a vehicle carries at most 999 cylinders (isValidVehicle) and the load cannot pass the capacity of its copy: 1000 of one product never fits',
   T11: `${SHIFT_PAIR}: the pointer names the shift only through isAutoId(data.shiftId)`,
-  T12: 'the rule reads every one of the 14 fields (copies, load, odometer, the null ones, the dates): a shift without one fails to evaluate, which denies',
+  T12: 'the rule reads every one of its fields (copies, load, odometer, the null ones, the dates): a shift without one fails to evaluate, which denies',
   T15: `${SHIFT_PAIR}: the pointer is the caller's own (isSelf) and demands shift.driverUid == its uid`,
   T18: 'vehicles only exist in their slots (their create rule demands it): any other id names no document, and reading its fields fails to evaluate',
   T24: 'helpers only exist in their slots (their create rule demands it): any other id names no document, and reading its fields fails to evaluate',
@@ -5207,6 +5207,8 @@ const EQUIVALENT = {
   B09: `${ORDER_SHIFT_PAIR}: the shift takes only an order whose driverUid is its driver (T51)`,
   B10: `${ORDER_SHIFT_PAIR}: the shift takes an order only while approved (T47)`,
   T90: "the count needs the order delivered in this request by its driver (the order rule: only the driver carrying it delivers) and that driver is the shift's (order.driverUid == before.driverUid): nobody else can write it (PLAN 5.4)",
+  SS06: 'the settlement needs its shift closed in this same request (getAfter), and the only way to close a shift is settles, which demands the settlement stamped with request.time (pair of T117)',
+  SS16: 'full cylinders that come back go to the plant stock by their movement (fullDelta == returnedFull), and the stock only holds whole numbers (isValidPlantStock: after == before + fullDelta); nothing back is 0',
   SS32: 'a return movement must equal its line of the settlement and move something; without a settlement there is no line to read, and a line with something back already has its movement at the fixed id, which is only created (PLAN 5.5)',
 };
 
@@ -5269,6 +5271,12 @@ async function main() {
         `${id}: its text occurs ${occurrences(original, search)} times in the rules\n`,
       );
     }
+    process.exit(1);
+  }
+  const ids = MUTANTS.map(([id]) => id);
+  const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
+  if (repeated.length > 0) {
+    process.stderr.write(`Mutant ids used twice: ${repeated.join(', ')}\n`);
     process.exit(1);
   }
   const wanted = process.env.MUTANTS ? process.env.MUTANTS.split(',') : null;

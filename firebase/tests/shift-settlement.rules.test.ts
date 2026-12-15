@@ -306,6 +306,30 @@ describe('settling a shift (only the owner)', () => {
     await assertFails(batch.commit());
   });
 
+  it('refuses closing the shift over a settlement written before', async () => {
+    // A settlement left from an earlier request (a write outside the rules) does not stand for
+    // the one this request must write.
+    await seedDoc(env, settlementPath(A, SHIFT), {
+      driverUid: 'driver-a',
+      lines: { p00: lineOf(0, 2, 0, 4), p01: lineOf(0, 2) },
+      cashReceivedCents: 0,
+      expectedCashCents: 0,
+      cashMismatchCents: 0,
+      note: 'Nada',
+      settledBy: 'owner-a',
+      settledAt: OLD,
+    });
+    const db = as('owner-a');
+    const batch = writeBatch(db);
+    batch.update(doc(db, shiftPath(A, SHIFT)), { status: 'closed', updatedAt: serverTimestamp() });
+    batch.set(doc(db, odometerPath(A, 'v01')), {
+      km: 1250,
+      shiftId: SHIFT,
+      updatedAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  });
+
   it('a settlement is never changed or deleted', async () => {
     await assertSucceeds(settle(as('owner-a')));
     const ref = doc(as('owner-a'), settlementPath(A, SHIFT));
@@ -325,6 +349,26 @@ describe('the figures of the settlement', () => {
   it('expects the approved load minus the counter in full cylinders', async () => {
     await assertFails(settle(as('owner-a'), { lines: { ...BALANCED, p00: lineOf(2, 3, 4, 4) } }));
     await assertFails(settle(as('owner-a'), { lines: { ...BALANCED, p01: lineOf(2, 1) } }));
+  });
+
+  it('a note explains a difference, not a wrong expectation', async () => {
+    const note = { note: 'Faltan balones' };
+    for (const p01 of [lineOf(1, 3), lineOf(1, 1)]) {
+      await assertFails(settle(as('owner-a'), { lines: { ...BALANCED, p01 }, settlement: note }));
+    }
+    // The true difference beside a false expectation.
+    const lying = { ...lineOf(1, 2), expectedFull: 3 };
+    await assertFails(
+      settle(as('owner-a'), { lines: { ...BALANCED, p01: lying }, settlement: note }),
+    );
+    await assertSucceeds(
+      settle(as('owner-a'), { lines: { ...BALANCED, p01: lineOf(1, 2) }, settlement: note }),
+    );
+  });
+
+  it('full cylinders back in whole units, even with a note', async () => {
+    const lines = { ...BALANCED, p01: lineOf(1.5, 2) };
+    await assertFails(settle(as('owner-a'), { lines, settlement: { note: 'Medio balón' } }));
   });
 
   it('one line per product that went out, no more and no less', async () => {
