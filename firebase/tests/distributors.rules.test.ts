@@ -714,6 +714,8 @@ describe('/distributors/{d} — owner edit', () => {
     priceFromWeightKg: 10,
     // The longest link (PLAN §11, 2026-10-15): the heaviest edit of the profile must carry it.
     complaintsBookUrl: `https://example.com/${'a'.repeat(COMPLAINTS_BOOK_URL_MAX_LENGTH - 20)}`,
+    // PLAN 5.4 (user 2026-12-15): the number to pay with Yape or Plin.
+    yapePlinPhone: '900000023',
   };
 
   const isIdentity = (field: string) => (IDENTITY_FIELDS as readonly string[]).includes(field);

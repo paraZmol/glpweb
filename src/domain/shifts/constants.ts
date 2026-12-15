@@ -22,3 +22,15 @@ export const REJECTION_NOTE_MAX_LENGTH = 200;
 
 /** A page of shifts: the office's list, or a driver's own. The rules cap 50. */
 export const SHIFTS_QUERY_LIMIT = 50;
+
+/** Why the counted cylinders or cash do not match what was expected (PLAN 5.5). */
+export const SETTLEMENT_NOTE_MAX_LENGTH = 200;
+
+/** Cash counted at a settlement, in cents: a sanity cap against typos (S/ 999,999.99). */
+export const MAX_SETTLEMENT_CASH_CENTS = 99_999_999;
+
+/** Empty cylinders received at a settlement, of one product. */
+export const MAX_EMPTIES_RECEIVED = 999;
+
+/** A driver's settlements read at once; the rules cap 50. */
+export const SETTLEMENTS_QUERY_LIMIT = 50;

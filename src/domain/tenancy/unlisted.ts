@@ -39,6 +39,7 @@ export function unlistedDistributor(id: string, slug: string): PublicDistributor
     priceFromCents: null,
     priceFromWeightKg: null,
     complaintsBookUrl: null,
+    yapePlinPhone: null,
     currency: DEFAULT_CURRENCY,
     createdAt: epoch,
     updatedAt: epoch,

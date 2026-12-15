@@ -3,16 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { transitionRefusal } from '../orders/guards';
 import { line } from '../orders/test-fixtures';
 import { driverReadiness, isCarrying } from './readiness';
-import { isShiftOpen, SHIFT_STATUSES, takesOrders } from './status';
+import { isShiftOpen, isShiftOut, SHIFT_STATUSES, takesOrders } from './status';
 import { shift } from './test-fixtures';
 
 const DRIVER = 'driver-1';
 const base = { driverUid: DRIVER, shift: shift(), currentOrder: null, deliveredLines: [] };
 
 describe('driverReadiness', () => {
-  it('gives the approved shift, free, with what it still carries', () => {
+  it('gives the approved shift, free, with what its delivery counter leaves (PLAN 5.4)', () => {
     expect(
-      driverReadiness({ ...base, deliveredLines: [{ productId: 'p00', quantity: 2 }] }),
+      driverReadiness({
+        ...base,
+        shift: shift({ soldLoad: { p00: 2 } }),
+        deliveredLines: [{ productId: 'p00', quantity: 5 }],
+      }),
     ).toEqual({
       shiftId: 'shift-1',
       shiftApproved: true,
@@ -21,7 +25,17 @@ describe('driverReadiness', () => {
     });
   });
 
-  it.each(['requested', 'paused', 'rejected', 'closed'] as const)(
+  it('counts the delivered lines of a shift older than its delivery counter', () => {
+    expect(
+      driverReadiness({
+        ...base,
+        shift: shift({ soldLoad: null }),
+        deliveredLines: [{ productId: 'p00', quantity: 2 }],
+      }).fullByProduct,
+    ).toEqual({ p00: 4, p01: 2 });
+  });
+
+  it.each(['requested', 'paused', 'closing', 'rejected', 'closed'] as const)(
     'has no shift to take orders while it is %s',
     (status) => {
       expect(driverReadiness({ ...base, shift: shift({ status }) })).toMatchObject({
@@ -56,10 +70,7 @@ describe('driverReadiness', () => {
   });
 
   it('lets the order guards refuse an order it cannot carry whole', () => {
-    const readiness = driverReadiness({
-      ...base,
-      deliveredLines: [{ productId: 'p01', quantity: 2 }],
-    });
+    const readiness = driverReadiness({ ...base, shift: shift({ soldLoad: { p01: 2 } }) });
     const refusal = transitionRefusal({
       order: {
         status: 'pending',
@@ -78,8 +89,17 @@ describe('driverReadiness', () => {
 });
 
 describe('statuses', () => {
-  it('only an approved shift takes orders; requested, approved and paused are open', () => {
+  it('only an approved shift takes orders; requested, approved, paused and closing are open', () => {
     expect(SHIFT_STATUSES.filter(takesOrders)).toEqual(['approved']);
-    expect(SHIFT_STATUSES.filter(isShiftOpen)).toEqual(['requested', 'approved', 'paused']);
+    expect(SHIFT_STATUSES.filter(isShiftOpen)).toEqual([
+      'requested',
+      'approved',
+      'paused',
+      'closing',
+    ]);
+  });
+
+  it('approved and paused are out with the load (PLAN 5.3, 5.5)', () => {
+    expect(SHIFT_STATUSES.filter(isShiftOut)).toEqual(['approved', 'paused']);
   });
 });

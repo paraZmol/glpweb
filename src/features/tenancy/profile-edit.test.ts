@@ -191,3 +191,39 @@ describe('the complaints book in the edit of the profile', () => {
     });
   });
 });
+
+// PLAN 5.4 (user 2026-12-15): the number customers pay to with Yape or Plin.
+describe('the Yape or Plin number in the edit of the profile', () => {
+  const WITH_NUMBER = publicDistributorOf({ yapePlinPhone: '900000023' });
+
+  it('starts from the stored number, or empty', () => {
+    expect(profileEditFormOf(WITH_NUMBER).yapePlinPhone).toBe('900000023');
+    expect(FORM.yapePlinPhone).toBe('');
+  });
+
+  it('does not count the same number typed with spaces as a change', () => {
+    const form = { ...profileEditFormOf(WITH_NUMBER), yapePlinPhone: '900 000 023' };
+    expect(profilePatchOf(form, WITH_NUMBER)).toEqual({});
+  });
+
+  it('carries a new number, which does not touch the identity of the business', () => {
+    const patch = profilePatchOf({ ...FORM, yapePlinPhone: '900000024' }, STORED);
+
+    expect(patch).toEqual({ yapePlinPhone: '900000024' });
+    expect(touchesIdentity(patch)).toBe(false);
+  });
+
+  it('carries an emptied field, which removes the number', () => {
+    const form = { ...profileEditFormOf(WITH_NUMBER), yapePlinPhone: '' };
+    const patch = profilePatchOf(form, WITH_NUMBER);
+
+    expect(patch).toEqual({ yapePlinPhone: '' });
+    expect(validateProfileEdit(patch)).toEqual({});
+  });
+
+  it('explains a number that is not a Peruvian mobile', () => {
+    expect(validateProfileEdit({ yapePlinPhone: '12345' })).toEqual({
+      yapePlinPhone: 'Escribe el celular de Yape o Plin: 9 dígitos que empiecen en 9.',
+    });
+  });
+});

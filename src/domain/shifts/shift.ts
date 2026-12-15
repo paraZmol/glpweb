@@ -15,7 +15,10 @@ export interface HelperSnapshot {
  * A driver's shift (glp-domain §2), at `/distributors/{d}/shifts/{id}`. The driver declares the
  * load, the vehicle, the odometer and (truck) the helper; the owner or the dispatcher counts and
  * approves (the plant stock goes down in the same transaction) or rejects it. What was declared
- * is never overwritten: the approved load is stored apart.
+ * is never overwritten: the approved load is stored apart. Out, it may be paused and resumed;
+ * back, it waits in `closing` with the arrival odometer until the owner settles it (`closed`,
+ * with its `ShiftSettlement` apart). Fields added in phase 5 are absent from older documents and
+ * read with their default.
  */
 export interface Shift {
   id: string;
@@ -41,6 +44,20 @@ export interface Shift {
    * cancelling or taking the driver off frees it without writing the shift (glp-domain §1).
    */
   currentOrderId: string | null;
+  /**
+   * Full cylinders delivered so far, by product (PLAN 5.4, user 2026-12-15): the request that
+   * marks an order delivered adds its units here, and the rules refuse more than `approvedLoad`.
+   * `{}` from the opening; null in a shift opened before the counter existed (then the delivered
+   * orders of the shift are counted instead).
+   */
+  soldLoad: Load | null;
+  /** The order whose delivery last added to `soldLoad`; null until the first one. */
+  lastDeliveredOrderId: string | null;
+  /** Odometer when the driver came back (`closing`); null before. */
+  endOdometerKm: number | null;
+  /** Who brought it back to be settled, and when; null before. */
+  endedBy: string | null;
+  endedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

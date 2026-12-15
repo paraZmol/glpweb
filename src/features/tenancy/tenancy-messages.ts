@@ -36,6 +36,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   'slug:tooLong': `El enlace admite hasta ${SLUG_MAX_LENGTH} caracteres.`,
   'contactPhone:invalid': 'Escribe un celular de 9 dígitos que empiece en 9.',
   'whatsapp:invalid': 'Escribe un celular de 9 dígitos que empiece en 9.',
+  'yapePlinPhone:invalid': 'Escribe el celular de Yape o Plin: 9 dígitos que empiecen en 9.',
   'ownerPhone:invalid': 'Escribe un celular de 9 dígitos que empiece en 9.',
   'phone:invalid': 'Escribe un celular de 9 dígitos que empiece en 9.',
   'displayName:invalid': 'Escribe tu nombre con letras o números, sin caracteres invisibles.',

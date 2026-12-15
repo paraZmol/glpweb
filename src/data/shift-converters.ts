@@ -76,6 +76,15 @@ export const parseShift: Parser<Shift> = (id, path, data) => {
     decidedAt: read.dateOrNull('decidedAt'),
     rejectionNote: read.textOrNull('rejectionNote'),
     currentOrderId: read.textOrNull('currentOrderId'),
+    // Phase 5 (PLAN 5.4–5.5): absent in shifts written before.
+    soldLoad:
+      data.soldLoad === null || data.soldLoad === undefined
+        ? null
+        : readLoad(read, 'soldLoad', data.soldLoad),
+    lastDeliveredOrderId: read.textOrNull('lastDeliveredOrderId'),
+    endOdometerKm: read.integerOrNull('endOdometerKm'),
+    endedBy: read.textOrNull('endedBy'),
+    endedAt: read.dateOrNull('endedAt'),
     createdAt,
     updatedAt: read.date('updatedAt', createdAt),
   };

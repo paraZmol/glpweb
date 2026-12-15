@@ -59,6 +59,13 @@ export interface PublicDistributor {
    * does not identify the business.
    */
   complaintsBookUrl: string | null;
+  /**
+   * The mobile number customers pay to with Yape or Plin (PLAN 5.4, user 2026-12-15): public like
+   * the contact phone; the driver shows it when collecting and the customer sees it in its order.
+   * Null when the distributor gave none, and in profiles older than the field. Not part of the
+   * identity: changing it does not send the listing back to review.
+   */
+  yapePlinPhone: string | null;
   currency: string;
   createdAt: Date;
   updatedAt: Date;

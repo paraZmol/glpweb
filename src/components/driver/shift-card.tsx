@@ -9,11 +9,12 @@ import { DriverPanel } from './driver-panel';
 import { InkTag } from './ink-tag';
 import { LoadList } from './load-list';
 
-const HEADLINES: Record<'requested' | 'approved' | 'rejected' | 'paused' | 'closed', string> = {
+const HEADLINES: Record<Shift['status'], string> = {
   requested: 'Esperando que la central apruebe tu salida.',
   approved: 'Tu jornada está aprobada. Ya puedes tomar pedidos.',
   rejected: 'La central no aprobó tu salida.',
   paused: 'Tu jornada está en pausa.',
+  closing: 'Tu jornada espera la liquidación del titular.',
   closed: 'Tu jornada terminó.',
 };
 
@@ -22,6 +23,7 @@ const ICONS = {
   approved: CircleCheck,
   rejected: XCircle,
   paused: Pause,
+  closing: Clock,
   closed: CircleCheck,
 } as const;
 

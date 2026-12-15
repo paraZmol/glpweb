@@ -1,16 +1,22 @@
 import {
+  MAX_EMPTIES_RECEIVED,
   MAX_LOAD_PRODUCTS,
   MAX_LOAD_UNITS,
   MAX_ODOMETER_KM,
   REJECTION_NOTE_MAX_LENGTH,
+  SETTLEMENT_NOTE_MAX_LENGTH,
 } from '../../domain/shifts/constants';
 import type { ApprovalRefusal } from '../../domain/shifts/decision';
 import {
+  ShiftChangeError,
   ShiftDecisionError,
   ShiftNotFoundError,
   ShiftNotOpenedError,
+  ShiftSettlementError,
 } from '../../domain/shifts/errors';
+import type { ClosingRefusal, PauseRefusal } from '../../domain/shifts/lifecycle';
 import type { OpeningRefusal } from '../../domain/shifts/opening';
+import type { SettlementRefusal } from '../../domain/shifts/settlement';
 import type { ShiftStatus } from '../../domain/shifts/status';
 import { InvalidInputError } from '../../domain/tenancy/errors';
 import type { FieldIssue } from '../../domain/tenancy/field-checks';
@@ -21,6 +27,7 @@ export const SHIFT_STATUS_LABELS: Record<ShiftStatus, string> = {
   requested: 'Espera aprobación',
   approved: 'En reparto',
   paused: 'En pausa',
+  closing: 'Por liquidar',
   rejected: 'No aprobada',
   closed: 'Cerrada',
 };
@@ -38,14 +45,44 @@ const SHIFT_FIELD_MESSAGES: Record<string, string> = {
   'load:outOfRange': 'Llevas más balones de los que caben en el vehículo.',
   'startOdometerKm:invalid': 'Escribe el kilometraje en números enteros.',
   'startOdometerKm:outOfRange': `Escribe un kilometraje de 0 a ${MAX_ODOMETER_KM}.`,
+  'startOdometerKm:notAbove':
+    'El kilometraje no puede ser menor que el de llegada de la última jornada liquidada de este vehículo.',
+  'endOdometerKm:invalid': 'Escribe el kilometraje de llegada en números enteros.',
+  'endOdometerKm:outOfRange': `Escribe un kilometraje de 0 a ${MAX_ODOMETER_KM}.`,
+  'endOdometerKm:notAbove': 'El kilometraje de llegada no puede ser menor que el de salida.',
+  'returnedFull:unavailable': 'Solo cuentan los productos con los que salió la jornada.',
+  'emptiesReceived:unavailable': 'Solo cuentan los productos con los que salió la jornada.',
+  'returnedFull:invalid': 'Escribe los balones llenos devueltos en números enteros.',
+  'returnedFull:outOfRange': 'No pueden volver más balones llenos de los que salieron.',
+  'emptiesReceived:invalid': 'Escribe los balones vacíos en números enteros.',
+  'emptiesReceived:outOfRange': `Escribe de 0 a ${MAX_EMPTIES_RECEIVED} balones vacíos.`,
+  'cashReceivedCents:invalid': 'Escribe el efectivo recibido con céntimos exactos.',
+  'cashReceivedCents:outOfRange': 'Revisa el efectivo recibido.',
   'note:required': 'Cuenta por qué no sale la jornada.',
+  'settlementNote:required': 'Hay una diferencia: cuenta por qué.',
+  'settlementNote:tooLong': `La nota admite hasta ${SETTLEMENT_NOTE_MAX_LENGTH} caracteres.`,
+  'settlementNote:invalid': 'Escribe la nota con letras o números, sin caracteres invisibles.',
   'note:tooLong': `El motivo admite hasta ${REJECTION_NOTE_MAX_LENGTH} caracteres.`,
   'note:invalid': 'Escribe el motivo con letras o números, sin caracteres invisibles.',
 };
 
 /** Message in Spanish for one rejected field of the shift forms. */
 export function describeShiftIssue(issue: FieldIssue): string {
-  return SHIFT_FIELD_MESSAGES[`${issue.field}:${issue.code}`] ?? describeFieldIssue(issue);
+  return (
+    SHIFT_FIELD_MESSAGES[`${issue.field}:${issue.code}`] ??
+    // `returnedFull.p00` and the like: one message per kind of count.
+    SHIFT_FIELD_MESSAGES[`${issue.field.split('.')[0]}:${issue.code}`] ??
+    describeFieldIssue(issue)
+  );
+}
+
+/**
+ * Message in Spanish for one rejected field of the settlement form: its note is not the
+ * rejection's.
+ */
+export function describeSettlementIssue(issue: FieldIssue): string {
+  if (issue.field !== 'note') return describeShiftIssue(issue);
+  return SHIFT_FIELD_MESSAGES[`settlementNote:${issue.code}`] ?? describeFieldIssue(issue);
 }
 
 /** Field name → message, to paint a shift form after an `InvalidInputError`. */
@@ -58,6 +95,26 @@ const OPENING_MESSAGES: Record<OpeningRefusal, string> = {
   notDriver: 'Solo el reparto abre jornadas.',
   readOnly: 'La distribuidora está en solo lectura: no se pueden abrir jornadas.',
   shiftOpen: 'Ya tienes una jornada abierta: no puedes abrir otra hasta que termine o la rechacen.',
+  helperBusy:
+    'Esa persona ya va como ayudante en otra jornada abierta. Elige a otra o sal sin ayudante.',
+};
+
+const CHANGE_MESSAGES: Record<PauseRefusal | ClosingRefusal, string> = {
+  notAllowed: 'Solo quien reparte en esta jornada, la central o el titular pueden cambiarla.',
+  readOnly: 'La distribuidora está en solo lectura: la jornada no puede cambiar.',
+  notApproved: 'Solo se pausa una jornada en reparto.',
+  notPaused: 'Esta jornada no está en pausa.',
+  notOut: 'Esta jornada no está en reparto. Actualizamos la jornada.',
+  carryingOrder:
+    'Todavía lleva un pedido: entrégalo o pide a la central que lo quite antes de terminar.',
+};
+
+const SETTLEMENT_MESSAGES: Record<SettlementRefusal | 'stockMoved', string> = {
+  notOwner: 'Solo el titular liquida las jornadas.',
+  ownShift: 'Nadie liquida su propia jornada.',
+  readOnly: 'La distribuidora está en solo lectura: no se puede liquidar.',
+  notClosing: 'Esta jornada no está por liquidar. Actualizamos la lista.',
+  stockMoved: 'El stock de planta cambió mientras liquidabas. Vuelve a intentarlo.',
 };
 
 const DECISION_MESSAGES: Record<ApprovalRefusal, string> = {
@@ -76,6 +133,8 @@ const DECISION_MESSAGES: Record<ApprovalRefusal, string> = {
 export function describeShiftError(error: unknown): string {
   if (error instanceof ShiftNotOpenedError) return OPENING_MESSAGES[error.reason];
   if (error instanceof ShiftDecisionError) return DECISION_MESSAGES[error.reason];
+  if (error instanceof ShiftChangeError) return CHANGE_MESSAGES[error.reason];
+  if (error instanceof ShiftSettlementError) return SETTLEMENT_MESSAGES[error.reason];
   if (error instanceof ShiftNotFoundError) {
     return 'Esa jornada ya no está en la lista. Vuelve a cargarla.';
   }
