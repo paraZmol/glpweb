@@ -11,6 +11,7 @@ import type { Promotion } from '@/domain/pricing/promotion';
 import { type Cart, priceCart } from '@/features/orders/order-cart';
 import { limitReached, soldBy } from '@/features/orders/order-copy';
 import { ICON_STROKE } from '@/lib/icons';
+import { type FocusKeeper, useKeepFocus } from '@/lib/use-focus-keeper';
 import { distributorPath } from '@/lib/routes';
 import { TotalBar } from './total-bar';
 
@@ -24,6 +25,8 @@ export type OrderLayoutProps = {
   /** The conditions unfolded or not: held by the screen, above every state of the form. */
   conditionsOpen: boolean;
   onConditionsToggle: (open: boolean) => void;
+  /** Where the keyboard stood: the form under the layout is replaced as its data arrives. */
+  focusKeeper: FocusKeeper;
   totalCents: number | null;
   minutes: number | null;
   /** Step two: the addresses and the contact, or nothing while nobody is signed in. */
@@ -42,6 +45,7 @@ export type OrderBase = Pick<
   | 'onCartChange'
   | 'conditionsOpen'
   | 'onConditionsToggle'
+  | 'focusKeeper'
 >;
 
 /**
@@ -56,6 +60,7 @@ export function OrderLayout({
   onCartChange,
   conditionsOpen,
   onConditionsToggle,
+  focusKeeper,
   totalCents,
   minutes,
   delivery,
@@ -63,9 +68,15 @@ export function OrderLayout({
 }: OrderLayoutProps) {
   const max = distributor.maxCylindersPerOrder;
   const priced = priceCart(cart, products, max, promotions);
+  const keep = useKeepFocus<HTMLDivElement>(focusKeeper);
   return (
     <BrandTheme color={distributor.brandColor} className="flex flex-1 flex-col pb-24 lg:pb-0">
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-10">
+      <div
+        ref={keep.root}
+        onFocus={keep.onFocus}
+        onBlur={keep.onBlur}
+        className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-10"
+      >
         <TextLink
           to={distributorPath(distributor.slug)}
           className="inline-flex items-center gap-1.5"

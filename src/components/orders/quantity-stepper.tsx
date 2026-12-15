@@ -32,6 +32,7 @@ export function QuantityStepper({
       <Button
         variant="soft"
         size="sm"
+        data-focus-key={`${label}:add`}
         disabled={!canAdd}
         onClick={() => onChange(1)}
         className={className}
@@ -43,7 +44,12 @@ export function QuantityStepper({
   }
   return (
     <div role="group" aria-label={label} className={cn('flex items-center gap-3', className)}>
-      <button type="button" className={STEP_BUTTON} onClick={() => onChange(quantity - 1)}>
+      <button
+        type="button"
+        data-focus-key={`${label}:less`}
+        className={STEP_BUTTON}
+        onClick={() => onChange(quantity - 1)}
+      >
         <Minus aria-hidden="true" className="size-5" strokeWidth={ICON_STROKE} />
         <span className="sr-only">Quitar uno</span>
       </button>
@@ -55,6 +61,7 @@ export function QuantityStepper({
       </output>
       <button
         type="button"
+        data-focus-key={`${label}:more`}
         className={STEP_BUTTON}
         disabled={!canAdd}
         onClick={() => onChange(quantity + 1)}
