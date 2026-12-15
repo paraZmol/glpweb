@@ -29,7 +29,7 @@ export function useKeepFocus<T extends HTMLElement>(keeper: FocusKeeper) {
     // Once, when this copy of the screen mounts.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const handlers = {
+  const props = {
     onFocus: (event: FocusEvent) => {
       const key = (event.target as HTMLElement).closest<HTMLElement>('[data-focus-key]')?.dataset[
         KEY
@@ -44,5 +44,5 @@ export function useKeepFocus<T extends HTMLElement>(keeper: FocusKeeper) {
       }, 0);
     },
   };
-  return { root: root as RefObject<T | null>, ...handlers };
+  return { ref: root as RefObject<T | null>, ...props };
 }

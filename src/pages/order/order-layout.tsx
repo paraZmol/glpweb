@@ -71,12 +71,7 @@ export function OrderLayout({
   const keep = useKeepFocus<HTMLDivElement>(focusKeeper);
   return (
     <BrandTheme color={distributor.brandColor} className="flex flex-1 flex-col pb-24 lg:pb-0">
-      <div
-        ref={keep.root}
-        onFocus={keep.onFocus}
-        onBlur={keep.onBlur}
-        className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-10"
-      >
+      <div {...keep} className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-10">
         <TextLink
           to={distributorPath(distributor.slug)}
           className="inline-flex items-center gap-1.5"
