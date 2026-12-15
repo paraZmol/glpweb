@@ -111,15 +111,16 @@ export function leavesOutPromotions(
 }
 
 /**
- * The lines (`lineKey`) whose offer the cap of promotions leaves out: the product shows an offer
- * and the order charges its list price. Empty while the cap leaves nothing out. Each screen says
+ * The lines (`lineKey`) whose offer the order leaves out, by the cap of promotions or because the
+ * split lines would pass `MAX_ORDER_LINES`: the product shows an offer and the order charges its
+ * list price. It is whatever the pricer drops, so a card and the summary never disagree. Empty
+ * while nothing is left out. Each screen says
  * it on the product itself, not only next to the total (legal and UX review, 2026-12-14).
  */
 export function linesLeftOut(
   input: PricingInput,
   promotions: readonly Promotion[],
 ): ReadonlySet<string> {
-  if (!leavesOutPromotions(input, promotions)) return new Set();
   const taken = unitsByPromotion(promotionPricer(promotions)(input));
   const all = priceOrder(input.lines, input.products, promotions, input.at).lines;
   return new Set(

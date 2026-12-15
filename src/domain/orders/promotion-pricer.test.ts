@@ -221,4 +221,24 @@ describe('leavesOutPromotions', () => {
     expect([...linesLeftOut(input(over), promotions)]).toEqual([`${SIX[0]}:refill`]);
     expect(linesLeftOut(input(SIX.slice(0, MAX_PROMOTIONS_PER_ORDER)), promotions).size).toBe(0);
   });
+
+  // Lines split by "lleva 2, paga 1" can pass the lines of one order with only three offers: the
+  // one that saves the least goes, and its card must say so like the summary does.
+  it('names the line left at list price when the split lines would pass the limit of lines', () => {
+    const buyTwo = SIX.slice(0, 3).map((id, index) =>
+      promotion({
+        id: `o0${index}`,
+        productIds: [id],
+        deal: { type: 'buyXPayY', buyUnits: 2, payUnits: 1 },
+      }),
+    );
+    const lines = SIX.slice(0, 3).map((id) => refill(id, 3));
+    const left = linesLeftOut({ lines, products: SIX_PRODUCTS, at: NOW }, buyTwo);
+    const priced = promotionPricer(buyTwo)({ lines, products: SIX_PRODUCTS, at: NOW });
+    const atList = SIX.slice(0, 3).filter(
+      (id) => !priced.some((l) => l.productId === id && l.promotionId),
+    );
+    expect(atList.length).toBeGreaterThan(0);
+    expect([...left].sort()).toEqual(atList.map((id) => `${id}:refill`).sort());
+  });
 });
