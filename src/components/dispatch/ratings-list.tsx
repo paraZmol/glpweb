@@ -1,12 +1,14 @@
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { EmptyState, ErrorState } from '@/components/common/state-views';
 import { Panel } from '@/components/layout/page-header';
+import { RefreshLine } from '@/components/orders/refresh-line';
 import { RatingStars } from '@/components/orders/rating-stars';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { shortOrderId } from '@/features/orders/office-board';
 import { type RatedDelivery, useRatedDeliveries } from '@/features/orders/ratings';
 import { formatDateTime } from '@/lib/format-date';
+import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
 const LOW_SCORE = 2;
@@ -52,14 +54,17 @@ export function RatingsList({
 }) {
   const ratings = useRatedDeliveries(distributorId, readerUid);
   const isOnline = useOnlineStatus();
-  if (ratings.status === 'error') {
+  // The last list stays while it is read again or the new read fails; it says when it was read.
+  const seen = useLastSeen(ratings, `${distributorId}:${readerUid}`);
+  const list = seen.data;
+  if (ratings.status === 'error' && list === undefined) {
     return (
       <ErrorState
-        title={isOnline ? 'No pudimos cargar las calificaciones.' : 'Sin conexión.'}
+        title={isOnline ? 'No pudimos cargar las calificaciones.' : 'Sin conexi�n.'}
         description={
           !isOnline || ratings.error instanceof OfflineError
-            ? 'Para ver las calificaciones necesitas internet. Vuelve a intentar cuando regrese la señal.'
-            : 'Algo falló de nuestro lado o en la conexión. Vuelve a intentar en un momento.'
+            ? 'Para ver las calificaciones necesitas internet. Vuelve a intentar cuando regrese la se�al.'
+            : 'Algo fall� de nuestro lado o en la conexi�n. Vuelve a intentar en un momento.'
         }
         onRetry={ratings.reload}
         error={ratings.error}
@@ -67,7 +72,7 @@ export function RatingsList({
       />
     );
   }
-  if (ratings.status !== 'ready') {
+  if (list === undefined) {
     return (
       <LoadingRegion label="Cargando las calificaciones" className="flex flex-col gap-3">
         <Bone className="h-20 rounded-lg" />
@@ -75,12 +80,27 @@ export function RatingsList({
       </LoadingRegion>
     );
   }
-  if (ratings.data.length === 0) {
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Not live: it was read at that hour, and "Actualizar" reads it again. */}
+      <RefreshLine
+        seenAt={seen.seenAt}
+        isOffline={!isOnline || ratings.status === 'error'}
+        onReload={ratings.reload}
+        seenLabel="Lista le�da"
+      />
+      <RatingsPanel list={list} />
+    </div>
+  );
+}
+
+function RatingsPanel({ list }: { list: readonly RatedDelivery[] }) {
+  if (list.length === 0) {
     return (
       <Panel dense>
         <EmptyState
-          title="Aún no hay calificaciones."
-          description="Cuando un cliente califique cómo lo atendió quien le entregó el pedido, la verás aquí. El personal de reparto no ve las calificaciones."
+          title="A�n no hay calificaciones."
+          description="Cuando un cliente califique c�mo lo atendi� quien le entreg� el pedido, la ver�s aqu�. El personal de reparto no ve las calificaciones."
         />
       </Panel>
     );
@@ -88,11 +108,11 @@ export function RatingsList({
   return (
     <Panel dense>
       <p className="text-sm text-muted-foreground">
-        El trato de quien entregó, de la más nueva a la más antigua. Las ven solo quien es titular y
+        El trato de quien entreg�, de la m�s nueva a la m�s antigua. Las ven solo quien es titular y
         la central, y nadie ve las de sus propias entregas.
       </p>
       <ul aria-label="Calificaciones" className="mt-2 flex flex-col divide-y">
-        {ratings.data.map((delivery) => (
+        {list.map((delivery) => (
           <RatingRow key={delivery.rating.orderId} delivery={delivery} />
         ))}
       </ul>
