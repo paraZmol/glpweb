@@ -33,10 +33,8 @@ jobs:
       # An exact version: the emulators are part of what the tests assert against.
       - run: npm install --global firebase-tools@15.5.1
       - run: npm run check
-      # Informative for now: the only findings are in @grpc/grpc-js, which the firebase package
-      # pulls in for its Node build and which never reaches the browser bundle.
+      # Blocking: what ships to the browser has no known high advisory (firebase 13.5, 2026-12-15).
       - run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
 
   e2e:
     runs-on: ubuntu-latest
