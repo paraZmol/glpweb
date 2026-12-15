@@ -16,6 +16,7 @@ import {
 } from '@/features/orders/order-copy';
 import { rateOrderDelivery, useOrderRating } from '@/features/orders/ratings';
 import { useAsyncAction } from '@/lib/use-async-action';
+import { useLastReady } from '@/lib/use-last-ready';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { RatingStars } from './rating-stars';
 
@@ -32,7 +33,14 @@ type RateOrderProps = {
  */
 export function RateOrder({ distributorId, distributorName, order, uid }: RateOrderProps) {
   const rating = useOrderRating(distributorId, order.id);
-  if (rating.status === 'error') {
+  // The step stays on screen while the rating is read again: its notice (a refusal) and the
+  // stars picked are the person's, and a reload must not take them away.
+  const key = `${distributorId}:${order.id}`;
+  const { data: given, isRefreshing } = useLastReady(
+    rating.status === 'ready' ? { status: 'ready', data: { score: rating.data } } : rating,
+    key,
+  );
+  if (given === null && rating.status === 'error') {
     return (
       <div className="flex flex-col items-start gap-2">
         <p className="text-sm text-muted-foreground">{RATING_UNKNOWN}</p>
@@ -42,9 +50,9 @@ export function RateOrder({ distributorId, distributorName, order, uid }: RateOr
       </div>
     );
   }
-  if (rating.status !== 'ready') {
+  if (given === null) {
     return (
-      <LoadingRegion label="Cargando la calificación" className="flex flex-col gap-2">
+      <LoadingRegion label="Cargando la calificaci�n" className="flex flex-col gap-2">
         <Bone className="h-6 w-64" />
         <Bone className="h-11 w-60" />
       </LoadingRegion>
@@ -56,8 +64,9 @@ export function RateOrder({ distributorId, distributorName, order, uid }: RateOr
       distributorName={distributorName}
       order={order}
       uid={uid}
-      rating={rating.data}
+      rating={given.score}
       onRated={rating.reload}
+      isRefreshing={isRefreshing}
     />
   );
 }
@@ -66,6 +75,8 @@ type RatingStepProps = RateOrderProps & {
   /** The rating given, or null while there is none. */
   rating: DeliveryRating | null;
   onRated: () => void;
+  /** The rating is being read again: the step stays, but nothing is sent meanwhile. */
+  isRefreshing?: boolean;
 };
 
 /**
@@ -79,6 +90,7 @@ export function RatingStep({
   uid,
   rating,
   onRated,
+  isRefreshing = false,
 }: RatingStepProps) {
   const [stars, setStars] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
@@ -121,7 +133,7 @@ export function RatingStep({
       <Button
         variant="ink"
         className="scroll-mb-[calc(var(--bottom-nav-height)+1rem)] self-start"
-        disabled={stars === 0 || !isOnline}
+        disabled={stars === 0 || !isOnline || isRefreshing}
         loading={isRunning}
         loadingLabel="Enviando…"
         onClick={send}
