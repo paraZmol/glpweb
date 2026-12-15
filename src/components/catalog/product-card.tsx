@@ -32,37 +32,40 @@ export function ProductCard({ product, mode, onModeChange, action, note }: Produ
 
   return (
     <GasBrandTheme color={product.brandColor} className="h-full">
-      <article className="flex h-full gap-3 rounded-xl bg-card p-3 shadow-card lg:flex-col lg:p-4">
-        <div className="grid w-22 shrink-0 place-items-end justify-center rounded-[1.25rem] bg-gas-brand-soft pb-1 lg:h-44 lg:w-full">
-          <GasCylinder weightKg={weightKg} height={CYLINDER_HEIGHT_PX} />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div>
-            <h3 className="text-xl font-bold">{name}</h3>
-            <p className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-muted-foreground">
-              <span aria-hidden="true" className="size-2.5 rounded-full bg-gas-brand" />
-              {brandName}
+      <article className="flex h-full flex-col gap-3 rounded-xl bg-card p-3 shadow-card lg:p-4">
+        <div className="flex gap-3 lg:flex-col">
+          <div className="grid w-22 shrink-0 place-items-end justify-center rounded-[1.25rem] bg-gas-brand-soft pb-1 lg:h-44 lg:w-full">
+            <GasCylinder weightKg={weightKg} height={CYLINDER_HEIGHT_PX} />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div>
+              <h3 className="text-xl font-bold">{name}</h3>
+              <p className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-muted-foreground">
+                <span aria-hidden="true" className="size-2.5 rounded-full bg-gas-brand" />
+                {brandName}
+              </p>
+            </div>
+            {fullPriceCents === null ? (
+              <p className="font-heading text-2xl font-extrabold tabular-nums">
+                {formatMoney(refillPriceCents, currency)}
+              </p>
+            ) : (
+              <SaleModeSelector
+                label={`${name} ${brandName}`}
+                mode={shownMode}
+                onChange={onModeChange}
+                priceCents={{ refill: refillPriceCents, full: fullPriceCents }}
+                currency={currency}
+              />
+            )}
+            <p className="text-sm text-muted-foreground">
+              {fullPriceCents === null ? REFILL_ONLY_NOTE : SALE_MODE_SUPPORT[shownMode]}
             </p>
           </div>
-          {fullPriceCents === null ? (
-            <p className="font-heading text-2xl font-extrabold tabular-nums">
-              {formatMoney(refillPriceCents, currency)}
-            </p>
-          ) : (
-            <SaleModeSelector
-              label={`${name} ${brandName}`}
-              mode={shownMode}
-              onChange={onModeChange}
-              priceCents={{ refill: refillPriceCents, full: fullPriceCents }}
-              currency={currency}
-            />
-          )}
-          <p className="text-sm text-muted-foreground">
-            {fullPriceCents === null ? REFILL_ONLY_NOTE : SALE_MODE_SUPPORT[shownMode]}
-          </p>
-          {note}
-          {action && <div className="mt-auto flex justify-end">{action}</div>}
         </div>
+        {/* Under both columns on a phone: the offer reads at the width of the card. */}
+        {note}
+        {action && <div className="mt-auto flex justify-end">{action}</div>}
       </article>
     </GasBrandTheme>
   );

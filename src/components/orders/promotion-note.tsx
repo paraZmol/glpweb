@@ -18,14 +18,15 @@ type PromotionNoteProps = {
   isLeftOut?: boolean;
 };
 
-/** "Ahorras S/ 4.00 (10 %)" or "Lleva 2, paga 1": what one unit, or one group, saves. */
-function savingText(promotion: Promotion, product: Product, saleMode: SaleMode): string {
+/** What one unit costs and what it saves, as two phrases: "S/ 45.00 cada uno" and "Ahorras S/ 5.00". */
+function savingParts(promotion: Promotion, product: Product, saleMode: SaleMode) {
   const { deal } = promotion;
-  if (deal.type === 'buyXPayY') return `Lleva ${deal.buyUnits}, paga ${deal.payUnits}`;
+  if (deal.type === 'buyXPayY') return { head: `Lleva ${deal.buyUnits}, paga ${deal.payUnits}` };
   const list = listPriceOf(product, saleMode) ?? 0;
   const unit = unitPromoPriceCents(deal, product, list) ?? list;
   const percent = deal.type === 'percentOff' ? ` (${deal.percent} %)` : '';
-  return `${formatMoney(unit, product.currency)} cada uno. Ahorras ${formatMoney(list - unit, product.currency)}${percent}`;
+  const money = (cents: number) => formatMoney(cents, product.currency);
+  return { head: `${money(unit)} cada uno`, tail: `Ahorras ${money(list - unit)}${percent}` };
 }
 
 /**
@@ -41,12 +42,11 @@ export function PromotionNote(props: PromotionNoteProps) {
     maxPerOrderText(promotion.maxUnitsPerOrder),
     left !== null && `Quedan ${left}`,
     describeValidity(promotion, now, DEFAULT_TIMEZONE),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].filter(Boolean);
+  const { head, tail } = savingParts(promotion, product, saleMode);
   return (
-    <div className="flex flex-col items-start gap-1 rounded-lg bg-aji/10 p-2.5 text-sm">
-      <p className="flex flex-wrap items-center gap-2 font-semibold">
+    <div className="flex flex-col items-start gap-2.5 rounded-lg bg-aji/10 p-3.5 text-sm">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold">
         <PromotionBadge>{promotionBadge(promotion.deal, product.currency)}</PromotionBadge>
         <span className="wrap-anywhere">{promotion.title}</span>
       </p>
@@ -56,11 +56,20 @@ export function PromotionNote(props: PromotionNoteProps) {
           currency={product.currency}
         />
       ) : (
-        <p className="font-semibold tabular-nums">{savingText(promotion, product, saleMode)}</p>
+        <p className="tabular-nums">
+          <span className="block text-lg font-extrabold">{head}</span>
+          {tail && <span className="font-semibold">{tail}</span>}
+        </p>
       )}
-      <p className="text-muted-foreground tabular-nums">{facts}</p>
+      <ul className="flex flex-col gap-0.5 text-muted-foreground tabular-nums">
+        {facts.map((fact) => (
+          <li key={String(fact)}>{fact}</li>
+        ))}
+      </ul>
       {promotion.conditions.trim() && (
-        <p className="wrap-anywhere">{promotion.conditions.trim()}</p>
+        <p className="w-full border-t border-aji/25 pt-2.5 wrap-anywhere">
+          {promotion.conditions.trim()}
+        </p>
       )}
     </div>
   );
