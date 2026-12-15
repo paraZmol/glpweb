@@ -7,7 +7,7 @@ import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { shortOrderId } from '@/features/orders/office-board';
 import { type RatedDelivery, useRatedDeliveries } from '@/features/orders/ratings';
-import { formatDateTime } from '@/lib/format-date';
+import { formatDateTime, formatTime } from '@/lib/format-date';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
@@ -85,7 +85,14 @@ export function RatingsList({
       {/* Not live: it was read at that hour, and "Actualizar" reads it again. */}
       <RefreshLine
         seenAt={seen.seenAt}
-        isOffline={!isOnline || ratings.status === 'error'}
+        isOffline={
+          !isOnline || (ratings.status === 'error' && ratings.error instanceof OfflineError)
+        }
+        failure={
+          ratings.status === 'error' && seen.seenAt
+            ? `No pudimos actualizar: mostrando la lista de las ${formatTime(seen.seenAt, DEFAULT_TIMEZONE)}.`
+            : null
+        }
         onReload={ratings.reload}
         seenLabel="Lista leída"
       />

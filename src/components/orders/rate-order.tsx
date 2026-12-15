@@ -136,9 +136,9 @@ export function RatingStep({
       <Button
         variant="ink"
         className="scroll-mb-[calc(var(--bottom-nav-height)+1rem)] self-start"
-        disabled={stars === 0 || !isOnline || isRefreshing}
-        loading={isRunning}
-        loadingLabel="Enviando…"
+        disabled={stars === 0 || !isOnline}
+        loading={isRunning || isRefreshing}
+        loadingLabel={isRefreshing ? 'Actualizando…' : 'Enviando…'}
         onClick={send}
       >
         Enviar calificación
