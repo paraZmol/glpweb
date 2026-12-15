@@ -137,6 +137,10 @@ test('the conditions are folded and closed but in the page; the refill notice fo
   ).toBeVisible();
   await expect(conditions.getByText(/^Su repartidor ve tus datos solo cuando/)).toBeVisible();
 
+  // The form is replaced once the profile and the addresses arrive (the saved address shows):
+  // the conditions the reader opened stay open, and only then is the layout measured.
+  await expect(page.getByText('Calle Casa 123').first()).toBeVisible();
+  await expect(conditions).toHaveAttribute('open', '');
   const claims = summary(page).getByRole('link', { name: /Contacto y reclamos/ });
   const button = summary(page).getByRole('button', { name: BUTTON, exact: true });
   expect((await button.boundingBox())!.y).toBeLessThan((await claims.boundingBox())!.y);

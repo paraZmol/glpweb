@@ -21,6 +21,9 @@ export type OrderLayoutProps = {
   promotions: readonly Promotion[];
   cart: Cart;
   onCartChange: (cart: Cart) => void;
+  /** The conditions unfolded or not: held by the screen, above every state of the form. */
+  conditionsOpen: boolean;
+  onConditionsToggle: (open: boolean) => void;
   totalCents: number | null;
   minutes: number | null;
   /** Step two: the addresses and the contact, or nothing while nobody is signed in. */
@@ -32,7 +35,13 @@ export type OrderLayoutProps = {
 /** What every state of the form shares: the distributor, what is on sale and what was chosen. */
 export type OrderBase = Pick<
   OrderLayoutProps,
-  'distributor' | 'products' | 'promotions' | 'cart' | 'onCartChange'
+  | 'distributor'
+  | 'products'
+  | 'promotions'
+  | 'cart'
+  | 'onCartChange'
+  | 'conditionsOpen'
+  | 'onConditionsToggle'
 >;
 
 /**
@@ -45,6 +54,8 @@ export function OrderLayout({
   promotions,
   cart,
   onCartChange,
+  conditionsOpen,
+  onConditionsToggle,
   totalCents,
   minutes,
   delivery,
@@ -96,6 +107,8 @@ export function OrderLayout({
             totalCents={totalCents}
             leftOut={priced?.leftOut}
             minutes={minutes}
+            conditionsOpen={conditionsOpen}
+            onConditionsToggle={onConditionsToggle}
           >
             {action}
           </OrderSummary>

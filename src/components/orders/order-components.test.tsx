@@ -372,6 +372,8 @@ describe('the summary over the cap of offers', () => {
           totalCents={4800}
           leftOut={new Set(isLeftOut ? ['p00:refill'] : [])}
           minutes={null}
+          conditionsOpen={false}
+          onConditionsToggle={() => undefined}
         >
           {null}
         </OrderSummary>,
@@ -387,5 +389,32 @@ describe('the summary over the cap of offers', () => {
     const text = 'Sin oferta: tu pedido ya lleva el máximo de 3.';
     expect(summary(true)).toContain(text);
     expect(summary(false)).not.toContain(text);
+  });
+});
+
+// Review before merging phase 4: the form under the summary is replaced when the profile and
+// the addresses arrive; the conditions stay as the reader left them (held by the screen).
+describe('the folded conditions of the summary', () => {
+  const rendered = (conditionsOpen: boolean) =>
+    html(
+      <OrderSummary
+        distributor={DISTRIBUTOR}
+        products={[]}
+        promotions={[]}
+        cart={[{ productId: 'p00', saleMode: 'full', quantity: 1 }]}
+        lines={[line({ quantity: 1, saleMode: 'full' })]}
+        totalCents={4800}
+        minutes={null}
+        conditionsOpen={conditionsOpen}
+        onConditionsToggle={() => undefined}
+      >
+        {null}
+      </OrderSummary>,
+    );
+
+  it('are open exactly when the screen says so', () => {
+    expect(count(rendered(true), /<details[^>]* open=""/g)).toBe(1);
+    expect(count(rendered(false), /<details[^>]* open=""/g)).toBe(0);
+    expect(count(rendered(false), /<details/g)).toBe(1);
   });
 });

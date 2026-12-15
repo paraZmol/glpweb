@@ -50,6 +50,8 @@ export function OrderScreen({
 }: OrderScreenProps) {
   const [params, setParams] = useSearchParams();
   const [fresh, setFresh] = useState<Offer | null>(null);
+  // Folded or not, the conditions outlive the states of the form under them (loading, ready).
+  const [conditionsOpen, setConditionsOpen] = useState(false);
   const session = useSession();
   const products = fresh?.products ?? onSale;
   const promotions = fresh?.promotions ?? inForce;
@@ -67,7 +69,15 @@ export function OrderScreen({
       },
       { replace: true },
     );
-  const base: OrderBase = { distributor, products, promotions, cart, onCartChange: setCart };
+  const base: OrderBase = {
+    distributor,
+    products,
+    promotions,
+    cart,
+    onCartChange: setCart,
+    conditionsOpen,
+    onConditionsToggle: setConditionsOpen,
+  };
 
   if (session.status === 'signedIn') {
     return <SignedInOrder base={base} uid={session.session.uid} onOfferChanged={setFresh} />;

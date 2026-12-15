@@ -24,6 +24,8 @@ type OrderSummaryProps = {
   /** The lines at list price because the order takes no more offers (`CartPricing.leftOut`). */
   leftOut?: ReadonlySet<string>;
   minutes: number | null;
+  conditionsOpen: boolean;
+  onConditionsToggle: (open: boolean) => void;
   /** The alert, the button and the text under it. */
   children: ReactNode;
 };
@@ -56,6 +58,8 @@ export function OrderSummary({
   totalCents,
   leftOut = NOTHING_LEFT_OUT,
   minutes,
+  conditionsOpen,
+  onConditionsToggle,
   children,
 }: OrderSummaryProps) {
   const { currency } = distributor;
@@ -100,6 +104,8 @@ export function OrderSummary({
           hasRefill={cart.some((line) => line.saleMode === 'refill')}
           hasFull={cart.some((line) => line.saleMode === 'full')}
           minutes={minutes}
+          conditionsOpen={conditionsOpen}
+          onConditionsToggle={onConditionsToggle}
         />
       </div>
       <div className="mt-5 flex flex-col gap-3">{children}</div>
