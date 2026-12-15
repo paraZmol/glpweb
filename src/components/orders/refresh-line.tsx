@@ -20,7 +20,7 @@ type RefreshLineProps = {
   onReload: () => void;
   /**
    * What the hour is called. A live screen is "Actualizado" (it follows by itself); a list that is
-   * only read when asked says "Lista le�da": the hour it was read, nothing more.
+   * only read when asked says "Lista leída": the hour it was read, nothing more.
    */
   seenLabel?: string;
 };

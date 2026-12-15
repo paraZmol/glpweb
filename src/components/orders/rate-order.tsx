@@ -52,7 +52,7 @@ export function RateOrder({ distributorId, distributorName, order, uid }: RateOr
   }
   if (given === null) {
     return (
-      <LoadingRegion label="Cargando la calificaci�n" className="flex flex-col gap-2">
+      <LoadingRegion label="Cargando la calificación" className="flex flex-col gap-2">
         <Bone className="h-6 w-64" />
         <Bone className="h-11 w-60" />
       </LoadingRegion>

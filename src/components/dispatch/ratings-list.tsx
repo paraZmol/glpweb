@@ -60,11 +60,11 @@ export function RatingsList({
   if (ratings.status === 'error' && list === undefined) {
     return (
       <ErrorState
-        title={isOnline ? 'No pudimos cargar las calificaciones.' : 'Sin conexi�n.'}
+        title={isOnline ? 'No pudimos cargar las calificaciones.' : 'Sin conexión.'}
         description={
           !isOnline || ratings.error instanceof OfflineError
-            ? 'Para ver las calificaciones necesitas internet. Vuelve a intentar cuando regrese la se�al.'
-            : 'Algo fall� de nuestro lado o en la conexi�n. Vuelve a intentar en un momento.'
+            ? 'Para ver las calificaciones necesitas internet. Vuelve a intentar cuando regrese la señal.'
+            : 'Algo falló de nuestro lado o en la conexión. Vuelve a intentar en un momento.'
         }
         onRetry={ratings.reload}
         error={ratings.error}
@@ -87,7 +87,7 @@ export function RatingsList({
         seenAt={seen.seenAt}
         isOffline={!isOnline || ratings.status === 'error'}
         onReload={ratings.reload}
-        seenLabel="Lista le�da"
+        seenLabel="Lista leída"
       />
       <RatingsPanel list={list} />
     </div>
@@ -99,8 +99,8 @@ function RatingsPanel({ list }: { list: readonly RatedDelivery[] }) {
     return (
       <Panel dense>
         <EmptyState
-          title="A�n no hay calificaciones."
-          description="Cuando un cliente califique c�mo lo atendi� quien le entreg� el pedido, la ver�s aqu�. El personal de reparto no ve las calificaciones."
+          title="Aún no hay calificaciones."
+          description="Cuando un cliente califique cómo lo atendió quien le entregó el pedido, la verás aquí. El personal de reparto no ve las calificaciones."
         />
       </Panel>
     );
@@ -108,7 +108,7 @@ function RatingsPanel({ list }: { list: readonly RatedDelivery[] }) {
   return (
     <Panel dense>
       <p className="text-sm text-muted-foreground">
-        El trato de quien entreg�, de la m�s nueva a la m�s antigua. Las ven solo quien es titular y
+        El trato de quien entregó, de la más nueva a la más antigua. Las ven solo quien es titular y
         la central, y nadie ve las de sus propias entregas.
       </p>
       <ul aria-label="Calificaciones" className="mt-2 flex flex-col divide-y">
