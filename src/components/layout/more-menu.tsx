@@ -67,7 +67,7 @@ export function MoreMenu({ item, isCurrent, pathname }: MoreMenuProps) {
             <m.div
               ref={panel}
               id={PANEL_ID}
-              className="absolute inset-x-2 bottom-full mb-2 rounded-2xl bg-card p-2 shadow-raised"
+              className="absolute inset-x-2 bottom-full mb-2 rounded-2xl bg-card p-2 shadow-raised inset-ring-1 inset-ring-border"
               {...dropdownVariants(reduced)}
             >
               <ul className="flex flex-col">

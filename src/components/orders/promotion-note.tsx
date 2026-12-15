@@ -44,6 +44,8 @@ export function PromotionNote(props: PromotionNoteProps) {
     describeValidity(promotion, now, DEFAULT_TIMEZONE),
   ].filter(Boolean);
   const { head, tail } = savingParts(promotion, product, saleMode);
+  // A "Lleva 2, paga 1" offer is often named like that: the line would only repeat the title.
+  const showHead = head !== promotion.title;
   return (
     <div className="flex flex-col items-start gap-2.5 rounded-lg bg-aji/10 p-3.5 text-sm">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold">
@@ -56,10 +58,12 @@ export function PromotionNote(props: PromotionNoteProps) {
           currency={product.currency}
         />
       ) : (
-        <p className="tabular-nums">
-          <span className="block text-lg font-extrabold">{head}</span>
-          {tail && <span className="font-semibold">{tail}</span>}
-        </p>
+        (showHead || tail) && (
+          <p className="tabular-nums">
+            {showHead && <span className="block text-lg font-extrabold">{head}</span>}
+            {tail && <span className="font-semibold">{tail}</span>}
+          </p>
+        )
       )}
       <ul className="flex flex-col gap-0.5 text-muted-foreground tabular-nums">
         {facts.map((fact) => (
