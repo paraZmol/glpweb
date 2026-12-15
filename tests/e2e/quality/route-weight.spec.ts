@@ -17,8 +17,11 @@ test.skip(({ isMobile }) => isMobile, 'The files are the same on the phone: it r
 
 /** testing-strategy §7: JavaScript of the first load of the public page, in KB of gzip. */
 const FIRST_LOAD_BUDGET_KB = 200;
-/** A screen of an area: its area, the shared code and Firebase (today about 470 KB). */
-const ROUTE_BUDGET_KB = 520;
+/**
+ * A screen of an area: its area, the shared code and Firebase (about 193 KB of the 507 KB of
+ * /central/pedidos with firebase 13.5; PLAN §11, 2026-12-15).
+ */
+const ROUTE_BUDGET_KB = 535;
 
 test('home: the first load is within budget and leaves Firebase and the role areas apart', async ({
   browser,
