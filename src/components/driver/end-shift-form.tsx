@@ -16,7 +16,7 @@ import { DRIVER_SECONDARY } from './shift-pause';
 
 // The driver ambient asks 56 px fields with a 2 px ink contour (like the opening's odometer).
 const ODOMETER_FIELD = [
-  'max-w-60',
+  'sm:max-w-60',
   '[&_label]:mb-2 [&_label]:text-lg [&_label]:font-bold',
   '[&_input]:h-14 [&_input]:rounded-lg [&_input]:border-2 [&_input]:border-foreground',
   '[&_input]:bg-card [&_input]:font-heading [&_input]:text-2xl [&_input]:font-extrabold',
@@ -103,7 +103,7 @@ export function EndShiftForm(props: EndShiftFormProps) {
             type="submit"
             variant="ink"
             size="lg"
-            className="h-14 self-start rounded-lg"
+            className="h-14 w-full rounded-lg sm:w-auto sm:self-start"
             disabled={!isOnline || isCarrying !== false}
             aria-describedby={isCarrying ? carryingId : undefined}
           >
