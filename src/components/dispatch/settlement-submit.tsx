@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
@@ -40,6 +40,17 @@ type SettlementSubmitProps = {
 export function SettlementSubmit(props: SettlementSubmitProps) {
   const { returns, isConfirming, isRunning } = props;
   const noteRef = useRef<HTMLDivElement>(null);
+  const askRef = useRef<HTMLDivElement>(null);
+  const wasAsked = useRef(false);
+  // The question closed (the way back, or a refused write): the focus returns to the button that
+  // opened it instead of falling to the page.
+  useEffect(() => {
+    if (isConfirming) wasAsked.current = true;
+    else if (wasAsked.current) {
+      wasAsked.current = false;
+      askRef.current?.querySelector('button')?.focus();
+    }
+  }, [isConfirming]);
   const ask = () => {
     // The note is what is missing: the focus goes to it, not to the top of the page.
     if (props.onAsk() === 'note') noteRef.current?.querySelector('textarea')?.focus();
@@ -97,9 +108,11 @@ export function SettlementSubmit(props: SettlementSubmitProps) {
           )}
         </ConfirmPanel>
       ) : (
-        <Button className="w-full" disabled={!props.isOnline} onClick={ask}>
-          {SETTLE_BUTTON}
-        </Button>
+        <div ref={askRef}>
+          <Button className="w-full" disabled={!props.isOnline} onClick={ask}>
+            {SETTLE_BUTTON}
+          </Button>
+        </div>
       )}
       <p className="text-sm text-muted-foreground">{SETTLEMENT_RESPONSIBILITY}</p>
     </div>
