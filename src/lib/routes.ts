@@ -41,6 +41,8 @@ export const ROUTES = {
   officeOrders: '/central/pedidos',
   /** The shifts waiting for approval and the drivers that are out (PLAN 5.1–5.2). */
   officeShifts: '/central/jornadas',
+  /** One shift: the owner settles it; the dispatcher sees where it stands (PLAN 5.5). */
+  officeShift: '/central/jornadas/:shiftId',
   /** The owner edits the public profile of the distributor (PLAN 2.11). */
   officeProfile: '/central/ficha',
   /** Products and prices: the owner edits them, the dispatcher reads them (PLAN 3.1). */
@@ -88,6 +90,11 @@ export function customerOrdersPath(slug: string): string {
 export function customerOrderPath(orderId: string, slug: string): string {
   const path = `${ROUTES.customerOrders}/${encodeURIComponent(orderId)}`;
   return `${path}?${DISTRIBUTOR_PARAM}=${encodeURIComponent(slug)}`;
+}
+
+/** Path of the office's page of one shift (PLAN 5.5). */
+export function officeShiftPath(shiftId: string): string {
+  return `${ROUTES.officeShifts}/${encodeURIComponent(shiftId)}`;
 }
 
 const LISTING_PREFIX = '/plataforma/altas/';
