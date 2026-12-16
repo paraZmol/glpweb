@@ -45,7 +45,8 @@ export function ShiftCard({
   action?: ReactNode;
 }) {
   const Icon = ICONS[shift.status];
-  const isApproved = shift.status === 'approved' && shift.approvedLoad !== null;
+  // Out, paused, back or settled: the load is the one the office counted.
+  const isApproved = shift.approvedLoad !== null;
   const load = isApproved && shift.approvedLoad ? shift.approvedLoad : shift.declaredLoad;
   const changed =
     isApproved && shift.approvedLoad && !sameLoad(shift.approvedLoad, shift.declaredLoad);
@@ -69,6 +70,12 @@ export function ShiftCard({
         <span className="block text-muted-foreground">
           Salida con{' '}
           <span className="tabular-nums">{shift.startOdometerKm.toLocaleString('es-PE')}</span> km
+          {shift.endOdometerKm !== null && (
+            <>
+              {' · llegada con '}
+              <span className="tabular-nums">{shift.endOdometerKm.toLocaleString('es-PE')}</span> km
+            </>
+          )}
         </span>
       </p>
       <div>

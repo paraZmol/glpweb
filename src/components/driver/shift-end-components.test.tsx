@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { renderStatic, textOf } from '../../../tests/support/render-static';
+import { product } from '../../domain/orders/test-fixtures';
+import type { ShiftSettlement } from '../../domain/shifts/settlement';
+import { shiftTally } from '../../domain/shifts/tally';
+import { SettlementView } from './settlement-view';
+import { ShiftPause } from './shift-pause';
+import { ShiftTallyView } from './shift-tally';
+
+const html = (element: React.ReactElement) => renderStatic(element, { path: '/' });
+const PRODUCTS = [product('p00'), product('p01', { name: 'Balón 5 kg', brand: 'Marca Dos' })];
+
+// PLAN 5.5: the driver's "cuadre".
+describe('ShiftTallyView', () => {
+  const tally = shiftTally({ approvedLoad: { p00: 6, p01: 2 }, soldLoad: { p00: 3 } }, [
+    {
+      payment: { method: 'cash', amountCents: 9600, paidWithCents: 10_000, changeCents: 400 },
+      lines: [{ productId: 'p00', quantity: 2, saleMode: 'refill' }],
+    },
+    {
+      payment: { method: 'yape', amountCents: 6000 },
+      lines: [{ productId: 'p00', quantity: 1, saleMode: 'full' }],
+    },
+  ]);
+  const text = textOf(html(<ShiftTallyView tally={tally} products={PRODUCTS} currency="PEN" />));
+
+  it('shows went out with, delivered and still has by product', () => {
+    expect(text).toContain('Saliste con');
+    expect(text).toContain('Entregaste');
+    expect(text).toContain('Te queda');
+    expect(text).toMatch(/Balón 10 kg · Marca Uno\s*6\s*3\s*3/);
+    expect(text).toMatch(/Balón 5 kg · Marca Dos\s*2\s*0\s*2/);
+  });
+
+  it('shows what was collected by method and only the cash to hand over', () => {
+    expect(text).toContain('Cobraste en 2 pedidos');
+    expect(text).toMatch(/Efectivo\s*S\/ 96\.00/);
+    expect(text).toMatch(/Yape\s*S\/ 60\.00/);
+    expect(text).toMatch(/Plin\s*S\/ 0\.00/);
+    expect(text).toMatch(/Efectivo a entregar\s*S\/ 96\.00/);
+  });
+
+  it('shows the empties to hand over: one per refill unit', () => {
+    expect(text).toMatch(/Vacíos a entregar\s*Balón 10 kg · Marca Uno\s*2/);
+  });
+});
+
+// avisos-pedidos §9.8.
+describe('SettlementView', () => {
+  const settlement: ShiftSettlement = {
+    shiftId: 's1',
+    driverUid: 'd1',
+    lines: {
+      p00: {
+        returnedFull: 2,
+        expectedFull: 3,
+        fullMismatch: -1,
+        emptiesReceived: 2,
+        expectedEmpties: 2,
+        emptiesMismatch: 0,
+      },
+    },
+    cashReceivedCents: 9000,
+    expectedCashCents: 9600,
+    cashMismatchCents: -600,
+    note: 'Un balón quedó en la tienda.',
+    settledBy: 'o1',
+    settledAt: new Date('2026-12-15T20:00:00Z'),
+  };
+  const text = textOf(
+    html(
+      <SettlementView
+        settlement={settlement}
+        products={PRODUCTS}
+        distributorName="Gas Demo Norte"
+        currency="PEN"
+        dateText="15 dic 2026"
+      />,
+    ),
+  );
+
+  it('opens and closes with the texts of §9.8', () => {
+    expect(text).toContain(
+      'Así quedó la liquidación de tu jornada del 15 dic 2026. La ven solo Gas Demo Norte (su titular) y tú.',
+    );
+    expect(text).toContain(
+      'Si no estás de acuerdo con una diferencia o con su nota, habla con Gas Demo Norte.',
+    );
+  });
+
+  it('says each difference in words, with the note', () => {
+    expect(text).toContain('Llenos devueltos: 2 de 3 · faltan 1');
+    expect(text).toContain('Vacíos entregados: 2 de 2');
+    expect(text).toContain('Faltan S/ 6.00');
+    expect(text).toContain('Un balón quedó en la tienda.');
+  });
+});
+
+// PLAN 5.3, avisos-pedidos §9.5.
+describe('ShiftPause', () => {
+  const pause = (status: 'approved' | 'paused', isWritable = true) =>
+    textOf(
+      html(
+        <ShiftPause
+          shift={{ id: 's1', status }}
+          distributorId="d"
+          uid="u"
+          isWritable={isWritable}
+          onChanged={() => {}}
+          showEnd
+        />,
+      ),
+    );
+
+  it('offers to pause and to end a shift that is out', () => {
+    expect(pause('approved')).toContain('Pausar jornada');
+    expect(pause('approved')).toContain('Terminar jornada');
+    expect(pause('approved')).not.toContain('Estás en pausa');
+  });
+
+  it('says paused that no new orders come and the one in hand is finished, and offers to resume', () => {
+    const text = pause('paused');
+    expect(text).toContain('Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.');
+    expect(text).toContain('Reanudar');
+  });
+
+  it('offers no pause when the distributor is read-only', () => {
+    expect(pause('approved', false)).not.toContain('Pausar jornada');
+  });
+});
