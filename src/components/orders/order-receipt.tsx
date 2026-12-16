@@ -9,6 +9,7 @@ import { formatPhone } from '@/domain/tenancy/contact-links';
 import { formatDayTime } from '@/lib/format-date';
 import { LineOffer, LinePrice, OrderSaving } from './line-offer';
 import { OrderLineNotices } from './order-notices';
+import { OrderPayment } from './order-payment';
 
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -23,7 +24,8 @@ type OrderReceiptProps = {
   order: Order;
   /** Null while it loads or when the account may not read it any more. */
   contact: OrderContact | null;
-  distributor: Pick<PublicDistributor, 'name'>;
+  /** `yapePlinPhone` only while the distributor is listed (its phones are hidden otherwise). */
+  distributor: Pick<PublicDistributor, 'name'> & { yapePlinPhone?: string | null };
 };
 
 /**
@@ -61,12 +63,16 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
         currency={order.currency}
         className="mt-1"
       />
-      <ul className="mt-3 flex flex-col gap-1 border-t pt-3 font-semibold">
-        <li>Pago: al recibir, directamente a {distributor.name}</li>
-        {order.status !== 'delivered' && order.status !== 'cancelled' && (
-          <li>Tiempo estimado: unos {order.promisedMinutes} minutos (referencia, no garantía)</li>
-        )}
-      </ul>
+      <OrderPayment
+        order={order}
+        name={distributor.name}
+        yapePlinPhone={distributor.yapePlinPhone ?? null}
+      />
+      {order.status !== 'delivered' && order.status !== 'cancelled' && (
+        <p className="mt-2 font-semibold">
+          Tiempo estimado: unos {order.promisedMinutes} minutos (referencia, no garantía)
+        </p>
+      )}
       <dl className="mt-2 divide-y">
         <Fact term="Hecho">{formatDayTime(order.createdAt, DEFAULT_TIMEZONE)}</Fact>
         {contact && (

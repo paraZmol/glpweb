@@ -30,7 +30,7 @@ const NOT_FOUND = 'Esta distribuidora no existe.';
 const IN_REVIEW_TEXT =
   'Estamos revisando tus datos. Mientras tanto puedes preparar tu catálogo; tus clientes todavía no te ven.';
 const BACK_TO_REVIEW =
-  'Cambiar el nombre, el teléfono, el WhatsApp o la dirección devuelve tu ficha a revisión: dejará de verse en el buscador y en tu enlace hasta que Hornilla la apruebe de nuevo.';
+  'Cambiar el nombre, el teléfono, el WhatsApp, el número de Yape o Plin o la dirección devuelve tu ficha a revisión: dejará de verse en el buscador y en tu enlace hasta que Hornilla la apruebe de nuevo.';
 const NOTE = 'El número de ficha no coincide con la razón social. Revísalo.';
 /** Follows the fake pattern 9000000xx of the seed. */
 const NEW_PHONE = '900000096';

@@ -94,7 +94,7 @@ test('a complete order from the page of the distributor is saved as it was shown
   await expect(page.getByText(/^Actualizado \d{1,2}:\d{2}/)).toBeVisible();
   await expect(page.getByText('S/ 48.00 cada uno')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Actualizar' })).toBeVisible();
-  await expect(page.getByText('Pago: al recibir, directamente a Gas Demo Norte')).toBeVisible();
+  await expect(page.getByText('Pagas al recibir, directo a Gas Demo Norte.')).toBeVisible();
   await expect(page.getByText(/Si hueles a gas: no enciendas luces ni fuego/)).toBeVisible();
   await expect(
     page.getByRole('link', { name: /Libro de Reclamaciones de Gas Demo Norte/ }),
