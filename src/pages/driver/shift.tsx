@@ -68,13 +68,7 @@ export function DriverShiftPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Tu jornada."
-        // Until the shift is known the line keeps its room, so the page does not jump.
-        lead={
-          shift === undefined ? '\u00a0' : shiftPageLead(shift?.status ?? null, distributor.name)
-        }
-      />
+      <PageHeader title="Tu jornada." lead={shiftPageLead(shift, distributor.name)} />
       {!isWritable && <DriverReadOnlyNotice distributor={distributor} />}
       {shiftResource.status === 'error' && shift === undefined ? (
         <ErrorState

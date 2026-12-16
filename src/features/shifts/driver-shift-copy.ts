@@ -31,11 +31,16 @@ export function settlementFooter(distributorName: string): string {
 
 /**
  * The lead of `/reparto/jornada`, true for where the shift stands (not a notice of
- * avisos-pedidos): asking for the exit only while there is none to run.
+ * avisos-pedidos): asking for the exit only while there is none to run. While the shift is
+ * still unknown (undefined) the line keeps its room, so the page does not jump.
  */
-export function shiftPageLead(status: ShiftStatus | null, distributorName: string): string {
+export function shiftPageLead(
+  shift: { status: ShiftStatus } | null | undefined,
+  distributorName: string,
+): string {
+  if (shift === undefined) return '\u00a0';
   const asking = `Pides la salida a ${distributorName}; la central cuenta tu carga y la aprueba.`;
-  switch (status) {
+  switch (shift?.status) {
     case 'approved':
       return 'Estás en reparto: desde aquí pausas o terminas tu jornada.';
     case 'paused':

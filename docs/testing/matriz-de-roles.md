@@ -403,17 +403,20 @@ revisión?" queda entera a la vista; ninguna confirmación (aprobar, pedir cambi
 reactivar, volver a revisión, eliminar la cuenta) se responde con un doble clic; el doble clic en
 "Continuar" deja una sola entrada del historial.
 
-## 4c. Novena pasada (2026-12-16, fase 5): celdas que hoy no cumplen
+## 4c. Novena pasada (2026-12-16, fase 5): celdas que no cumplían
 
-Con `test.fail` en `tests/e2e/flows/role-walker-shifts.spec.ts`:
+Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normales en
+`tests/e2e/flows/role-walker-shifts.spec.ts`:
 
-- **MEDIO** (RE) — Cobro en efectivo menor al total o absurdo (S/ 40, S/ 9999): el botón queda
-  deshabilitado y el aviso sigue diciendo "Elige cómo pagó para entregar"; con S/ 9999 muestra
-  "Vuelto: S/ 9,951.00" como si valdría. La fila "Entregar con efectivo menor al total…" de §2 pide el error.
-- **MEDIO** (SA) — La ficha de revisión no muestra el número de Yape o Plin, que es lo que devolvió
-  la ficha a revisión: se aprueba un número público sin verlo.
-- **BAJO** (RE) — `/reparto/jornada` conserva el subtítulo "Pides la salida a…; la central cuenta
-  tu carga y la aprueba" con la jornada aprobada, en pausa, por liquidar y cerrada.
+- ~~**MEDIO** (RE) — Cobro en efectivo menor al total o absurdo (S/ 40, S/ 9999)~~ **Arreglado**:
+  bajo el monto se lee en vivo "Con S/ 40.00 no alcanza: faltan S/ 8.00." o "Revisa el monto: con
+  S/ 9,999.00 el vuelto pasa de S/ 200.00." (sin "Vuelto"), y el aviso del botón dice la causa real:
+  "Elige cómo pagó…", "Escribe con cuánto pagó…" o "Corrige con cuánto pagó para entregar".
+- ~~**MEDIO** (SA) — La ficha de revisión no muestra el número de Yape o Plin~~ **Arreglado**: fila
+  "Yape o Plin" en "Ficha pública, como se verá" cuando la distribuidora puso uno.
+- ~~**BAJO** (RE) — `/reparto/jornada` conserva el subtítulo "Pides la salida a…"~~ **Arreglado**:
+  ese subtítulo solo sin jornada, pedida o no aprobada; aprobada, en pausa, por liquidar y cerrada
+  tienen el suyo.
 - Observación sin test (decisión de producto): sin número de Yape o Plin, el repartidor lee "Esta
   distribuidora no puso un número… Cobra en efectivo." pero Yape y Plin siguen eligiéndose y
   se pueden registrar.
@@ -445,3 +448,4 @@ Con `test.fail` en `tests/e2e/flows/role-walker-shifts.spec.ts`:
 | 2026-12-14 | Octava pasada, antes de cerrar la fase 4, sobre ofertas en el pedido (apagada, agotada o terminada con el formulario abierto; cuatro ofertas con el tope de 3; mejor de dos ofertas), pedido por teléfono (cambio de ventana, promociones que no cargan y reintento), calificación (repartidor que pidió y entregó el suyo, repartidor ascendido a central), términos y privacidad de una edición anterior (repartidor con 0.7/0.8, cliente con la edición vencida a mitad del formulario), y recorrido con capturas de cliente, repartidor, central, titular, titular de una suspendida y plataforma a 390 y 1440 px. Un MEDIO arreglado (la pregunta de calificar salía a quien entregó su propio pedido y fallaba en silencio); un hallazgo sin causa establecida (recarga de `/reparto` con jornada aprobada sin pedidos en la prueba con `approveShiftOf`, `test.fail`). Test: `tests/e2e/flows/role-walker-closing.spec.ts` | `fase-4/roles-cierre` |
 | 2026-12-15 | No es una pasada: filas de `/central/jornadas/:id`, pausar y reanudar desde la oficina, "Por liquidar", liquidar (solo titular), el número de Yape o Plin de la ficha, el pago en el pedido del cliente y la lectura directa de una liquidación por la central. Probadas en `tests/e2e/flows/office-settlement.spec.ts`; sin recorrer todavía con `role-walker` | `fase-5/pantallas-oficina` |
 | 2026-12-16 | Novena pasada, sobre jornada, cobro, pausa, cuadre y liquidación (5.1–5.5) a 390 y 1440 px: repartidor (abrir con la pista del kilometraje, aprobación de la central, aceptar, en camino, llegué, los 30 s, efectivo con vuelto, Yape y Plin con y sin número, pausa propia y de la oficina en vivo, no terminar con pedido en mano, kilometraje vacío/bajo/enorme, cuadre, su liquidación con kilometraje corregido y el historial), central (pausar con pregunta, "Por liquidar" sin dinero, "Liquidadas", URL directa a una liquidación: 403 al leerla), titular (liquidar con y sin diferencia, nota con emoji, kilometraje corregido, vista cerrada, número de Yape o Plin que devuelve la ficha a revisión y se aprueba), cliente (línea de Yape en curso, "Pagaste con…" con vuelto y comprobante), visitante, repartidor y titular de B (todo rechazado, también por reglas), suspendida en vivo (sin pausa, sin entregar, liquidar en solo lectura), términos 0.9 y privacidad 0.10 vencidos. Dos MEDIO y un BAJO (§4c) | `fase-5/q-rw` |
+| 2026-12-16 | Arreglos de la novena pasada (no es una pasada nueva): las tres de §4c, más los botones de pago con su ancho a 390 px y la pastilla "Sobra" con un más en vez de las barras de pausa | `fase-5/pantallas-reparto` |
