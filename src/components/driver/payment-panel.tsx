@@ -1,5 +1,5 @@
 import { Banknote, Check, type LucideProps, Smartphone } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
 import { allowedPaymentMethods, type PaymentMethod } from '@/domain/orders/payment';
@@ -8,16 +8,16 @@ import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { YapePlinNotice } from './yape-plin-notice';
 
-// Each chip starts at its content width (flex-auto, not flex-1): the chosen one gains a tick and
-// must not squeeze its word against the edge on a 360–390 px phone.
+// Chips size by content (flex-auto): the chosen one gains a tick and needs room at 360–390 px.
 const CHOICE = cn(
   'press flex min-h-14 min-w-0 flex-auto items-center justify-center gap-2 rounded-lg px-3 text-lg font-bold',
   'inset-ring-2 inset-ring-foreground',
 );
-// The chosen method is solid ink with a tick (never colour alone); the colour change is not
-// animated so it is never caught half-way, which reads as a disabled button.
+// Chosen: solid ink with a tick (never colour alone), not animated (half-way reads disabled).
 const CHOSEN = 'bg-foreground text-background transition-none';
 const OTHER = 'bg-card text-foreground motion-instant';
+// The sticky bar returns on blur: let the tap on "Justo" land before it covers the shortcuts.
+const BLUR_SETTLE_MS = 250;
 
 function MethodIcon({ method, ...props }: { method: PaymentMethod } & LucideProps) {
   return method === 'cash' ? <Banknote {...props} /> : <Smartphone {...props} />;
@@ -43,6 +43,8 @@ export function PaymentPanel(props: PaymentPanelProps) {
   const { totalCents, currency, yapePlin, method, paidWith, error } = props;
   const { onMethod, onPaidWith, onTyping } = props;
   const [hasLeftField, setHasLeftField] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
   const id = useId();
   const cash = method === 'cash' ? checkCash(totalCents, paidWith, currency) : null;
   // Short or too much is counted live, like the change; text that is no amount waits for the
@@ -118,12 +120,13 @@ export function PaymentPanel(props: PaymentPanelProps) {
               aria-describedby={cn(`${id}-count`, shownError && `${id}-error`)}
               onChange={(event) => onPaidWith(event.target.value)}
               onFocus={() => {
+                clearTimeout(blurTimer.current);
                 setHasLeftField(false);
                 onTyping?.(true);
               }}
               onBlur={() => {
                 setHasLeftField(true);
-                onTyping?.(false);
+                blurTimer.current = setTimeout(() => onTyping?.(false), BLUR_SETTLE_MS);
               }}
               className="h-14 w-full rounded-lg border-2 border-foreground bg-card pr-4 pl-12 font-heading text-2xl font-extrabold tabular-nums outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
