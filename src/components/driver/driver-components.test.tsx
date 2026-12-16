@@ -153,11 +153,12 @@ describe('DeliveryAction', () => {
     status: 'assigned' | 'onTheWay' | 'arrived',
     blockedBy: string | null = null,
     arrivedAt: Date | null = null,
+    { yapePlin = YAPE }: { yapePlin?: typeof YAPE } = {},
   ) =>
     html(
       <DeliveryAction
         order={orderOf({ status, driverUid: 'd1', arrivedAt })}
-        yapePlin={YAPE}
+        yapePlin={yapePlin}
         move={status === 'assigned' ? 'onTheWay' : status === 'onTheWay' ? 'arrived' : 'delivered'}
         blockedBy={blockedBy}
         isRunning={false}
@@ -179,7 +180,21 @@ describe('DeliveryAction', () => {
     const markup = action('arrived');
     expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');
     expect(count(markup, /role="radio"/)).toBe(3);
+    expect(markup).not.toContain('aria-checked="true"');
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
+  });
+
+  // PLAN §11 (2026-12-16): without the distributor's number only cash closes a delivery.
+  it('offers only cash, already chosen, at a distributor with no Yape/Plin number', () => {
+    const markup = action('arrived', null, null, { yapePlin: NO_YAPE });
+    expect(count(markup, /role="radio"/)).toBe(1);
+    expect(markup).toMatch(/role="radio" aria-checked="true"[^>]*>[^]*?Efectivo/);
+    expect(markup).not.toMatch(/>(Yape|Plin)</);
+    expect(textOf(markup)).toContain(
+      'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
+    );
+    expect(textOf(markup)).toContain('¿Con cuánto pagó?');
+    expect(textOf(markup)).toContain('Escribe con cuánto pagó para entregar');
   });
 
   it('keeps the button, disabled, with the reason next to it and described by it', () => {
@@ -278,12 +293,14 @@ describe('PaymentPanel', () => {
     expect(text).not.toContain('¿Con cuánto pagó?');
   });
 
-  it('says the distributor gave no number when it has none', () => {
-    const text = panel('yape', '', NO_YAPE);
+  it('says the distributor gave no number when it has none, and offers only cash', () => {
+    const text = panel('cash', '', NO_YAPE);
     expect(text).toContain(
       'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
     );
     expect(text).not.toContain('Yape o Plin al');
+    expect(text).not.toMatch(/Yape(?! o Plin)|(?<!Yape o )Plin/);
+    expect(text).toContain('¿Con cuánto pagó?');
   });
 
   it('says how much is missing, or that the change is too much, instead of a change', () => {

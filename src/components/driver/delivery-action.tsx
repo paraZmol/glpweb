@@ -4,7 +4,7 @@ import { CriticalButton } from '@/components/common/critical-button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { formatMoney } from '@/domain/money/format';
 import type { Order } from '@/domain/orders/order';
-import type { Payment, PaymentMethod } from '@/domain/orders/payment';
+import { hasYapePlin, type Payment, type PaymentMethod } from '@/domain/orders/payment';
 import { type DeliveryMove, MOVE_LABELS } from '@/features/orders/delivery-steps';
 import { paymentHint, readPayment } from '@/features/orders/delivery-payment';
 import {
@@ -41,14 +41,17 @@ type DeliveryActionProps = {
 
 /** The one button of the order, and the way of paying that the last step asks for. */
 export function DeliveryAction(props: DeliveryActionProps) {
-  const { order, yapePlin, move, blockedBy, isRunning, error, onAdvance, onDeliver } = props;
-  const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const { order, yapePlin, move, blockedBy, isRunning, error } = props;
+  const { onAdvance, onDeliver } = props;
+  const phone = hasYapePlin(yapePlin.phone) ? yapePlin.phone : null;
+  // Without a Yape/Plin number cash is the only way (PLAN §11, 2026-12-16): already chosen.
+  const [method, setMethod] = useState<PaymentMethod | null>(phone === null ? 'cash' : null);
   const [paidWith, setPaidWith] = useState('');
   const [paymentError, setPaymentError] = useState<string | undefined>();
   const [isTyping, setIsTyping] = useState(false);
   const hintId = useId();
   const isDelivery = move === 'delivered';
-  const paymentReason = isDelivery ? paymentHint(method, order.totalCents, paidWith) : null;
+  const paymentReason = isDelivery ? paymentHint(method, order.totalCents, paidWith, phone) : null;
   const needsPayment = paymentReason !== null;
   // PLAN 5.4: "Entregado" opens 30 s after "Ya llegué"; the button waits, the write is never refused.
   const { secondsLeft: waitLeft, hasOpened } = useDeliveryWait(isDelivery ? order.arrivedAt : null);
@@ -58,7 +61,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const press = () => {
     if (move !== 'delivered') return onAdvance(move);
     if (method === null) return undefined;
-    const read = readPayment(method, order.totalCents, paidWith);
+    const read = readPayment(method, order.totalCents, paidWith, phone);
     if (!read.ok) return setPaymentError(read.message);
     return onDeliver(read.payment);
   };
@@ -75,7 +78,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
           <PaymentPanel
             totalCents={order.totalCents}
             currency={order.currency}
-            yapePlin={yapePlin}
+            yapePlin={{ ...yapePlin, phone }}
             method={method}
             paidWith={paidWith}
             error={paymentError}

@@ -1,8 +1,8 @@
-import { Banknote, Check, Smartphone } from 'lucide-react';
+import { Banknote, Check, type LucideProps, Smartphone } from 'lucide-react';
 import { useId, useState } from 'react';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
-import type { PaymentMethod } from '@/domain/orders/payment';
+import { allowedPaymentMethods, type PaymentMethod } from '@/domain/orders/payment';
 import { cashShortcuts, checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -18,12 +18,15 @@ const CHOICE = cn(
 // animated so it is never caught half-way, which reads as a disabled button.
 const CHOSEN = 'bg-foreground text-background transition-none';
 const OTHER = 'bg-card text-foreground motion-instant';
-const METHODS = ['cash', 'yape', 'plin'] as const satisfies readonly PaymentMethod[];
+
+function MethodIcon({ method, ...props }: { method: PaymentMethod } & LucideProps) {
+  return method === 'cash' ? <Banknote {...props} /> : <Smartphone {...props} />;
+}
 
 type PaymentPanelProps = {
   totalCents: number;
   currency: string;
-  /** The distributor's Yape/Plin number (null when it gave none) and its name. */
+  /** The distributor's Yape/Plin number (null when it gave none: only cash) and its name. */
   yapePlin: { phone: string | null; distributorName: string };
   method: PaymentMethod | null;
   /** What the customer handed over, as typed. */
@@ -47,6 +50,8 @@ export function PaymentPanel(props: PaymentPanelProps) {
   const notAmount = hasLeftField && cash?.status === 'notAmount' ? cash.message : undefined;
   const shownError = error ?? notAmount;
   const isCashWrong = cash?.status === 'short' || cash?.status === 'tooMuch';
+  // Without the distributor's number Yape and Plin are not offered (PLAN §11, 2026-12-16).
+  const methods = allowedPaymentMethods(yapePlin.phone);
   return (
     <div
       className="flex flex-col gap-4"
@@ -57,7 +62,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
         ¿Cómo pagó {formatMoney(totalCents, currency)}?
       </p>
       <div role="radiogroup" aria-labelledby={id} className="flex gap-2 min-[400px]:gap-3">
-        {METHODS.map((option) => (
+        {methods.map((option) => (
           <button
             key={option}
             type="button"
@@ -69,23 +74,17 @@ export function PaymentPanel(props: PaymentPanelProps) {
             {option === method && (
               <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={3} />
             )}
-            {option === 'cash' ? (
-              <Banknote
-                aria-hidden="true"
-                className="hidden size-5 min-[400px]:block"
-                strokeWidth={ICON_STROKE}
-              />
-            ) : (
-              <Smartphone
-                aria-hidden="true"
-                className="hidden size-5 min-[400px]:block"
-                strokeWidth={ICON_STROKE}
-              />
-            )}
+            <MethodIcon
+              method={option}
+              aria-hidden="true"
+              className="hidden size-5 min-[400px]:block"
+              strokeWidth={ICON_STROKE}
+            />
             {PAYMENT_LABELS[option]}
           </button>
         ))}
       </div>
+      {yapePlin.phone === null && <YapePlinNotice {...yapePlin} />}
       {method === 'cash' && (
         <div className="flex flex-col gap-3">
           <label htmlFor={`${id}-paid`} className="text-lg font-bold">
@@ -142,7 +141,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
           </p>
         </div>
       )}
-      {(method === 'yape' || method === 'plin') && <YapePlinNotice {...yapePlin} />}
+      {method !== null && method !== 'cash' && <YapePlinNotice {...yapePlin} />}
       {shownError && <FieldError id={`${id}-error`}>{shownError}</FieldError>}
     </div>
   );

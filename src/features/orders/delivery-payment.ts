@@ -5,6 +5,7 @@ import {
   type Payment,
   type PaymentMethod,
   paymentIssue,
+  paymentMethodAllowed,
 } from '../../domain/orders/payment';
 import { formatMoney } from '../../domain/money/format';
 import { parseMoneyCents } from '../../domain/money/parse';
@@ -38,14 +39,19 @@ const NOT_AN_AMOUNT = 'Escribe cuánto te dio, en soles. Por ejemplo, 50 o 50.50
 
 /**
  * The payment the driver recorded, checked with the domain's own rule (the same the security
- * rules apply): Yape and Plin are the total; cash is what the customer handed over, with the
- * change computed here and never typed.
+ * rules apply): Yape and Plin are the total, and only at a distributor with a Yape/Plin number
+ * (`yapePlinPhone`, PLAN §11 2026-12-16); cash is what the customer handed over, with the change
+ * computed here and never typed.
  */
 export function readPayment(
   method: PaymentMethod,
   totalCents: number,
   paidWithText: string,
+  yapePlinPhone: string | null,
 ): PaymentRead {
+  if (!paymentMethodAllowed(method, yapePlinPhone)) {
+    return { ok: false, message: describeOrderError(new OrderTransitionError('noYapePlin')) };
+  }
   let payment: Payment;
   if (method === 'cash') {
     const paidWith = parseMoneyCents(paidWithText);
@@ -102,9 +108,12 @@ export function paymentHint(
   method: PaymentMethod | null,
   totalCents: number,
   paidWithText: string,
+  yapePlinPhone: string | null,
 ): string | null {
   if (method === null) return HINTS.noMethod;
-  if (readPayment(method, totalCents, paidWithText).ok) return null;
+  const read = readPayment(method, totalCents, paidWithText, yapePlinPhone);
+  if (read.ok) return null;
+  if (method !== 'cash') return read.message;
   return paidWithText.trim() === '' ? HINTS.noCash : HINTS.badCash;
 }
 
@@ -117,6 +126,7 @@ export function isPaymentReady(
   method: PaymentMethod | null,
   totalCents: number,
   paidWithText: string,
+  yapePlinPhone: string | null,
 ): boolean {
-  return paymentHint(method, totalCents, paidWithText) === null;
+  return paymentHint(method, totalCents, paidWithText, yapePlinPhone) === null;
 }
