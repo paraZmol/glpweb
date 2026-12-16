@@ -199,7 +199,10 @@ test('slow 3G: accepting and charging with a second tap makes one change, not tw
 test('a reload in the middle of the charge fills nothing by itself and charging still works once', async ({
   actors,
 }, testInfo) => {
-  const { shop, orderId, driver } = await streetScene(actors, testInfo);
+  // It ends paid by Yape, which needs the distributor's number (PLAN §11, 2026-12-16).
+  const { shop, orderId, driver } = await streetScene(actors, testInfo, {
+    yapePlinPhone: '900000096',
+  });
   const { page } = driver;
   await accept(page);
   await button(page, 'Voy en camino').click();
