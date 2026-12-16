@@ -1,3 +1,4 @@
+import { isValidPeruvianMobile } from '../tenancy/contact';
 import { MAX_CASH_OVERPAY_CENTS } from './constants';
 
 /**
@@ -22,7 +23,41 @@ export type Payment =
     }
   | { method: 'yape' | 'plin'; amountCents: number };
 
-export type PaymentIssue = 'paymentRequired' | 'amountMismatch' | 'invalidCash';
+export type PaymentIssue =
+  | 'paymentRequired'
+  | 'amountMismatch'
+  | 'invalidCash'
+  /**
+   * Yape or Plin at a distributor with no Yape/Plin number in its profile (PLAN §11, 2026-12-16):
+   * the money must reach the distributor's own number, or a driver could keep the cash and
+   * record "Yape" while the settlement expects no cash from that sale.
+   */
+  | 'noYapePlin';
+
+/**
+ * Whether the distributor has a number to be paid with Yape or Plin (`yapePlinPhone`): a mobile
+ * number, the same check as `isPhone` in the rules.
+ */
+export const hasYapePlin = (yapePlinPhone: string | null | undefined): boolean =>
+  typeof yapePlinPhone === 'string' && isValidPeruvianMobile(yapePlinPhone);
+
+/**
+ * The ways a delivery can be paid at this distributor (PLAN §11, 2026-12-16): cash always,
+ * Yape and Plin only when its profile has a Yape/Plin number. The rules hold the same condition.
+ */
+export function allowedPaymentMethods(
+  yapePlinPhone: string | null | undefined,
+): readonly PaymentMethod[] {
+  return hasYapePlin(yapePlinPhone) ? PAYMENT_METHODS : ['cash'];
+}
+
+/** Whether `method` may close a delivery at a distributor with that Yape/Plin number. */
+export function paymentMethodAllowed(
+  method: PaymentMethod,
+  yapePlinPhone: string | null | undefined,
+): boolean {
+  return allowedPaymentMethods(yapePlinPhone).includes(method);
+}
 
 /** The payment of a cash sale handing over `paidWithCents`; the change is computed, never typed. */
 export function cashPayment(totalCents: number, paidWithCents: number): Payment {

@@ -66,6 +66,8 @@ const TRANSITION_MESSAGES: Record<OrderRefusal, string> = {
   amountMismatch: 'El cobro debe ser el total del pedido.',
   invalidCash:
     'Revisa con cuánto pagó: no puede ser menos que el total ni más de S/ 200 por encima.',
+  // avisos-pedidos §9.2: the same line the payment panel shows when there is no number.
+  noYapePlin: 'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
 };
 
 const RATING_MESSAGES: Record<RatingRefusal, string> = {
