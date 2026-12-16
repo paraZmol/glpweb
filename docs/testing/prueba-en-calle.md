@@ -85,6 +85,53 @@ segundo plano, CPU 4x a 360 x 640, versión nueva). No se repite aquí.
 23. Sin datos y con la app instalada ya abierta antes, ábrela: hoy no hay service worker, así que
     sin conexión se espera "Sin conexión" y no la app. Anótalo como pendiente del paso 7.1.
 
+## G. Jornada, pausa, espera de 30 s y cuadre (fase 5, Android Chrome con la app instalada)
+Antes: instala Hornilla desde el menú de Chrome ("Instalar app"; si hoy no lo ofrece, anótalo y usa una pestaña de Chrome) y ábrela desde el icono. Usa una
+distribuidora de prueba con un repartidor con jornada aprobada y un pedido por tomar. Estos pasos
+completan los de la sección A: lo que el navegador simulado no demuestra es el reloj del celular
+real, la pantalla apagada de verdad y la señal mala de verdad.
+28. En **Tu reparto**, toca **Pausar jornada**. Debe verse "Estás en pausa" y, debajo del botón,
+    "Podrás reanudar en N s" bajando. Antes de que llegue a 0 el botón no debe dejarse pulsar. Al
+    llegar a 0 se activa solo, sin tocar nada.
+29. En pausa, bloquea la pantalla 30 segundos y desbloquea. **Reanudar** debe estar ya activo (no
+    quedarse en "Podrás reanudar en 10 s" ni mostrar un número viejo). Reanuda: el aviso de pausa
+    desaparece.
+30. Pausa y, en pausa, apaga los datos y vuelve a prenderlos. Con datos apagados **Reanudar** debe
+    estar apagado y decir "Sin conexión: para pausar o reanudar necesitas internet". Con datos, se
+    activa solo.
+31. Que la central pause tu jornada desde su computadora mientras tienes la pantalla bloqueada o
+    estás en otra app. Al volver a Hornilla, en menos de 10 segundos debe decir "Estás en pausa" y
+    no ofrecer **Pausar jornada**. Anota cuánto tardó.
+32. Toca **Pausar jornada** con 1 barra de señal y, justo después de tocar, apaga los datos. No debe
+    quedarse en "Guardando…" más de unos 10 segundos. Con datos otra vez, la pantalla debe decir la
+    verdad (en pausa o no) y, si no quedó pausado, dejarte intentar de nuevo.
+33. Con un pedido en camino, toca **Ya llegué**. El botón **Entregado** debe decir "Entregado en 30 s"
+    y bajar; la línea de arriba "Marca la entrega cuando el cliente ya tenga su balón". No debe
+    activarse antes de llegar a 0. Compara con un cronómetro: tarda unos 30 s desde que tocaste
+    **Ya llegué**, no desde que abriste la pantalla.
+34. Repite el paso 33 y a los 10 segundos cierra la app del todo (deslízala fuera) y ábrela de
+    nuevo. La cuenta debe seguir donde iba (unos 20 s), no empezar de 30.
+35. Repite el paso 33 y a los 10 segundos apaga los datos 5 segundos y préndelos. La cuenta no debe
+    haberse parado ni reiniciado; al llegar a 0, **Entregado** se activa solo cuando hay datos.
+36. Repite el paso 33 y bloquea la pantalla 40 segundos. Al desbloquear, **Entregado** debe estar ya
+    activo (con el cobro elegido intacto si no cerraste la app).
+37. Cambia la hora del celular 5 minutos hacia **adelante** (Ajustes, Fecha y hora, apaga "Automática")
+    y haz el paso 33. Toca **Entregado** de inmediato. Esperado hoy: no se entrega y avisa; anota
+    el texto que ves (se sabe que hoy dice "No tienes permiso", que es engañoso). Después pon la
+    hora 5 minutos hacia **atrás** y repite: anota cuánto marca el botón (se sabe que hoy marca
+    más de 30 s). Deja la hora en Automática al terminar.
+38. Con el pedido entregado, toca **Terminar jornada**, escribe un kilometraje menor al de salida: debe
+    pedir uno mayor. Escribe uno bueno, toca **Terminar jornada** y luego **Sí, terminar**. Debe verse
+    tu cuadre (salí, entregué, me queda, cobré).
+39. Repite una jornada y, al tocar **Sí, terminar**, apaga los datos. Con datos apagados el botón debe
+    estar apagado con "Sin conexión: para terminar la jornada necesitas internet". Con datos, termina
+    una sola vez. Revisa en la central que haya una sola jornada por liquidar.
+40. Con el cuadre en pantalla, cierra la app, apaga los datos y ábrela instalada. Hoy no hay service
+    worker: se espera que no abra o pida conexión. Anótalo. Con datos, el cuadre debe volver igual
+    (mismo efectivo a entregar).
+41. Abre el cuadre al sol, con brillo máximo: ¿se leen "Efectivo a entregar" y la tabla de balones sin
+    forzar la vista? Haz scroll con un dedo: ¿se traba o salta?
+
 ## Para cuando existan las fases 6 y 7
 24. GPS en movimiento real: con jornada y pedido en camino, maneja 10 minutos. El punto en el mapa
     de la central y del cliente debe moverse sin saltos de 2 km y marcar "sin señal" si apagas los
