@@ -98,6 +98,16 @@ export function staffActions(page: Page, who: Who, distributorId: string = NORTE
         },
       });
     },
+    /** Delivers exactly as the arrival is: no help with the 30 s the rules ask (PLAN 5.4). */
+    deliverAsIs: (orderId: string, totalCents: number) =>
+      move(orderId, 'arrived', 'delivered', {
+        payment: {
+          method: 'cash',
+          amountCents: totalCents,
+          paidWithCents: totalCents,
+          changeCents: 0,
+        },
+      }),
     cancel: (orderId: string, from: OrderStatusName, reason: string, note: string | null = null) =>
       move(orderId, from, 'cancelled', { cancellation: { reason, note } }),
     order: (orderId: string) => run('readOrder', distributorId, orderId),
