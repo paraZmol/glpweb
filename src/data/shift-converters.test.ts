@@ -144,6 +144,10 @@ describe('parseShiftSettlement', () => {
     expectedCashCents: 10000,
     cashMismatchCents: 0,
     note: 'Un vacío de otra marca',
+    declaredEndOdometerKm: 1300,
+    endOdometerKm: 1250,
+    declaredStartOdometerKm: 1210,
+    startOdometerKm: 1200,
     settledBy: 'owner-1',
     settledAt: Timestamp.fromDate(AT),
     ...change,
@@ -158,8 +162,33 @@ describe('parseShiftSettlement', () => {
       expectedCashCents: 10000,
       cashMismatchCents: 0,
       note: 'Un vacío de otra marca',
+      declaredEndOdometerKm: 1300,
+      endOdometerKm: 1250,
+      declaredStartOdometerKm: 1210,
+      startOdometerKm: 1200,
       settledBy: 'owner-1',
       settledAt: AT,
+    });
+  });
+
+  it('reads a settlement written before the departure odometers with none', () => {
+    const { declaredStartOdometerKm, startOdometerKm, ...older } = settlement();
+    expect(declaredStartOdometerKm).toBe(1210);
+    expect(startOdometerKm).toBe(1200);
+    expect(parseShiftSettlement('s', 'p', older)).toMatchObject({
+      declaredStartOdometerKm: null,
+      startOdometerKm: null,
+      endOdometerKm: 1250,
+    });
+  });
+
+  it('reads a settlement written before the odometers with none', () => {
+    const { declaredEndOdometerKm, endOdometerKm, ...older } = settlement();
+    expect(declaredEndOdometerKm).toBe(1300);
+    expect(endOdometerKm).toBe(1250);
+    expect(parseShiftSettlement('s', 'p', older)).toMatchObject({
+      declaredEndOdometerKm: null,
+      endOdometerKm: null,
     });
   });
 

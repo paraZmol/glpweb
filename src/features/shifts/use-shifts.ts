@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import {
-  latestShiftOf,
+  getVehicleOdometerKm,
   listDriverShifts,
   listOpenShifts,
-  watchShift,
+  listSettledShifts,
 } from '../../data/shifts-repo';
 import {
   getSettlement,
@@ -15,11 +14,12 @@ import type { Shift } from '../../domain/shifts/shift';
 import type { ShiftTally } from '../../domain/shifts/tally';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
 import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
-import { useVisibleLiveResource } from '../../lib/use-visible-live-resource';
-import { type DecisionNotice, decisionNotice, isAwaitingDecision } from './shift-decision';
+import { type DecisionNotice, isAwaitingDecision } from './shift-decision';
+import { useFollowedLatestShift } from './use-followed-shift';
 
-// Shifts (PLAN 5.1–5.5). Not live (but for the driver's own shift while it waits): read when the screen opens and each time the person comes back
-// to it; call `reload()` after a write. Pass null while the distributor or the account is not
+// Shifts (PLAN 5.1–5.5). Not live (but for the driver's own shift while it waits; the live ones
+// are in use-live-shifts.ts): read when the screen opens and each time the person comes back to
+// it; call `reload()` after a write. Pass null while the distributor or the account is not
 // known. `PermissionDeniedError` for an account that may not read them.
 
 /**
@@ -38,43 +38,13 @@ export function useLatestShift(
   driverUid: string | null,
   onDecision?: (notice: DecisionNotice) => void,
 ): ReloadableResource<Shift | null> {
-  const key = d && driverUid && `latestShift:${d}:${driverUid}`;
-  const base = useAsyncResource(key, () => latestShiftOf(d ?? '', driverUid ?? ''));
-  const baseShift = base.status === 'ready' ? base.data : undefined;
-  // What the listener saw, valid only for the read it followed: a newer read wins.
-  const [followed, setFollowed] = useState<{ from: Shift; shift: Shift } | null>(null);
-  const latestBase = useRef(baseShift);
-  const latestOnDecision = useRef(onDecision);
-  const previous = useRef<Shift | null | undefined>(undefined);
-  const current = baseShift && followed && followed.from === baseShift ? followed.shift : baseShift;
-  const waiting = isAwaitingDecision(current) ? current : null;
-
-  useEffect(() => {
-    latestBase.current = baseShift;
-    latestOnDecision.current = onDecision;
+  return useFollowedLatestShift({
+    d,
+    driverUid,
+    isFollowed: isAwaitingDecision,
+    label: 'latestShift',
+    onDecision,
   });
-  useEffect(() => {
-    const notice = decisionNotice(previous.current, current);
-    previous.current = current;
-    if (notice) latestOnDecision.current?.(notice);
-  }, [current]);
-
-  useVisibleLiveResource(d && waiting ? `followShift:${d}:${waiting.id}` : null, (emit, fail) =>
-    watchShift(
-      d ?? '',
-      waiting?.id ?? '',
-      (shift) => {
-        const from = latestBase.current;
-        if (shift && from) setFollowed({ from, shift });
-        emit(shift);
-      },
-      fail,
-    ),
-  );
-  // Waiting, the listener already refreshes on return; a second read there would be paid twice.
-  useRefreshOnReturn(base.reload, key !== null && waiting === null);
-  if (base.status === 'ready' && current !== baseShift) return { ...base, data: current ?? null };
-  return base;
 }
 
 /**
@@ -85,6 +55,31 @@ export function useOpenShifts(d: string | null): ReloadableResource<Shift[]> {
   const shifts = useAsyncResource(d && `openShifts:${d}`, () => listOpenShifts(d ?? ''));
   useRefreshOnReturn(shifts.reload, d !== null);
   return shifts;
+}
+
+/**
+ * The latest settled shifts, the last one back first (PLAN §11, 2026-12-16): the "Liquidadas" of
+ * the office. No money in them: the owner opens the settlement of each (`useShiftSettlement`);
+ * the dispatcher may see the list. Cost: up to 20 reads, plus 1 by the rules.
+ */
+export function useSettledShifts(d: string | null): ReloadableResource<Shift[]> {
+  const shifts = useAsyncResource(d && `settledShifts:${d}`, () => listSettledShifts(d ?? ''));
+  useRefreshOnReturn(shifts.reload, d !== null);
+  return shifts;
+}
+
+/**
+ * The arrival odometer of the vehicle's last settled shift, or null when none was settled
+ * (PLAN 5.1): the driver's form tells the km it cannot go below. Read once per vehicle (it
+ * only changes when the owner settles a shift of it; a refused opening says so anyway). Pass
+ * null for no vehicle. Cost: 1 read, plus 1 by the rules.
+ */
+export function useVehicleOdometer(
+  d: string | null,
+  vehicleId: string | null,
+): ReloadableResource<number | null> {
+  const key = d && vehicleId && `vehicleOdometer:${d}:${vehicleId}`;
+  return useAsyncResource(key, () => getVehicleOdometerKm(d ?? '', vehicleId ?? ''));
 }
 
 /** A driver's own shifts, newest first (its history). Cost: one read per shift, plus 1. */

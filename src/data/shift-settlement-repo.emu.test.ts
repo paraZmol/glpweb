@@ -23,7 +23,9 @@ import {
   settleShift,
   tallyOfShift,
 } from './shift-settlement-repo';
-import { getShift, openShift } from './shifts-repo';
+import { getShift, listSettledShifts, openShift } from './shifts-repo';
+import { MAX_SHIFT_KM } from '../domain/shifts/constants';
+import { backdateShiftAsAdmin, setVehicleOdometerAsAdmin } from '../../tests/support/emulator';
 
 const { a: A } = SEED_DISTRIBUTORS;
 const { ownerA, dispatcherA, driverA, driverA2, ownerB } = SEED_USERS;
@@ -62,7 +64,12 @@ describe('pausing and bringing a shift back', () => {
     ).rejects.toEqual(new ShiftChangeError('notApproved'));
 
     await signInAs(dispatcherA);
-    await pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DISPATCHER, to: 'approved' });
+    const resume = () =>
+      pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DISPATCHER, to: 'approved' });
+    // Right after a change it waits PAUSE_TOGGLE_MIN_SECONDS.
+    await expect(resume()).rejects.toEqual(new ShiftChangeError('tooSoon'));
+    await backdateShiftAsAdmin(A.id, OUT);
+    await resume();
     expect(await getShift(A.id, OUT)).toMatchObject({ status: 'approved' });
   });
 
@@ -76,6 +83,112 @@ describe('pausing and bringing a shift back', () => {
     const owner = (endOdometerKm: number) =>
       bringShiftBack({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, endOdometerKm });
     await expect(owner(12100)).rejects.toEqual(new ShiftChangeError('notOut'));
+  });
+
+  it(`the owner corrects the arrival odometer, up to ${MAX_SHIFT_KM} km after the departure`, async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift?.endOdometerKm) throw new Error('The seed has no closing shift');
+    const settle = (endOdometerKm: number) =>
+      settleShift({
+        distributorId: A.id,
+        shiftId: BACK,
+        actor: AS_OWNER,
+        count: BALANCED,
+        endOdometerKm,
+      });
+    for (const km of [shift.startOdometerKm + MAX_SHIFT_KM + 1, shift.startOdometerKm - 1]) {
+      await expect(settle(km)).rejects.toBeInstanceOf(InvalidInputError);
+    }
+    const corrected = shift.startOdometerKm + 5;
+    await settle(corrected);
+    expect(await getShift(A.id, BACK)).toMatchObject({
+      status: 'closed',
+      endOdometerKm: corrected,
+    });
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      declaredEndOdometerKm: shift.endOdometerKm,
+      endOdometerKm: corrected,
+    });
+    // The next departure of the motorcycle starts from the corrected arrival.
+    await signInAs(driverA2);
+    await openShift({
+      distributorId: A.id,
+      driverUid: driverA2.uid,
+      input: { vehicleId: 'v00', helperId: null, load: { p00: 1 }, startOdometerKm: corrected },
+    });
+  });
+});
+
+describe('the owner corrects the departure odometer (rules-breaker, 2026-12-16)', () => {
+  const settleFrom = (startOdometerKm: number) =>
+    settleShift({
+      distributorId: A.id,
+      shiftId: BACK,
+      actor: AS_OWNER,
+      count: BALANCED,
+      startOdometerKm,
+    });
+
+  it('kept in the settlement with the declared one; the arrival is judged against it', async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift?.endOdometerKm) throw new Error('The seed has no closing shift');
+    const arrival = shift.endOdometerKm;
+    await setVehicleOdometerAsAdmin(A.id, shift.vehicle.vehicleId, {
+      km: shift.startOdometerKm + 10,
+      shiftId: OUT,
+    });
+    for (const [km, field, code] of [
+      [shift.startOdometerKm + 9, 'startOdometerKm', 'notAbove'],
+      [shift.startOdometerKm + 10.5, 'startOdometerKm', 'invalid'],
+      [arrival + 1, 'endOdometerKm', 'notAbove'],
+    ] as const) {
+      await expect(settleFrom(km)).rejects.toEqual(new InvalidInputError([{ field, code }]));
+    }
+    const corrected = shift.startOdometerKm + 10;
+    await settleFrom(corrected);
+    expect(await getShift(A.id, BACK)).toMatchObject({
+      status: 'closed',
+      startOdometerKm: corrected,
+      endOdometerKm: arrival,
+    });
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      declaredStartOdometerKm: shift.startOdometerKm,
+      startOdometerKm: corrected,
+      declaredEndOdometerKm: arrival,
+      endOdometerKm: arrival,
+    });
+  });
+
+  it('kept as declared, it is not compared with an arrival settled since', async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift?.endOdometerKm) throw new Error('The seed has no closing shift');
+    await setVehicleOdometerAsAdmin(A.id, shift.vehicle.vehicleId, {
+      km: shift.startOdometerKm + 10,
+      shiftId: OUT,
+    });
+    await settleFrom(shift.startOdometerKm);
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      declaredStartOdometerKm: shift.startOdometerKm,
+      startOdometerKm: shift.startOdometerKm,
+    });
+  });
+});
+
+describe('the settled shifts ("Liquidadas", 2026-12-16)', () => {
+  it('the office lists them, the last one back first; a driver does not', async () => {
+    await signInAs(ownerA);
+    expect(await listSettledShifts(A.id)).toEqual([]);
+    await settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: BALANCED });
+    expect((await listSettledShifts(A.id)).map((shift) => shift.id)).toEqual([BACK]);
+    await signInAs(dispatcherA);
+    expect((await listSettledShifts(A.id)).map((shift) => shift.id)).toEqual([BACK]);
+    await signInAs(driverA2);
+    await expect(listSettledShifts(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await signInAs(ownerB);
+    await expect(listSettledShifts(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
 
@@ -105,6 +218,10 @@ describe('the tally and the settlement (only the owner)', () => {
       expectedCashCents: 13400,
       cashMismatchCents: 0,
       note: null,
+      declaredStartOdometerKm: 12040,
+      startOdometerKm: 12040,
+      declaredEndOdometerKm: 12067,
+      endOdometerKm: 12067,
       settledBy: ownerA.uid,
       lines: {
         p00: { returnedFull: 0, expectedFull: 0, emptiesReceived: 2, expectedEmpties: 2 },

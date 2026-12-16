@@ -8,8 +8,12 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -17,7 +21,11 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MAX_ODOMETER_KM } from '../../src/domain/shifts/constants';
+import {
+  MAX_ODOMETER_KM,
+  MAX_SHIFT_KM,
+  PAUSE_TOGGLE_MIN_SECONDS,
+} from '../../src/domain/shifts/constants';
 import { MIN_SECONDS_BEFORE_DELIVERED } from '../../src/domain/orders/constants';
 import {
   createEnv,
@@ -120,9 +128,23 @@ const deliver = (
 describe('pausing and resuming (PLAN 5.3)', () => {
   it('lets the driver of the shift, the owner and the dispatcher pause and resume', async () => {
     for (const uid of ['driver-a', 'owner-a', 'dispatcher-a']) {
+      await seedShiftOf(env, 'driver-a');
       await assertSucceeds(setStatus(uid, 'paused'));
+      await seedShiftOf(env, 'driver-a', { status: 'paused' });
       await assertSucceeds(setStatus(uid, 'approved'));
     }
+  });
+
+  it(`waits ${PAUSE_TOGGLE_MIN_SECONDS} s since the last change of the shift`, async () => {
+    const ago = (seconds: number) => Timestamp.fromMillis(Date.now() - seconds * 1000);
+    await seedShiftOf(env, 'driver-a', { updatedAt: ago(PAUSE_TOGGLE_MIN_SECONDS - 4) });
+    await assertFails(setStatus('driver-a', 'paused'));
+    await assertFails(setStatus('owner-a', 'paused'));
+    await seedShiftOf(env, 'driver-a', { updatedAt: ago(PAUSE_TOGGLE_MIN_SECONDS + 4) });
+    await assertSucceeds(setStatus('driver-a', 'paused'));
+    // Just paused: resuming waits too.
+    await assertFails(setStatus('driver-a', 'approved'));
+    await assertFails(setStatus('dispatcher-a', 'approved'));
   });
 
   it('refuses another driver, a customer and the office of another distributor', async () => {
@@ -248,11 +270,17 @@ describe('bringing the shift back: closing (PLAN 5.5)', () => {
     }
   });
 
-  it(`takes the odometer from the departure's up to ${MAX_ODOMETER_KM}, a whole number`, async () => {
-    for (const km of [1199, 1250.5, '1250', null, MAX_ODOMETER_KM + 1]) {
+  it(`takes the odometer from the departure's up to ${MAX_SHIFT_KM} km more, a whole number`, async () => {
+    for (const km of [1199, 1250.5, '1250', null, 1200 + MAX_SHIFT_KM + 1, MAX_ODOMETER_KM]) {
       await assertFails(bringBack('driver-a', km));
     }
-    await assertSucceeds(bringBack('driver-a', MAX_ODOMETER_KM));
+    await assertSucceeds(bringBack('driver-a', 1200 + MAX_SHIFT_KM));
+  });
+
+  it(`never past ${MAX_ODOMETER_KM}, even within a shift's distance`, async () => {
+    await seedShiftOf(env, 'driver-a', { startOdometerKm: MAX_ODOMETER_KM - 10 });
+    await assertFails(bringBack('owner-a', MAX_ODOMETER_KM + 1));
+    await assertSucceeds(bringBack('owner-a', MAX_ODOMETER_KM));
   });
 
   it('is signed by the caller, now, and changes nothing else', async () => {
@@ -640,5 +668,18 @@ describe("the vehicle's odometer (PLAN 5.1)", () => {
     }
     await seedDoc(env, odometerPath(B, 'v00'), { km: 1, shiftId: SHIFT, updatedAt: OLD });
     await assertFails(getDoc(doc(as('owner-a'), odometerPath(B, 'v00'))));
+  });
+
+  it('the office lists them with a limit; a driver reads one at a time (2026-12-16)', async () => {
+    await seedDoc(env, odometerPath(A, 'v00'), { km: 5000, shiftId: SHIFT, updatedAt: OLD });
+    const all = (uid: string, max: number) =>
+      getDocs(query(collection(as(uid), `distributors/${A}/vehicleOdometers`), limit(max)));
+    for (const uid of ['owner-a', 'dispatcher-a']) {
+      await assertSucceeds(all(uid, 30));
+      await assertFails(all(uid, 31));
+    }
+    for (const uid of ['driver-a', CUSTOMER_UID, 'owner-b']) {
+      await assertFails(all(uid, 30));
+    }
   });
 });

@@ -2,12 +2,14 @@
 // be settled with the arrival odometer, by its driver or the office.
 import { describe, expect, it } from 'vitest';
 import type { MemberRole } from '../tenancy/types';
-import { MAX_ODOMETER_KM } from './constants';
+import { MAX_ODOMETER_KM, MAX_SHIFT_KM, PAUSE_TOGGLE_MIN_SECONDS } from './constants';
 import {
   actsOnShift,
   closingRefusal,
   endOdometerIssue,
   pauseRefusal,
+  pauseWaitMs,
+  settledStartOdometerIssue,
   startOdometerIssue,
 } from './lifecycle';
 import { SHIFT_STATUSES } from './status';
@@ -61,6 +63,31 @@ describe('pauseRefusal (approved ⇄ paused)', () => {
       'readOnly',
     );
   });
+
+  it(`waits ${PAUSE_TOGGLE_MIN_SECONDS} s since the last change of the shift`, () => {
+    const updatedAt = new Date('2026-12-15T15:00:00Z');
+    const after = (seconds: number) => new Date(updatedAt.getTime() + seconds * 1000);
+    const changed = { ...shift(), updatedAt };
+    const paused = { ...shift('paused'), updatedAt };
+    const at = (now: Date) => pauseRefusal({ ...its, shift: changed, to: 'paused', now });
+    expect(at(after(PAUSE_TOGGLE_MIN_SECONDS - 1))).toBe('tooSoon');
+    expect(at(after(PAUSE_TOGGLE_MIN_SECONDS))).toBeNull();
+    expect(pauseRefusal({ ...its, shift: paused, to: 'approved', now: after(1) })).toBe('tooSoon');
+    // The status is told first; without the time nothing is assumed.
+    expect(pauseRefusal({ ...its, shift: paused, to: 'paused', now: after(1) })).toBe(
+      'notApproved',
+    );
+    expect(pauseRefusal({ ...its, shift: changed, to: 'paused' })).toBeNull();
+  });
+
+  it('pauseWaitMs counts down to 0', () => {
+    const updatedAt = new Date('2026-12-15T15:00:00Z');
+    expect(pauseWaitMs(updatedAt, updatedAt)).toBe(PAUSE_TOGGLE_MIN_SECONDS * 1000);
+    expect(pauseWaitMs(updatedAt, new Date(updatedAt.getTime() + 4000))).toBe(
+      PAUSE_TOGGLE_MIN_SECONDS * 1000 - 4000,
+    );
+    expect(pauseWaitMs(updatedAt, new Date(updatedAt.getTime() + 60_000))).toBe(0);
+  });
 });
 
 describe('closingRefusal (approved | paused → closing)', () => {
@@ -99,7 +126,10 @@ describe('endOdometerIssue', () => {
   it.each([
     [1200, 1200, null],
     [1250, 1200, null],
-    [MAX_ODOMETER_KM, 0, null],
+    [1200 + MAX_SHIFT_KM, 1200, null],
+    [1201 + MAX_SHIFT_KM, 1200, 'outOfRange'],
+    [MAX_ODOMETER_KM, MAX_ODOMETER_KM - MAX_SHIFT_KM, null],
+    [MAX_ODOMETER_KM, 0, 'outOfRange'],
     [1199, 1200, 'notAbove'],
     [1200.5, 1200, 'invalid'],
     [-1, 0, 'outOfRange'],
@@ -114,5 +144,22 @@ describe('startOdometerIssue', () => {
     expect(startOdometerIssue(100, null)).toBeNull();
     expect(startOdometerIssue(100, 100)).toBeNull();
     expect(startOdometerIssue(99, 100)).toBe('belowLast');
+  });
+});
+
+describe('settledStartOdometerIssue (the owner corrects the departure)', () => {
+  const declaredStartKm = MAX_ODOMETER_KM - MAX_SHIFT_KM;
+
+  it.each([
+    ['kept as declared, even below the last arrival', declaredStartKm, 9_999_999, null],
+    ['corrected on a vehicle never settled', 1200, null, null],
+    ['corrected to the last arrival', 1200, 1200, null],
+    ['corrected to 0', 0, null, null],
+    ['corrected below the last arrival', 1199, 1200, 'notAbove'],
+    ['corrected with decimals', 1200.5, null, 'invalid'],
+    ['corrected below 0', -1, null, 'outOfRange'],
+    ['corrected past the cap', MAX_ODOMETER_KM + 1, null, 'outOfRange'],
+  ] as const)('%s', (_case, startKm, lastKm, issue) => {
+    expect(settledStartOdometerIssue({ startKm, declaredStartKm, lastKm })).toBe(issue);
   });
 });

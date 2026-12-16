@@ -105,6 +105,7 @@ const CHANGE_MESSAGES: Record<PauseRefusal | ClosingRefusal, string> = {
   readOnly: 'La distribuidora está en solo lectura: la jornada no puede cambiar.',
   notApproved: 'Solo se pausa una jornada en reparto.',
   notPaused: 'Esta jornada no está en pausa.',
+  tooSoon: 'La jornada acaba de cambiar. Espera unos segundos y vuelve a intentarlo.',
   notOut: 'Esta jornada no está en reparto. Actualizamos la jornada.',
   carryingOrder:
     'Todavía lleva un pedido: entrégalo o pide a la central que lo quite antes de terminar.',
