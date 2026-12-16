@@ -130,6 +130,8 @@ export function DeliveryAction(props: DeliveryActionProps) {
           loading={isRunning}
           loadingLabel="Guardando…"
           disabled={blockedBy !== null || needsPayment || isWaiting}
+          // While it waits it keeps the focus, and the line above says why and for how long.
+          focusableWhenDisabled={isWaiting}
           aria-describedby={reason ? hintId : undefined}
           onClick={press}
         >

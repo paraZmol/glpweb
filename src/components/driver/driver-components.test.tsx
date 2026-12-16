@@ -229,8 +229,9 @@ describe('DeliveryAction', () => {
       /Marca la entrega cuando el cliente ya tenga su balón\. Se activa en (19|20) s\./,
     );
     expect(markup).toContain('role="timer"');
+    // Focusable while it waits (a11y), yet not pressable: aria-disabled, not the native attribute.
     expect(markup).toMatch(
-      /<button[^>]*disabled[^>]*aria-describedby="[^"]+"[^>]*>[^]*Entregado en (19|20) s/,
+      /<button(?![^>]* disabled="")[^>]*aria-disabled="true"[^>]*aria-describedby="[^"]+"[^>]*>[^]*Entregado en (19|20) s/,
     );
     // The end is said once, politely: the live line starts empty.
     expect(markup).toMatch(/<p aria-live="polite" class="sr-only"><\/p>/);
