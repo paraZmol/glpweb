@@ -20,6 +20,7 @@ const areas = {
   office: () => import('./pages/office'),
   // Screens of the office opened now and then: they stay out of the chunk of every other one.
   officeTeam: () => import('./pages/office/team'),
+  officeShifts: () => import('./pages/office/shifts-area'),
   officePromotions: () => import('./pages/office/promotions'),
   platform: () => import('./pages/platform'),
 };
@@ -133,8 +134,8 @@ const accountRoutes: RouteObject = {
       [
         { path: ROUTES.officeHome, lazy: from('office', (m) => m.OfficeHomePage) },
         { path: ROUTES.officeOrders, lazy: from('office', (m) => m.OrdersPage) },
-        { path: ROUTES.officeShifts, lazy: from('office', (m) => m.ShiftsPage) },
-        { path: ROUTES.officeShift, lazy: from('office', (m) => m.ShiftPage) },
+        { path: ROUTES.officeShifts, lazy: from('officeShifts', (m) => m.ShiftsPage) },
+        { path: ROUTES.officeShift, lazy: from('officeShifts', (m) => m.ShiftPage) },
         { path: ROUTES.officeProfile, lazy: from('officeTeam', (m) => m.EditProfilePage) },
         { path: ROUTES.officeCatalog, lazy: from('office', (m) => m.CatalogPage) },
         { path: ROUTES.officePromotions, lazy: from('officePromotions', (m) => m.PromotionsPage) },
