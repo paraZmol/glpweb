@@ -73,6 +73,23 @@ export function ShiftsBoard(props: ShiftsBoardProps) {
         )}
       </section>
       <div className="flex flex-col gap-6">
+        {closing.length > 0 && (
+          <section aria-labelledby="por-liquidar" className="flex flex-col gap-3">
+            <h2 id="por-liquidar" className="flex items-baseline gap-2 text-lg font-bold">
+              Por liquidar
+              <span className="text-base font-semibold text-muted-foreground tabular-nums">
+                {closing.length}
+              </span>
+            </h2>
+            <Panel dense>
+              <ul className="flex flex-col divide-y">
+                {closing.map((shift) => (
+                  <ClosingShiftRow key={shift.id} shift={shift} isOwner={actor.role === 'owner'} />
+                ))}
+              </ul>
+            </Panel>
+          </section>
+        )}
         <section aria-labelledby="en-reparto" className="flex flex-col gap-3">
           <h2 id="en-reparto" className="flex items-baseline gap-2 text-lg font-bold">
             En reparto
@@ -106,23 +123,6 @@ export function ShiftsBoard(props: ShiftsBoardProps) {
             )}
           </Panel>
         </section>
-        {closing.length > 0 && (
-          <section aria-labelledby="por-liquidar" className="flex flex-col gap-3">
-            <h2 id="por-liquidar" className="flex items-baseline gap-2 text-lg font-bold">
-              Por liquidar
-              <span className="text-base font-semibold text-muted-foreground tabular-nums">
-                {closing.length}
-              </span>
-            </h2>
-            <Panel dense>
-              <ul className="flex flex-col divide-y">
-                {closing.map((shift) => (
-                  <ClosingShiftRow key={shift.id} shift={shift} isOwner={actor.role === 'owner'} />
-                ))}
-              </ul>
-            </Panel>
-          </section>
-        )}
       </div>
     </div>
   );
