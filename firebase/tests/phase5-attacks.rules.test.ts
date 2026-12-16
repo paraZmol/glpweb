@@ -394,6 +394,91 @@ describe('the departure odometer (security review follow-up)', () => {
   });
 });
 
+describe('read-only distributors (suspended): reads stay, no write of phase 5 passes', () => {
+  const S = WORLD.suspended.d;
+  const BACK = shiftId('ReadOnly');
+
+  beforeEach(async () => {
+    await seedFleet(env, S);
+    await seedShift(
+      env,
+      BACK,
+      storedShift('driver-suspended', {
+        status: 'closing',
+        vehicle: MOTO_COPY,
+        helper: null,
+        approvedLoad: { p00: 1 },
+        declaredLoad: { p00: 1 },
+        endOdometerKm: 1250,
+        endedBy: 'driver-suspended',
+        endedAt: OLD,
+      }),
+      S,
+    );
+    await seedDoc(env, odometerPath(S, 'v00'), {
+      km: 1100,
+      shiftId: shiftId('Last'),
+      updatedAt: OLD,
+    });
+  });
+
+  it('the driver still reads its shift and the odometer of the vehicle', async () => {
+    const driver = as('driver-suspended');
+    await assertSucceeds(getDoc(doc(driver, shiftPath(S, BACK))));
+    await assertSucceeds(getDoc(doc(driver, odometerPath(S, 'v00'))));
+  });
+
+  /** The owner settles BACK correcting its departure (one cylinder missing, with a note). */
+  function settleBack(db: Db): Promise<void> {
+    const batch = writeBatch(db);
+    batch.set(doc(db, settlementPath(S, BACK)), {
+      driverUid: 'driver-suspended',
+      lines: {
+        p00: {
+          returnedFull: 0,
+          expectedFull: 1,
+          fullMismatch: -1,
+          emptiesReceived: 0,
+          expectedEmpties: 0,
+          emptiesMismatch: 0,
+        },
+      },
+      cashReceivedCents: 0,
+      expectedCashCents: 0,
+      cashMismatchCents: 0,
+      note: 'Un balón no volvió',
+      declaredStartOdometerKm: 1200,
+      startOdometerKm: 1150,
+      declaredEndOdometerKm: 1250,
+      endOdometerKm: 1250,
+      settledBy: 'owner-suspended',
+      settledAt: serverTimestamp(),
+    });
+    batch.update(doc(db, shiftPath(S, BACK)), {
+      status: 'closed',
+      startOdometerKm: 1150,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, odometerPath(S, 'v00')), {
+      km: 1250,
+      shiftId: BACK,
+      updatedAt: serverTimestamp(),
+    });
+    return batch.commit();
+  }
+
+  it('the owner cannot settle it, not even to correct a false departure', async () => {
+    await assertFails(settleBack(as('owner-suspended')));
+    // The same request passes once the distributor is active again.
+    await env.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), `distributors/${S}/private/control`), {
+        status: 'active',
+      }),
+    );
+    await assertSucceeds(settleBack(as('owner-suspended')));
+  });
+});
+
 describe('who reads a settlement', () => {
   it('only a Google session of the owner or its driver, never the office or another driver', async () => {
     await seedShift(env, shiftId('Read'), storedShift('driver-a', { status: 'closed' }));
