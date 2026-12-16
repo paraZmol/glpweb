@@ -14,6 +14,7 @@ import type { DeliveryRating } from '../../domain/orders/rating';
 import { unlistedDistributor } from '../../domain/tenancy/unlisted';
 import { OrderComplaints, DistributorContact } from './distributor-card';
 import { CancelOrder } from './cancel-order';
+import { OrderPaid } from './order-paid';
 import { OrderReceipt } from './order-receipt';
 import { OrderSummary } from './order-summary';
 import { lineText, OrderRow } from './order-row';
@@ -205,13 +206,21 @@ describe('how the customer pays, in the receipt', () => {
     textOf(html(<OrderReceipt order={order} contact={null} distributor={distributor} />));
 
   it('with an order on its way and a number, says where to pay with Yape or Plin', () => {
-    // The number sits in its own span (kept on one line): the static text spaces it out.
-    const text = receipt(orderOf({ status: 'onTheWay', onTheWayAt: AT })).replaceAll(' .', '.');
+    const out = html(
+      <OrderReceipt
+        order={orderOf({ status: 'onTheWay', onTheWayAt: AT })}
+        contact={null}
+        distributor={WITH_YAPE}
+      />,
+    );
+    const text = textOf(out);
 
     expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
+    expect(text).toMatch(/Paga con Yape o Plin:\s*900 000 019/);
     expect(text).toContain(
-      'Puedes pagar con Yape o Plin al 900 000 019. Pagas directo a Gas Demo Norte: Hornilla no cobra ni recibe ese dinero. Confirma el número con el repartidor antes de pagar.',
+      'El pago va directo a Gas Demo Norte, no a Hornilla. Confirma el número con el repartidor antes de pagar.',
     );
+    expect(out).toMatch(/<button[^>]*class="[^"]*h-12[^"]*"[^>]*>[^]*Copiar número/);
   });
 
   it('without a number says nothing of Yape nor Plin', () => {
@@ -222,29 +231,38 @@ describe('how the customer pays, in the receipt', () => {
     expect(receipt(orderOf({ status: 'cancelled', cancelledAt: AT }))).not.toMatch(/Yape/);
   });
 
-  it('delivered in cash, says what was handed over, the total, the change and who gives the receipt', () => {
+  it('delivered and paid, the receipt leaves how it was paid to the status (above the rating)', () => {
+    const payment = { method: 'yape', amountCents: 9600 } as const;
+    const text = receipt(orderOf({ status: 'delivered', deliveredAt: AT, payment }));
+
+    expect(text).not.toContain('Pagaste con');
+    expect(text).not.toContain('Paga con Yape');
+  });
+
+  it('delivered in cash, says the total, what was handed over, the change and who gives the receipt', () => {
     const payment = {
       method: 'cash',
       amountCents: 9600,
       paidWithCents: 10_000,
       changeCents: 400,
     } as const;
-    const text = receipt(orderOf({ status: 'delivered', deliveredAt: AT, payment }));
+    const text = textOf(html(<OrderPaid payment={payment} currency="PEN" name="Gas Demo Norte" />));
 
-    expect(text).toContain('Pagaste con S/ 100.00. Total S/ 96.00. Vuelto S/ 4.00.');
+    expect(text).toMatch(/Total\s*S\/ 96\.00\s*Pagaste con\s*S\/ 100\.00\s*Vuelto\s*S\/ 4\.00/);
     expect(text).toContain(
       'Pide tu comprobante a Gas Demo Norte. Hornilla no emite boleta ni factura.',
     );
-    expect(text).not.toContain('Puedes pagar con Yape');
   });
 
   it.each([
-    ['yape', 'Pagaste con Yape.'],
-    ['plin', 'Pagaste con Plin.'],
+    ['yape', 'Yape'],
+    ['plin', 'Plin'],
   ] as const)('delivered with %s, says so', (method, said) => {
     const payment = { method, amountCents: 9600 };
+    const text = textOf(html(<OrderPaid payment={payment} currency="PEN" name="Gas Demo Norte" />));
 
-    expect(receipt(orderOf({ status: 'delivered', deliveredAt: AT, payment }))).toContain(said);
+    expect(text).toMatch(new RegExp(`Total\\s*S/ 96\\.00\\s*Pagaste con\\s*${said}`));
+    expect(text).not.toContain('Vuelto');
   });
 });
 

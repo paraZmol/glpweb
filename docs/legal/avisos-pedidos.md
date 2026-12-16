@@ -178,11 +178,11 @@ Todo lo de abajo es nuevo. **Hoy no existen las pantallas**: se añaden con el p
 **9.2 Repartidor al cobrar (paso 5.4).** Con el número cargado: `Yape o Plin al [número] (de [Distribuidora]). Confirma en tu celular que el pago llegó antes de marcarlo como pagado.` Sin número: `Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.` Hornilla no verifica el pago: lo anota el repartidor.
 
 **9.3 Cliente, con el pedido en curso (paso 5.4).** Solo si la distribuidora puso un número:
-- `Puedes pagar con Yape o Plin al [número]. Pagas directo a [Distribuidora]: Hornilla no cobra ni recibe ese dinero. Confirma el número con el repartidor antes de pagar.`
+- Como línea principal, `Paga con Yape o Plin: [número]`, y debajo, más pequeña: `El pago va directo a [Distribuidora], no a Hornilla. Confirma el número con el repartidor antes de pagar.` Al lado, el botón `Copiar número` (si el navegador no deja copiar, se pide anotarlo a mano). Hornilla no cobra ni recibe ese dinero.
 - Además del anterior, siempre que pague al recibir: `Pagas al recibir, directo a [Distribuidora].` (el texto de la sección 1 sigue valiendo antes de pedir; no se muestra el número en el formulario).
 
 **9.4 Cliente, con el pedido entregado (paso 5.4).**
-- `Pagaste con [Efectivo | Yape | Plin].` En efectivo: `Pagaste con S/ [billete]. Total S/ [total]. Vuelto S/ [vuelto].`
+- En filas de dato y valor: `Total` S/ [total] y `Pagaste con` [Efectivo | Yape | Plin]. En efectivo, `Pagaste con` muestra el billete (S/ [billete]) y se añade `Vuelto` S/ [vuelto]. Va encima de la calificación, que es opcional.
 - `Pide tu comprobante a [Distribuidora]. Hornilla no emite boleta ni factura.` (junto al enlace al Libro de Reclamaciones de la distribuidora, si lo dio, o al texto alterno de la sección 1).
 
 **9.5 Pausa de la jornada (paso 5.3).**

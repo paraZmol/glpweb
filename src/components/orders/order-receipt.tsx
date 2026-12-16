@@ -63,11 +63,14 @@ export function OrderReceipt({ order, contact, distributor }: OrderReceiptProps)
         currency={order.currency}
         className="mt-1"
       />
-      <OrderPayment
-        order={order}
-        name={distributor.name}
-        yapePlinPhone={distributor.yapePlinPhone ?? null}
-      />
+      {/* Delivered and paid, how it was paid goes with the status, above the rating. */}
+      {!(order.status === 'delivered' && order.payment) && (
+        <OrderPayment
+          order={order}
+          name={distributor.name}
+          yapePlinPhone={distributor.yapePlinPhone ?? null}
+        />
+      )}
       {order.status !== 'delivered' && order.status !== 'cancelled' && (
         <p className="mt-2 font-semibold">
           Tiempo estimado: unos {order.promisedMinutes} minutos (referencia, no garantía)

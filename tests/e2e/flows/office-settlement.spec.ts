@@ -282,11 +282,13 @@ test('the customer reads where to pay with Yape or Plin while the order comes, a
   await shiftOf(shop, 'uno', 'approved');
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   const orderId = await sendOrderTo(customer.page, shop);
+  await expect(customer.page.getByText('Paga con Yape o Plin: 900 000 096')).toBeVisible();
   await expect(
     customer.page.getByText(
-      `Puedes pagar con Yape o Plin al 900 000 096. Pagas directo a ${shop.name}: Hornilla no cobra ni recibe ese dinero. Confirma el número con el repartidor antes de pagar.`,
+      `El pago va directo a ${shop.name}, no a Hornilla. Confirma el número con el repartidor antes de pagar.`,
     ),
   ).toBeVisible();
+  await expect(button(customer.page, 'Copiar número')).toBeVisible();
 
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   const act = staffActions(driver.page, { uid: shop.person('uno').uid, role: 'driver' }, shop.id);
@@ -297,14 +299,15 @@ test('the customer reads where to pay with Yape or Plin while the order comes, a
   expect((await act.deliver(orderId, 5000)).ok).toBe(true);
 
   await customer.page.reload();
-  await expect(
-    customer.page.getByText('Pagaste con S/ 50.00. Total S/ 50.00. Vuelto S/ 0.00.'),
-  ).toBeVisible();
+  const paid = customer.page.getByRole('region', { name: 'Pago' });
+  await expect(paid).toContainText(/Total\s*S\/ 50\.00/);
+  await expect(paid).toContainText(/Pagaste con\s*S\/ 50\.00/);
+  await expect(paid).toContainText(/Vuelto\s*S\/ 0\.00/);
   await expect(
     customer.page.getByText(
       `Pide tu comprobante a ${shop.name}. Hornilla no emite boleta ni factura.`,
     ),
   ).toBeVisible();
-  await expect(customer.page.getByText(/Puedes pagar con Yape/)).toHaveCount(0);
+  await expect(customer.page.getByText(/Paga con Yape/)).toHaveCount(0);
   expect(customer.errors).toEqual([]);
 });
