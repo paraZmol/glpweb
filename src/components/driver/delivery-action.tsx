@@ -1,4 +1,4 @@
-import { Bike, MapPinCheck, PackageCheck } from 'lucide-react';
+import { Bike, MapPinCheck, PackageCheck, Timer } from 'lucide-react';
 import { useId, useState } from 'react';
 import { CriticalButton } from '@/components/common/critical-button';
 import { InlineAlert } from '@/components/common/inline-alert';
@@ -7,6 +7,9 @@ import type { Order } from '@/domain/orders/order';
 import type { Payment, PaymentMethod } from '@/domain/orders/payment';
 import { type DeliveryMove, MOVE_LABELS } from '@/features/orders/delivery-steps';
 import { isPaymentReady, readPayment } from '@/features/orders/delivery-payment';
+import { DELIVERY_WAIT_NOTICE } from '@/features/orders/driver-messages';
+import { useDeliveryWait } from '@/features/orders/use-delivery-wait';
+import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
@@ -21,6 +24,8 @@ const AFTER_PRESS: Record<DeliveryMove, string> = {
 
 type DeliveryActionProps = {
   order: Order;
+  /** The distributor's Yape/Plin number, shown when the customer pays that way; null for none. */
+  yapePlin: { phone: string | null; distributorName: string };
   move: DeliveryMove;
   /** Why nothing can be pressed right now (read-only, no connection); null when it can. The payment still shows. */
   blockedBy: string | null;
@@ -33,7 +38,7 @@ type DeliveryActionProps = {
 
 /** The one button of the order, and the way of paying that the last step asks for. */
 export function DeliveryAction(props: DeliveryActionProps) {
-  const { order, move, blockedBy, isRunning, error, onAdvance, onDeliver } = props;
+  const { order, yapePlin, move, blockedBy, isRunning, error, onAdvance, onDeliver } = props;
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [paidWith, setPaidWith] = useState('');
   const [paymentError, setPaymentError] = useState<string | undefined>();
@@ -41,7 +46,10 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const hintId = useId();
   const isDelivery = move === 'delivered';
   const needsPayment = isDelivery && !isPaymentReady(method, order.totalCents, paidWith);
-  const reason = blockedBy ?? (needsPayment ? PAYMENT_HINT : null);
+  // PLAN 5.4: "Entregado" opens 30 s after "Ya llegué"; the button waits, the write is never refused.
+  const waitLeft = useDeliveryWait(isDelivery ? order.arrivedAt : null);
+  const reason =
+    blockedBy ?? (waitLeft > 0 ? DELIVERY_WAIT_NOTICE : needsPayment ? PAYMENT_HINT : null);
 
   const press = () => {
     if (move !== 'delivered') return onAdvance(move);
@@ -61,6 +69,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
           <PaymentPanel
             totalCents={order.totalCents}
             currency={order.currency}
+            yapePlin={yapePlin}
             method={method}
             paidWith={paidWith}
             error={paymentError}
@@ -88,13 +97,19 @@ export function DeliveryAction(props: DeliveryActionProps) {
         {reason && (
           <p id={hintId} className="rounded-lg bg-card px-1 font-semibold">
             {reason}
+            {waitLeft > 0 && blockedBy === null && (
+              <span role="timer" className="mt-1 flex items-center gap-2 text-lg font-extrabold">
+                <Timer aria-hidden="true" className="size-5" strokeWidth={ICON_STROKE} />
+                Faltan <span className="tabular-nums">{waitLeft} s</span>
+              </span>
+            )}
           </p>
         )}
         <CriticalButton
           icon={ICONS[move]}
           loading={isRunning}
           loadingLabel="Guardando…"
-          disabled={blockedBy !== null || needsPayment}
+          disabled={blockedBy !== null || needsPayment || waitLeft > 0}
           aria-describedby={reason ? hintId : undefined}
           onClick={press}
         >

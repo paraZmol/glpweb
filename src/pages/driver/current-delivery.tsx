@@ -85,6 +85,7 @@ export function CurrentDelivery({
             <DeliveryAction
               key={order.status}
               order={order}
+              yapePlin={{ phone: distributor.yapePlinPhone, distributorName: distributor.name }}
               move={move}
               blockedBy={blockedBy}
               isRunning={isRunning || isRefreshing}

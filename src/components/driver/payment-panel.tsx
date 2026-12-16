@@ -1,6 +1,5 @@
 import { Banknote, Check, Smartphone } from 'lucide-react';
 import { useId, useState } from 'react';
-import { InlineAlert } from '@/components/common/inline-alert';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
 import type { PaymentMethod } from '@/domain/orders/payment';
@@ -8,6 +7,7 @@ import { cashShortcuts, PAYMENT_LABELS, readPayment } from '@/features/orders/de
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { parseMoneyCents } from '@/domain/money/parse';
+import { YapePlinNotice } from './yape-plin-notice';
 
 const CHOICE = cn(
   'press flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-lg font-bold min-[400px]:px-3',
@@ -22,6 +22,8 @@ const METHODS = ['cash', 'yape', 'plin'] as const satisfies readonly PaymentMeth
 type PaymentPanelProps = {
   totalCents: number;
   currency: string;
+  /** The distributor's Yape/Plin number (null when it gave none) and its name. */
+  yapePlin: { phone: string | null; distributorName: string };
   method: PaymentMethod | null;
   /** What the customer handed over, as typed. */
   paidWith: string;
@@ -34,7 +36,8 @@ type PaymentPanelProps = {
 
 /** "¿Cómo pagó?": the frozen total is never typed; cash asks only what was handed over. */
 export function PaymentPanel(props: PaymentPanelProps) {
-  const { totalCents, currency, method, paidWith, error, onMethod, onPaidWith, onTyping } = props;
+  const { totalCents, currency, yapePlin, method, paidWith, error } = props;
+  const { onMethod, onPaidWith, onTyping } = props;
   const [hasLeftField, setHasLeftField] = useState(false);
   const id = useId();
   const handed = parseMoneyCents(paidWith);
@@ -129,12 +132,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
           </p>
         </div>
       )}
-      {(method === 'yape' || method === 'plin') && (
-        <InlineAlert tone="info">
-          Mira en la pantalla del cliente que el pago de {formatMoney(totalCents, currency)} salió
-          bien, antes de entregar.
-        </InlineAlert>
-      )}
+      {(method === 'yape' || method === 'plin') && <YapePlinNotice {...yapePlin} />}
       {shownError && <FieldError id={`${id}-error`}>{shownError}</FieldError>}
     </div>
   );

@@ -142,11 +142,22 @@ describe('what the driver reads of the order it carries', () => {
   });
 });
 
+const YAPE: { phone: string | null; distributorName: string } = {
+  phone: '900000019',
+  distributorName: 'Gas Demo Norte',
+};
+const NO_YAPE = { phone: null, distributorName: 'Gas Demo Norte' };
+
 describe('DeliveryAction', () => {
-  const action = (status: 'assigned' | 'onTheWay' | 'arrived', blockedBy: string | null = null) =>
+  const action = (
+    status: 'assigned' | 'onTheWay' | 'arrived',
+    blockedBy: string | null = null,
+    arrivedAt: Date | null = null,
+  ) =>
     html(
       <DeliveryAction
-        order={orderOf({ status, driverUid: 'd1' })}
+        order={orderOf({ status, driverUid: 'd1', arrivedAt })}
+        yapePlin={YAPE}
         move={status === 'assigned' ? 'onTheWay' : status === 'onTheWay' ? 'arrived' : 'delivered'}
         blockedBy={blockedBy}
         isRunning={false}
@@ -193,15 +204,32 @@ describe('DeliveryAction', () => {
   it('writes no hint on the steps that need no payment', () => {
     expect(textOf(action('assigned'))).not.toContain('Elige cómo pagó');
   });
+
+  // PLAN 5.4: 30 s between "Ya llegué" and "Entregado", counted from the stored arrival.
+  it('waits with a countdown right after arriving, the button disabled and described', () => {
+    const markup = action('arrived', null, new Date(Date.now() - 10_000));
+    const text = textOf(markup);
+    expect(text).toContain('Espera un momento: la entrega se puede marcar 30 s después de llegar.');
+    expect(text).toMatch(/Faltan (19|20) s/);
+    expect(markup).toContain('role="timer"');
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*aria-describedby="[^"]+"[^>]*>[^]*Entregado/);
+  });
+
+  it('shows no countdown once the wait is over', () => {
+    const text = textOf(action('arrived', null, new Date(Date.now() - 60_000)));
+    expect(text).not.toContain('Espera un momento');
+    expect(text).toContain('Elige cómo pagó para entregar');
+  });
 });
 
 describe('PaymentPanel', () => {
-  const panel = (method: 'cash' | 'yape' | null, paidWith = '') =>
+  const panel = (method: 'cash' | 'yape' | null, paidWith = '', yapePlin = YAPE) =>
     textOf(
       html(
         <PaymentPanel
           totalCents={4800}
           currency="PEN"
+          yapePlin={yapePlin}
           method={method}
           paidWith={paidWith}
           onMethod={() => {}}
@@ -222,6 +250,7 @@ describe('PaymentPanel', () => {
       <PaymentPanel
         totalCents={4800}
         currency="PEN"
+        yapePlin={YAPE}
         method="cash"
         paidWith=""
         onMethod={() => {}}
@@ -232,10 +261,26 @@ describe('PaymentPanel', () => {
     expect(textOf(markup).trimEnd().endsWith('S/')).toBe(true);
   });
 
-  it('asks to check the customer screen for Yape and shows no cash fields', () => {
+  // avisos-pedidos §9.2 (PLAN 5.4).
+  it('shows the Yape/Plin number of the distributor for Yape, and no cash fields', () => {
     const text = panel('yape');
-    expect(text).toContain('Mira en la pantalla del cliente');
+    expect(text).toContain('Yape o Plin al 900 000 019 (de Gas Demo Norte).');
+    expect(text).toContain(
+      'Confirma en tu celular que el pago llegó antes de marcarlo como pagado.',
+    );
     expect(text).not.toContain('¿Con cuánto pagó?');
+  });
+
+  it('says the distributor gave no number when it has none', () => {
+    const text = panel('yape', '', NO_YAPE);
+    expect(text).toContain(
+      'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
+    );
+    expect(text).not.toContain('Yape o Plin al');
+  });
+
+  it('shows no Yape/Plin line while paying in cash', () => {
+    expect(panel('cash', '50')).not.toContain('Yape o Plin al');
   });
 });
 
