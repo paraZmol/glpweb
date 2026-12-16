@@ -6,6 +6,7 @@
 // the screen open, and the direct attempt against the rules for each "rechaza". Tests that write
 // work on a distributor of their own. Set ROLE_WALKER_SHOTS to a folder to also save captures.
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { type Actors, DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { placePin } from '../support/central-pin';
 import {
@@ -341,6 +342,8 @@ test('a driver from opening the shift to delivering, with reloads, Back and doub
   await page.goForward();
   await button(page, 'Llegué').dblclick();
   await expect(page.getByText('Pedido · Llegaste', { exact: true })).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(own.id, orderId);
   await page.reload();
   await expect(page.getByText('Pedido · Llegaste', { exact: true })).toBeVisible();
 

@@ -45,8 +45,9 @@ const SHIFT_FIELD_MESSAGES: Record<string, string> = {
   'load:outOfRange': 'Llevas más balones de los que caben en el vehículo.',
   'startOdometerKm:invalid': 'Escribe el kilometraje en números enteros.',
   'startOdometerKm:outOfRange': `Escribe un kilometraje de 0 a ${MAX_ODOMETER_KM}.`,
+  // avisos-pedidos §9.6, still without the "([km] km)": no read of the vehicle's odometer yet.
   'startOdometerKm:notAbove':
-    'El kilometraje no puede ser menor que el de llegada de la última jornada liquidada de este vehículo.',
+    'El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo.',
   'endOdometerKm:invalid': 'Escribe el kilometraje de llegada en números enteros.',
   'endOdometerKm:outOfRange': `Escribe un kilometraje de 0 a ${MAX_ODOMETER_KM}.`,
   'endOdometerKm:notAbove': 'El kilometraje de llegada no puede ser menor que el de salida.',

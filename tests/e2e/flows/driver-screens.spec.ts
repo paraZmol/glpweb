@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { SEED_USERS } from '../../seed/data';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { sendOrder, signInNewCustomer } from '../support/customer-order';
 import { readDocument, uniqueAutoId, uniqueTag, writeDocument } from '../support/emulator-admin';
@@ -128,6 +129,8 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   await expect(carrying(page, 'En camino')).toBeVisible();
   await page.getByRole('button', { name: 'Llegué' }).click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(NORTE.id, orderId);
   const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
   await expect(deliver).toBeDisabled();
   await page.getByRole('radio', { name: 'Efectivo' }).click();
@@ -297,6 +300,7 @@ test('cash is never filled in beforehand: "Entregado" waits for "Justo", a bill 
   expect(await actions.start(orderId)).toMatchObject({ ok: true });
   expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  await backdateArrivalAsAdmin(NORTE.id, orderId);
   const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
   await expect(deliver).toBeDisabled();
   await page.getByRole('radio', { name: 'Efectivo' }).click();
@@ -323,6 +327,7 @@ test('without a connection the payment and the total stay, and the button says w
   expect(await actions.start(orderId)).toMatchObject({ ok: true });
   expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  await backdateArrivalAsAdmin(NORTE.id, orderId);
   await page.getByRole('radio', { name: 'Efectivo' }).click();
   await page.getByRole('button', { name: 'Justo' }).click();
   await page.context().setOffline(true);

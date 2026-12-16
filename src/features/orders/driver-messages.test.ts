@@ -12,6 +12,8 @@ describe('describeDriverOrderError', () => {
     ['driverBusy', /Ya llevas un pedido/],
     ['driverNotOnShift', /jornada ya no está aprobada/],
     ['notEnoughStock', /No te alcanzan los balones/],
+    // PLAN 5.4, avisos-pedidos §9.6: the wait is the platform's, nobody is accused.
+    ['tooSoon', /^Espera un momento: la entrega se puede marcar 30 s después de llegar\.$/],
   ] as const)('speaks to the driver when %s', (reason, text) => {
     expect(describeDriverOrderError(new OrderTransitionError(reason))).toMatch(text);
   });

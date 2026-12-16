@@ -1,5 +1,4 @@
 import { expect, type Page } from '@playwright/test';
-import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { driverWorld } from '../support/driver-world';
 import { deleteDocument, readDocument } from '../support/emulator-admin';
@@ -103,7 +102,6 @@ test('the driver ends the shift with the arrival odometer, reads the cuadre and,
 
   expect(await actions.start(orderId)).toMatchObject({ ok: true });
   expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
-  await backdateArrivalAsAdmin(NORTE.id, orderId);
   expect(await actions.deliver(orderId, 4800)).toMatchObject({ ok: true });
   // The order in hand is followed live: once delivered, the shift can end.
   await expect(page.getByText(CARRYING)).toHaveCount(0);

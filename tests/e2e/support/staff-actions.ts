@@ -4,7 +4,8 @@
 // (`src/features/auth/e2e-staff-entry.ts`). EVERYTHING HERE IS INVENTED.
 import { expect, type Page } from '@playwright/test';
 import type { SeedUser } from '../../seed/data';
-import { createTestAccount, uniqueAutoId, writeDocument } from './emulator-admin';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
+import { createTestAccount, readDocument, uniqueAutoId, writeDocument } from './emulator-admin';
 import { NORTE } from './order-fixtures';
 import { signInAs } from './sign-in';
 
@@ -80,15 +81,23 @@ export function staffActions(page: Page, who: Who, distributorId: string = NORTE
       }),
     start: (orderId: string) => move(orderId, 'assigned', 'onTheWay'),
     arrive: (orderId: string) => move(orderId, 'onTheWay', 'arrived'),
-    deliver: (orderId: string, totalCents: number) =>
-      move(orderId, 'arrived', 'delivered', {
+    /**
+     * Delivers, paid in exact cash, as if the driver had waited the 30 s after arriving that the
+     * rules ask (PLAN 5.4): the arrival of an arrived order is moved back first (anything else is
+     * left alone, so a refusal stays the one under test). The wait has its own test.
+     */
+    deliver: async (orderId: string, totalCents: number) => {
+      const stored = await readDocument(`distributors/${distributorId}/orders/${orderId}`);
+      if (stored?.status === 'arrived') await backdateArrivalAsAdmin(distributorId, orderId);
+      return move(orderId, 'arrived', 'delivered', {
         payment: {
           method: 'cash',
           amountCents: totalCents,
           paidWithCents: totalCents,
           changeCents: 0,
         },
-      }),
+      });
+    },
     cancel: (orderId: string, from: OrderStatusName, reason: string, note: string | null = null) =>
       move(orderId, from, 'cancelled', { cancellation: { reason, note } }),
     order: (orderId: string) => run('readOrder', distributorId, orderId),

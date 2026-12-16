@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { countDocuments, readDocument } from '../support/emulator-admin';
 import { carrying, orderPath, pendingCards, TOTAL } from '../support/own-shop-orders';
@@ -73,6 +74,8 @@ test('without signal at each step the button says why, "Cómo llegar" keeps its 
     await button(page, step.press).click();
     await expect(carrying(page, step.then)).toBeVisible();
   }
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
 
   // Delivering: the payment stays on screen while the signal is away.
   await payCash(page);
@@ -131,6 +134,8 @@ test('the signal drops right as the driver presses "Entregado": never charged tw
   await expect(carrying(page, 'En camino')).toBeVisible();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await payCash(page);
   const before = await countDocuments(history(shop.id, orderId));
   await loseSignalOnNextWrite(context);
@@ -176,6 +181,8 @@ test('slow 3G: accepting and charging with a second tap makes one change, not tw
   await expect(carrying(page, 'En camino')).toBeVisible();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await payCash(page);
   const beforeCharge = await countDocuments(history(shop.id, orderId));
   await slowThreeG(context, page);
@@ -199,12 +206,16 @@ test('a reload in the middle of the charge fills nothing by itself and charging 
   await expect(carrying(page, 'En camino')).toBeVisible();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await payCash(page);
   await expect(page.getByLabel('¿Con cuánto pagó?')).toHaveValue('50.00');
 
   await page.reload();
 
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await expect(page.getByRole('radio', { name: 'Efectivo' })).toHaveAttribute(
     'aria-checked',
     'false',
@@ -248,6 +259,8 @@ test('the tab goes to the background and comes back: the order is still there an
   await expect(button(page, 'Llegué')).toBeEnabled();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   expect(await readDocument(orderPath(shop, orderId))).toMatchObject({ status: 'arrived' });
   expect(driver.errors).toEqual([]);
 });
@@ -274,6 +287,8 @@ test('a phone four times slower and 360 x 640: the driver can read, press and pa
   await expect(carrying(page, 'En camino')).toBeVisible();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await payCash(page);
   const charge = button(page, `Entregado · ${TOTAL}`);
   await charge.scrollIntoViewIfNeeded();
@@ -294,6 +309,8 @@ test('the charge reaches the server but the answer is lost: the order closes by 
   await expect(carrying(page, 'En camino')).toBeVisible();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await payCash(page);
   const before = await countDocuments(history(shop.id, orderId));
   // The commit is sent for real; the phone loses the signal before the answer gets back.

@@ -29,7 +29,7 @@ describe('describeShiftError', () => {
     [new ShiftSettlementError('ownShift'), /Nadie liquida su propia jornada/],
     [
       new InvalidInputError([{ field: 'startOdometerKm', code: 'notAbove' }]),
-      /menor que el de llegada de la última jornada liquidada/,
+      /^El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo\.$/,
     ],
     [
       new InvalidInputError([{ field: 'endOdometerKm', code: 'notAbove' }]),
