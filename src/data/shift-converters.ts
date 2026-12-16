@@ -86,6 +86,11 @@ export const parseShift: Parser<Shift> = (id, path, data) => {
     endOdometerKm: read.integerOrNull('endOdometerKm'),
     endedBy: read.textOrNull('endedBy'),
     endedAt: read.dateOrNull('endedAt'),
+    // Added on 2026-12-16 (security review): absent until the first pause or resume.
+    pausedBy: read.textOrNull('pausedBy'),
+    pausedAt: read.dateOrNull('pausedAt'),
+    resumedBy: read.textOrNull('resumedBy'),
+    resumedAt: read.dateOrNull('resumedAt'),
     createdAt,
     updatedAt: read.date('updatedAt', createdAt),
   };

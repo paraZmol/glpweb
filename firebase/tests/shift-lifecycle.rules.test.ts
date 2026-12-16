@@ -91,8 +91,21 @@ beforeEach(async () => {
 });
 
 const as = (uid: string) => verified(env, uid);
+/** The signature a pause or a resume carries (privacy policy 0.10: who and when). */
+const signed = (status: string, uid: string, at: unknown = serverTimestamp()) =>
+  status === 'paused' ? { pausedBy: uid, pausedAt: at } : { resumedBy: uid, resumedAt: at };
+
+/** Pausing (`paused`) or resuming (`approved`) the shift, signed by `uid`. */
 const setStatus = (uid: string, status: string, id = SHIFT, d = A) =>
-  updateDoc(doc(as(uid), shiftPath(d, id)), { status, updatedAt: serverTimestamp() });
+  updateDoc(doc(as(uid), shiftPath(d, id)), {
+    status,
+    ...signed(status, uid),
+    updatedAt: serverTimestamp(),
+  });
+
+/** The shift of driver-a in A as stored now, read by the owner. */
+const storedShiftNow = async () =>
+  (await getDoc(doc(as('owner-a'), shiftPath(A, SHIFT)))).data() ?? {};
 
 /** Bringing the shift back with `km` on the odometer, signed by `uid`. */
 const bringBack = (uid: string, km: unknown = 1250, change: Record<string, unknown> = {}) =>
@@ -156,7 +169,11 @@ describe('pausing and resuming (PLAN 5.3)', () => {
   it('refuses a session that did not come in through Google', async () => {
     const db = verifiedThrough(env, 'driver-a', 'password');
     await assertFails(
-      updateDoc(doc(db, shiftPath(A, SHIFT)), { status: 'paused', updatedAt: serverTimestamp() }),
+      updateDoc(doc(db, shiftPath(A, SHIFT)), {
+        status: 'paused',
+        ...signed('paused', 'driver-a'),
+        updatedAt: serverTimestamp(),
+      }),
     );
   });
 
@@ -184,7 +201,80 @@ describe('pausing and resuming (PLAN 5.3)', () => {
       }),
     );
     await assertFails(
-      updateDoc(doc(as('owner-a'), shiftPath(A, SHIFT)), { status: 'paused', updatedAt: OLD }),
+      updateDoc(doc(as('owner-a'), shiftPath(A, SHIFT)), {
+        status: 'paused',
+        ...signed('paused', 'owner-a'),
+        updatedAt: OLD,
+      }),
+    );
+  });
+
+  // Privacy policy 0.10: who paused or resumed it and when (security review, 2026-12-16).
+  it('stores who paused and who resumed it, and when', async () => {
+    await seedShiftOf(env, 'driver-a');
+    await assertSucceeds(setStatus('owner-a', 'paused'));
+    const paused = await storedShiftNow();
+    expect(paused.pausedBy).toBe('owner-a');
+    expect(paused.pausedAt).toBeInstanceOf(Timestamp);
+    await seedShiftOf(env, 'driver-a', { status: 'paused', pausedBy: 'owner-a', pausedAt: OLD });
+    await assertSucceeds(setStatus('driver-a', 'approved'));
+    const resumed = await storedShiftNow();
+    expect(resumed).toMatchObject({ pausedBy: 'owner-a', resumedBy: 'driver-a' });
+    expect(resumed.resumedAt).toBeInstanceOf(Timestamp);
+  });
+
+  it.each(['paused', 'approved'])('refuses a change to %s without its signature', async (to) => {
+    await seedShiftOf(env, 'driver-a', { status: to === 'paused' ? 'approved' : 'paused' });
+    const change = (patch: Record<string, unknown>) =>
+      updateDoc(doc(as('dispatcher-a'), shiftPath(A, SHIFT)), {
+        status: to,
+        ...patch,
+        updatedAt: serverTimestamp(),
+      });
+    const [byKey, atKey] = to === 'paused' ? ['pausedBy', 'pausedAt'] : ['resumedBy', 'resumedAt'];
+    await assertFails(change({}));
+    await assertFails(change({ [byKey]: 'dispatcher-a' }));
+    await assertFails(change({ [atKey]: serverTimestamp() }));
+    // Signed by somebody else, or dated another time.
+    await assertFails(change(signed(to, 'owner-a')));
+    await assertFails(change(signed(to, 'driver-a')));
+    await assertFails(change(signed(to, 'dispatcher-a', OLD)));
+    await assertFails(
+      change(signed(to, 'dispatcher-a', Timestamp.fromMillis(Date.now() + 60_000))),
+    );
+    await assertSucceeds(change(signed(to, 'dispatcher-a')));
+  });
+
+  it('signs a pause as a pause and a resume as a resume, nothing else', async () => {
+    await assertFails(
+      updateDoc(doc(as('owner-a'), shiftPath(A, SHIFT)), {
+        status: 'paused',
+        ...signed('approved', 'owner-a'),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('owner-a'), shiftPath(A, SHIFT)), {
+        status: 'paused',
+        ...signed('paused', 'owner-a'),
+        ...signed('approved', 'owner-a'),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await seedShiftOf(env, 'driver-a', { status: 'paused' });
+    await assertFails(
+      updateDoc(doc(as('owner-a'), shiftPath(A, SHIFT)), {
+        status: 'approved',
+        ...signed('paused', 'owner-a'),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    // Nor is a signature moved by any other change of the shift.
+    await assertFails(
+      updateDoc(doc(as('owner-a'), shiftPath(A, SHIFT)), {
+        ...signed('approved', 'owner-a'),
+        updatedAt: serverTimestamp(),
+      }),
     );
   });
 
@@ -640,7 +730,11 @@ describe("the vehicle's odometer (PLAN 5.1)", () => {
     await seedShift(env, out, storedShift(OTHER_DRIVER, outOnMoto));
     const db = as('owner-a');
     const batch = writeBatch(db);
-    batch.update(doc(db, shiftPath(A, out)), { status: 'paused', updatedAt: serverTimestamp() });
+    batch.update(doc(db, shiftPath(A, out)), {
+      status: 'paused',
+      ...signed('paused', 'owner-a'),
+      updatedAt: serverTimestamp(),
+    });
     batch.set(doc(db, odometerPath(A, 'v00')), {
       km: 1200,
       shiftId: out,

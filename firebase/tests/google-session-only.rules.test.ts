@@ -644,7 +644,12 @@ const SHIFTS: Case[] = [
     'driver-a',
     async (db) => {
       await seedShiftOf(env, 'driver-a');
-      return updateDoc(doc(db, shiftPath(A, shiftOf('driver-a'))), { status: 'paused', ...stamp });
+      return updateDoc(doc(db, shiftPath(A, shiftOf('driver-a'))), {
+        status: 'paused',
+        pausedBy: 'driver-a',
+        pausedAt: serverTimestamp(),
+        ...stamp,
+      });
     },
   ],
   [

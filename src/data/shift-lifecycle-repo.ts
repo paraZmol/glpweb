@@ -27,7 +27,8 @@ export interface ShiftPause {
 }
 
 /**
- * Pauses (`approved → paused`) or resumes (`paused → approved`) a shift. Paused, the driver
+ * Pauses (`approved → paused`) or resumes (`paused → approved`) a shift, signed by the actor
+ * (`pausedBy`/`pausedAt` or `resumedBy`/`resumedAt`). Paused, the driver
  * takes no orders and the office cannot give it one; it still finishes the order in hand. Not
  * within `PAUSE_TOGGLE_MIN_SECONDS` of the shift's last change (`pauseWaitMs` tells the screen how
  * long; judged here with the device's clock, finally by the rules with the server's).
@@ -43,9 +44,20 @@ export async function pauseShift(pause: ShiftPause): Promise<void> {
       const now = new Date();
       const refusal = pauseRefusal({ actorUid: actor.uid, role, writable, shift, to, now });
       if (refusal) throw new ShiftChangeError(refusal);
-      tx.update(doc(db, paths.shift(d, shiftId)), { status: to, updatedAt: serverTimestamp() });
+      tx.update(doc(db, paths.shift(d, shiftId)), {
+        status: to,
+        ...signatureOf(to, actor.uid),
+        updatedAt: serverTimestamp(),
+      });
     }),
   );
+}
+
+/** Who pauses or resumes, and when: the rules demand the caller and the server's time. */
+function signatureOf(to: ShiftPause['to'], uid: string) {
+  return to === 'paused'
+    ? { pausedBy: uid, pausedAt: serverTimestamp() }
+    : { resumedBy: uid, resumedAt: serverTimestamp() };
 }
 
 export interface ShiftReturn {
