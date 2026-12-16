@@ -97,16 +97,42 @@ describe('SettlementView', () => {
     expect(text).toContain('Vacíos entregados: 2 de 2');
     expect(text).toContain('Faltan S/ 6.00');
     expect(text).toContain('Un balón quedó en la tienda.');
+    expect(text).not.toContain('corregido');
+  });
+
+  it('tells the driver an odometer the owner corrected, beside what it wrote', () => {
+    const corrected = {
+      ...settlement,
+      declaredEndOdometerKm: 12_270,
+      endOdometerKm: 1227,
+      declaredStartOdometerKm: 1200,
+      startOdometerKm: 1200,
+    };
+    const out = textOf(
+      html(
+        <SettlementView
+          settlement={corrected}
+          products={PRODUCTS}
+          distributorName="Gas Demo Norte"
+          currency="PEN"
+          dateText="15 dic 2026"
+        />,
+      ),
+    );
+
+    expect(out).toContain('Kilometraje de llegada corregido: 1,227 km (anotaste 12,270 km).');
+    expect(out).not.toContain('Kilometraje de salida corregido');
   });
 });
 
 // PLAN 5.3, avisos-pedidos §9.5.
 describe('ShiftPause', () => {
-  const pause = (status: 'approved' | 'paused', isWritable = true) =>
+  const LONG_AGO = new Date('2026-12-15T15:00:00Z');
+  const pause = (status: 'approved' | 'paused', isWritable = true, updatedAt = LONG_AGO) =>
     textOf(
       html(
         <ShiftPause
-          shift={{ id: 's1', status }}
+          shift={{ id: 's1', status, updatedAt }}
           distributorId="d"
           uid="u"
           isWritable={isWritable}
@@ -130,5 +156,15 @@ describe('ShiftPause', () => {
 
   it('offers no pause when the distributor is read-only', () => {
     expect(pause('approved', false)).not.toContain('Pausar jornada');
+  });
+
+  it('a shift that just changed says how long until it can be paused or resumed', () => {
+    const justNow = new Date();
+
+    expect(pause('approved', true, justNow)).toMatch(
+      /La jornada acaba de cambiar: podrás pausarla en (9|10) s\./,
+    );
+    expect(pause('paused', true, justNow)).toMatch(/podrás reanudarla en (9|10) s\./);
+    expect(pause('approved')).not.toContain('acaba de cambiar');
   });
 });

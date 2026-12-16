@@ -1,12 +1,14 @@
 import { Pause, Play } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
+import { ShiftChangeError } from '@/domain/shifts/errors';
 import type { Shift } from '@/domain/shifts/shift';
 import { pauseShift, resumeShift, type ShiftActor } from '@/features/shifts/shift-actions';
 import { pauseCost } from '@/features/shifts/settlement-copy';
-import { describeShiftError } from '@/features/shifts/shift-messages';
+import { describeShiftError, pauseWaitNotice } from '@/features/shifts/shift-messages';
+import { usePauseWait } from '@/features/shifts/use-pause-wait';
 import { ICON_STROKE } from '@/lib/icons';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
@@ -25,9 +27,18 @@ type ShiftPauseControlProps = {
  */
 export function ShiftPauseControl({ distributorId, shift, actor, onDone }: ShiftPauseControlProps) {
   const [isAsking, setAsking] = useState(false);
+  const [refusedAt, setRefusedAt] = useState<Date | null>(null);
+  const waitLeft = usePauseWait(shift.updatedAt, refusedAt);
+  const waitId = useId();
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const isPaused = shift.status === 'paused';
+  // The rules want some seconds between two changes: the button waits and says how long.
+  const wait = isPaused && waitLeft > 0 && (
+    <span id={waitId} className="sr-only">
+      {pauseWaitNotice(true, waitLeft)}
+    </span>
+  );
 
   const change = () =>
     void run(async () => {
@@ -42,6 +53,11 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
         setAsking(false);
         onDone();
       } catch (error) {
+        if (error instanceof ShiftChangeError && error.reason === 'tooSoon') {
+          // Too soon by the server's clock: wait again from now instead of saying "error".
+          setRefusedAt(new Date());
+          return;
+        }
         setAsking(false);
         onDone(describeShiftError(error));
       }
@@ -62,7 +78,7 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
               size="sm"
               loading={isRunning}
               loadingLabel="Pausando…"
-              disabled={!isOnline}
+              disabled={!isOnline || waitLeft > 0}
               onClick={change}
             >
               Pausar jornada
@@ -71,6 +87,11 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
         }
       >
         <p className="mt-1 text-[0.9375rem] text-muted-foreground">{pauseCost(shift.driverName)}</p>
+        {waitLeft > 0 && (
+          <p className="mt-2 text-[0.9375rem] font-semibold tabular-nums">
+            {pauseWaitNotice(false, waitLeft)}
+          </p>
+        )}
       </ConfirmPanel>
     );
   }
@@ -80,9 +101,10 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
       size="sm"
       loading={isRunning}
       loadingLabel="Reanudando…"
-      disabled={!isOnline}
+      disabled={!isOnline || (isPaused && waitLeft > 0)}
       onClick={isPaused ? change : () => setAsking(true)}
       aria-label={`${isPaused ? 'Reanudar' : 'Pausar'} a ${shift.driverName}`}
+      aria-describedby={wait ? waitId : undefined}
     >
       {isPaused ? (
         <Play aria-hidden="true" strokeWidth={ICON_STROKE} />
@@ -90,6 +112,8 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
         <Pause aria-hidden="true" strokeWidth={ICON_STROKE} />
       )}
       {isPaused ? 'Reanudar' : 'Pausar'}
+      {isPaused && waitLeft > 0 && <span className="tabular-nums">· {waitLeft} s</span>}
+      {wait}
     </Button>
   );
 }

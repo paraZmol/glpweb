@@ -1,12 +1,14 @@
-import { Flag, Pause, Play } from 'lucide-react';
-import { useState } from 'react';
+import { Flag, Pause, Play, Timer } from 'lucide-react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, ButtonLink } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { Shift } from '@/domain/shifts/shift';
+import { ShiftChangeError } from '@/domain/shifts/errors';
 import { pauseShift, resumeShift } from '@/features/shifts/shift-actions';
 import { PAUSED_NOTICE } from '@/features/shifts/driver-shift-copy';
-import { describeShiftError } from '@/features/shifts/shift-messages';
+import { describeShiftError, pauseWaitNotice } from '@/features/shifts/shift-messages';
+import { usePauseWait } from '@/features/shifts/use-pause-wait';
 import { ICON_STROKE } from '@/lib/icons';
 import { ROUTES } from '@/lib/routes';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -17,7 +19,7 @@ import { cn } from '@/lib/utils';
 export const DRIVER_SECONDARY = 'h-14 rounded-lg px-4 inset-ring-2 inset-ring-foreground';
 
 type ShiftPauseProps = {
-  shift: Pick<Shift, 'id' | 'status'>;
+  shift: Pick<Shift, 'id' | 'status' | 'updatedAt'>;
   distributorId: string;
   uid: string;
   isWritable: boolean;
@@ -36,8 +38,11 @@ export function ShiftPause(props: ShiftPauseProps) {
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [error, setError] = useState<string | null>(null);
+  const [refusedAt, setRefusedAt] = useState<Date | null>(null);
+  const waitLeft = usePauseWait(shift.updatedAt, refusedAt);
+  const waitId = useId();
   const isPaused = shift.status === 'paused';
-  const canPress = isWritable && isOnline;
+  const canPress = isWritable && isOnline && waitLeft === 0;
 
   const toggle = () => {
     setError(null);
@@ -47,7 +52,10 @@ export function ShiftPause(props: ShiftPauseProps) {
         await (isPaused ? resumeShift : pauseShift)(distributorId, shift.id, actor);
         toast.success(isPaused ? 'Reanudaste tu jornada.' : 'Tu jornada está en pausa.');
       } catch (failure) {
-        setError(describeShiftError(failure));
+        // Too soon by the server's clock: the button waits again instead of saying "error".
+        if (failure instanceof ShiftChangeError && failure.reason === 'tooSoon') {
+          setRefusedAt(new Date());
+        } else setError(describeShiftError(failure));
       }
       onChanged();
     });
@@ -79,6 +87,7 @@ export function ShiftPause(props: ShiftPauseProps) {
             loading={isRunning}
             loadingLabel="Guardando…"
             disabled={!canPress}
+            aria-describedby={waitLeft > 0 ? waitId : undefined}
             onClick={toggle}
           >
             {isPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
@@ -92,6 +101,12 @@ export function ShiftPause(props: ShiftPauseProps) {
           </ButtonLink>
         )}
       </div>
+      {waitLeft > 0 && isWritable && (
+        <p id={waitId} className="flex items-center gap-2 font-semibold tabular-nums">
+          <Timer aria-hidden="true" className="size-5 shrink-0" strokeWidth={ICON_STROKE} />
+          {pauseWaitNotice(isPaused, waitLeft)}
+        </p>
+      )}
       {!isOnline && isWritable && (
         <p className="font-semibold">Sin conexión: para pausar o reanudar necesitas internet.</p>
       )}
