@@ -12,6 +12,8 @@
 // A shift is kept when its driver or helper goes, as the record of the plant stock that left with
 // it (privacy policy §6), the same as an adjustment of the stock: only the copies of the name
 // become "Cuenta eliminada", and the uid or the slot stays (a code that no longer names anybody).
+// So do the uids of who decided, paused, resumed or brought back a shift (`decidedBy`, `pausedBy`,
+// `resumedBy`, `endedBy`, security review 2026-12-16): codes, never names, left as they are.
 // A settlement is kept as it is, uid and note included: it carries no name, and it is the record
 // of the stock and the cash the shift brought back (legal review, 2026-12-15). The pointers
 // `helperShifts/{hNN}` and `vehicleOdometers/{vNN}` hold no personal data.
