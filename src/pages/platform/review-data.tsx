@@ -51,6 +51,10 @@ export function publicRowsOf({ profile }: ListingReview): Row[] {
     ['Enlace', distributorPath(profile.slug)],
     ['Teléfono', formatPhone(profile.contactPhone)],
     ['WhatsApp', formatPhone(profile.whatsapp)],
+    // Customers pay to it, and changing it sends the listing back here (IDENTITY_FIELDS).
+    ...(profile.yapePlinPhone
+      ? ([['Yape o Plin', formatPhone(profile.yapePlinPhone)]] satisfies Row[])
+      : []),
     ['Dirección', profile.addressLine || 'Sin dirección'],
     ['Planta', formatCoordinates(profile.plant)],
     ['Cobertura', `${profile.coverageRadiusKm} km desde la planta`],

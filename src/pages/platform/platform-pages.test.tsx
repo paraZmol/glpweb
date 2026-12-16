@@ -230,6 +230,22 @@ describe('review of one listing', () => {
     expect(count(html, /<figure class="(light|dark)"/)).toBe(2);
   });
 
+  // Changing the number sends the listing back here (IDENTITY_FIELDS): the reviewer reads it.
+  it('shows the Yape/Plin number among the public data only when there is one', () => {
+    expect(text).not.toContain('Yape o Plin');
+    const withYape = {
+      ...reviewOf(),
+      profile: publicDistributorOf({ yapePlinPhone: '900000096' }),
+    };
+    const shown = textOf(
+      renderStatic(<ListingReviewView review={withYape} admin={SESSION} onDecided={reload} />, {
+        path: '/plataforma/altas/abcdefghij0123456789',
+      }),
+    );
+    expect(shown).toContain('Yape o Plin');
+    expect(shown).toContain('900 000 096');
+  });
+
   it('shows what the founder declared, marked as not public, and who to contact', () => {
     expect(text).toContain('Datos para la revisión (no son públicos)');
     expect(text).toContain('20000000001');
