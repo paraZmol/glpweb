@@ -209,16 +209,23 @@ describe('DeliveryAction', () => {
   it('waits with a countdown right after arriving, the button disabled and described', () => {
     const markup = action('arrived', null, new Date(Date.now() - 10_000));
     const text = textOf(markup);
-    expect(text).toContain('Espera un momento: la entrega se puede marcar 30 s después de llegar.');
-    expect(text).toMatch(/Faltan (19|20) s/);
+    expect(text).toMatch(
+      /Marca la entrega cuando el cliente ya tenga su balón\. Se activa en (19|20) s\./,
+    );
     expect(markup).toContain('role="timer"');
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*aria-describedby="[^"]+"[^>]*>[^]*Entregado/);
+    expect(markup).toMatch(
+      /<button[^>]*disabled[^>]*aria-describedby="[^"]+"[^>]*>[^]*Entregado en (19|20) s/,
+    );
+    // The end is said once, politely: the live line starts empty.
+    expect(markup).toMatch(/<p aria-live="polite" class="sr-only"><\/p>/);
   });
 
-  it('shows no countdown once the wait is over', () => {
-    const text = textOf(action('arrived', null, new Date(Date.now() - 60_000)));
-    expect(text).not.toContain('Espera un momento');
+  it('shows no countdown once the wait is over, and the button says the total again', () => {
+    const markup = action('arrived', null, new Date(Date.now() - 60_000));
+    const text = textOf(markup);
+    expect(text).not.toContain('Se activa en');
     expect(text).toContain('Elige cómo pagó para entregar');
+    expect(text).toContain('Entregado · S/ 96.00');
   });
 });
 

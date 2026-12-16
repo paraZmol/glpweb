@@ -19,7 +19,7 @@ test.slow();
 
 const TOTAL = 'S/ 48.00';
 const PAUSED = 'Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.';
-const WAIT = 'Espera un momento: la entrega se puede marcar 30 s después de llegar.';
+const WAIT = 'Marca la entrega cuando el cliente ya tenga su balón.';
 const CARRYING = 'Termina o devuelve tu pedido antes de cerrar la jornada.';
 const carrying = (page: Page, step: string) => page.getByText(`Pedido · ${step}`, { exact: true });
 const pendingList = (page: Page) => page.getByRole('region', { name: 'Pedidos por tomar' });
@@ -69,8 +69,9 @@ test('"Entregado" counts down 30 s after arriving, also after a reload, and then
   await page.getByRole('radio', { name: 'Efectivo' }).click();
   await page.getByRole('button', { name: 'Justo' }).click();
   await expect(page.getByText(WAIT)).toBeVisible();
-  await expect(page.getByRole('timer')).toContainText(/Faltan \d+ s/);
-  await expect(deliver).toBeDisabled();
+  await expect(page.getByRole('timer')).toContainText(/Se activa en \d+ s\./);
+  const waiting = page.getByRole('button', { name: /^Entregado en \d+ s$/ });
+  await expect(waiting).toBeDisabled();
 
   await page.reload();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
@@ -80,6 +81,8 @@ test('"Entregado" counts down 30 s after arriving, also after a reload, and then
 
   await expect(deliver).toBeEnabled({ timeout: 40_000 });
   await expect(page.getByText(WAIT)).toHaveCount(0);
+  // Said once, politely, when the wait runs out (a hidden live line, never every second).
+  await expect(page.getByText('Ya puedes marcar la entrega')).toBeAttached();
   await deliver.click();
   await expect(page.getByText(`Entregado. Cobraste ${TOTAL}.`)).toBeVisible();
   expect((await readDocument(`distributors/${NORTE.id}/orders/${orderId}`))?.status).toBe(

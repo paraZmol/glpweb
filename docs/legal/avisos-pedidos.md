@@ -196,7 +196,7 @@ Todo lo de abajo es nuevo. **Hoy no existen las pantallas**: se añaden con el p
 - Con un pedido en curso: `Termina o devuelve tu pedido antes de cerrar la jornada.`
 - Viaje de más de 1 000 km: `El viaje de una jornada no puede pasar de 1 000 km. Revisa los kilometrajes.` (límite de la plataforma; no es una acusación).
 - Kilometraje menor que el último del vehículo: `El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo ([km] km).`
-- Entrega antes de 30 s desde «Ya llegué»: `Espera un momento: la entrega se puede marcar [N] s después de llegar.` (sin acusar al repartidor; el mínimo es de la plataforma).
+- Entrega antes de 30 s desde «Ya llegué»: mientras espera, el botón dice `Entregado en [N] s` y encima se lee `Marca la entrega cuando el cliente ya tenga su balón. Se activa en [N] s.`; al terminar la espera se anuncia una sola vez `Ya puedes marcar la entrega`. Si aun así llega un intento antes de tiempo: `Espera un momento: la entrega se puede marcar [N] s después de llegar.` (sin acusar al repartidor; el mínimo es de la plataforma).
 
 **9.7 Liquidar (paso 5.5, solo titular).**
 - Encima del formulario: `Esta liquidación la ven solo tú y [Nombre del repartidor]. Queda registrada con la fecha y no se cambia desde Hornilla.`

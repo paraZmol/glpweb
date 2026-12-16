@@ -1,4 +1,4 @@
-import { Bike, MapPinCheck, PackageCheck, Timer } from 'lucide-react';
+import { Bike, MapPinCheck, PackageCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { CriticalButton } from '@/components/common/critical-button';
 import { InlineAlert } from '@/components/common/inline-alert';
@@ -7,9 +7,13 @@ import type { Order } from '@/domain/orders/order';
 import type { Payment, PaymentMethod } from '@/domain/orders/payment';
 import { type DeliveryMove, MOVE_LABELS } from '@/features/orders/delivery-steps';
 import { isPaymentReady, readPayment } from '@/features/orders/delivery-payment';
-import { DELIVERY_WAIT_NOTICE } from '@/features/orders/driver-messages';
+import {
+  DELIVERY_OPEN_ANNOUNCEMENT,
+  DELIVERY_WAIT_REASON,
+  deliveryWaitCountdown,
+  deliveryWaitLabel,
+} from '@/features/orders/driver-messages';
 import { useDeliveryWait } from '@/features/orders/use-delivery-wait';
-import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
@@ -47,9 +51,10 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const isDelivery = move === 'delivered';
   const needsPayment = isDelivery && !isPaymentReady(method, order.totalCents, paidWith);
   // PLAN 5.4: "Entregado" opens 30 s after "Ya llegué"; the button waits, the write is never refused.
-  const waitLeft = useDeliveryWait(isDelivery ? order.arrivedAt : null);
+  const { secondsLeft: waitLeft, hasOpened } = useDeliveryWait(isDelivery ? order.arrivedAt : null);
+  const isWaiting = waitLeft > 0;
   const reason =
-    blockedBy ?? (waitLeft > 0 ? DELIVERY_WAIT_NOTICE : needsPayment ? PAYMENT_HINT : null);
+    blockedBy ?? (isWaiting ? DELIVERY_WAIT_REASON : needsPayment ? PAYMENT_HINT : null);
 
   const press = () => {
     if (move !== 'delivered') return onAdvance(move);
@@ -58,9 +63,11 @@ export function DeliveryAction(props: DeliveryActionProps) {
     if (!read.ok) return setPaymentError(read.message);
     return onDeliver(read.payment);
   };
-  const label = isDelivery
-    ? `${MOVE_LABELS[move]} · ${formatMoney(order.totalCents, order.currency)}`
-    : MOVE_LABELS[move];
+  const label = !isDelivery
+    ? MOVE_LABELS[move]
+    : isWaiting
+      ? deliveryWaitLabel(waitLeft)
+      : `${MOVE_LABELS[move]} · ${formatMoney(order.totalCents, order.currency)}`;
 
   return (
     <>
@@ -97,19 +104,25 @@ export function DeliveryAction(props: DeliveryActionProps) {
         {reason && (
           <p id={hintId} className="rounded-lg bg-card px-1 font-semibold">
             {reason}
-            {waitLeft > 0 && blockedBy === null && (
-              <span role="timer" className="mt-1 flex items-center gap-2 text-lg font-extrabold">
-                <Timer aria-hidden="true" className="size-5" strokeWidth={ICON_STROKE} />
-                <span className="tabular-nums">Faltan {waitLeft} s</span>
+            {isWaiting && blockedBy === null && (
+              <span role="timer" className="tabular-nums">
+                {' '}
+                {deliveryWaitCountdown(waitLeft)}
               </span>
             )}
+          </p>
+        )}
+        {/* No fill nor motion: the seconds are text, and the end is said once (polite). */}
+        {isDelivery && (
+          <p aria-live="polite" className="sr-only">
+            {hasOpened && !isWaiting ? DELIVERY_OPEN_ANNOUNCEMENT : ''}
           </p>
         )}
         <CriticalButton
           icon={ICONS[move]}
           loading={isRunning}
           loadingLabel="Guardando…"
-          disabled={blockedBy !== null || needsPayment || waitLeft > 0}
+          disabled={blockedBy !== null || needsPayment || isWaiting}
           aria-describedby={reason ? hintId : undefined}
           onClick={press}
         >

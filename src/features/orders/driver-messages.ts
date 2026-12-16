@@ -13,6 +13,18 @@ import { describeOrderError } from './order-messages';
  */
 export const DELIVERY_WAIT_NOTICE = `Espera un momento: la entrega se puede marcar ${MIN_SECONDS_BEFORE_DELIVERED} s después de llegar.`;
 
+/** The line above "Entregado" while it waits (avisos-pedidos §9.6): why, then the countdown. */
+export const DELIVERY_WAIT_REASON = 'Marca la entrega cuando el cliente ya tenga su balón.';
+
+/** The countdown of that line, renewed every second. */
+export const deliveryWaitCountdown = (seconds: number) => `Se activa en ${seconds} s.`;
+
+/** "Entregado" itself while it waits: the seconds live inside the button. */
+export const deliveryWaitLabel = (seconds: number) => `Entregado en ${seconds} s`;
+
+/** Said once, politely, when the wait runs out: never every second. */
+export const DELIVERY_OPEN_ANNOUNCEMENT = 'Ya puedes marcar la entrega';
+
 /** What the driver reads when its action is refused: the office's messages talk of "esa persona". */
 const DRIVER_REFUSALS: Partial<Record<OrderRefusal, string>> = {
   driverBusy: 'Ya llevas un pedido. Termínalo para tomar otro.',
