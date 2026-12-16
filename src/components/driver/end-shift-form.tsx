@@ -12,6 +12,7 @@ import { bringShiftBack } from '@/features/shifts/shift-actions';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { DriverPanel } from './driver-panel';
+import { EndShiftNotice } from './end-shift-notice';
 import { DRIVER_SECONDARY } from './shift-pause';
 
 // The driver ambient asks 56 px fields with a 2 px ink contour (like the opening's odometer).
@@ -69,7 +70,7 @@ export function EndShiftForm(props: EndShiftFormProps) {
   return (
     <DriverPanel label="Terminar jornada" className="max-w-2xl">
       <h2 className="mb-3 text-2xl font-extrabold">Terminar jornada.</h2>
-      <p className="mb-6 text-lg">{endShiftNotice(distributorName)}</p>
+      <EndShiftNotice notice={endShiftNotice(distributorName)} />
       <form
         noValidate
         onSubmit={submit}

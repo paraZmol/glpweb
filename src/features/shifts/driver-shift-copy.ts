@@ -4,9 +4,15 @@
 /** §9.5: the driver, paused. */
 export const PAUSED_NOTICE = 'Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.';
 
-/** §9.6: above the form that ends the shift. */
-export function endShiftNotice(distributorName: string): string {
-  return `Al terminar tu jornada se anota el kilometraje de llegada y ${distributorName} cuenta contigo lo que devolviste. Verás tu cuadre: lo que saliste, lo que entregaste, lo que te queda y lo que cobraste.`;
+/**
+ * §9.6: above the form that ends the shift, word for word, in its two sentences: the screen shows
+ * the first and keeps the second behind "Ver más".
+ */
+export function endShiftNotice(distributorName: string): { first: string; more: string } {
+  return {
+    first: `Al terminar tu jornada se anota el kilometraje de llegada y ${distributorName} cuenta contigo lo que devolviste.`,
+    more: 'Verás tu cuadre: lo que saliste, lo que entregaste, lo que te queda y lo que cobraste.',
+  };
 }
 
 /** §9.6: with an order still in hand. */

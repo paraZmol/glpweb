@@ -3,6 +3,8 @@ import { renderStatic, textOf } from '../../../tests/support/render-static';
 import { product } from '../../domain/orders/test-fixtures';
 import type { ShiftSettlement } from '../../domain/shifts/settlement';
 import { shiftTally } from '../../domain/shifts/tally';
+import { endShiftNotice } from '../../features/shifts/driver-shift-copy';
+import { EndShiftNotice } from './end-shift-notice';
 import { SettlementView } from './settlement-view';
 import { ShiftPause } from './shift-pause';
 import { ShiftTallyView } from './shift-tally';
@@ -25,9 +27,7 @@ describe('ShiftTallyView', () => {
   const text = textOf(html(<ShiftTallyView tally={tally} products={PRODUCTS} currency="PEN" />));
 
   it('shows went out with, delivered and still has by product', () => {
-    expect(text).toContain('Saliste con');
-    expect(text).toContain('Entregaste');
-    expect(text).toContain('Te queda');
+    expect(text).toMatch(/Producto\s*Salida\s*Entregados\s*Quedan/);
     expect(text).toMatch(/Balón 10 kg · Marca Uno\s*6\s*3\s*3/);
     expect(text).toMatch(/Balón 5 kg · Marca Dos\s*2\s*0\s*2/);
   });
@@ -38,6 +38,12 @@ describe('ShiftTallyView', () => {
     expect(text).toMatch(/Yape\s*S\/ 60\.00/);
     expect(text).toMatch(/Plin\s*S\/ 0\.00/);
     expect(text).toMatch(/Efectivo a entregar\s*S\/ 96\.00/);
+  });
+
+  it('puts the cash to hand over and the way to the plant before the products', () => {
+    expect(text).toMatch(
+      /Tu cuadre\.\s*Efectivo a entregar\s*S\/ 96\.00\s*Ve a planta: ahí cuentan contigo lo que devuelves y cierran la jornada\.\s*Balones llenos por producto\s*Producto/,
+    );
   });
 
   it('shows the empties to hand over: one per refill unit', () => {
@@ -178,5 +184,20 @@ describe('ShiftPause', () => {
     );
     expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>[^]*Pausar jornada/);
     expect(markup).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>[^]*Pausar jornada/);
+  });
+});
+
+// avisos-pedidos §9.6: the same words, the second sentence behind "Ver más".
+describe('EndShiftNotice', () => {
+  const markup = html(<EndShiftNotice notice={endShiftNotice('Gas Demo')} />);
+
+  it('shows the first sentence and keeps the rest, closed, behind "Ver más"', () => {
+    expect(markup).toMatch(
+      /<p>Al terminar tu jornada se anota el kilometraje de llegada y Gas Demo cuenta contigo lo que devolviste\.<\/p><details/,
+    );
+    expect(markup).not.toContain('<details open');
+    expect(textOf(markup)).toMatch(
+      /Ver más\s*Verás tu cuadre: lo que saliste, lo que entregaste, lo que te queda y lo que cobraste\./,
+    );
   });
 });

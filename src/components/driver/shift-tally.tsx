@@ -10,8 +10,9 @@ import { DriverPanel } from './driver-panel';
 import { productLabel } from './product-label';
 
 const CELL = 'py-2.5 pl-3 text-right font-heading text-xl font-extrabold tabular-nums';
-const HEAD = 'pb-2 pl-3 text-right text-sm font-bold text-muted-foreground';
+const HEAD = 'pb-2 pl-3 text-right text-sm font-bold whitespace-nowrap text-muted-foreground';
 const SUBTITLE = 'mb-3 text-lg font-bold';
+const TO_THE_PLANT = 'Ve a planta: ahí cuentan contigo lo que devuelves y cierran la jornada.';
 
 type ShiftTallyViewProps = {
   tally: ShiftTally;
@@ -29,13 +30,13 @@ function LoadTable({ tally, products }: Pick<ShiftTallyViewProps, 'tally' | 'pro
             Producto
           </th>
           <th scope="col" className={HEAD}>
-            Saliste con
+            Salida
           </th>
           <th scope="col" className={HEAD}>
-            Entregaste
+            Entregados
           </th>
           <th scope="col" className={HEAD}>
-            Te queda
+            Quedan
           </th>
         </tr>
       </thead>
@@ -56,15 +57,29 @@ function LoadTable({ tally, products }: Pick<ShiftTallyViewProps, 'tally' | 'pro
 }
 
 /**
- * The driver's "cuadre" (PLAN 5.5, glp-domain §4): went out with, delivered and still has by
- * product, what it collected by method, the cash and the empties it hands over. Phone: one
- * column; desktop: the cylinders on the left, the money on the right.
+ * The driver's "cuadre" (PLAN 5.5, glp-domain §4): first the cash it hands over and where to go,
+ * then went out with, delivered and still has by product, the empties it hands over and what it
+ * collected by method. Phone: one column; desktop: the cylinders on the left, the money on the
+ * right.
  */
 export function ShiftTallyView({ tally, products, currency }: ShiftTallyViewProps) {
   const empties = loadLines(tally.emptiesExpected);
   return (
     <DriverPanel label="Tu cuadre" className="flex max-w-5xl flex-col gap-6">
       <h2 className="text-2xl font-extrabold">Tu cuadre.</h2>
+      {/* What the driver does next comes first: the cash it hands over and where. */}
+      <div className="flex max-w-xl flex-col gap-3">
+        <div className="flex items-center gap-4 rounded-lg bg-foreground p-4 text-background">
+          <Banknote aria-hidden="true" className="size-8 shrink-0" strokeWidth={ICON_STROKE} />
+          <p className="flex flex-col">
+            <span className="font-bold">Efectivo a entregar</span>
+            <span className="font-heading text-3xl font-extrabold tabular-nums">
+              {formatMoney(tally.cashToHandOverCents, currency)}
+            </span>
+          </p>
+        </div>
+        <p className="text-lg font-semibold">{TO_THE_PLANT}</p>
+      </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
         <div className="flex flex-col gap-6">
           <LoadTable tally={tally} products={products} />
@@ -102,15 +117,6 @@ export function ShiftTallyView({ tally, products, currency }: ShiftTallyViewProp
               </div>
             ))}
           </dl>
-          <div className="flex items-center gap-4 rounded-lg bg-foreground p-4 text-background">
-            <Banknote aria-hidden="true" className="size-8 shrink-0" strokeWidth={ICON_STROKE} />
-            <p className="flex flex-col">
-              <span className="font-bold">Efectivo a entregar</span>
-              <span className="font-heading text-3xl font-extrabold tabular-nums">
-                {formatMoney(tally.cashToHandOverCents, currency)}
-              </span>
-            </p>
-          </div>
           <p className="text-[0.9375rem] font-semibold text-muted-foreground">
             Yape y Plin ya están en la cuenta de la distribuidora: solo entregas el efectivo.
           </p>
