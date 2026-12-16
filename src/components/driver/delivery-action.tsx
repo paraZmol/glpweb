@@ -100,7 +100,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
             {waitLeft > 0 && blockedBy === null && (
               <span role="timer" className="mt-1 flex items-center gap-2 text-lg font-extrabold">
                 <Timer aria-hidden="true" className="size-5" strokeWidth={ICON_STROKE} />
-                Faltan <span className="tabular-nums">{waitLeft} s</span>
+                <span className="tabular-nums">Faltan {waitLeft} s</span>
               </span>
             )}
           </p>

@@ -70,7 +70,7 @@ export function ShiftPause(props: ShiftPauseProps) {
           {PAUSED_NOTICE}
         </p>
       )}
-      <div className="grid grid-cols-2 gap-3 sm:flex">
+      <div className="flex flex-col gap-3 sm:flex-row">
         {(isWritable || isPaused) && (
           <Button
             variant={isPaused ? 'ink' : 'line'}
