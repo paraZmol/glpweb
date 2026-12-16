@@ -36,7 +36,7 @@ const TALLY: ShiftTally = {
   cashToHandOverCents: 9600,
   deliveredOrders: 3,
 };
-const PRODUCTS = [product()];
+const PRODUCTS = [product('p00')];
 const OWNER = { uid: 'owner-1', role: 'owner' } as const;
 
 describe('the owner settles a shift', () => {
