@@ -100,6 +100,25 @@ describe('the owner settles a shift', () => {
     expect(count(out, /<input[^>]*value="1227"/)).toBe(1);
     expect(text).not.toContain('Corregido');
   });
+
+  it('orders balones, efectivo and, last and folded, the odometers with their values in one line', () => {
+    const out = form(true);
+    const text = textOf(out);
+
+    expect(text.indexOf('Salió con 2')).toBeLessThan(text.indexOf('Efectivo recibido'));
+    expect(text.indexOf('Efectivo recibido')).toBeLessThan(
+      text.indexOf('Corregir kilometraje (solo si está mal)'),
+    );
+    expect(out).toMatch(/aria-expanded="false"[^>]*>Corregir kilometraje \(solo si está mal\)/);
+    expect(text).toContain('Salida 1,200 km · llegada 1,227 km · recorrió 27 km');
+    expect(out).toMatch(/<div[^>]*hidden=""[^>]*>[^]*Kilometraje de salida/);
+  });
+
+  it('writes the cash after a fixed "S/", with a decimal keyboard', () => {
+    const out = form(true);
+
+    expect(out).toMatch(/<span aria-hidden="true"[^>]*>S\/<\/span><input[^>]*inputMode="decimal"/);
+  });
 });
 
 describe('a settled shift', () => {

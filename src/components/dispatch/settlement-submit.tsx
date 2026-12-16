@@ -1,9 +1,12 @@
+import { useRef } from 'react';
 import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { SETTLEMENT_NOTE_MAX_LENGTH } from '@/domain/shifts/constants';
 import {
   SETTLE_BUTTON,
+  SETTLE_COST,
+  SETTLE_QUESTION,
   SETTLEMENT_NOTE_HINT,
   SETTLEMENT_NOTE_LABEL,
   SETTLEMENT_RESPONSIBILITY,
@@ -12,13 +15,14 @@ import { formatKm } from '@/features/shifts/shift-messages';
 import { NoteField } from './note-field';
 
 type SettlementSubmitProps = {
-  driverName: string;
   /** Any count differs: the note is asked for (and required). */
   hasMismatch: boolean;
   note: string;
   onNote: (note: string) => void;
   noteError?: string;
   problem: string | null;
+  /** Every difference in words, said in the question; null when everything squares. */
+  differences: string | null;
   /** What goes back to the plant, said in the question. */
   returns: { full: number; empties: number };
   /** The odometers as the owner corrected them, said in the question; null when kept. */
@@ -26,7 +30,8 @@ type SettlementSubmitProps = {
   isConfirming: boolean;
   isRunning: boolean;
   isOnline: boolean;
-  onAsk: () => void;
+  /** Opens the question; says whether the note is what is missing. */
+  onAsk: () => 'ok' | 'note' | 'other';
   onBack: () => void;
   onConfirm: () => void;
 };
@@ -34,17 +39,24 @@ type SettlementSubmitProps = {
 /** The note any difference requires, the button, what it means, and its one confirmation. */
 export function SettlementSubmit(props: SettlementSubmitProps) {
   const { returns, isConfirming, isRunning } = props;
+  const noteRef = useRef<HTMLDivElement>(null);
+  const ask = () => {
+    // The note is what is missing: the focus goes to it, not to the top of the page.
+    if (props.onAsk() === 'note') noteRef.current?.querySelector('textarea')?.focus();
+  };
   return (
     <div className="flex flex-col gap-4">
       {props.hasMismatch && (
-        <NoteField
-          label={SETTLEMENT_NOTE_LABEL}
-          hint={SETTLEMENT_NOTE_HINT}
-          value={props.note}
-          onChange={props.onNote}
-          maxLength={SETTLEMENT_NOTE_MAX_LENGTH}
-          {...(props.noteError ? { error: props.noteError } : {})}
-        />
+        <div ref={noteRef}>
+          <NoteField
+            label={SETTLEMENT_NOTE_LABEL}
+            hint={SETTLEMENT_NOTE_HINT}
+            value={props.note}
+            onChange={props.onNote}
+            maxLength={SETTLEMENT_NOTE_MAX_LENGTH}
+            {...(props.noteError ? { error: props.noteError } : {})}
+          />
+        </div>
       )}
       {props.problem && <InlineAlert tone="error">{props.problem}</InlineAlert>}
       {!props.isOnline && (
@@ -52,11 +64,11 @@ export function SettlementSubmit(props: SettlementSubmitProps) {
       )}
       {isConfirming ? (
         <ConfirmPanel
-          title={`¿Liquidar la jornada de ${props.driverName}?`}
+          title={SETTLE_QUESTION}
           actions={
             <>
               <Button variant="line" disabled={isRunning} onClick={props.onBack}>
-                Volver
+                Volver a revisar
               </Button>
               <Button
                 variant="ink"
@@ -65,14 +77,17 @@ export function SettlementSubmit(props: SettlementSubmitProps) {
                 disabled={!props.isOnline}
                 onClick={props.onConfirm}
               >
-                Sí, liquidar
+                Liquidar
               </Button>
             </>
           }
         >
+          <p className="mt-1 text-[0.9375rem] text-muted-foreground">{SETTLE_COST}</p>
+          {props.differences && (
+            <p className="mt-1 text-[0.9375rem] font-semibold tabular-nums">{props.differences}</p>
+          )}
           <p className="mt-1 text-[0.9375rem] text-muted-foreground tabular-nums">
-            Vuelven a planta {returns.full} llenos y {returns.empties} vacíos. La jornada se cierra
-            y la liquidación no se puede cambiar.
+            Vuelven a planta {returns.full} llenos y {returns.empties} vacíos.
           </p>
           {props.corrected && (
             <p className="mt-1 text-[0.9375rem] text-muted-foreground tabular-nums">
@@ -82,7 +97,7 @@ export function SettlementSubmit(props: SettlementSubmitProps) {
           )}
         </ConfirmPanel>
       ) : (
-        <Button className="w-full" disabled={!props.isOnline} onClick={props.onAsk}>
+        <Button className="w-full" disabled={!props.isOnline} onClick={ask}>
           {SETTLE_BUTTON}
         </Button>
       )}

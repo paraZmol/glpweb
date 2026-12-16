@@ -1,4 +1,4 @@
-import { formatMoney } from '@/domain/money/format';
+import { currencySymbol, formatMoney } from '@/domain/money/format';
 import { PAYMENT_METHODS } from '@/domain/orders/payment';
 import type { ShiftTally } from '@/domain/shifts/tally';
 import { PAYMENT_LABELS } from '@/features/orders/delivery-payment';
@@ -56,6 +56,7 @@ export function SettlementCash(props: SettlementCashProps) {
       </p>
       <CountField
         isMoney
+        prefix={currencySymbol(currency)}
         label="Efectivo recibido"
         value={value}
         onChange={props.onChange}

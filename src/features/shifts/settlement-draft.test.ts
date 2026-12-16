@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prepareSettlement } from '../../domain/shifts/settlement';
 import type { ShiftTally } from '../../domain/shifts/tally';
-import { cashMismatchLabel, unitsMismatchLabel } from './settlement-copy';
+import { cashMismatchLabel, differencesSummary, unitsMismatchLabel } from './settlement-copy';
 import {
   countOf,
   EMPTY_SETTLEMENT_DRAFT,
@@ -129,5 +129,27 @@ describe('mismatch labels', () => {
     [50, 'Sobran S/ 0.50'],
   ])('cash %d reads %j', (mismatch, label) => {
     expect(cashMismatchLabel(mismatch, 'PEN')).toBe(label);
+  });
+});
+
+describe('differencesSummary', () => {
+  const summary = (change: Partial<SettlementDraft>) =>
+    differencesSummary(readDraft({ ...EXACT, ...change }, TALLY), 'PEN');
+
+  it('says nothing when everything squares', () => {
+    expect(summary({})).toBeNull();
+  });
+
+  it('says the cash first, then each kind of cylinder, in words', () => {
+    expect(summary({ cash: '130', emptiesReceived: { p00: '1', p02: '1' } })).toBe(
+      'Faltan S/ 4.00 en efectivo · falta 1 vacío',
+    );
+    expect(summary({ returnedFull: { p00: '2', p02: '0' } })).toBe('Sobran 2 llenos');
+  });
+
+  it('never nets a shortfall of one product against a surplus of another', () => {
+    expect(summary({ emptiesReceived: { p00: '0', p02: '3' } })).toBe(
+      'Faltan 2 vacíos · sobran 2 vacíos',
+    );
   });
 });

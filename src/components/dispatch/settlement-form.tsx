@@ -6,7 +6,7 @@ import type { Shift } from '@/domain/shifts/shift';
 import type { ShiftTally } from '@/domain/shifts/tally';
 import { InvalidInputError } from '@/domain/tenancy/errors';
 import { settleShift, type ShiftActor } from '@/features/shifts/shift-actions';
-import { settlementReaders } from '@/features/shifts/settlement-copy';
+import { differencesSummary, settlementReaders } from '@/features/shifts/settlement-copy';
 import { returnsOf } from '@/features/shifts/settlement-draft';
 import { describeShiftError } from '@/features/shifts/shift-messages';
 import { useSettlementForm } from '@/features/shifts/use-settlement-form';
@@ -33,9 +33,10 @@ type SettlementFormProps = {
 
 /**
  * The owner's settlement of a shift that came back (PLAN 5.5, docs/legal/avisos-pedidos.md §9.7):
- * full cylinders and empties counted by product and the cash received, each beside what was
- * expected; any difference asks for a note; the odometers, prefilled with what the driver declared,
- * are corrected only if wrong; one confirmation closes the shift.
+ * full cylinders and empties counted by product, then the cash received, each beside what was
+ * expected; last, folded, the odometers prefilled with what the driver declared, corrected only
+ * if wrong; any difference asks for a note; one confirmation, with the differences, closes it.
+ * Reading order is the same on a phone and on a desktop: balones, efectivo, kilometraje.
  */
 export function SettlementForm(props: SettlementFormProps) {
   const { shift, tally, products, currency, canSettle } = props;
@@ -69,13 +70,6 @@ export function SettlementForm(props: SettlementFormProps) {
           showsMissing={form.showsMissing}
           disabled={!canSettle || isRunning}
         />
-        <SettlementOdometer
-          draft={form.odometer}
-          reading={km}
-          declared={{ startKm: shift.startOdometerKm, endKm: shift.endOdometerKm }}
-          onChange={form.setOdometer}
-          disabled={!canSettle || isRunning}
-        />
       </div>
       <Panel dense className="flex flex-col gap-6 lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]">
         <SettlementCash
@@ -88,14 +82,21 @@ export function SettlementForm(props: SettlementFormProps) {
           showsMissing={form.showsMissing}
           disabled={!canSettle || isRunning}
         />
+        <SettlementOdometer
+          draft={form.odometer}
+          reading={km}
+          declared={{ startKm: shift.startOdometerKm, endKm: shift.endOdometerKm }}
+          onChange={form.setOdometer}
+          disabled={!canSettle || isRunning}
+        />
         {canSettle && (
           <SettlementSubmit
-            driverName={shift.driverName}
             hasMismatch={reading.hasMismatch}
             note={form.draft.note}
             onNote={form.setNote}
             noteError={form.noteError}
             problem={form.problem}
+            differences={differencesSummary(reading, currency)}
             returns={returnsOf(reading)}
             corrected={km.isStartChanged || km.isEndChanged ? km : null}
             isConfirming={form.isConfirming}

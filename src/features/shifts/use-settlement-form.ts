@@ -39,16 +39,25 @@ export function useSettlementForm(shift: Shift, tally: ShiftTally, vehicleLastKm
     const other = issues.find((issue) => issue.field !== 'note');
     setNoteError(note ? describeSettlementIssue(note) : undefined);
     setProblem(other ? describeSettlementIssue(other, vehicleLastKm) : null);
+    return note && !other ? 'note' : 'other';
   };
-  const ask = () => {
+  /** Checks, then opens the question: 'note' when only the note is missing (it gets the focus). */
+  const ask = (): 'ok' | 'note' | 'other' => {
     setShowsMissing(true);
-    if (!reading.isComplete) return setProblem('Falta contar algo: revisa los campos marcados.');
-    if (!km.isValid) return setProblem('Revisa el kilometraje marcado.');
+    if (!reading.isComplete) {
+      setProblem('Falta contar algo: revisa los campos marcados.');
+      return 'other';
+    }
+    if (!km.isValid) {
+      setProblem('Revisa el kilometraje marcado.');
+      return 'other';
+    }
     const prepared = prepareSettlement(count, tally);
     if (!prepared.ok) return fail(prepared.issues);
     setNoteError(undefined);
     setProblem(null);
-    return setConfirming(true);
+    setConfirming(true);
+    return 'ok';
   };
 
   return {

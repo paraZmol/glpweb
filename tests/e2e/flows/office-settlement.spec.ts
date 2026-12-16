@@ -27,6 +27,8 @@ test.slow();
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const PAUSED = 'Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.';
+/** The answer of the question before settling (not the 'Liquidar jornada' that asks it). */
+const SETTLE = /^Liquidar$/;
 
 /** A shift of the driver `key` written as the rules would leave it, with its pointer. */
 async function shiftOf(
@@ -94,7 +96,7 @@ test('the owner settles a shift that squares: no note asked, one confirmation, t
   await count(owner.page, '3', '0', '0');
   await expect(owner.page.getByLabel('Nota de la diferencia')).toHaveCount(0);
   await button(owner.page, 'Liquidar jornada').click();
-  await button(owner.page, 'Sí, liquidar').click();
+  await button(owner.page, SETTLE).click();
 
   await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
   await expect(owner.page.getByText('Sin nota: todo cuadró.')).toBeVisible();
@@ -130,12 +132,16 @@ test('with a mismatch the note is required; the dispatcher sees the shift waits 
   await expect(owner.page.getByText('Falta 1')).toBeVisible();
   await button(owner.page, 'Liquidar jornada').click();
   await expect(owner.page.getByText('Hay una diferencia: cuenta por qué.')).toBeVisible();
-  await expect(button(owner.page, 'Sí, liquidar')).toHaveCount(0);
+  await expect(button(owner.page, SETTLE)).toHaveCount(0);
+  // Only the note is missing: the focus goes to it.
+  await expect(owner.page.getByLabel('Nota de la diferencia (obligatoria)')).toBeFocused();
   await owner.page
     .getByLabel('Nota de la diferencia')
     .fill('Un lleno volvió con la válvula dañada.');
   await button(owner.page, 'Liquidar jornada').click();
-  await button(owner.page, 'Sí, liquidar').click();
+  await expect(owner.page.getByText('¿Liquidar la jornada?')).toBeVisible();
+  await expect(owner.page.getByText('Falta 1 lleno', { exact: true })).toBeVisible();
+  await button(owner.page, SETTLE).click();
   await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
   await expect(owner.page.getByText('Un lleno volvió con la válvula dañada.')).toBeVisible();
   expect(await readDocument(`distributors/${shop.id}/shiftSettlements/${shiftId}`)).toMatchObject({
@@ -198,6 +204,11 @@ test("the owner corrects an inflated arrival odometer, the vehicle's next shift 
   const owner = await openAs(actors, shop, 'titular', DESKTOP);
   await owner.page.goto(`/central/jornadas/${shiftId}`);
   await count(owner.page, '3', '0', '0');
+  // The odometers are folded, last: corrected only when wrong.
+  await expect(
+    owner.page.getByText('Salida 1,000 km · llegada 1,990 km · recorrió 990 km'),
+  ).toBeVisible();
+  await button(owner.page, 'Corregir kilometraje (solo si está mal)').click();
   const arrival = owner.page.getByLabel('Kilometraje de llegada');
   await expect(arrival).toHaveValue('1990');
   await expect(owner.page.getByText('Declaró 1,990 km')).toBeVisible();
@@ -208,12 +219,12 @@ test("the owner corrects an inflated arrival odometer, the vehicle's next shift 
     ),
   ).toBeVisible();
   await arrival.fill('1030');
-  await expect(owner.page.getByText('Corregido')).toBeVisible();
+  await expect(owner.page.getByText('Corregido: antes 1,990 km')).toBeVisible();
   await button(owner.page, 'Liquidar jornada').click();
   await expect(
     owner.page.getByText('Con el kilometraje corregido: salida 1,000 km, llegada 1,030 km.'),
   ).toBeVisible();
-  await button(owner.page, 'Sí, liquidar').click();
+  await button(owner.page, SETTLE).click();
 
   await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
   await expect(owner.page.getByText('Kilometraje corregido')).toBeVisible();
