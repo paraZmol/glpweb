@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StateChip } from '@/components/common/state-chip';
 import { VEHICLE_KIND_ICONS } from '@/components/vehicles/vehicle-kind';
 import type { Order } from '@/domain/orders/order';
@@ -13,10 +14,12 @@ type ActiveShiftRowProps = {
   shift: Shift;
   /** The order the shift gave last, when it is still in progress. */
   currentOrder: Order | null;
+  /** What the office may do with it (pause or resume, PLAN 5.3); absent when read-only. */
+  control?: ReactNode;
 };
 
 /** A driver that is out: vehicle, balones carried and the order it has in hand, if any. */
-export function ActiveShiftRow({ shift, currentOrder }: ActiveShiftRowProps) {
+export function ActiveShiftRow({ shift, currentOrder, control }: ActiveShiftRowProps) {
   const KindIcon = VEHICLE_KIND_ICONS[shift.vehicle.kind];
   const carried = loadLines(shift.approvedLoad ?? {}).reduce((sum, line) => sum + line.quantity, 0);
   const busy = isCarrying(shift.driverUid, currentOrder) ? currentOrder : null;
@@ -29,15 +32,18 @@ export function ActiveShiftRow({ shift, currentOrder }: ActiveShiftRowProps) {
           {shift.vehicle.name} · {carried} balones
         </p>
       </div>
+      {/* Paused, it still finishes the order it carries (PLAN 5.3): both are said. */}
+      {shift.status === 'paused' && (
+        <StateChip state="paused">{SHIFT_STATUS_LABELS.paused}</StateChip>
+      )}
       {busy ? (
         <StateChip state="busy">
           {shortOrderId(busy.id)} · {OFFICE_STATUS_LABEL[busy.status]}
         </StateChip>
       ) : (
-        <StateChip state={shift.status === 'paused' ? 'paused' : 'free'}>
-          {shift.status === 'paused' ? SHIFT_STATUS_LABELS.paused : 'Libre'}
-        </StateChip>
+        shift.status !== 'paused' && <StateChip state="free">Libre</StateChip>
       )}
+      {control}
     </li>
   );
 }
