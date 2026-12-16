@@ -283,8 +283,16 @@ describe('the departure odometer (security review follow-up)', () => {
       startOdometerKm: km,
     });
 
-  /** The owner settles MINE (1 of p00 out, nothing sold, 1 back) with `km` at arrival. */
-  function settleMine(db: Db, declared: number, km: number): Promise<void> {
+  interface Odometers {
+    /** Declared at the departure and at the arrival (as the shift holds them). */
+    declared: number;
+    /** What the settlement keeps; the departure stays the declared one unless `start` says. */
+    end: number;
+    start?: number;
+  }
+
+  /** The owner settles MINE (1 of p00 out, nothing sold, 1 back) with these odometers. */
+  function settleMine(db: Db, { declared, end: km, start = declared }: Odometers): Promise<void> {
     const batch = writeBatch(db);
     batch.set(doc(db, settlementPath(A, MINE)), {
       driverUid: 'driver-a',
@@ -302,6 +310,8 @@ describe('the departure odometer (security review follow-up)', () => {
       expectedCashCents: 0,
       cashMismatchCents: 0,
       note: null,
+      declaredStartOdometerKm: declared,
+      startOdometerKm: start,
       declaredEndOdometerKm: declared,
       endOdometerKm: km,
       settledBy: 'owner-a',
@@ -309,6 +319,7 @@ describe('the departure odometer (security review follow-up)', () => {
     });
     batch.update(doc(db, shiftPath(A, MINE)), {
       status: 'closed',
+      ...(start === declared ? {} : { startOdometerKm: start }),
       endOdometerKm: km,
       updatedAt: serverTimestamp(),
     });
@@ -364,22 +375,22 @@ describe('the departure odometer (security review follow-up)', () => {
 
   const POISONED = MAX_ODOMETER_KM - MAX_SHIFT_KM;
 
-  // Open hole (reported to the coordinator: the fix changes the data model). The arrival is
-  // capped at MAX_SHIFT_KM over the departure and the owner may correct it, but never below the
-  // departure, which nobody may correct: a false departure on a vehicle never settled (or any
-  // jump over its last arrival) that the office approves reaches vehicleOdometers for good.
-  it.fails('the owner can bring a false departure odometer back to the real one', async () => {
+  // Was an open hole (rules-breaker, 2026-12-15): a false departure on a vehicle never settled
+  // (or any jump over its last arrival) that the office approved reached vehicleOdometers for
+  // good, because nobody could correct the departure. Fixed on 2026-12-16 (PLAN §11): the owner
+  // corrects it at the settlement, with the arrival.
+  it('the owner can bring a false departure odometer back to the real one', async () => {
     await outAndBack(POISONED);
-    await assertSucceeds(settleMine(as('owner-a'), POISONED, 1250));
+    await assertSucceeds(settleMine(as('owner-a'), { declared: POISONED, start: 1200, end: 1250 }));
+    const odometer = await getDoc(doc(as('owner-a'), odometerPath(A, 'v00')));
+    expect(odometer.data()?.km).toBe(1250);
+    await assertSucceeds(openShift(as('driver-a'), { id: shiftId('Next'), shift: onMoto(1300) }));
   });
 
-  it('what the hole costs today: the vehicle cannot leave again below the false figure', async () => {
+  it('without the correction, the arrival still cannot go below the false departure', async () => {
     await outAndBack(POISONED);
-    await assertFails(settleMine(as('owner-a'), POISONED, 1250));
-    await assertSucceeds(settleMine(as('owner-a'), POISONED, POISONED));
-    const odometer = await getDoc(doc(as('owner-a'), odometerPath(A, 'v00')));
-    expect(odometer.data()?.km).toBe(POISONED);
-    await assertFails(openShift(as('driver-a'), { id: shiftId('Next'), shift: onMoto(1300) }));
+    await assertFails(settleMine(as('owner-a'), { declared: POISONED, end: 1250 }));
+    await assertFails(settleMine(as('owner-a'), { declared: POISONED, start: 1300, end: 1250 }));
   });
 });
 
@@ -393,6 +404,8 @@ describe('who reads a settlement', () => {
       expectedCashCents: 0,
       cashMismatchCents: 0,
       note: null,
+      declaredStartOdometerKm: 1200,
+      startOdometerKm: 1200,
       declaredEndOdometerKm: 1250,
       endOdometerKm: 1250,
       settledBy: 'owner-a',
@@ -512,6 +525,8 @@ describe('isolation of phase 5 between distributors', () => {
       expectedCashCents: 0,
       cashMismatchCents: 0,
       note: 'Sin nada',
+      declaredStartOdometerKm: 1200,
+      startOdometerKm: 1200,
       declaredEndOdometerKm: 1250,
       endOdometerKm: 1250,
       settledBy: 'owner-a',

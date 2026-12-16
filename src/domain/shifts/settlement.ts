@@ -50,6 +50,12 @@ export interface ShiftSettlement {
    */
   declaredEndOdometerKm: number | null;
   endOdometerKm: number | null;
+  /**
+   * The departure odometer the shift was opened with, and the one it keeps: the owner may correct
+   * it too (rules-breaker, 2026-12-16). Null in settlements written before.
+   */
+  declaredStartOdometerKm: number | null;
+  startOdometerKm: number | null;
   settledBy: string;
   settledAt: Date;
 }

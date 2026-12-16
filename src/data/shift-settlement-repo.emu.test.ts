@@ -25,7 +25,7 @@ import {
 } from './shift-settlement-repo';
 import { getShift, openShift } from './shifts-repo';
 import { MAX_SHIFT_KM } from '../domain/shifts/constants';
-import { backdateShiftAsAdmin } from '../../tests/support/emulator';
+import { backdateShiftAsAdmin, setVehicleOdometerAsAdmin } from '../../tests/support/emulator';
 
 const { a: A } = SEED_DISTRIBUTORS;
 const { ownerA, dispatcherA, driverA, driverA2, ownerB } = SEED_USERS;
@@ -120,6 +120,63 @@ describe('pausing and bringing a shift back', () => {
   });
 });
 
+describe('the owner corrects the departure odometer (rules-breaker, 2026-12-16)', () => {
+  const settleFrom = (startOdometerKm: number) =>
+    settleShift({
+      distributorId: A.id,
+      shiftId: BACK,
+      actor: AS_OWNER,
+      count: BALANCED,
+      startOdometerKm,
+    });
+
+  it('kept in the settlement with the declared one; the arrival is judged against it', async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift?.endOdometerKm) throw new Error('The seed has no closing shift');
+    const arrival = shift.endOdometerKm;
+    await setVehicleOdometerAsAdmin(A.id, shift.vehicle.vehicleId, {
+      km: shift.startOdometerKm + 10,
+      shiftId: OUT,
+    });
+    for (const [km, field, code] of [
+      [shift.startOdometerKm + 9, 'startOdometerKm', 'notAbove'],
+      [shift.startOdometerKm + 10.5, 'startOdometerKm', 'invalid'],
+      [arrival + 1, 'endOdometerKm', 'notAbove'],
+    ] as const) {
+      await expect(settleFrom(km)).rejects.toEqual(new InvalidInputError([{ field, code }]));
+    }
+    const corrected = shift.startOdometerKm + 10;
+    await settleFrom(corrected);
+    expect(await getShift(A.id, BACK)).toMatchObject({
+      status: 'closed',
+      startOdometerKm: corrected,
+      endOdometerKm: arrival,
+    });
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      declaredStartOdometerKm: shift.startOdometerKm,
+      startOdometerKm: corrected,
+      declaredEndOdometerKm: arrival,
+      endOdometerKm: arrival,
+    });
+  });
+
+  it('kept as declared, it is not compared with an arrival settled since', async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift?.endOdometerKm) throw new Error('The seed has no closing shift');
+    await setVehicleOdometerAsAdmin(A.id, shift.vehicle.vehicleId, {
+      km: shift.startOdometerKm + 10,
+      shiftId: OUT,
+    });
+    await settleFrom(shift.startOdometerKm);
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      declaredStartOdometerKm: shift.startOdometerKm,
+      startOdometerKm: shift.startOdometerKm,
+    });
+  });
+});
+
 describe('the tally and the settlement (only the owner)', () => {
   it('tallies what the shift took, delivered, still has and collected', async () => {
     await signInAs(ownerA);
@@ -146,6 +203,8 @@ describe('the tally and the settlement (only the owner)', () => {
       expectedCashCents: 13400,
       cashMismatchCents: 0,
       note: null,
+      declaredStartOdometerKm: 12040,
+      startOdometerKm: 12040,
       declaredEndOdometerKm: 12067,
       endOdometerKm: 12067,
       settledBy: ownerA.uid,

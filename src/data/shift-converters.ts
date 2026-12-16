@@ -141,6 +141,9 @@ export const parseShiftSettlement: Parser<ShiftSettlement> = (id, path, data) =>
     // Added on 2026-12-15 (security review): absent in settlements written before.
     declaredEndOdometerKm: read.integerOrNull('declaredEndOdometerKm'),
     endOdometerKm: read.integerOrNull('endOdometerKm'),
+    // Added on 2026-12-16 (rules-breaker): absent in settlements written before.
+    declaredStartOdometerKm: read.integerOrNull('declaredStartOdometerKm'),
+    startOdometerKm: read.integerOrNull('startOdometerKm'),
     settledBy: read.text('settledBy'),
     settledAt: read.date('settledAt'),
   };

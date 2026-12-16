@@ -118,3 +118,21 @@ export async function backdateShiftAsAdmin(
     { fields: { updatedAt: { timestampValue: at } } },
   );
 }
+
+/**
+ * Writes the arrival of the last settled shift of a vehicle (`vehicleOdometers/{v}`), as a
+ * settlement of `shiftId` would have left it. Rules bypassed: only a settlement writes it.
+ */
+export async function setVehicleOdometerAsAdmin(
+  distributorId: string,
+  vehicleId: string,
+  odometer: { km: number; shiftId: string },
+): Promise<void> {
+  await firestoreAdmin('PATCH', `distributors/${distributorId}/vehicleOdometers/${vehicleId}`, {
+    fields: {
+      km: { integerValue: String(odometer.km) },
+      shiftId: { stringValue: odometer.shiftId },
+      updatedAt: { timestampValue: new Date().toISOString() },
+    },
+  });
+}

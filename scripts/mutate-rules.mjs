@@ -4831,7 +4831,7 @@ const MUTANTS = [
   [
     'T129',
     'anyone reads the odometers',
-    'allow get: if isStaff(d);\n        allow list: if isStaff(d) && request.query.limit <= 30;',
+    "allow get: if isStaff(d);\n        allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 30;",
     'allow get: if signedIn();\n        allow list: if signedIn() && request.query.limit <= 30;',
   ],
   [
@@ -5082,8 +5082,8 @@ const MUTANTS = [
   [
     'T135',
     'settled with any corrected odometer',
-    '&& isArrivalKm(after.endOdometerKm, before.startOdometerKm)\n            && settlement.declaredEndOdometerKm',
-    '&& settlement.declaredEndOdometerKm',
+    '&& isArrivalKm(after.endOdometerKm, after.startOdometerKm)\n            && settlement.declaredStartOdometerKm',
+    '&& settlement.declaredStartOdometerKm',
   ],
   [
     'T136',
@@ -5100,8 +5100,70 @@ const MUTANTS = [
   [
     'T138',
     'a settlement that changes other fields of the shift',
-    "&& onlyChanges(['status', 'endOdometerKm', 'updatedAt'])\n",
+    "&& onlyChanges(['status', 'startOdometerKm', 'endOdometerKm', 'updatedAt'])\n",
     '\n',
+  ],
+  // rules-breaker follow-up (2026-12-16): the owner's correction of the departure odometer at the
+  // settlement, and the odometers listed only by the office.
+  [
+    'T139',
+    'a settlement correcting the departure to anything',
+    '|| isCorrectedDeparture(after.startOdometerKm, before.vehicle.vehicleId))',
+    '|| true)',
+  ],
+  [
+    'T140',
+    'a corrected departure with decimals',
+    'return km is int\n            && km >= 0\n',
+    'return km >= 0\n',
+  ],
+  [
+    'T141',
+    'a corrected departure below 0',
+    '\n            && km >= 0\n            && keepsTheOdometer(vehicleId, km);',
+    '\n            && keepsTheOdometer(vehicleId, km);',
+  ],
+  [
+    'T142',
+    "a corrected departure below the vehicle's last arrival",
+    '\n            && keepsTheOdometer(vehicleId, km);',
+    ';',
+  ],
+  [
+    'T143',
+    'the trip of a settlement measured from the declared departure',
+    'isArrivalKm(after.endOdometerKm, after.startOdometerKm)',
+    'isArrivalKm(after.endOdometerKm, before.startOdometerKm)',
+  ],
+  [
+    'T144',
+    'a settlement declaring another departure than the shift was opened with',
+    '\n            && settlement.declaredStartOdometerKm == before.startOdometerKm',
+    '',
+  ],
+  [
+    'T145',
+    'a settlement keeping another departure than the one written',
+    '\n            && settlement.startOdometerKm == after.startOdometerKm',
+    '',
+  ],
+  [
+    'T146',
+    'a departure kept as declared compared again with the vehicle',
+    '(after.startOdometerKm == before.startOdometerKm\n              ||',
+    '(false\n              ||',
+  ],
+  [
+    'T147',
+    'a driver lists the odometers',
+    "allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 30;",
+    'allow list: if isStaff(d) && request.query.limit <= 30;',
+  ],
+  [
+    'T148',
+    'the odometers listed without a limit',
+    "allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 30;",
+    "allow list: if hasRole(d, ['owner', 'dispatcher']);",
   ],
 ];
 

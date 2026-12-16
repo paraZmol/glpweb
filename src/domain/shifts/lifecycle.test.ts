@@ -9,6 +9,7 @@ import {
   endOdometerIssue,
   pauseRefusal,
   pauseWaitMs,
+  settledStartOdometerIssue,
   startOdometerIssue,
 } from './lifecycle';
 import { SHIFT_STATUSES } from './status';
@@ -143,5 +144,22 @@ describe('startOdometerIssue', () => {
     expect(startOdometerIssue(100, null)).toBeNull();
     expect(startOdometerIssue(100, 100)).toBeNull();
     expect(startOdometerIssue(99, 100)).toBe('belowLast');
+  });
+});
+
+describe('settledStartOdometerIssue (the owner corrects the departure)', () => {
+  const declaredStartKm = MAX_ODOMETER_KM - MAX_SHIFT_KM;
+
+  it.each([
+    ['kept as declared, even below the last arrival', declaredStartKm, 9_999_999, null],
+    ['corrected on a vehicle never settled', 1200, null, null],
+    ['corrected to the last arrival', 1200, 1200, null],
+    ['corrected to 0', 0, null, null],
+    ['corrected below the last arrival', 1199, 1200, 'notAbove'],
+    ['corrected with decimals', 1200.5, null, 'invalid'],
+    ['corrected below 0', -1, null, 'outOfRange'],
+    ['corrected past the cap', MAX_ODOMETER_KM + 1, null, 'outOfRange'],
+  ] as const)('%s', (_case, startKm, lastKm, issue) => {
+    expect(settledStartOdometerIssue({ startKm, declaredStartKm, lastKm })).toBe(issue);
   });
 });

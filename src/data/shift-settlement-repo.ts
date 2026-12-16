@@ -15,7 +15,7 @@ import { ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
 import type { Order } from '../domain/orders/order';
 import { SETTLEMENTS_QUERY_LIMIT } from '../domain/shifts/constants';
 import { ShiftNotFoundError, ShiftSettlementError } from '../domain/shifts/errors';
-import { endOdometerIssue } from '../domain/shifts/lifecycle';
+import { endOdometerIssue, settledStartOdometerIssue } from '../domain/shifts/lifecycle';
 import {
   prepareSettlement,
   returnMovementIdOf,
@@ -137,17 +137,25 @@ export interface ShiftSettling {
    * with. Whole km, from the departure's up to `MAX_SHIFT_KM` more (`endOdometerIssue`).
    */
   endOdometerKm?: number;
+  /**
+   * The departure odometer as the owner corrects it (rules-breaker, 2026-12-16); absent keeps
+   * the one the shift was opened with. Changed, it is whole and not below the vehicle's last
+   * settled arrival (`settledStartOdometerIssue`); the arrival is then judged against it.
+   */
+  startOdometerKm?: number;
 }
 
 /**
  * The owner settles a shift that came back (`closing → closed`, PLAN 5.5). Outside the
  * transaction it reads the shift's delivered orders (the expected empties and cash); then one
  * transaction, in the order distributor → shift → stock, checks the shift still waits, builds the
- * settlement (`prepareSettlement`) and writes it with the declared and the final arrival
- * odometer, the shift `closed` with the final one, the odometer of the vehicle (never lowered) and, per product that came back, its stock plus the `shiftReturn` movement.
+ * settlement (`prepareSettlement`) and writes it with the declared and the final departure and
+ * arrival odometers, the shift `closed` with the final ones, the odometer of the vehicle (never
+ * lowered) and, per product that came back, its stock plus the `shiftReturn` movement.
  * The rules accept none of them without the others. Worst case: 6 products, 15 writes and 17
  * documents read by the rules (member, control, shift, settlement, odometer, 6 movements, 6
- * stocks). Throws `InvalidInputError` (the count, the note, `endOdometerKm`), `ShiftSettlementError` (`notOwner`,
+ * stocks; the odometer is read with get and getAfter when the departure is corrected). Throws
+ * `InvalidInputError` (the count, the note, `startOdometerKm`, `endOdometerKm`), `ShiftSettlementError` (`notOwner`,
  * `ownShift`, `readOnly`, `notClosing`, `ordersChanged`), `ShiftNotFoundError`, `PermissionDeniedError` or
  * `OfflineError`. Cost: 4 reads + one per delivered order + one per product; one more attempt
  * when the plant stock moved meanwhile.
@@ -185,28 +193,24 @@ async function attemptSettlement(settling: ShiftSettling, delivered: Order[]): P
       if (refusal) throw new ShiftSettlementError(refusal);
       const prepared = prepareSettlement(settling.count, shiftTally(shift, delivered));
       if (!prepared.ok) throw new InvalidInputError(prepared.issues);
-      const declaredKm = shift.endOdometerKm;
-      const endKm = settling.endOdometerKm ?? declaredKm;
-      if (endKm === null) throw odometerError('required');
-      const kmIssue = endOdometerIssue(endKm, shift.startOdometerKm);
-      if (kmIssue) throw odometerError(kmIssue);
       const lastKm = await readOdometer(tx, d, shift.vehicle.vehicleId);
+      const km = settledOdometers(settling, shift, lastKm);
       const returns = await readReturns(tx, d, prepared.value.lines);
       tx.set(doc(db, paths.shiftSettlement(d, shiftId)), {
         driverUid: shift.driverUid,
         ...prepared.value,
-        declaredEndOdometerKm: declaredKm,
-        endOdometerKm: endKm,
+        ...km,
         settledBy: actor.uid,
         settledAt: serverTimestamp(),
       });
       tx.update(doc(db, paths.shift(d, shiftId)), {
         status: 'closed',
-        endOdometerKm: endKm,
+        startOdometerKm: km.startOdometerKm,
+        endOdometerKm: km.endOdometerKm,
         updatedAt: serverTimestamp(),
       });
       tx.set(doc(db, paths.vehicleOdometer(d, shift.vehicle.vehicleId)), {
-        km: Math.max(lastKm ?? 0, endKm),
+        km: Math.max(lastKm ?? 0, km.endOdometerKm),
         shiftId,
         updatedAt: serverTimestamp(),
       });
@@ -216,8 +220,32 @@ async function attemptSettlement(settling: ShiftSettling, delivered: Order[]): P
   );
 }
 
-function odometerError(code: FieldIssueCode): InvalidInputError {
-  return new InvalidInputError([{ field: 'endOdometerKm', code }]);
+/**
+ * The odometers the settlement keeps, declared and final at both ends, or `InvalidInputError`:
+ * the owner's corrections when given, else what the shift holds.
+ */
+function settledOdometers(settling: ShiftSettling, shift: Shift, lastKm: number | null) {
+  const declaredStartKm = shift.startOdometerKm;
+  const startKm = settling.startOdometerKm ?? declaredStartKm;
+  const startIssue = settledStartOdometerIssue({ startKm, declaredStartKm, lastKm });
+  if (startIssue) throw odometerError('startOdometerKm', startIssue);
+  const endKm = settling.endOdometerKm ?? shift.endOdometerKm;
+  if (endKm === null) throw odometerError('endOdometerKm', 'required');
+  const endIssue = endOdometerIssue(endKm, startKm);
+  if (endIssue) throw odometerError('endOdometerKm', endIssue);
+  return {
+    declaredStartOdometerKm: declaredStartKm,
+    startOdometerKm: startKm,
+    declaredEndOdometerKm: shift.endOdometerKm,
+    endOdometerKm: endKm,
+  };
+}
+
+function odometerError(
+  field: 'startOdometerKm' | 'endOdometerKm',
+  code: FieldIssueCode,
+): InvalidInputError {
+  return new InvalidInputError([{ field, code }]);
 }
 
 async function readShift(tx: Transaction, d: string, shiftId: string): Promise<Shift> {

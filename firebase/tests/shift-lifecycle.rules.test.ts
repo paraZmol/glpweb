@@ -8,8 +8,12 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -664,5 +668,18 @@ describe("the vehicle's odometer (PLAN 5.1)", () => {
     }
     await seedDoc(env, odometerPath(B, 'v00'), { km: 1, shiftId: SHIFT, updatedAt: OLD });
     await assertFails(getDoc(doc(as('owner-a'), odometerPath(B, 'v00'))));
+  });
+
+  it('the office lists them with a limit; a driver reads one at a time (2026-12-16)', async () => {
+    await seedDoc(env, odometerPath(A, 'v00'), { km: 5000, shiftId: SHIFT, updatedAt: OLD });
+    const all = (uid: string, max: number) =>
+      getDocs(query(collection(as(uid), `distributors/${A}/vehicleOdometers`), limit(max)));
+    for (const uid of ['owner-a', 'dispatcher-a']) {
+      await assertSucceeds(all(uid, 30));
+      await assertFails(all(uid, 31));
+    }
+    for (const uid of ['driver-a', CUSTOMER_UID, 'owner-b']) {
+      await assertFails(all(uid, 30));
+    }
   });
 });

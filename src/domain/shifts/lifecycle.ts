@@ -111,3 +111,23 @@ export function endOdometerIssue(endKm: number, startKm: number): OdometerIssue 
 export function startOdometerIssue(startKm: number, lastKm: number | null): 'belowLast' | null {
   return lastKm !== null && startKm < lastKm ? 'belowLast' : null;
 }
+
+/**
+ * What is wrong with the departure odometer as the owner corrects it at the settlement
+ * (rules-breaker, 2026-12-16: a false departure would otherwise hold the arrival above it, and
+ * reach the vehicle's odometer for good), or null. Kept as declared, it is not checked again:
+ * another shift of the same vehicle may have been settled meanwhile. Changed, it is whole, within
+ * `MAX_ODOMETER_KM` and not below the vehicle's last settled arrival (`lastKm`, as at the
+ * opening); the corrected arrival is then judged against it (`endOdometerIssue`).
+ */
+export function settledStartOdometerIssue(odometers: {
+  startKm: number;
+  declaredStartKm: number;
+  lastKm: number | null;
+}): OdometerIssue | null {
+  const { startKm, declaredStartKm, lastKm } = odometers;
+  if (startKm === declaredStartKm) return null;
+  if (!Number.isInteger(startKm)) return 'invalid';
+  if (startKm < 0 || startKm > MAX_ODOMETER_KM) return 'outOfRange';
+  return startOdometerIssue(startKm, lastKm) ? 'notAbove' : null;
+}
