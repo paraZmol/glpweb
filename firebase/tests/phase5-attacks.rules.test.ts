@@ -232,6 +232,8 @@ describe('the delivery counter', () => {
     const entry = entryId('takeIt');
     batch.update(doc(db, shiftPath(A, SHIFT)), {
       status: 'approved',
+      resumedBy: 'driver-a',
+      resumedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     batch.update(doc(db, shiftPath(A, SHIFT)), {
@@ -589,6 +591,8 @@ describe('isolation of phase 5 between distributors', () => {
     await assertFails(
       updateDoc(doc(owner, shiftPath(B, theirs)), {
         status: 'paused',
+        pausedBy: 'owner-a',
+        pausedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }),
     );

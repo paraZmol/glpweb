@@ -4663,8 +4663,8 @@ const MUTANTS = [
   [
     'T97',
     'a pause that changes other fields',
-    "&& onlyChanges(['status', 'updatedAt'])\n            && request.time >= before.updatedAt",
-    '&& request.time >= before.updatedAt',
+    "\n                && onlyChanges(['status', 'pausedBy', 'pausedAt', 'updatedAt'])",
+    '',
   ],
   [
     'T98',
@@ -4693,14 +4693,14 @@ const MUTANTS = [
   [
     'T102',
     'any shift paused',
-    "(before.status == 'approved' && after.status == 'paused')",
-    "(after.status == 'paused')",
+    "before.status == 'approved' && after.status == 'paused'\n",
+    "after.status == 'paused'\n",
   ],
   [
     'T103',
     'any shift resumed',
-    "(before.status == 'paused' && after.status == 'approved')",
-    "(after.status == 'approved')",
+    "before.status == 'paused' && after.status == 'approved'\n",
+    "after.status == 'approved'\n",
   ],
   [
     'T104',
@@ -5178,6 +5178,37 @@ const MUTANTS = [
     'the odometers listed without a limit',
     "allow list: if hasRole(d, ['owner', 'dispatcher']) && request.query.limit <= 30;",
     "allow list: if hasRole(d, ['owner', 'dispatcher']);",
+  ],
+  // Who paused or resumed a shift and when (privacy policy 0.10; security review, 2026-12-16).
+  [
+    'T149',
+    'a resume that changes other fields',
+    "\n                && onlyChanges(['status', 'resumedBy', 'resumedAt', 'updatedAt'])",
+    '',
+  ],
+  [
+    'T150',
+    'a pause signed by anybody',
+    '&& after.pausedBy == request.auth.uid',
+    '&& after.pausedBy is string',
+  ],
+  [
+    'T151',
+    'a pause dated any time',
+    '&& after.pausedAt == request.time',
+    '&& after.pausedAt is timestamp',
+  ],
+  [
+    'T152',
+    'a resume signed by anybody',
+    '&& after.resumedBy == request.auth.uid',
+    '&& after.resumedBy is string',
+  ],
+  [
+    'T153',
+    'a resume dated any time',
+    '&& after.resumedAt == request.time',
+    '&& after.resumedAt is timestamp',
   ],
 ];
 

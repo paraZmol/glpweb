@@ -58,6 +58,15 @@ export interface Shift {
   /** Who brought it back to be settled, and when; null before. */
   endedBy: string | null;
   endedAt: Date | null;
+  /**
+   * Who paused it last, and when (privacy policy: who paused or resumed it and when; security
+   * review, 2026-12-16). Null until the first pause, and in shifts paused before the field existed.
+   */
+  pausedBy: string | null;
+  pausedAt: Date | null;
+  /** Who resumed it last, and when; null until the first resume. */
+  resumedBy: string | null;
+  resumedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

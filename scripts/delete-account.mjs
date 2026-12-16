@@ -59,7 +59,9 @@
 //      staff wrote hold only its uid and role (no name), so there is nothing to replace in them.
 //   8. Shifts (PLAN 5.1–5.2): in every shift the account opened as a driver, in any distributor,
 //      the copy of its name (`driverName`) becomes "Cuenta eliminada"; the shift stays, as the
-//      record of the stock that left the plant with it, and so does `driverUid`. Its
+//      record of the stock that left the plant with it, and so does `driverUid`, like the uids
+//      of who decided, paused, resumed or brought back a shift, in its shifts or another driver's
+//      (`decidedBy`, `pausedBy`, `resumedBy`, `endedBy`: codes, never names). Its
 //      `driverShifts/{uid}` pointers are deleted (step 3 switches the member off: it opens no
 //      other shift). A helper has no account: see `--helper` above (its slot and the copies of
 //      its name in shifts become "Cuenta eliminada"). The settlements of its shifts

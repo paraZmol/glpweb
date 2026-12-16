@@ -58,7 +58,9 @@ describe('pausing and bringing a shift back', () => {
   it('the driver pauses and resumes its shift; the office too', async () => {
     await signInAs(driverA);
     await pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DRIVER, to: 'paused' });
-    expect(await getShift(A.id, OUT)).toMatchObject({ status: 'paused' });
+    const paused = await getShift(A.id, OUT);
+    expect(paused).toMatchObject({ status: 'paused', pausedBy: AS_DRIVER.uid });
+    expect(paused?.pausedAt).toBeInstanceOf(Date);
     await expect(
       pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DRIVER, to: 'paused' }),
     ).rejects.toEqual(new ShiftChangeError('notApproved'));
@@ -70,7 +72,14 @@ describe('pausing and bringing a shift back', () => {
     await expect(resume()).rejects.toEqual(new ShiftChangeError('tooSoon'));
     await backdateShiftAsAdmin(A.id, OUT);
     await resume();
-    expect(await getShift(A.id, OUT)).toMatchObject({ status: 'approved' });
+    const resumed = await getShift(A.id, OUT);
+    // The resume is signed apart: who paused stays.
+    expect(resumed).toMatchObject({
+      status: 'approved',
+      pausedBy: AS_DRIVER.uid,
+      resumedBy: AS_DISPATCHER.uid,
+    });
+    expect(resumed?.resumedAt).toBeInstanceOf(Date);
   });
 
   it('is not brought back while the driver carries an order, nor below the departure', async () => {

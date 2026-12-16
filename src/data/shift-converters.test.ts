@@ -63,6 +63,11 @@ describe('parseShift', () => {
       endOdometerKm: null,
       endedBy: null,
       endedAt: null,
+      // Never paused, or paused before the trail existed (security review, 2026-12-16).
+      pausedBy: null,
+      pausedAt: null,
+      resumedBy: null,
+      resumedAt: null,
       createdAt: AT,
       updatedAt: AT,
     });
@@ -90,6 +95,27 @@ describe('parseShift', () => {
       endedAt: AT,
     });
     expect(parseShift('s', PATH, stored({ soldLoad: {} })).soldLoad).toEqual({});
+  });
+
+  it('reads who paused and who resumed the shift, and when', () => {
+    const resumedAt = new Date(AT.getTime() + 60_000);
+    const shift = parseShift(
+      's',
+      PATH,
+      stored({
+        status: 'approved',
+        pausedBy: 'owner-1',
+        pausedAt: Timestamp.fromDate(AT),
+        resumedBy: 'driver-1',
+        resumedAt: Timestamp.fromDate(resumedAt),
+      }),
+    );
+    expect(shift).toMatchObject({
+      pausedBy: 'owner-1',
+      pausedAt: AT,
+      resumedBy: 'driver-1',
+      resumedAt,
+    });
   });
 
   it('reads the approved load and the helper', () => {

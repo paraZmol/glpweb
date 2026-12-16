@@ -28,11 +28,12 @@
 // account, but the right of access covers them), the ratings it gave to the deliveries of its
 // orders (user 2026-12-13), and, as staff, the log entries it wrote (not the orders:
 // they hold other customers' personal data). Shifts (PLAN 5.1–5.2): the ones it opened as a
-// driver, with the copy of its name, the vehicle, the helper, the loads and the decision, and its
+// driver, with the copy of its name, the vehicle, the helper, the loads, the decision and who
+// paused, resumed or brought it back and when (uids), and its
 // `driverShifts` pointers, and the settlements of those shifts (PLAN 5.5: counts, cash,
 // differences and the owner's note). Not the shifts it decided or settled as owner or
-// dispatcher: they are another driver's, and name the account only by uid (`decidedBy`,
-// `settledBy`).
+// dispatcher, nor those it paused, resumed or brought back: they are another driver's, and name
+// the account only by uid (`decidedBy`, `pausedBy`, `resumedBy`, `endedBy`, `settledBy`).
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

@@ -339,6 +339,9 @@ rules_version = '2';
 //   endOdometerKm: null | int startOdometerKm..startOdometerKm + 1000, set when it is brought
 //     back (closing), may be corrected by the settlement · endedBy, endedAt: null until then
 //     (the caller, request.time)
+//   pausedBy, pausedAt: absent until the first pause, then the caller and request.time of the
+//     latest one · resumedBy, resumedAt: the same for the latest resume (privacy policy 0.10:
+//     who paused or resumed it and when; security review, 2026-12-16)
 //   createdAt, updatedAt
 //
 // /distributors/{d}/driverShifts/{uid}   the driver's latest shift there: { shiftId, updatedAt }.
@@ -3332,12 +3335,23 @@ service cloud.firestore {
         // assigns() and the read of pending orders want it approved); the order in hand still
         // moves, because the driver's changes of an order never look at the shift. Not within
         // PAUSE_TOGGLE_MIN_SECONDS of its last change (security review, 2026-12-15).
+        // Each one is signed: the pause in pausedBy/pausedAt, the resume in resumedBy/resumedAt,
+        // the caller now (security review, 2026-12-16).
         function pausesOrResumes(before, after) {
           return (
-              (before.status == 'approved' && after.status == 'paused')
-              || (before.status == 'paused' && after.status == 'approved')
+              (
+                before.status == 'approved' && after.status == 'paused'
+                && onlyChanges(['status', 'pausedBy', 'pausedAt', 'updatedAt'])
+                && after.pausedBy == request.auth.uid
+                && after.pausedAt == request.time
+              )
+              || (
+                before.status == 'paused' && after.status == 'approved'
+                && onlyChanges(['status', 'resumedBy', 'resumedAt', 'updatedAt'])
+                && after.resumedBy == request.auth.uid
+                && after.resumedAt == request.time
+              )
             )
-            && onlyChanges(['status', 'updatedAt'])
             && request.time >= before.updatedAt + duration.value(10, 's')
             && actsOnIt(before)
             && writable(d);
