@@ -26,12 +26,14 @@ test.slow();
 // Plin and, once delivered, how it paid. Each test on its own distributor.
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const PAUSED = 'Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.';
 
 /** A shift of the driver `key` written as the rules would leave it, with its pointer. */
 async function shiftOf(
   shop: OwnDistributor,
   key: string,
   status: 'approved' | 'closing',
+  endOdometerKm = 1030,
 ): Promise<string> {
   const driver = shop.person(key);
   const now = new Date();
@@ -57,7 +59,7 @@ async function shiftOf(
     currentOrderId: null,
     soldLoad: {},
     lastDeliveredOrderId: null,
-    endOdometerKm: status === 'closing' ? 1030 : null,
+    endOdometerKm: status === 'closing' ? endOdometerKm : null,
     endedBy: status === 'closing' ? driver.uid : null,
     endedAt: status === 'closing' ? now : null,
     createdAt: now,
@@ -149,7 +151,7 @@ test('with a mismatch the note is required; the dispatcher sees the shift waits 
   expect([...central.errors, ...owner.errors]).toEqual([]);
 });
 
-test('the dispatcher pauses a driver (saying what it costs) and resumes it: the driver reads each state', async ({
+test('the dispatcher pauses a driver (saying what it costs) and resumes it: the driver reads each state live', async ({
   actors,
 }, testInfo) => {
   const shop = await plant(uniqueTag(testInfo));
@@ -157,8 +159,11 @@ test('the dispatcher pauses a driver (saying what it costs) and resumes it: the 
   const name = shop.person('reparto').displayName;
   const central = await openAs(actors, shop, 'central', DESKTOP);
   const driver = await openAs(actors, shop, 'reparto', PHONE);
+  await expect(button(driver.page, 'Pausar jornada')).toBeVisible();
   await central.page.goto('/central/jornadas');
 
+  // The shift was written just now: the rules want some seconds between two changes, and the
+  // button waits them out (PAUSE_TOGGLE_MIN_SECONDS) instead of being refused.
   await button(central.page, `Pausar a ${name}`).click();
   await expect(
     central.page.getByText(
@@ -170,14 +175,92 @@ test('the dispatcher pauses a driver (saying what it costs) and resumes it: the 
   expect(await readDocument(`distributors/${shop.id}/shifts/${shiftId}`)).toMatchObject({
     status: 'paused',
   });
-  await driver.page.reload();
-  await expect(driver.page.getByText(/en pausa/i).first()).toBeVisible();
+  // PLAN §11 2026-12-16: the driver listens to its open shift, no reload.
+  await expect(driver.page.getByText(PAUSED)).toBeVisible();
+  await expect(button(driver.page, 'Reanudar')).toBeVisible();
 
+  await expect(central.page.getByText(/· \d+ s/)).toBeVisible();
+  await expect(button(central.page, `Reanudar a ${name}`)).toBeDisabled();
   await button(central.page, `Reanudar a ${name}`).click();
   await expect(button(central.page, `Pausar a ${name}`)).toBeVisible();
-  await driver.page.reload();
-  await expect(driver.page.getByText(/en pausa/i)).toHaveCount(0);
+  await expect(driver.page.getByText(PAUSED)).toHaveCount(0);
+  await expect(button(driver.page, 'Pausar jornada')).toBeVisible();
   expect([...central.errors, ...driver.errors]).toEqual([]);
+});
+
+test("the owner corrects an inflated arrival odometer, the vehicle's next shift opens from the real one, and both see it in Liquidadas", async ({
+  actors,
+}, testInfo) => {
+  // PLAN §11 2026-12-15 and 2026-12-16, avisos-pedidos §9.6
+  const shop = await plant(uniqueTag(testInfo));
+  const shiftId = await shiftOf(shop, 'reparto', 'closing', 1990);
+  const name = shop.person('reparto').displayName;
+  const owner = await openAs(actors, shop, 'titular', DESKTOP);
+  await owner.page.goto(`/central/jornadas/${shiftId}`);
+  await count(owner.page, '3', '0', '0');
+  const arrival = owner.page.getByLabel('Kilometraje de llegada');
+  await expect(arrival).toHaveValue('1990');
+  await expect(owner.page.getByText('Declaró 1,990 km')).toBeVisible();
+  await arrival.fill('2001');
+  await expect(
+    owner.page.getByText(
+      'Una jornada no puede sumar más de 1,000 km: revisa el kilometraje de llegada.',
+    ),
+  ).toBeVisible();
+  await arrival.fill('1030');
+  await expect(owner.page.getByText('Corregido')).toBeVisible();
+  await button(owner.page, 'Liquidar jornada').click();
+  await expect(
+    owner.page.getByText('Con el kilometraje corregido: salida 1,000 km, llegada 1,030 km.'),
+  ).toBeVisible();
+  await button(owner.page, 'Sí, liquidar').click();
+
+  await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
+  await expect(owner.page.getByText('Kilometraje corregido')).toBeVisible();
+  await expect(owner.page.getByText('declaró 1,990 km')).toBeVisible();
+  expect(await readDocument(`distributors/${shop.id}/shiftSettlements/${shiftId}`)).toMatchObject({
+    declaredEndOdometerKm: 1990,
+    endOdometerKm: 1030,
+  });
+  expect(await readDocument(`distributors/${shop.id}/vehicleOdometers/v00`)).toMatchObject({
+    km: 1030,
+  });
+
+  // Liquidadas: the owner opens the settlement; the dispatcher, the shift without its money.
+  await owner.page.goto('/central/jornadas');
+  const settled = owner.page.getByRole('region', { name: /Liquidadas/ });
+  await expect(settled.getByText(name)).toBeVisible();
+  await expect(settled).toContainText('recorrió 30 km');
+  await settled.getByRole('link', { name: `Ver la liquidación de ${name}` }).click();
+  await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
+  const central = await openAs(actors, shop, 'central', DESKTOP);
+  await central.page.goto('/central/jornadas');
+  const seen = central.page.getByRole('region', { name: /Liquidadas/ });
+  await seen.getByRole('link', { name: `Ver la jornada de ${name}` }).click();
+  await expect(central.page.getByText(/Su liquidación la ven solo el titular/)).toBeVisible();
+  await expect(central.page.getByText(/S\//)).toHaveCount(0);
+
+  // The vehicle's next shift leaves from the real km, not from the inflated one.
+  const driver = await openAs(actors, shop, 'reparto', PHONE);
+  await driver.page.goto('/reparto/jornada');
+  await driver.page.getByRole('radio', { name: /Moto roja/ }).click();
+  await expect(
+    driver.page.getByText('Este vehículo volvió la última vez con 1,030 km.'),
+  ).toBeVisible();
+  await driver.page.getByLabel('Balón 10 kg · Marca Uno').fill('1');
+  await driver.page.getByLabel('Kilometraje al salir').fill('1020');
+  await button(driver.page, 'Pedir salida').click();
+  await expect(
+    driver.page.getByText(
+      'El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo (1,030 km).',
+    ),
+  ).toBeVisible();
+  await driver.page.getByLabel('Kilometraje al salir').fill('1040');
+  await button(driver.page, 'Pedir salida').click();
+  await expect(
+    driver.page.getByRole('heading', { name: 'Esperando que la central apruebe tu salida.' }),
+  ).toBeVisible();
+  expect([...owner.errors, ...central.errors, ...driver.errors]).toEqual([]);
 });
 
 test('the customer reads where to pay with Yape or Plin while the order comes, and how it paid once delivered', async ({
