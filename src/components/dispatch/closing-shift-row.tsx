@@ -40,7 +40,7 @@ export function ClosingShiftRow({ shift, isOwner }: ClosingShiftRowProps) {
           <ChevronRight aria-hidden="true" strokeWidth={ICON_STROKE} />
         </Link>
       ) : (
-        <p className="basis-full text-sm text-muted-foreground">{SETTLED_BY_OWNER}</p>
+        <p className="basis-full pl-9 text-sm text-muted-foreground">{SETTLED_BY_OWNER}</p>
       )}
     </li>
   );

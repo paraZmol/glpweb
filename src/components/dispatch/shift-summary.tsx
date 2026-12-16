@@ -44,7 +44,7 @@ export function ShiftSummary({ shift }: { shift: Shift }) {
         </div>
         <ShiftStatusChip status={shift.status} />
       </div>
-      <dl className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 lg:grid-cols-3 lg:gap-x-8">
         {facts.map(([term, value]) => (
           <div key={term} className="flex flex-col gap-0.5 border-t py-2.5">
             <dt className="text-sm font-semibold text-muted-foreground">{term}</dt>

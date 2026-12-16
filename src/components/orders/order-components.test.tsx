@@ -198,7 +198,8 @@ describe('how the customer pays, in the receipt', () => {
     textOf(html(<OrderReceipt order={order} contact={null} distributor={distributor} />));
 
   it('with an order on its way and a number, says where to pay with Yape or Plin', () => {
-    const text = receipt(orderOf({ status: 'onTheWay', onTheWayAt: AT }));
+    // The number sits in its own span (kept on one line): the static text spaces it out.
+    const text = receipt(orderOf({ status: 'onTheWay', onTheWayAt: AT })).replaceAll(' .', '.');
 
     expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
     expect(text).toContain(

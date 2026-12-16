@@ -49,7 +49,7 @@ export function SettlementView({ settlement, products, currency }: SettlementVie
         <ul className="flex flex-col divide-y">
           {lines.map(([productId, line]) => (
             <li key={productId} className="py-4 first:pt-0 last:pb-0">
-              <h3 className="font-heading font-bold wrap-anywhere">
+              <h3 className="font-heading text-[1.0625rem] font-bold wrap-anywhere">
                 {productLabel(
                   products.find((product) => product.id === productId),
                   productId,

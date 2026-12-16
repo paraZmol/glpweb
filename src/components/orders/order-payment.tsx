@@ -2,6 +2,7 @@ import { ReceiptText, Smartphone } from 'lucide-react';
 import type { Order } from '@/domain/orders/order';
 import { paymentNotice } from '@/features/orders/order-copy';
 import { paidNotice, receiptNotice, yapePlinNotice } from '@/features/orders/payment-copy';
+import { formatPhone } from '@/domain/tenancy/contact-links';
 import { ICON_STROKE } from '@/lib/icons';
 
 type OrderPaymentProps = {
@@ -43,9 +44,22 @@ export function OrderPayment({ order, name, yapePlinPhone }: OrderPaymentProps) 
             className="mt-0.5 size-5 shrink-0"
             strokeWidth={ICON_STROKE}
           />
-          <span className="tabular-nums">{yapePlinNotice(yapePlinPhone, name)}</span>
+          <YapePlinLine phone={yapePlinPhone} name={name} />
         </p>
       )}
     </div>
+  );
+}
+
+/** §9.3 as written, with the number kept on one line. */
+function YapePlinLine({ phone, name }: { phone: string; name: string }) {
+  const shown = formatPhone(phone);
+  const [before, after] = yapePlinNotice(phone, name).split(shown);
+  return (
+    <span>
+      {before}
+      <span className="whitespace-nowrap tabular-nums">{shown}</span>
+      {after}
+    </span>
   );
 }
