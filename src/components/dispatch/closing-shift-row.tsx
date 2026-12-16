@@ -8,7 +8,6 @@ import { SETTLED_BY_OWNER } from '@/features/shifts/settlement-copy';
 import { formatTime } from '@/lib/format-date';
 import { ICON_STROKE } from '@/lib/icons';
 import { officeShiftPath } from '@/lib/routes';
-import { ShiftStatusChip } from './shift-status-chip';
 
 type ClosingShiftRowProps = {
   shift: Shift;
@@ -16,7 +15,10 @@ type ClosingShiftRowProps = {
   isOwner: boolean;
 };
 
-/** A driver that came back and waits to be settled ("por liquidar", PLAN 5.5). */
+/**
+ * A driver that came back and waits to be settled ("por liquidar", PLAN 5.5). Its column already
+ * says so: the row tells when it came back, and the owner's way in is the filled brand button.
+ */
 export function ClosingShiftRow({ shift, isOwner }: ClosingShiftRowProps) {
   const KindIcon = VEHICLE_KIND_ICONS[shift.vehicle.kind];
   return (
@@ -29,11 +31,10 @@ export function ClosingShiftRow({ shift, isOwner }: ClosingShiftRowProps) {
           {shift.endedAt && ` · volvió a las ${formatTime(shift.endedAt, DEFAULT_TIMEZONE)}`}
         </p>
       </div>
-      <ShiftStatusChip status={shift.status} />
       {isOwner ? (
         <Link
           to={officeShiftPath(shift.id)}
-          className={buttonClassName({ variant: 'soft', size: 'sm' })}
+          className={buttonClassName({ variant: 'primary', size: 'sm' })}
           aria-label={`Liquidar la jornada de ${shift.driverName}`}
         >
           Liquidar

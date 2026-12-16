@@ -198,14 +198,18 @@ describe('the board of shifts', () => {
     const out = html(<ClosingShiftRow shift={CLOSING} isOwner />);
 
     expect(out).toContain('href="/central/jornadas/closing-1"');
-    expect(textOf(out)).toContain('Por liquidar');
+    expect(out).toMatch(
+      /<a[^>]*class="[^"]*bg-primary text-primary-foreground[^"]*"[^>]*>Liquidar/,
+    );
+    // Its column says "Por liquidar": the row says when it came back instead.
+    expect(textOf(out)).not.toContain('Por liquidar');
+    expect(textOf(out)).toMatch(/volvió a las \d{1,2}:\d{2}/);
   });
 
   it('the dispatcher sees it waits, with no way to settle it nor any money', () => {
     const text = textOf(html(<ClosingShiftRow shift={CLOSING} isOwner={false} />));
     const out = html(<ClosingShiftRow shift={CLOSING} isOwner={false} />);
 
-    expect(text).toContain('Por liquidar');
     expect(text).toContain('La liquida el titular.');
     expect(out).not.toContain('/central/jornadas/');
     expect(text).not.toContain('S/');
