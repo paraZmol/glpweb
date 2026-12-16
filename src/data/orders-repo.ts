@@ -581,9 +581,10 @@ export interface StatusChange {
  * Delivering also adds the order's units to its shift's counter (`soldLoad`, PLAN 5.4) and is
  * refused before 30 s after "Ya llegué" (`tooSoon`) or past the approved load (`overLoad`).
  * Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
- * moved meanwhile), `OrderTransitionError` with the domain's reason, `PermissionDeniedError` or
- * `OfflineError`. Delivering costs one more read and one more write (the shift), and the rules
- * 1 more. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
+ * moved meanwhile), `OrderTransitionError` with the domain's reason (`noYapePlin`: Yape or Plin
+ * at a distributor with no Yape/Plin number), `PermissionDeniedError` or `OfflineError`.
+ * Delivering costs one more read and one more write (the shift), and the rules 1 more; with
+ * Yape or Plin, one more read (the public profile) and the rules 1 more. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
  * add up to 4 + 3. Cancelling adds one read and one write per promotion of the lines, and the
  * rules 1 per promotion (2 for the order, 1 for the promotion).
  */
@@ -600,10 +601,14 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
         arrivedAt = order.arrivedAt;
         if (order.status !== change.from) throw new OrderChangedError();
         const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
+        const yapePlinPhone = paysByYapePlin(change) ? await readYapePlinPhone(tx, d) : null;
         const unitsBack = change.to === 'cancelled' ? await readUnitsToGiveBack(tx, d, order) : [];
         const counted = change.to === 'delivered' ? await readDeliveryCount(tx, d, order) : null;
         const now = new Date();
-        const { patch, entry } = applyTransition({ ...change, order, writable }, now);
+        const { patch, entry } = applyTransition(
+          { ...change, order, writable, yapePlinPhone },
+          now,
+        );
         if (counted && !mayMarkDelivered(order.arrivedAt, now)) {
           throw new OrderTransitionError('tooSoon');
         }
@@ -628,6 +633,20 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
     }
     throw error;
   }
+}
+
+const paysByYapePlin = (change: StatusChange) =>
+  change.to === 'delivered' && change.payment !== undefined && change.payment.method !== 'cash';
+
+/**
+ * The distributor's Yape/Plin number, read in the transaction only for a Yape or Plin delivery
+ * (PLAN §11, 2026-12-16): without it the delivery is refused with `noYapePlin`, as the rules do.
+ */
+async function readYapePlinPhone(tx: Transaction, d: string): Promise<string | null> {
+  const profile = await tx.get(
+    doc(db, paths.distributor(d)).withConverter(publicDistributorConverter),
+  );
+  return profile.exists() ? profile.data().yapePlinPhone : null;
 }
 
 /** How far a device's clock may run behind the server's before a refusal is not "too soon". */
