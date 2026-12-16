@@ -27,6 +27,10 @@ describe('formatTime', () => {
     // Intl separates "p. m." with no-break spaces.
     expect(formatTime(new Date('2026-11-21T23:29:00Z'), LIMA)).toMatch(/^6:29\sp\.\sm\.$/);
   });
+
+  it('keeps the hour and its "a. m." on one line: only no-break spaces', () => {
+    expect(formatTime(new Date('2026-11-21T15:00:00Z'), LIMA)).toBe('10:00\u00a0a.\u00a0m.');
+  });
 });
 
 describe('formatDayTime', () => {
