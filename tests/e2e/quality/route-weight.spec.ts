@@ -19,9 +19,10 @@ test.skip(({ isMobile }) => isMobile, 'The files are the same on the phone: it r
 const FIRST_LOAD_BUDGET_KB = 200;
 /**
  * A screen of an area: its area, the shared code and Firebase (about 193 KB of the 507 KB of
- * /central/pedidos with firebase 13.5; PLAN §11, 2026-12-15).
+ * /central/pedidos with firebase 13.5; PLAN §11, 2026-12-15; 538 since the phase 5 screens,
+ * PLAN §11, 2026-12-16).
  */
-const ROUTE_BUDGET_KB = 535;
+const ROUTE_BUDGET_KB = 538;
 
 test('home: the first load is within budget and leaves Firebase and the role areas apart', async ({
   browser,
