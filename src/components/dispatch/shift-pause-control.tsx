@@ -27,12 +27,20 @@ type ShiftPauseControlProps = {
  */
 export function ShiftPauseControl({ distributorId, shift, actor, onDone }: ShiftPauseControlProps) {
   const [isAsking, setAsking] = useState(false);
+  const [note, setNote] = useState('');
   const [refusedAt, setRefusedAt] = useState<Date | null>(null);
   const waitLeft = usePauseWait(shift.updatedAt, refusedAt);
   const waitId = useId();
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const isPaused = shift.status === 'paused';
+  // Someone else paused it while the panel was open: the panel no longer has a job, so it
+  // closes and says so instead of letting "Pausar jornada" resume (PLAN §11, flow-tester).
+  if (isAsking && isPaused) {
+    setAsking(false);
+    setNote(`${shift.driverName} ya está en pausa.`);
+  }
+  if (note && !isPaused) setNote('');
   // The rules want some seconds between two changes: the button waits and says how long.
   const wait = isPaused && waitLeft > 0 && (
     <span id={waitId} className="sr-only">
@@ -40,13 +48,14 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
     </span>
   );
 
-  const change = () =>
+  // The intent is fixed by the button that was pressed, never re-read from a live status.
+  const change = (intent: 'pause' | 'resume') =>
     void run(async () => {
       try {
-        if (isPaused) await resumeShift(distributorId, shift.id, actor);
+        if (intent === 'resume') await resumeShift(distributorId, shift.id, actor);
         else await pauseShift(distributorId, shift.id, actor);
         toast.success(
-          isPaused
+          intent === 'resume'
             ? `${shift.driverName} vuelve a recibir pedidos.`
             : `Pausaste a ${shift.driverName}.`,
         );
@@ -79,7 +88,7 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
               loading={isRunning}
               loadingLabel="Pausando…"
               disabled={!isOnline || waitLeft > 0}
-              onClick={change}
+              onClick={() => change('pause')}
             >
               Pausar jornada
             </Button>
@@ -96,24 +105,29 @@ export function ShiftPauseControl({ distributorId, shift, actor, onDone }: Shift
     );
   }
   return (
-    <Button
-      variant="line"
-      size="sm"
-      loading={isRunning}
-      loadingLabel="Reanudando…"
-      disabled={!isOnline || (isPaused && waitLeft > 0)}
-      onClick={isPaused ? change : () => setAsking(true)}
-      aria-label={`${isPaused ? 'Reanudar' : 'Pausar'} a ${shift.driverName}`}
-      aria-describedby={wait ? waitId : undefined}
-    >
-      {isPaused ? (
-        <Play aria-hidden="true" strokeWidth={ICON_STROKE} />
-      ) : (
-        <Pause aria-hidden="true" strokeWidth={ICON_STROKE} />
-      )}
-      {isPaused ? 'Reanudar' : 'Pausar'}
-      {isPaused && waitLeft > 0 && <span className="tabular-nums">· {waitLeft} s</span>}
-      {wait}
-    </Button>
+    <>
+      <Button
+        variant="line"
+        size="sm"
+        loading={isRunning}
+        loadingLabel="Reanudando…"
+        disabled={!isOnline || (isPaused && waitLeft > 0)}
+        onClick={isPaused ? () => change('resume') : () => setAsking(true)}
+        aria-label={`${isPaused ? 'Reanudar' : 'Pausar'} a ${shift.driverName}`}
+        aria-describedby={wait ? waitId : undefined}
+      >
+        {isPaused ? (
+          <Play aria-hidden="true" strokeWidth={ICON_STROKE} />
+        ) : (
+          <Pause aria-hidden="true" strokeWidth={ICON_STROKE} />
+        )}
+        {isPaused ? 'Reanudar' : 'Pausar'}
+        {isPaused && waitLeft > 0 && <span className="tabular-nums">· {waitLeft} s</span>}
+        {wait}
+      </Button>
+      <p role="status" className="basis-full text-[0.9375rem] text-muted-foreground empty:hidden">
+        {note}
+      </p>
+    </>
   );
 }

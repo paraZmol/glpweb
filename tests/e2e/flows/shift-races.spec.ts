@@ -4,7 +4,6 @@ import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors'
 import { countDocuments, readDocument } from '../support/emulator-admin';
 import type { OwnDistributor } from '../support/own-distributor';
 import { customerOf, h1, orderPath, sendOrderTo } from '../support/own-shop-orders';
-import { knownBug } from '../support/flow-helpers';
 import { openAs } from '../support/plant-walk';
 import { button, dayShop, PAUSED, writeShift } from '../support/shift-day';
 import { staffActions } from '../support/staff-actions';
@@ -116,11 +115,8 @@ test('the same shift settled from two tabs of the owner at the same instant: one
 test('the driver and the office pause the same shift at once: it is paused once and everybody reads the pause', async ({
   actors,
 }, testInfo) => {
-  // KNOWN BUG (flow-tester, 2026-12-16): the office's "¿Pausar a X?" panel stays open while the
-  // driver pauses; its button then waits out the 10 s of the pace and, enabled again, RESUMES
-  // the driver (`ShiftPauseControl.change` reads `isPaused` at click time) under the label
-  // "Pausar jornada". The shift ends running when both asked for a pause.
-  knownBug('the office confirm "Pausar jornada" resumes the driver once the driver paused first');
+  // Found by flow-tester (2026-12-16): the office panel used to re-read the status at click time
+  // and RESUME a driver who paused first. The panel now closes and says the driver is paused.
   const shop = await dayShop(testInfo);
   const shiftId = await writeShift(shop, 'reparto', 'approved');
   await backdateShiftAsAdmin(shop.id, shiftId);
