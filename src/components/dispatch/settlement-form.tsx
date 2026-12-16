@@ -71,7 +71,10 @@ export function SettlementForm(props: SettlementFormProps) {
           disabled={!canSettle || isRunning}
         />
       </div>
-      <Panel dense className="flex flex-col gap-6 lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]">
+      <Panel
+        dense
+        className="flex flex-col gap-6 lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:max-h-[calc(100dvh-var(--top-inset)-3rem)] lg:overflow-y-auto"
+      >
         <SettlementCash
           tally={tally}
           currency={currency}

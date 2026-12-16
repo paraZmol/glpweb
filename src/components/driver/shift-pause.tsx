@@ -87,7 +87,7 @@ export function ShiftPause(props: ShiftPauseProps) {
           {PAUSED_NOTICE}
         </p>
       )}
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-8">
         {(isWritable || isPaused) && (
           <div className="flex flex-col gap-2">
             <Button
@@ -122,7 +122,7 @@ export function ShiftPause(props: ShiftPauseProps) {
             to={ROUTES.driverShift}
             variant="quiet"
             size="lg"
-            className="h-14 self-start rounded-lg px-4"
+            className="-ml-4 h-14 self-start rounded-lg px-4"
           >
             <Flag aria-hidden="true" />
             Terminar jornada
