@@ -2,6 +2,7 @@ import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import { ShiftPause } from '@/components/driver/shift-pause';
 import { PageHeader } from '@/components/layout/page-header';
+import type { Shift } from '@/domain/shifts/shift';
 import { isShiftOut } from '@/domain/shifts/status';
 import { useAccount } from '@/features/account/account-context';
 import { useLatestShift } from '@/features/shifts/use-shifts';
@@ -37,6 +38,16 @@ export function DriverHomePage() {
 
   const { distributor, isWritable } = current;
   const isOut = shift ? isShiftOut(shift.status) : false;
+  const pause = (out: Shift) => (
+    <ShiftPause
+      shift={out}
+      distributorId={distributor.id}
+      uid={session.uid}
+      isWritable={isWritable}
+      onChanged={resource.reload}
+      showEnd
+    />
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,14 +68,8 @@ export function DriverHomePage() {
         <DriverHomeSkeleton />
       ) : shift && isOut ? (
         <>
-          <ShiftPause
-            shift={shift}
-            distributorId={distributor.id}
-            uid={session.uid}
-            isWritable={isWritable}
-            onChanged={resource.reload}
-            showEnd
-          />
+          {/* Paused, that comes first; out, the order or the list is the protagonist. */}
+          {shift.status === 'paused' && pause(shift)}
           <DeliveryDesk
             distributor={distributor}
             uid={session.uid}
@@ -72,6 +77,7 @@ export function DriverHomePage() {
             approvedLoad={shift.approvedLoad}
             takesOrders={shift.status === 'approved'}
           />
+          {shift.status === 'approved' && pause(shift)}
         </>
       ) : (
         <IdleShift
