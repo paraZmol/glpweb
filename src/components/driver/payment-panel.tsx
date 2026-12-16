@@ -16,8 +16,7 @@ const CHOICE = cn(
 // Chosen: solid ink with a tick (never colour alone), not animated (half-way reads disabled).
 const CHOSEN = 'bg-foreground text-background transition-none';
 const OTHER = 'bg-card text-foreground motion-instant';
-// The sticky bar returns on blur: let the tap on "Justo" land before it covers the shortcuts.
-const BLUR_SETTLE_MS = 250;
+const BLUR_SETTLE_MS = 250; // the sticky bar returns on blur: let a tap on "Justo" land first
 
 function MethodIcon({ method, ...props }: { method: PaymentMethod } & LucideProps) {
   return method === 'cash' ? <Banknote {...props} /> : <Smartphone {...props} />;
