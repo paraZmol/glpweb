@@ -231,12 +231,12 @@ test("the owner corrects an inflated arrival odometer, the vehicle's next shift 
   const settled = owner.page.getByRole('region', { name: /Liquidadas/ });
   await expect(settled.getByText(name)).toBeVisible();
   await expect(settled).toContainText('recorrió 30 km');
-  await settled.getByRole('link', { name: `Ver la liquidación de ${name}` }).click();
+  await settled.getByRole('link', { name: `Ver liquidación de ${name}` }).click();
   await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
   const central = await openAs(actors, shop, 'central', DESKTOP);
   await central.page.goto('/central/jornadas');
   const seen = central.page.getByRole('region', { name: /Liquidadas/ });
-  await seen.getByRole('link', { name: `Ver la jornada de ${name}` }).click();
+  await seen.getByRole('link', { name: `Ver jornada de ${name}` }).click();
   await expect(central.page.getByText(/Su liquidación la ven solo el titular/)).toBeVisible();
   await expect(central.page.getByText(/S\//)).toHaveCount(0);
 

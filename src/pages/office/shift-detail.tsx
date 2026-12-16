@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { useParams } from 'react-router';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
@@ -15,7 +16,10 @@ import { ROUTES } from '@/lib/routes';
 import { useLastReady } from '@/lib/use-last-ready';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
-import { SettlementSkeleton, ShiftDetailBody } from './shift-detail-body';
+import { SettlementSkeleton } from './settlement-skeleton';
+
+// The settlement (form and view) is only needed here: loaded apart from the rest of the office.
+const ShiftDetailBody = lazy(() => import('./shift-detail-body'));
 
 const PLAN_READ_ONLY =
   'Tu distribuidora está en solo lectura: puedes ver la jornada, pero no liquidarla hasta regularizar el plan.';
@@ -113,14 +117,16 @@ export function ShiftPage() {
         </InlineAlert>
       )}
       <ShiftSummary shift={shift} />
-      <ShiftDetailBody
-        distributorId={distributor.id}
-        currency={distributor.currency}
-        shift={shift}
-        actor={{ uid: session.uid, role: membership.role }}
-        isWritable={isWritable}
-        onSettled={resource.reload}
-      />
+      <Suspense fallback={<SettlementSkeleton />}>
+        <ShiftDetailBody
+          distributorId={distributor.id}
+          currency={distributor.currency}
+          shift={shift}
+          actor={{ uid: session.uid, role: membership.role }}
+          isWritable={isWritable}
+          onSettled={resource.reload}
+        />
+      </Suspense>
     </div>
   );
 }

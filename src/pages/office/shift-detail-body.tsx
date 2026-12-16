@@ -1,5 +1,4 @@
 import { InlineAlert } from '@/components/common/inline-alert';
-import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import { SettlementForm } from '@/components/dispatch/settlement-form';
 import { SettlementView } from '@/components/dispatch/settlement-view';
@@ -15,18 +14,7 @@ import {
   useVehicleOdometer,
 } from '@/features/shifts/use-shifts';
 import { useLastReady } from '@/lib/use-last-ready';
-
-export function SettlementSkeleton() {
-  return (
-    <LoadingRegion
-      label="Cargando la liquidación"
-      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]"
-    >
-      <Bone className="h-96 rounded-lg" />
-      <Bone className="h-80 rounded-lg" />
-    </LoadingRegion>
-  );
-}
+import { SettlementSkeleton } from './settlement-skeleton';
 
 type ShiftDetailBodyProps = {
   distributorId: string;
@@ -47,7 +35,9 @@ const failureText = (error: unknown) =>
  * its settlement once closed. The dispatcher never reads the cash, the tally nor the settlement
  * (glp-domain §6.14): it is told where the shift stands and who settles it.
  */
-export function ShiftDetailBody(props: ShiftDetailBodyProps) {
+// Default export: the shift page loads it lazily, so the settlement stays out of the office's
+// first load.
+export default function ShiftDetailBody(props: ShiftDetailBodyProps) {
   const { distributorId: d, shift, actor } = props;
   const isOwner = actor.role === 'owner';
   const settles = isOwner && shift.status === 'closing';

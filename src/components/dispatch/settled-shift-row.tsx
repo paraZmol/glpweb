@@ -37,7 +37,8 @@ export function SettledShiftRow({ shift, isOwner }: SettledShiftRowProps) {
       <Link
         to={officeShiftPath(shift.id)}
         className={buttonClassName({ variant: 'line', size: 'sm' })}
-        aria-label={`${isOwner ? 'Ver la liquidación' : 'Ver la jornada'} de ${shift.driverName}`}
+        // The visible words first, as the accessible name must start with them.
+        aria-label={`${isOwner ? 'Ver liquidación' : 'Ver jornada'} de ${shift.driverName}`}
       >
         {isOwner ? 'Ver liquidación' : 'Ver jornada'}
         <ChevronRight aria-hidden="true" strokeWidth={ICON_STROKE} />
