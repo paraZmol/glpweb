@@ -25,7 +25,9 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   MAX_EMPTIES_RECEIVED,
+  MAX_ODOMETER_KM,
   MAX_SETTLEMENT_CASH_CENTS,
+  MAX_SHIFT_KM,
   SETTLEMENT_NOTE_MAX_LENGTH,
   SETTLEMENTS_QUERY_LIMIT,
 } from '../../src/domain/shifts/constants';
@@ -147,6 +149,8 @@ function settle(db: Db, settling: Settling = {}): Promise<void> {
     expectedCashCents: 20800,
     cashMismatchCents: 0,
     note: null,
+    declaredEndOdometerKm: 1250,
+    endOdometerKm: 1250,
     settledBy: by,
     settledAt: serverTimestamp(),
     ...settling.settlement,
@@ -300,6 +304,8 @@ describe('settling a shift (only the owner)', () => {
       expectedCashCents: 0,
       cashMismatchCents: 0,
       note: null,
+      declaredEndOdometerKm: 1250,
+      endOdometerKm: 1250,
       settledBy: 'owner-a',
       settledAt: serverTimestamp(),
     });
@@ -316,6 +322,8 @@ describe('settling a shift (only the owner)', () => {
       expectedCashCents: 0,
       cashMismatchCents: 0,
       note: 'Nada',
+      declaredEndOdometerKm: 1250,
+      endOdometerKm: 1250,
       settledBy: 'owner-a',
       settledAt: OLD,
     });
@@ -335,6 +343,72 @@ describe('settling a shift (only the owner)', () => {
     const ref = doc(as('owner-a'), settlementPath(A, SHIFT));
     await assertFails(updateDoc(ref, { note: 'Otra cosa' }));
     await assertFails(deleteDoc(ref));
+  });
+});
+
+describe('the arrival odometer at the settlement (security review, 2026-12-15)', () => {
+  /** The owner settles with the arrival odometer corrected to `km`, everywhere it goes. */
+  const correctedTo = (km: unknown, settlement: Record<string, unknown> = {}) =>
+    settle(as('owner-a'), {
+      shift: { endOdometerKm: km },
+      settlement: { endOdometerKm: km, ...settlement },
+      odometer: { km },
+    });
+
+  it('the owner corrects it; the settlement keeps the declared one and the written one', async () => {
+    await assertSucceeds(correctedTo(1230));
+    const shift = await getDoc(doc(as('owner-a'), shiftPath(A, SHIFT)));
+    expect(shift.data()?.endOdometerKm).toBe(1230);
+    const settlement = await getDoc(doc(as('owner-a'), settlementPath(A, SHIFT)));
+    expect(settlement.data()).toMatchObject({ declaredEndOdometerKm: 1250, endOdometerKm: 1230 });
+    const odometer = await getDoc(doc(as('owner-a'), odometerPath(A, 'v01')));
+    expect(odometer.data()?.km).toBe(1230);
+  });
+
+  it(`from the departure's up to ${MAX_SHIFT_KM} km more, a whole number`, async () => {
+    for (const km of [1199, 1230.5, '1230', null, 1200 + MAX_SHIFT_KM + 1, MAX_ODOMETER_KM]) {
+      await assertFails(correctedTo(km));
+    }
+    await assertSucceeds(correctedTo(1200 + MAX_SHIFT_KM));
+  });
+
+  it('the declared one is the one the shift came back with', async () => {
+    await assertFails(settle(as('owner-a'), { settlement: { declaredEndOdometerKm: 1230 } }));
+    await assertFails(correctedTo(1230, { declaredEndOdometerKm: 1230 }));
+    await assertFails(settle(as('owner-a'), { settlement: { declaredEndOdometerKm: null } }));
+  });
+
+  it("the written one is the shift's, in the settlement and on the vehicle", async () => {
+    await assertFails(settle(as('owner-a'), { settlement: { endOdometerKm: 1230 } }));
+    await assertFails(
+      settle(as('owner-a'), { shift: { endOdometerKm: 1230 }, odometer: { km: 1230 } }),
+    );
+    await assertFails(settle(as('owner-a'), { settlement: { endOdometerKm: null } }));
+  });
+
+  it('an arrival too far is settled only once corrected', async () => {
+    await seedShift(env, SHIFT, closing({ endOdometerKm: MAX_ODOMETER_KM }));
+    const declared = { declaredEndOdometerKm: MAX_ODOMETER_KM };
+    await assertFails(
+      settle(as('owner-a'), {
+        settlement: { ...declared, endOdometerKm: MAX_ODOMETER_KM },
+        odometer: { km: MAX_ODOMETER_KM },
+      }),
+    );
+    await assertSucceeds(correctedTo(1250, declared));
+  });
+
+  it('the driver of the shift cannot correct it, even as the owner', async () => {
+    await seedDoc(env, `distributors/${A}/members/owner-a2`, memberDoc(A, 'owner-a2', 'owner'));
+    await seedShift(env, SHIFT, closing({ driverUid: 'owner-a2' }));
+    await assertFails(
+      settle(as('owner-a2'), {
+        by: 'owner-a2',
+        shift: { endOdometerKm: 1230 },
+        settlement: { driverUid: 'owner-a2', endOdometerKm: 1230 },
+        odometer: { km: 1230 },
+      }),
+    );
   });
 });
 
@@ -666,7 +740,12 @@ describe('stock is conserved from approval to settlement (glp-domain invariant 6
         lines: { p00: lineOf(4, 4, 2, 2), p01: lineOf(2, 2) },
         before: { p00: [34, 12], p01: [3, 0] },
         odometer: { km: 1300 },
-        settlement: { cashReceivedCents: 10400, expectedCashCents: 10400 },
+        settlement: {
+          cashReceivedCents: 10400,
+          expectedCashCents: 10400,
+          declaredEndOdometerKm: 1300,
+          endOdometerKm: 1300,
+        },
       }),
     );
 

@@ -334,8 +334,9 @@ rules_version = '2';
 //   soldLoad: { productId: int } — {} when opened; each delivery adds its units in the request
 //     that marks the order delivered, never past approvedLoad (absent in older shifts)
 //   lastDeliveredOrderId: null | the order of the latest of those requests
-//   endOdometerKm: null | int ≥ startOdometerKm, set when it is brought back (closing) ·
-//     endedBy, endedAt: null until then (the caller, request.time)
+//   endOdometerKm: null | int startOdometerKm..startOdometerKm + 1000, set when it is brought
+//     back (closing), may be corrected by the settlement · endedBy, endedAt: null until then
+//     (the caller, request.time)
 //   createdAt, updatedAt
 //
 // /distributors/{d}/driverShifts/{uid}   the driver's latest shift there: { shiftId, updatedAt }.
@@ -360,6 +361,7 @@ rules_version = '2';
 //     fullMismatch, emptiesReceived: 0..999, expectedEmpties: 0..soldLoad, emptiesMismatch } }
 //     — one per product of the approved load
 //   cashReceivedCents, expectedCashCents: int 0..99999999 · cashMismatchCents: received − expected
+//   declaredEndOdometerKm: the shift's endOdometerKm before · endOdometerKm: the one written
 //   note: null (only when nothing differs) | visible text 1..200
 //
 // Billed reads added by the rules (get / exists / getAfter) are noted on each `allow`.
@@ -3314,13 +3316,15 @@ service cloud.firestore {
 
         // approved ⇄ paused (PLAN 5.3): paused, it takes no orders (takesOrder, the order's
         // assigns() and the read of pending orders want it approved); the order in hand still
-        // moves, because the driver's changes of an order never look at the shift.
+        // moves, because the driver's changes of an order never look at the shift. Not within
+        // PAUSE_TOGGLE_MIN_SECONDS of its last change (security review, 2026-12-15).
         function pausesOrResumes(before, after) {
           return (
               (before.status == 'approved' && after.status == 'paused')
               || (before.status == 'paused' && after.status == 'approved')
             )
             && onlyChanges(['status', 'updatedAt'])
+            && request.time >= before.updatedAt + duration.value(10, 's')
             && actsOnIt(before)
             && writable(d);
         }
@@ -3331,9 +3335,7 @@ service cloud.firestore {
           return before.status in ['approved', 'paused']
             && after.status == 'closing'
             && onlyChanges(['status', 'endOdometerKm', 'endedBy', 'endedAt', 'updatedAt'])
-            && after.endOdometerKm is int
-            && after.endOdometerKm >= before.startOdometerKm
-            && after.endOdometerKm <= 9999999
+            && isArrivalKm(after.endOdometerKm, before.startOdometerKm)
             && after.endedBy == request.auth.uid
             && after.endedAt == request.time
             && (before.currentOrderId == null || freedFrom(before.currentOrderId, before.driverUid))
@@ -3341,18 +3343,33 @@ service cloud.firestore {
             && writable(d);
         }
 
+        // The arrival odometer: whole km, from the departure's up to MAX_SHIFT_KM more, within
+        // MAX_ODOMETER_KM (security review, 2026-12-15: a false arrival would raise the vehicle's
+        // odometer for good).
+        function isArrivalKm(km, startKm) {
+          return km is int
+            && km >= startKm
+            && km - startKm <= 1000
+            && km <= 9999999;
+        }
+
         // closing → closed (PLAN 5.5): only the owner, never the driver of the shift whatever its
         // role now (glp-domain §6.5), while writable, with its settlement and the odometer of
         // the vehicle written in this request. The settlement's rule checks its lines and the
-        // returns to the plant; this one its cash and its note (a settlement is only created
-        // by this request, and the settlement rule alone would pass the limit of expressions).
+        // returns to the plant; this one its cash, its note and the odometers (a settlement is
+        // only created by this request, and the settlement rule alone would pass the limit of
+        // expressions). The owner may correct the arrival odometer; the settlement keeps the
+        // one declared and the one written.
         function settles(before, after) {
           let settlement = getAfter(
             /databases/$(database)/documents/distributors/$(d)/shiftSettlements/$(shiftId)
           ).data;
           return before.status == 'closing'
             && after.status == 'closed'
-            && onlyChanges(['status', 'updatedAt'])
+            && onlyChanges(['status', 'endOdometerKm', 'updatedAt'])
+            && isArrivalKm(after.endOdometerKm, before.startOdometerKm)
+            && settlement.declaredEndOdometerKm == before.endOdometerKm
+            && settlement.endOdometerKm == after.endOdometerKm
             && request.auth.uid != before.driverUid
             && writable(d)
             && hasRole(d, ['owner'])
@@ -3527,7 +3544,8 @@ service cloud.firestore {
           let lines = data.lines;
           return hasExactly(data, [
               'driverUid', 'lines', 'cashReceivedCents', 'expectedCashCents',
-              'cashMismatchCents', 'note', 'settledBy', 'settledAt'
+              'cashMismatchCents', 'note', 'declaredEndOdometerKm', 'endOdometerKm',
+              'settledBy', 'settledAt'
             ])
             && data.settledBy == request.auth.uid
             && data.settledAt == request.time

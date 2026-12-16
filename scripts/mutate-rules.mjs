@@ -4649,8 +4649,8 @@ const MUTANTS = [
   [
     'T97',
     'a pause that changes other fields',
-    "&& onlyChanges(['status', 'updatedAt'])\n            && actsOnIt(before)\n            && writable(d);",
-    '&& actsOnIt(before)\n            && writable(d);',
+    "&& onlyChanges(['status', 'updatedAt'])\n            && request.time >= before.updatedAt",
+    '&& request.time >= before.updatedAt',
   ],
   [
     'T98',
@@ -4703,21 +4703,11 @@ const MUTANTS = [
   [
     'T106',
     'an arrival odometer with decimals',
-    '\n            && after.endOdometerKm is int\n',
-    '\n',
+    'return km is int\n            && km >= startKm',
+    'return km >= startKm',
   ],
-  [
-    'T107',
-    'an arrival odometer below the departure',
-    'after.endOdometerKm >= before.startOdometerKm',
-    'after.endOdometerKm >= 0',
-  ],
-  [
-    'T108',
-    'an arrival odometer past the cap',
-    '\n            && after.endOdometerKm <= 9999999\n',
-    '\n',
-  ],
+  ['T107', 'an arrival odometer below the departure', '&& km >= startKm\n', '&& km >= 0\n'],
+  ['T108', 'an arrival odometer past the cap', '\n            && km <= 9999999;', ';'],
   [
     'T109',
     'brought back in the name of another',
@@ -4739,8 +4729,8 @@ const MUTANTS = [
   [
     'T112',
     'brought back while read-only',
-    '&& actsOnIt(before)\n            && writable(d);\n        }\n\n        // closing → closed',
-    '&& actsOnIt(before);\n        }\n\n        // closing → closed',
+    '&& actsOnIt(before)\n            && writable(d);\n        }\n\n        // The arrival odometer',
+    '&& actsOnIt(before);\n        }\n\n        // The arrival odometer',
   ],
   [
     'T113',
@@ -5067,6 +5057,51 @@ const MUTANTS = [
     'a return movement of another reason',
     "&& data.reason == 'settlement'\n",
     '&& data.reason is string\n',
+  ],
+  // Security review of phase 5 (2026-12-15): the distance of one shift, the owner's correction of
+  // the arrival odometer at the settlement, and the wait between pauses.
+  ['T131', 'a shift of any distance', '\n            && km - startKm <= 1000\n', '\n'],
+  [
+    'T132',
+    'a pause right after a change',
+    "\n            && request.time >= before.updatedAt + duration.value(10, 's')",
+    '',
+  ],
+  [
+    'T133',
+    'a shorter wait between pauses',
+    "before.updatedAt + duration.value(10, 's')",
+    "before.updatedAt + duration.value(1, 's')",
+  ],
+  [
+    'T134',
+    'brought back with any odometer',
+    '&& isArrivalKm(after.endOdometerKm, before.startOdometerKm)\n            && after.endedBy',
+    '&& after.endedBy',
+  ],
+  [
+    'T135',
+    'settled with any corrected odometer',
+    '&& isArrivalKm(after.endOdometerKm, before.startOdometerKm)\n            && settlement.declaredEndOdometerKm',
+    '&& settlement.declaredEndOdometerKm',
+  ],
+  [
+    'T136',
+    'a settlement declaring another arrival than the shift came back with',
+    '\n            && settlement.declaredEndOdometerKm == before.endOdometerKm',
+    '',
+  ],
+  [
+    'T137',
+    'a settlement keeping another arrival than the one written',
+    '\n            && settlement.endOdometerKm == after.endOdometerKm',
+    '',
+  ],
+  [
+    'T138',
+    'a settlement that changes other fields of the shift',
+    "&& onlyChanges(['status', 'endOdometerKm', 'updatedAt'])\n",
+    '\n',
   ],
 ];
 
