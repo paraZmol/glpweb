@@ -32,6 +32,8 @@ type DeliveryActionProps = {
   move: DeliveryMove;
   /** Why nothing can be pressed right now (read-only, no connection); null when it can. The payment still shows. */
   blockedBy: string | null;
+  /** When "Entregado" was last refused as too soon: the wait starts again from it. */
+  refusedAt: Date | null;
   isRunning: boolean;
   /** What the last press answered when it failed. */
   error: string | null;
@@ -41,7 +43,7 @@ type DeliveryActionProps = {
 
 /** The one button of the order, and the way of paying that the last step asks for. */
 export function DeliveryAction(props: DeliveryActionProps) {
-  const { order, yapePlin, move, blockedBy, isRunning, error } = props;
+  const { order, yapePlin, move, blockedBy, refusedAt, isRunning, error } = props;
   const { onAdvance, onDeliver } = props;
   const phone = hasYapePlin(yapePlin.phone) ? yapePlin.phone : null;
   // Without a Yape/Plin number cash is the only way (PLAN §11, 2026-12-16): already chosen.
@@ -53,8 +55,11 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const isDelivery = move === 'delivered';
   const paymentReason = isDelivery ? paymentHint(method, order.totalCents, paidWith, phone) : null;
   const needsPayment = paymentReason !== null;
-  // PLAN 5.4: "Entregado" opens 30 s after "Ya llegué"; the button waits, the write is never refused.
-  const { secondsLeft: waitLeft, hasOpened } = useDeliveryWait(isDelivery ? order.arrivedAt : null);
+  // PLAN 5.4: "Entregado" opens 30 s after "Ya llegué"; the button waits instead of being refused.
+  const { secondsLeft: waitLeft, hasOpened } = useDeliveryWait(
+    isDelivery ? order.arrivedAt : null,
+    refusedAt,
+  );
   const isWaiting = waitLeft > 0;
   const reason = blockedBy ?? (isWaiting ? DELIVERY_WAIT_REASON : paymentReason);
 

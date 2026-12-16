@@ -9,7 +9,11 @@ import type { Payment } from '@/domain/orders/payment';
 import type { OrderActor } from '@/domain/orders/transitions';
 import type { Distributor } from '@/domain/tenancy/types';
 import { driverMove } from '@/features/orders/delivery-steps';
-import { describeDriverOrderError, isStaleDeliveryError } from '@/features/orders/driver-messages';
+import {
+  describeDeliveryError,
+  isDeliveryWaitError,
+  isStaleDeliveryError,
+} from '@/features/orders/driver-messages';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -42,6 +46,9 @@ export function CurrentDelivery({
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [error, setError] = useState<string | null>(null);
+  // The last "too soon" refusal of "Entregado": the wait starts again from it, once per order.
+  const [waitRefusal, setWaitRefusal] = useState<{ orderId: string; at: Date } | null>(null);
+  const refusedAt = waitRefusal?.orderId === order.id ? waitRefusal.at : null;
   const move = driverMove(order, actor);
 
   let blockedBy: string | null = null;
@@ -55,7 +62,10 @@ export function CurrentDelivery({
         await write();
         done();
       } catch (failure) {
-        setError(describeDriverOrderError(failure));
+        setError(describeDeliveryError(failure, refusedAt !== null));
+        if (isDeliveryWaitError(failure) && refusedAt === null) {
+          setWaitRefusal({ orderId: order.id, at: new Date() });
+        }
         if (isStaleDeliveryError(failure)) onStale();
       }
     });
@@ -88,6 +98,7 @@ export function CurrentDelivery({
               yapePlin={{ phone: distributor.yapePlinPhone, distributorName: distributor.name }}
               move={move}
               blockedBy={blockedBy}
+              refusedAt={refusedAt}
               isRunning={isRunning || isRefreshing}
               error={error}
               onAdvance={advance}

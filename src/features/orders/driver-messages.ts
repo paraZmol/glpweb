@@ -5,6 +5,7 @@ import {
 } from '../../domain/orders/errors';
 import { MIN_SECONDS_BEFORE_DELIVERED } from '../../domain/orders/constants';
 import type { OrderRefusal } from '../../domain/orders/guards';
+import { PermissionDeniedError } from '../../domain/tenancy/errors';
 import { describeOrderError } from './order-messages';
 
 /**
@@ -44,6 +45,24 @@ export function describeDriverOrderError(error: unknown): string {
     return DRIVER_REFUSALS[error.reason] ?? describeOrderError(error);
   }
   return describeOrderError(error);
+}
+
+/**
+ * Whether "Entregado" was refused for the 30 s wait (`tooSoon`): the screen then waits 30 s
+ * again, counted from the refusal (field-tester, 2026-12-16: a phone whose clock runs ahead).
+ */
+export const isDeliveryWaitError = (error: unknown): boolean =>
+  error instanceof OrderTransitionError && error.reason === 'tooSoon';
+
+/**
+ * Message for a failed "Entregado". A wait refusal after the screen already waited again is not
+ * the wait: it says the generic refusal, so the driver is never sent round the wait forever.
+ */
+export function describeDeliveryError(error: unknown, hasWaitedAgain: boolean): string {
+  if (hasWaitedAgain && isDeliveryWaitError(error)) {
+    return describeOrderError(new PermissionDeniedError());
+  }
+  return describeDriverOrderError(error);
 }
 
 /** Whether the list of pending orders is out of date after this error (read it again). */

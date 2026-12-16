@@ -70,21 +70,20 @@ test('the phone clock runs 3 min ahead: the server refuses the early "Entregado"
 test('the phone clock runs 3 min ahead: the refusal says to wait a moment, not that he has no permission', async ({
   actors,
 }, testInfo) => {
-  // FOUND by field-tester (2026-12-16): the refusal reads "No tienes permiso para hacer esto, o
-  // la distribuidora está en solo lectura." Remove test.fail when the screen explains the wait.
-  test.fail();
+  // FOUND by field-tester (2026-12-16): the refusal read "No tienes permiso…". Now it says to
+  // wait, and the button waits again 30 s from the refusal.
   const { page } = await pressTooSoon(actors, testInfo);
   await expect(page.getByRole('alert').first()).toContainText(/espera|momento|segundos|después/i, {
     timeout: 3_000,
   });
+  await expect(button(page, /^Entregado en \d+ s$/)).toBeVisible();
 });
 
 test('the phone clock runs 3 min behind: the wait still ends within the 30 s plus a short slack, not minutes', async ({
   actors,
 }, testInfo) => {
-  // FOUND by field-tester (2026-12-16): the button reads "Entregado en 210 s" (30 + the 180 s the
-  // phone is behind) while the server would accept it after 30. Remove test.fail when fixed.
-  test.fail();
+  // FOUND by field-tester (2026-12-16): the button read "Entregado en 210 s" (30 + the 180 s the
+  // phone is behind) while the server would accept it after 30.
   const scene = await shiftScene(actors, testInfo);
   const { page } = scene.driver;
   await skewClock(page, -3 * 60_000);

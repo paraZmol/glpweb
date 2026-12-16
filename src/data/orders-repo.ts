@@ -14,18 +14,14 @@ import {
   where,
 } from 'firebase/firestore';
 import type { Product } from '../domain/catalog/product';
-import {
-  MIN_SECONDS_BEFORE_DELIVERED,
-  ORDER_HISTORY_LIMIT,
-  ORDERS_QUERY_LIMIT,
-} from '../domain/orders/constants';
+import { ORDER_HISTORY_LIMIT, ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
 import {
   creationRefusal,
   isOutsideCoverage,
   originFor,
   promisedMinutesFor,
 } from '../domain/orders/creation';
-import { mayMarkDelivered } from '../domain/orders/delivery-wait';
+import { isDeliveryTooSoon } from '../domain/orders/delivery-wait';
 import {
   OrderChangedError,
   OrderNotCreatedError,
@@ -579,7 +575,8 @@ export interface StatusChange {
  * transaction that reads the order first, so the change is judged against the status it writes
  * over. Cancelling also gives each promotion the order took its units back (user 2026-12-13).
  * Delivering also adds the order's units to its shift's counter (`soldLoad`, PLAN 5.4) and is
- * refused before 30 s after "Ya llegué" (`tooSoon`) or past the approved load (`overLoad`).
+ * refused before 30 s after "Ya llegué" (`tooSoon`, also when the rules refuse a device whose
+ * clock runs ahead: one more read, only then) or past the approved load (`overLoad`).
  * Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
  * moved meanwhile), `OrderTransitionError` with the domain's reason (`noYapePlin`: Yape or Plin
  * at a distributor with no Yape/Plin number), `PermissionDeniedError` or `OfflineError`.
@@ -591,14 +588,14 @@ export interface StatusChange {
 export async function changeOrderStatus(change: StatusChange): Promise<void> {
   const { distributorId: d, orderId, actor } = change;
   const orderRef = doc(db, paths.order(d, orderId));
-  let arrivedAt: Date | null = null;
+  // Every check this side can make passed: a refusal now is the server's own judgement.
+  let isCheckedHere = false;
   try {
     await guarded(() =>
       runTransaction(db, async (tx) => {
         const stored = await tx.get(orderRef.withConverter(orderConverter));
         if (!stored.exists()) throw new PermissionDeniedError();
         const order = stored.data();
-        arrivedAt = order.arrivedAt;
         if (order.status !== change.from) throw new OrderChangedError();
         const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
         const yapePlinPhone = paysByYapePlin(change) ? await readYapePlinPhone(tx, d) : null;
@@ -609,9 +606,10 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
           { ...change, order, writable, yapePlinPhone },
           now,
         );
-        if (counted && !mayMarkDelivered(order.arrivedAt, now)) {
+        if (counted && isDeliveryTooSoon(order.arrivedAt, now)) {
           throw new OrderTransitionError('tooSoon');
         }
+        isCheckedHere = true;
         const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
         tx.update(orderRef, {
           ...withServerTime(patch),
@@ -624,14 +622,25 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
       }),
     );
   } catch (error) {
-    // The server's clock is the one that counts: a device behind it is refused for a moment.
-    if (error instanceof PermissionDeniedError && change.to === 'delivered' && arrivedAt) {
-      const lateBy = Date.now() - (arrivedAt as Date).getTime();
-      if (lateBy < (MIN_SECONDS_BEFORE_DELIVERED + CLOCK_SLACK_SECONDS) * 1000) {
-        throw new OrderTransitionError('tooSoon');
-      }
+    if (isCheckedHere && change.to === 'delivered' && error instanceof PermissionDeniedError) {
+      if (await isStillAt(orderRef, change.from)) throw new OrderTransitionError('tooSoon');
     }
     throw error;
+  }
+}
+
+/**
+ * Whether a refused "Entregado" was the 30 s wait (field-tester, 2026-12-16): the rules judge it
+ * with the server's clock, so a device whose clock runs ahead passes every check here and is
+ * refused anyway. The order still in the status it was (`arrived`) after the refusal says it was the
+ * wait. One read, only after a refusal; a failed read answers no (the original refusal stands).
+ */
+async function isStillAt(orderRef: DocumentReference, status: OrderStatus): Promise<boolean> {
+  try {
+    const snapshot = await getDoc(orderRef.withConverter(orderConverter));
+    return snapshot.exists() && snapshot.data().status === status;
+  } catch {
+    return false;
   }
 }
 
@@ -648,9 +657,6 @@ async function readYapePlinPhone(tx: Transaction, d: string): Promise<string | n
   );
   return profile.exists() ? profile.data().yapePlinPhone : null;
 }
-
-/** How far a device's clock may run behind the server's before a refusal is not "too soon". */
-const CLOCK_SLACK_SECONDS = 5;
 
 interface DeliveryCount {
   shiftId: string;

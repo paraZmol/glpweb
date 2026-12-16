@@ -69,7 +69,7 @@ export type OrderRefusal =
   | 'noteRequired'
   /**
    * "Entregado" less than `MIN_SECONDS_BEFORE_DELIVERED` after "Ya llegué" (PLAN 5.4): the
-   * repository checks it with `deliveryWaitSecondsLeft`, the rules with the server's clock.
+   * repository checks it with `isDeliveryTooSoon`, the rules with the server's clock.
    */
   | 'tooSoon'
   /** The delivery would take the shift's counter past its approved load (PLAN 5.4). */

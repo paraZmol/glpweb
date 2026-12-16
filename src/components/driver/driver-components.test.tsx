@@ -153,7 +153,7 @@ describe('DeliveryAction', () => {
     status: 'assigned' | 'onTheWay' | 'arrived',
     blockedBy: string | null = null,
     arrivedAt: Date | null = null,
-    { yapePlin = YAPE }: { yapePlin?: typeof YAPE } = {},
+    { refusedAt = null, yapePlin = YAPE }: { refusedAt?: Date | null; yapePlin?: typeof YAPE } = {},
   ) =>
     html(
       <DeliveryAction
@@ -161,6 +161,7 @@ describe('DeliveryAction', () => {
         yapePlin={yapePlin}
         move={status === 'assigned' ? 'onTheWay' : status === 'onTheWay' ? 'arrived' : 'delivered'}
         blockedBy={blockedBy}
+        refusedAt={refusedAt}
         isRunning={false}
         error={null}
         onAdvance={() => {}}
@@ -233,6 +234,18 @@ describe('DeliveryAction', () => {
     );
     // The end is said once, politely: the live line starts empty.
     expect(markup).toMatch(/<p aria-live="polite" class="sr-only"><\/p>/);
+  });
+
+  // field-tester (2026-12-16): a phone with the wrong time never waits more than the 30 s.
+  it('waits no more than 30 s when the phone clock runs behind the stored arrival', () => {
+    const text = textOf(action('arrived', null, new Date(Date.now() + 180_000)));
+    expect(text).toMatch(/Entregado en (29|30) s/);
+  });
+
+  it('waits again from a "too soon" refusal (a phone clock ahead of the server)', () => {
+    const refusedAt = new Date(Date.now() - 5_000);
+    const text = textOf(action('arrived', null, new Date(Date.now() - 60_000), { refusedAt }));
+    expect(text).toMatch(/Entregado en (24|25) s/);
   });
 
   it('shows no countdown once the wait is over, and the button says the total again', () => {
