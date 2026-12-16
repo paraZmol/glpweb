@@ -3,6 +3,8 @@ import type { Product } from '@/domain/catalog/product';
 import { formatMoney } from '@/domain/money/format';
 import type { SettlementLine, ShiftSettlement } from '@/domain/shifts/settlement';
 import { settlementFooter, settlementHeading } from '@/features/shifts/driver-shift-copy';
+import { odometerCorrections } from '@/features/shifts/settlement-odometer';
+import { formatKm } from '@/features/shifts/shift-messages';
 import { ROUTES } from '@/lib/routes';
 import { DriverPanel } from './driver-panel';
 import { productLabel } from './product-label';
@@ -92,6 +94,13 @@ export function SettlementView(props: SettlementViewProps) {
           {settlement.note}
         </p>
       )}
+      {odometerCorrections(settlement).map((correction) => (
+        <p key={correction.label} className="text-lg tabular-nums">
+          Kilometraje de {correction.label.toLowerCase()} corregido:{' '}
+          <span className="font-bold">{formatKm(correction.finalKm)}</span> (anotaste{' '}
+          {formatKm(correction.declaredKm)}).
+        </p>
+      ))}
       <p className="text-[0.9375rem] font-semibold text-muted-foreground">
         {settlementFooter(distributorName)} (
         <TextLink to={ROUTES.contact} className="text-foreground">

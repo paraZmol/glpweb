@@ -11,6 +11,7 @@ import {
 } from '../../features/shifts/settlement-copy';
 import { ActiveShiftRow } from './active-shift-row';
 import { ClosingShiftRow } from './closing-shift-row';
+import { SettledShiftRow } from './settled-shift-row';
 import { SettlementForm } from './settlement-form';
 import { SettlementView } from './settlement-view';
 import { ShiftSummary } from './shift-summary';
@@ -50,6 +51,7 @@ describe('the owner settles a shift', () => {
         products={PRODUCTS}
         currency="PEN"
         canSettle={canSettle}
+        vehicleLastKm={null}
         onSettled={() => undefined}
       />,
     );
@@ -80,7 +82,23 @@ describe('the owner settles a shift', () => {
     const text = textOf(form(false));
 
     expect(text).not.toContain(SETTLE_BUTTON);
-    expect(count(form(false), /<input[^>]*disabled/)).toBe(3);
+    expect(count(form(false), /<input[^>]*disabled/)).toBe(5);
+  });
+
+  // PLAN §11, 2026-12-15 and 2026-12-16: the owner may correct a wrong odometer.
+  it('prefills both odometers with what the driver declared, in their own group', () => {
+    const out = form(true);
+    const text = textOf(out);
+
+    expect(text).toContain('Kilometraje');
+    expect(text).toContain('Kilometraje de salida');
+    expect(text).toContain('Declaró 1,200 km');
+    expect(text).toContain('Kilometraje de llegada');
+    expect(text).toContain('Declaró 1,227 km');
+    expect(text).toContain('Recorrió 27 km. Una jornada suma hasta 1,000 km.');
+    expect(count(out, /<input[^>]*value="1200"/)).toBe(1);
+    expect(count(out, /<input[^>]*value="1227"/)).toBe(1);
+    expect(text).not.toContain('Corregido');
   });
 });
 
@@ -120,6 +138,39 @@ describe('a settled shift', () => {
     expect(text).toContain('Faltan S/ 6.00');
     expect(text).toContain('Un vacío quedó en la casa del cliente.');
     expect(text).not.toContain(SETTLE_BUTTON);
+    expect(text).not.toContain('Kilometraje corregido');
+  });
+
+  it('shows the declared odometer beside the final one when the owner corrected it', () => {
+    const corrected = { ...settlement, declaredEndOdometerKm: 12_270, endOdometerKm: 1227 };
+    const text = textOf(
+      html(<SettlementView settlement={corrected} products={PRODUCTS} currency="PEN" />),
+    );
+
+    expect(text).toContain('Kilometraje corregido');
+    expect(text).toMatch(/Llegada\s*1,227 km\s*declaró 12,270 km/);
+    expect(text).not.toContain('Salida');
+  });
+});
+
+describe('the settled shifts of the office', () => {
+  const CLOSED = { ...CLOSING, id: 'closed-1', status: 'closed' as const };
+
+  it('the owner opens the settlement; no money in the row', () => {
+    const out = html(<SettledShiftRow shift={CLOSED} isOwner />);
+
+    expect(out).toContain('href="/central/jornadas/closed-1"');
+    expect(textOf(out)).toContain('Ver liquidación');
+    expect(textOf(out)).toContain('recorrió 27 km');
+    expect(textOf(out)).not.toContain('S/');
+  });
+
+  it('the dispatcher opens the shift, which shows no money', () => {
+    const out = html(<SettledShiftRow shift={CLOSED} isOwner={false} />);
+
+    expect(out).toContain('href="/central/jornadas/closed-1"');
+    expect(textOf(out)).toContain('Ver jornada');
+    expect(textOf(out)).not.toContain('liquidación');
   });
 });
 

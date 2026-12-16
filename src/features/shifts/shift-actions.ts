@@ -4,6 +4,7 @@ import * as shiftsRepo from '../../data/shifts-repo';
 import type { SettlementCount } from '../../domain/shifts/settlement';
 import type { ShiftOpeningInput } from '../../domain/shifts/opening';
 import type { Load } from '../../domain/shifts/shift';
+import type { OdometerChanges } from './settlement-odometer';
 
 // Use cases of the shift (PLAN 5.1–5.2, minimum brought forward on 2026-11-22) for the screens of
 // the driver and the office. Each one goes through the repository, whose transaction runs the
@@ -88,14 +89,15 @@ export function bringShiftBack(
 
 /**
  * The owner settles a shift that came back with what it counted: full cylinders back and empties
- * by product, the cash received and, with any difference, a note. Closes the shift, puts the
- * cylinders back in the plant stock and records the odometer of the vehicle, in one transaction.
+ * by product, the cash received and, with any difference, a note; and, only if one was wrong, the
+ * departure or arrival odometer corrected. Closes the shift, puts the cylinders back in the plant
+ * stock and records the odometer of the vehicle, in one transaction.
  */
 export function settleShift(
   distributorId: string,
   shiftId: string,
   actor: shiftsRepo.ShiftActor,
-  count: SettlementCount,
+  settled: { count: SettlementCount } & OdometerChanges,
 ): Promise<void> {
-  return settlementRepo.settleShift({ distributorId, shiftId, actor, count });
+  return settlementRepo.settleShift({ distributorId, shiftId, actor, ...settled });
 }

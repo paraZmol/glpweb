@@ -6,6 +6,8 @@ import type { ShiftSettlement } from '@/domain/shifts/settlement';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { productLabel } from '@/features/shifts/approval-stock';
 import { cashMismatchLabel, unitsMismatchLabel } from '@/features/shifts/settlement-copy';
+import { odometerCorrections } from '@/features/shifts/settlement-odometer';
+import { formatKm } from '@/features/shifts/shift-messages';
 import { formatDateTime } from '@/lib/format-date';
 import { ICON_STROKE } from '@/lib/icons';
 import { MismatchTag } from './mismatch-tag';
@@ -25,6 +27,33 @@ function Count(props: { term: string; counted: string; expected: string; tag: Re
         <span className="text-sm text-muted-foreground">esperado {props.expected}</span>
         {props.tag}
       </dd>
+    </div>
+  );
+}
+
+/** The odometers the owner corrected when settling, beside what the driver declared. */
+function CorrectedOdometers({ settlement }: { settlement: ShiftSettlement }) {
+  const corrections = odometerCorrections(settlement);
+  if (corrections.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-[0.9375rem] font-semibold">Kilometraje corregido</h3>
+      <dl className="mt-1 flex flex-col gap-1">
+        {corrections.map((correction) => (
+          <div
+            key={correction.label}
+            className="flex flex-wrap items-baseline gap-x-2 tabular-nums"
+          >
+            <dt className="text-muted-foreground">{correction.label}</dt>
+            <dd>
+              <span className="font-semibold">{formatKm(correction.finalKm)}</span>{' '}
+              <span className="text-sm text-muted-foreground">
+                declaró {formatKm(correction.declaredKm)}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -104,6 +133,7 @@ export function SettlementView({ settlement, products, currency }: SettlementVie
             {settlement.note ?? 'Sin nota: todo cuadró.'}
           </p>
         </div>
+        <CorrectedOdometers settlement={settlement} />
         <p className="text-sm text-muted-foreground">
           La liquidación queda registrada así y no se cambia desde Hornilla.
         </p>

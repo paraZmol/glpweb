@@ -1,25 +1,19 @@
-import { useState } from 'react';
 import { toast } from 'sonner';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Panel } from '@/components/layout/page-header';
 import type { Product } from '@/domain/catalog/product';
-import { prepareSettlement } from '@/domain/shifts/settlement';
 import type { Shift } from '@/domain/shifts/shift';
 import type { ShiftTally } from '@/domain/shifts/tally';
 import { InvalidInputError } from '@/domain/tenancy/errors';
 import { settleShift, type ShiftActor } from '@/features/shifts/shift-actions';
 import { settlementReaders } from '@/features/shifts/settlement-copy';
-import {
-  type CountKind,
-  countOf,
-  EMPTY_SETTLEMENT_DRAFT,
-  readDraft,
-  returnsOf,
-} from '@/features/shifts/settlement-draft';
-import { describeSettlementIssue, describeShiftError } from '@/features/shifts/shift-messages';
+import { returnsOf } from '@/features/shifts/settlement-draft';
+import { describeShiftError } from '@/features/shifts/shift-messages';
+import { useSettlementForm } from '@/features/shifts/use-settlement-form';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { SettlementCash } from './settlement-cash';
+import { SettlementOdometer } from './settlement-odometer';
 import { SettlementProducts } from './settlement-product-row';
 import { SettlementSubmit } from './settlement-submit';
 
@@ -32,59 +26,34 @@ type SettlementFormProps = {
   currency: string;
   /** False when the distributor is read-only: the counts show, nothing is sent. */
   canSettle: boolean;
+  /** The vehicle's last settled arrival (null: none, or unknown); a corrected departure is not below. */
+  vehicleLastKm: number | null;
   onSettled: () => void;
 };
 
 /**
  * The owner's settlement of a shift that came back (PLAN 5.5, docs/legal/avisos-pedidos.md §9.7):
  * full cylinders and empties counted by product and the cash received, each beside what was
- * expected; any difference asks for a note; one confirmation closes the shift.
+ * expected; any difference asks for a note; the odometers, prefilled with what the driver declared,
+ * are corrected only if wrong; one confirmation closes the shift.
  */
 export function SettlementForm(props: SettlementFormProps) {
   const { shift, tally, products, currency, canSettle } = props;
-  const [draft, setDraft] = useState(EMPTY_SETTLEMENT_DRAFT);
-  const [showsMissing, setShowsMissing] = useState(false);
-  const [noteError, setNoteError] = useState<string | undefined>();
-  const [problem, setProblem] = useState<string | null>(null);
-  const [isConfirming, setConfirming] = useState(false);
+  const form = useSettlementForm(shift, tally, props.vehicleLastKm);
+  const { reading, km } = form;
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
-  const reading = readDraft(draft, tally);
-  const count = countOf(draft, reading);
-
-  const edit = (change: Partial<typeof draft>) => {
-    setDraft((current) => ({ ...current, ...change }));
-    setConfirming(false);
-    setProblem(null);
-  };
-  const setCount = (productId: string) => (kind: CountKind, value: string) =>
-    edit({ [kind]: { ...draft[kind], [productId]: value } });
-
-  const fail = (issues: InvalidInputError['issues']) => {
-    const note = issues.find((issue) => issue.field === 'note');
-    const other = issues.find((issue) => issue.field !== 'note');
-    setNoteError(note ? describeSettlementIssue(note) : undefined);
-    setProblem(other ? describeSettlementIssue(other) : null);
-  };
-  const ask = () => {
-    setShowsMissing(true);
-    if (!reading.isComplete) return setProblem('Falta contar algo: revisa los campos marcados.');
-    const prepared = prepareSettlement(count, tally);
-    if (!prepared.ok) return fail(prepared.issues);
-    setNoteError(undefined);
-    setProblem(null);
-    return setConfirming(true);
-  };
   const confirm = () =>
     void run(async () => {
       try {
-        await settleShift(props.distributorId, shift.id, props.actor, count);
+        const settled = { count: form.count, ...km.changes };
+        await settleShift(props.distributorId, shift.id, props.actor, settled);
         toast.success(`Liquidaste la jornada de ${shift.driverName}.`);
         props.onSettled();
       } catch (error) {
-        setConfirming(false);
-        if (error instanceof InvalidInputError) fail(error.issues);
-        else setProblem(describeShiftError(error));
+        form.setConfirming(false);
+        if (error instanceof InvalidInputError) form.fail(error.issues);
+        else form.setProblem(describeShiftError(error));
       }
     });
 
@@ -95,9 +64,16 @@ export function SettlementForm(props: SettlementFormProps) {
         <SettlementProducts
           lines={reading.lines}
           products={products}
-          draft={draft}
-          onChange={setCount}
-          showsMissing={showsMissing}
+          draft={form.draft}
+          onChange={form.setCount}
+          showsMissing={form.showsMissing}
+          disabled={!canSettle || isRunning}
+        />
+        <SettlementOdometer
+          draft={form.odometer}
+          reading={km}
+          declared={{ startKm: shift.startOdometerKm, endKm: shift.endOdometerKm }}
+          onChange={form.setOdometer}
           disabled={!canSettle || isRunning}
         />
       </div>
@@ -105,30 +81,28 @@ export function SettlementForm(props: SettlementFormProps) {
         <SettlementCash
           tally={tally}
           currency={currency}
-          value={draft.cash}
-          onChange={(cash) => edit({ cash })}
+          value={form.draft.cash}
+          onChange={form.setCash}
           cashCents={reading.cashCents}
           mismatchCents={reading.cashMismatchCents}
-          showsMissing={showsMissing}
+          showsMissing={form.showsMissing}
           disabled={!canSettle || isRunning}
         />
         {canSettle && (
           <SettlementSubmit
             driverName={shift.driverName}
             hasMismatch={reading.hasMismatch}
-            note={draft.note}
-            onNote={(note) => {
-              setNoteError(undefined);
-              edit({ note });
-            }}
-            noteError={noteError}
-            problem={problem}
+            note={form.draft.note}
+            onNote={form.setNote}
+            noteError={form.noteError}
+            problem={form.problem}
             returns={returnsOf(reading)}
-            isConfirming={isConfirming}
+            corrected={km.isStartChanged || km.isEndChanged ? km : null}
+            isConfirming={form.isConfirming}
             isRunning={isRunning}
             isOnline={isOnline}
-            onAsk={ask}
-            onBack={() => setConfirming(false)}
+            onAsk={form.ask}
+            onBack={() => form.setConfirming(false)}
             onConfirm={confirm}
           />
         )}

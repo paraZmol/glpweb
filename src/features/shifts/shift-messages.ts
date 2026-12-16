@@ -3,6 +3,7 @@ import {
   MAX_LOAD_PRODUCTS,
   MAX_LOAD_UNITS,
   MAX_ODOMETER_KM,
+  MAX_SHIFT_KM,
   REJECTION_NOTE_MAX_LENGTH,
   SETTLEMENT_NOTE_MAX_LENGTH,
 } from '../../domain/shifts/constants';
@@ -32,6 +33,22 @@ export const SHIFT_STATUS_LABELS: Record<ShiftStatus, string> = {
   closed: 'Cerrada',
 };
 
+/** Kilometres as said on screen: `1,227 km`. */
+export const formatKm = (km: number) => `${km.toLocaleString('es-PE')} km`;
+
+const BELOW_LAST =
+  'El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo';
+
+/** avisos-pedidos §9.6, with the vehicle's last settled arrival when it is known. */
+export function startBelowLastMessage(lastKm: number | null): string {
+  return lastKm === null ? `${BELOW_LAST}.` : `${BELOW_LAST} (${formatKm(lastKm)}).`;
+}
+
+/** The wait between two changes of a shift (`PAUSE_TOGGLE_MIN_SECONDS`), said, not refused. */
+export function pauseWaitNotice(isPaused: boolean, seconds: number): string {
+  return `La jornada acaba de cambiar: podrás ${isPaused ? 'reanudarla' : 'pausarla'} en ${seconds} s.`;
+}
+
 const LOAD_RULE = `Indica cuántos balones llenos llevas de cada producto, de 1 a ${MAX_LOAD_UNITS}, hasta ${MAX_LOAD_PRODUCTS} productos.`;
 
 const SHIFT_FIELD_MESSAGES: Record<string, string> = {
@@ -45,11 +62,13 @@ const SHIFT_FIELD_MESSAGES: Record<string, string> = {
   'load:outOfRange': 'Llevas más balones de los que caben en el vehículo.',
   'startOdometerKm:invalid': 'Escribe el kilometraje en números enteros.',
   'startOdometerKm:outOfRange': `Escribe un kilometraje de 0 a ${MAX_ODOMETER_KM}.`,
-  // avisos-pedidos §9.6, still without the "([km] km)": no read of the vehicle's odometer yet.
-  'startOdometerKm:notAbove':
-    'El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo.',
+  // avisos-pedidos §9.6; with the km, see `describeOdometerIssue`.
+  'startOdometerKm:notAbove': startBelowLastMessage(null),
+  'startOdometerKm:required': 'Escribe el kilometraje de salida.',
   'endOdometerKm:invalid': 'Escribe el kilometraje de llegada en números enteros.',
-  'endOdometerKm:outOfRange': `Escribe un kilometraje de 0 a ${MAX_ODOMETER_KM}.`,
+  // Typed as digits it is never negative: out of range means a trip over the cap.
+  'endOdometerKm:outOfRange': `Una jornada no puede sumar más de ${formatKm(MAX_SHIFT_KM)}: revisa el kilometraje de llegada.`,
+  'endOdometerKm:required': 'Escribe el kilometraje de llegada.',
   'endOdometerKm:notAbove': 'El kilometraje de llegada no puede ser menor que el de salida.',
   'returnedFull:unavailable': 'Solo cuentan los productos con los que salió la jornada.',
   'emptiesReceived:unavailable': 'Solo cuentan los productos con los que salió la jornada.',
@@ -78,12 +97,30 @@ export function describeShiftIssue(issue: FieldIssue): string {
 }
 
 /**
- * Message in Spanish for one rejected field of the settlement form: its note is not the
- * rejection's.
+ * Message in Spanish for a rejected odometer, naming the vehicle's last settled arrival when the
+ * departure falls below it and that km is known (avisos-pedidos §9.6).
  */
-export function describeSettlementIssue(issue: FieldIssue): string {
-  if (issue.field !== 'note') return describeShiftIssue(issue);
-  return SHIFT_FIELD_MESSAGES[`settlementNote:${issue.code}`] ?? describeFieldIssue(issue);
+export function describeOdometerIssue(
+  issue: { field: 'startOdometerKm' | 'endOdometerKm'; code: FieldIssue['code'] },
+  lastKm: number | null = null,
+): string {
+  if (issue.field === 'startOdometerKm' && issue.code === 'notAbove') {
+    return startBelowLastMessage(lastKm);
+  }
+  return describeShiftIssue(issue);
+}
+
+/**
+ * Message in Spanish for one rejected field of the settlement form: its note is not the
+ * rejection's, and a corrected departure below the vehicle's last arrival names that km.
+ */
+export function describeSettlementIssue(issue: FieldIssue, vehicleLastKm: number | null = null) {
+  const { field, code } = issue;
+  if (field === 'startOdometerKm' || field === 'endOdometerKm') {
+    return describeOdometerIssue({ field, code }, vehicleLastKm);
+  }
+  if (field !== 'note') return describeShiftIssue(issue);
+  return SHIFT_FIELD_MESSAGES[`settlementNote:${code}`] ?? describeFieldIssue(issue);
 }
 
 /** Field name → message, to paint a shift form after an `InvalidInputError`. */

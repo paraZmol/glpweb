@@ -8,6 +8,7 @@ import {
   SETTLEMENT_NOTE_LABEL,
   SETTLEMENT_RESPONSIBILITY,
 } from '@/features/shifts/settlement-copy';
+import { formatKm } from '@/features/shifts/shift-messages';
 import { NoteField } from './note-field';
 
 type SettlementSubmitProps = {
@@ -20,6 +21,8 @@ type SettlementSubmitProps = {
   problem: string | null;
   /** What goes back to the plant, said in the question. */
   returns: { full: number; empties: number };
+  /** The odometers as the owner corrected them, said in the question; null when kept. */
+  corrected: { startKm: number | null; endKm: number | null } | null;
   isConfirming: boolean;
   isRunning: boolean;
   isOnline: boolean;
@@ -71,6 +74,12 @@ export function SettlementSubmit(props: SettlementSubmitProps) {
             Vuelven a planta {returns.full} llenos y {returns.empties} vacíos. La jornada se cierra
             y la liquidación no se puede cambiar.
           </p>
+          {props.corrected && (
+            <p className="mt-1 text-[0.9375rem] text-muted-foreground tabular-nums">
+              Con el kilometraje corregido: salida {formatKm(props.corrected.startKm ?? 0)}, llegada{' '}
+              {formatKm(props.corrected.endKm ?? 0)}.
+            </p>
+          )}
         </ConfirmPanel>
       ) : (
         <Button className="w-full" disabled={!props.isOnline} onClick={props.onAsk}>

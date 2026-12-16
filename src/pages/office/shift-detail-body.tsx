@@ -9,7 +9,11 @@ import { useCatalog } from '@/features/catalog/use-catalog';
 import { CLOSED_FOR_DISPATCHER, CLOSING_FOR_DISPATCHER } from '@/features/shifts/settlement-copy';
 import type { ShiftActor } from '@/features/shifts/shift-actions';
 import { SHIFT_STATUS_LABELS } from '@/features/shifts/shift-messages';
-import { useShiftSettlement, useShiftTally } from '@/features/shifts/use-shifts';
+import {
+  useShiftSettlement,
+  useShiftTally,
+  useVehicleOdometer,
+} from '@/features/shifts/use-shifts';
 import { useLastReady } from '@/lib/use-last-ready';
 
 export function SettlementSkeleton() {
@@ -50,6 +54,8 @@ export function ShiftDetailBody(props: ShiftDetailBodyProps) {
   const reads = isOwner && shift.status === 'closed';
   const tally = useShiftTally(settles ? d : null, settles ? shift : null);
   const settlement = useShiftSettlement(reads ? d : null, reads ? shift.id : null);
+  // Only to name the km in the form: the repository reads it again in its transaction.
+  const odometer = useVehicleOdometer(settles ? d : null, settles ? shift.vehicle.vehicleId : null);
   const catalog = useCatalog(isOwner ? d : null);
   const products = useLastReady(catalog, d).data;
 
@@ -95,6 +101,7 @@ export function ShiftDetailBody(props: ShiftDetailBodyProps) {
         products={products}
         currency={props.currency}
         canSettle={props.isWritable}
+        vehicleLastKm={odometer.status === 'ready' ? odometer.data : null}
         onSettled={props.onSettled}
       />
     );
