@@ -81,10 +81,10 @@ test('the same shift settled from two tabs of the owner at the same instant: one
     await tab.page.getByLabel('Vacíos recibidos').fill('0');
     await tab.page.getByLabel('Efectivo recibido').fill('0');
     await button(tab.page, 'Liquidar jornada').click();
-    await expect(button(tab.page, 'Sí, liquidar')).toBeEnabled();
+    await expect(button(tab.page, /^Liquidar$/)).toBeEnabled();
   }
 
-  await Promise.all(tabs.map((tab) => button(tab.page, 'Sí, liquidar').click()));
+  await Promise.all(tabs.map((tab) => button(tab.page, /^Liquidar$/).click()));
 
   const won = (page: Page) => page.getByText(/^Liquidada el/);
   const told = (page: Page) => page.getByText(/Esta jornada no está por liquidar/);
@@ -128,13 +128,18 @@ test('the driver and the office pause the same shift at once: it is paused once 
   await expect(button(central.page, 'Pausar jornada')).toBeEnabled();
   await expect(button(driver.page, 'Pausar jornada')).toBeEnabled();
 
+  // If the driver lands first, the office panel closes before its click: that click has nothing
+  // left to press, and the board says the driver is already paused.
   await Promise.all([
-    button(central.page, 'Pausar jornada').click(),
+    button(central.page, 'Pausar jornada')
+      .click({ timeout: 5_000 })
+      .catch(() => undefined),
     button(driver.page, 'Pausar jornada').click(),
   ]);
 
   await expect(driver.page.getByText(PAUSED)).toBeVisible();
   await expect(button(central.page, `Reanudar a ${name}`)).toBeVisible();
+  await expect(button(central.page, 'Pausar jornada')).toHaveCount(0);
   expect(await readDocument(shiftPath(shop, shiftId))).toMatchObject({ status: 'paused' });
   expect([driver, central].flatMap((person) => person.errors)).toEqual([]);
 });

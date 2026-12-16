@@ -33,7 +33,7 @@ test.setTimeout(360_000);
 // dispatcher, the driver and two customers on screen at once, nobody reloading. Each of them is
 // asked what they see after every step of the others.
 
-const YAPE_LINE = /Puedes pagar con Yape o Plin al 900 000 096\./;
+const YAPE_LINE = 'Paga con Yape o Plin: 900 000 096';
 
 test('a full day: load approved, two orders (cash with change, Yape), an office pause while carrying, the end, a settlement with a difference and the plant stock squared', async ({
   actors,
@@ -89,9 +89,10 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   await backdateArrivalAsAdmin(shop.id, first);
   await collectAndDeliver(driver.page, { method: 'Efectivo', paidWith: '50', change: 'S/ 2.00' });
   await expect(h1(ann.page, 'Entregado')).toBeVisible();
-  await expect(
-    ann.page.getByText('Pagaste con S/ 50.00. Total S/ 48.00. Vuelto S/ 2.00.'),
-  ).toBeVisible();
+  const annPaid = ann.page.getByRole('region', { name: 'Pago' });
+  await expect(annPaid).toContainText(/Total\s*S\/ 48\.00/);
+  await expect(annPaid).toContainText(/Pagaste con\s*S\/ 50\.00/);
+  await expect(annPaid).toContainText(/Vuelto\s*S\/ 2\.00/);
   await expect(ann.page.getByText(YAPE_LINE)).toHaveCount(0);
 
   // 3. Ben orders; the driver takes it and is on the way. The office sees who carries what.
@@ -120,7 +121,7 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   await backdateArrivalAsAdmin(shop.id, second);
   await collectAndDeliver(driver.page, { method: 'Yape' });
   await expect(h1(ben.page, 'Entregado')).toBeVisible();
-  await expect(ben.page.getByText('Pagaste con Yape.')).toBeVisible();
+  await expect(ben.page.getByRole('region', { name: 'Pago' })).toContainText(/Pagaste con\s*Yape/);
   await expect(ben.page.getByText(YAPE_LINE)).toHaveCount(0);
 
   // 6. Ann orders again while the driver is paused and free: the driver is offered nothing and
@@ -196,7 +197,7 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   await owner.page.getByLabel('Nota de la diferencia').fill('Faltaron 3 soles: vuelto mal dado.');
   await button(owner.page, 'Liquidar jornada').click();
   await expect(owner.page.getByText(/Vuelven a planta 1 llenos y 2 vacíos/)).toBeVisible();
-  await button(owner.page, 'Sí, liquidar').click();
+  await button(owner.page, /^Liquidar$/).click();
   await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();
   await expect(owner.page.getByText('Faltan S/ 3.00')).toBeVisible();
 

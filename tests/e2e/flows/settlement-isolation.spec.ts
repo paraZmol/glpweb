@@ -29,7 +29,7 @@ test("the owner and the dispatcher of B never see A's shifts or settlements: not
   await ownerA.page.getByLabel('Vacíos recibidos').fill('0');
   await ownerA.page.getByLabel('Efectivo recibido').fill('0');
   await button(ownerA.page, 'Liquidar jornada').click();
-  await button(ownerA.page, 'Sí, liquidar').click();
+  await button(ownerA.page, /^Liquidar$/).click();
   await expect(ownerA.page.getByText(/^Liquidada el/)).toBeVisible();
   expect(await readDocument(`distributors/${a.id}/shiftSettlements/${settledA}`)).not.toBeNull();
   const waitingA = await writeShift(a, 'reparto', 'closing', {}, 'two');
