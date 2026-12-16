@@ -10,7 +10,7 @@ import { RefreshLine } from '@/components/orders/refresh-line';
 import { isShiftOpen, isShiftOut } from '@/domain/shifts/status';
 import { useAccount } from '@/features/account/account-context';
 import { useCatalog } from '@/features/catalog/use-catalog';
-import { useLatestShift } from '@/features/shifts/use-shifts';
+import { useLiveOwnShift } from '@/features/shifts/use-live-shifts';
 import { usePageTitle } from '@/lib/page-title';
 import { ROUTES } from '@/lib/routes';
 import { useLastSeen } from '@/lib/use-last-seen';
@@ -41,7 +41,7 @@ export function DriverShiftPage() {
   const { current, session } = useAccount();
   const isOnline = useOnlineStatus();
   const d = current.status === 'ready' ? current.distributor.id : null;
-  const shiftResource = useLatestShift(d, session.uid, announceShiftDecision);
+  const shiftResource = useLiveOwnShift(d, session.uid, announceShiftDecision);
   const { data: shift, seenAt } = useLastSeen(shiftResource, d);
   const catalog = useCatalog(d);
   const products = catalog.status === 'ready' ? catalog.data : null;

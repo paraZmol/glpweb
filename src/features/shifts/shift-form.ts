@@ -1,8 +1,14 @@
 import type { Helper } from '../../domain/staff/helper';
+import { startOdometerIssue } from '../../domain/shifts/lifecycle';
 import { prepareShiftOpening, type ShiftOpeningInput } from '../../domain/shifts/opening';
 import { InvalidInputError } from '../../domain/tenancy/errors';
 import type { Vehicle } from '../../domain/vehicles/vehicle';
-import { describeShiftError, describeShiftIssue } from './shift-messages';
+import {
+  describeShiftError,
+  describeOdometerIssue,
+  describeShiftIssue,
+  startBelowLastMessage,
+} from './shift-messages';
 
 /** The opening of a shift as the driver fills it in: text where a person types. */
 export interface ShiftForm {
@@ -36,12 +42,14 @@ function wholeNumber(text: string, empty: number): number {
 }
 
 /**
- * Checks the form with the rules of the domain, against the vehicles and helpers on screen: the
- * repository checks again against the ones it reads in its transaction (PLAN 5.1).
+ * Checks the form with the rules of the domain, against the vehicles and helpers on screen and
+ * the vehicle's last settled arrival (`lastKm`, null when none or not read): the repository
+ * checks again against the ones it reads in its transaction (PLAN 5.1).
  */
 export function readShiftForm(
   form: ShiftForm,
   fleet: { vehicles: readonly Vehicle[]; helpers: readonly Helper[] },
+  lastKm: number | null = null,
 ): ReadShiftForm {
   const input: ShiftOpeningInput = {
     vehicleId: form.vehicleId ?? '',
@@ -52,6 +60,9 @@ export function readShiftForm(
     startOdometerKm: wholeNumber(form.odometer, Number.NaN),
   };
   const prepared = prepareShiftOpening(input, fleet);
+  if (prepared.ok && startOdometerIssue(input.startOdometerKm, lastKm)) {
+    return { ok: false, errors: { startOdometerKm: startBelowLastMessage(lastKm) } };
+  }
   if (prepared.ok) return { ok: true, input };
   const errors = Object.fromEntries(
     prepared.issues.map((issue) => [issue.field, describeShiftIssue(issue)]),
@@ -59,11 +70,19 @@ export function readShiftForm(
   return { ok: false, errors };
 }
 
-/** What a rejected write says: each field its own message, anything else as one for the form. */
-export function shiftFormErrorsOf(error: unknown): ShiftFormErrors {
+/**
+ * What a rejected write says: each field its own message (a departure below the vehicle's last
+ * arrival names that km when known), anything else as one for the form.
+ */
+export function shiftFormErrorsOf(error: unknown, lastKm: number | null = null): ShiftFormErrors {
   if (error instanceof InvalidInputError) {
     return Object.fromEntries(
-      error.issues.map((issue) => [issue.field, describeShiftIssue(issue)]),
+      error.issues.map(({ field, code }) => [
+        field,
+        field === 'startOdometerKm'
+          ? describeOdometerIssue({ field, code }, lastKm)
+          : describeShiftIssue({ field, code }),
+      ]),
     );
   }
   return { form: describeShiftError(error) };

@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import type { Shift } from '@/domain/shifts/shift';
 import { isShiftOut } from '@/domain/shifts/status';
 import { useAccount } from '@/features/account/account-context';
-import { useLatestShift } from '@/features/shifts/use-shifts';
+import { useLiveOwnShift } from '@/features/shifts/use-live-shifts';
 import { usePageTitle } from '@/lib/page-title';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { announceShiftDecision } from './announce-shift-decision';
@@ -32,7 +32,7 @@ export function DriverHomePage() {
   usePageTitle('Reparto');
   const { current, session } = useAccount();
   const d = current.status === 'ready' ? current.distributor.id : null;
-  const resource = useLatestShift(d, session.uid, announceShiftDecision);
+  const resource = useLiveOwnShift(d, session.uid, announceShiftDecision);
   const { data: shift, seenAt } = useLastSeen(resource, d);
   if (current.status !== 'ready') return <DriverHomeSkeleton />;
 

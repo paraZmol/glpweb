@@ -7,6 +7,8 @@ import type { Helper } from '@/domain/staff/helper';
 import type { Vehicle } from '@/domain/vehicles/vehicle';
 import { MAX_ODOMETER_KM } from '@/domain/shifts/constants';
 import { openShift } from '@/features/shifts/shift-actions';
+import { formatKm } from '@/features/shifts/shift-messages';
+import { useVehicleOdometer } from '@/features/shifts/use-shifts';
 import {
   emptyShiftForm,
   readShiftForm,
@@ -62,6 +64,9 @@ export function OpenShiftForm({
   useFocusFirstInvalid(formRef, errors);
   const vehicle = vehicles.find((candidate) => candidate.id === form.vehicleId) ?? null;
   const takesHelper = vehicle?.kind === 'truck' && helpers.length > 0;
+  // The vehicle's last settled arrival: the departure cannot be lower (avisos-pedidos §9.6).
+  const odometer = useVehicleOdometer(distributorId, form.vehicleId);
+  const lastKm = odometer.status === 'ready' ? odometer.data : null;
 
   const change = (patch: Partial<ShiftForm>, field: ShiftFormField) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -70,7 +75,7 @@ export function OpenShiftForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const read = readShiftForm(form, { vehicles, helpers });
+    const read = readShiftForm(form, { vehicles, helpers }, lastKm);
     if (!read.ok) return setErrors(read.errors);
     if (!isOnline) return undefined;
     void run(async () => {
@@ -78,7 +83,7 @@ export function OpenShiftForm({
         await openShift(distributorId, driverUid, read.input);
         onOpened();
       } catch (error) {
-        setErrors(shiftFormErrorsOf(error));
+        setErrors(shiftFormErrorsOf(error, lastKm));
       }
     });
     return undefined;
@@ -122,7 +127,7 @@ export function OpenShiftForm({
         autoComplete="off"
         maxLength={String(MAX_ODOMETER_KM).length}
         className={ODOMETER_FIELD}
-        hint="Los kilómetros que marca el tablero."
+        hint={`Los kilómetros que marca el tablero.${lastKm === null ? '' : ` Este vehículo volvió la última vez con ${formatKm(lastKm)}.`}`}
         value={form.odometer}
         error={errors.startOdometerKm}
         onChange={(event) => change({ odometer: event.target.value }, 'startOdometerKm')}
