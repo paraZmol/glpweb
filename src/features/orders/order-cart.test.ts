@@ -5,7 +5,7 @@ import {
   cartFromParam,
   cartToParam,
   cartTotalCents,
-  isOfferLeftOut,
+  offerLeftOutCause,
   quantityOf,
   withQuantity,
 } from './order-cart';
@@ -110,7 +110,7 @@ describe('cartTotalCents', () => {
 });
 
 // Legal and UX review, 2026-12-14: the card of a product says when its offer would not apply.
-describe('isOfferLeftOut', () => {
+describe('offerLeftOutCause', () => {
   const NOW = new Date('2026-12-14T15:00:00Z');
   const products = [0, 1, 2, 3].map((i) => ({
     ...product(`p0${i}`, 5000, null),
@@ -138,15 +138,15 @@ describe('isOfferLeftOut', () => {
   }));
   const refill = (id: string) => ({ productId: id, saleMode: 'refill', quantity: 1 }) as const;
   const leftOut = (ids: readonly string[], asked: string) =>
-    isOfferLeftOut(ids.map(refill), refill(asked), products, 10, promotions, NOW);
+    offerLeftOutCause(ids.map(refill), refill(asked), products, 10, promotions, NOW);
 
   it('is true for the weakest of four, in the cart or about to be added', () => {
-    expect(leftOut(['p00', 'p01', 'p02', 'p03'], 'p00')).toBe(true);
-    expect(leftOut(['p01', 'p02', 'p03'], 'p00')).toBe(true);
+    expect(leftOut(['p00', 'p01', 'p02', 'p03'], 'p00')).toBe('offerCap');
+    expect(leftOut(['p01', 'p02', 'p03'], 'p00')).toBe('offerCap');
   });
 
   it('is false for an offer that would take the place of another, and under the cap', () => {
-    expect(leftOut(['p00', 'p01', 'p02'], 'p03')).toBe(false);
-    expect(leftOut(['p01', 'p02'], 'p00')).toBe(false);
+    expect(leftOut(['p00', 'p01', 'p02'], 'p03')).toBeNull();
+    expect(leftOut(['p01', 'p02'], 'p00')).toBeNull();
   });
 });

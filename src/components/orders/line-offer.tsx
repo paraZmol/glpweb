@@ -1,6 +1,7 @@
 import { PromotionBadge } from '@/components/promotions/promotion-card';
 import { formatMoney } from '@/domain/money/format';
 import { MAX_PROMOTIONS_PER_ORDER } from '@/domain/orders/constants';
+import type { LeftOutCause } from '@/domain/orders/promotion-pricer';
 import {
   lineLeftOutNotice,
   offerLeftOutNotice,
@@ -100,10 +101,17 @@ export function OrderSaving({
 
 /**
  * Said where the order is priced when more offers apply than one order takes: a product may show
- * an offer the order does not get (user 2026-12-13).
+ * an offer the order does not get (user 2026-12-13). Only for the cap of offers; a line left out
+ * because of the lines of the order says so on the line itself.
  */
-export function PromotionCapNote({ show, className }: { show: boolean; className?: string }) {
-  if (!show) return null;
+export function PromotionCapNote({
+  leftOut,
+  className,
+}: {
+  leftOut: ReadonlyMap<string, LeftOutCause>;
+  className?: string;
+}) {
+  if (![...leftOut.values()].includes('offerCap')) return null;
   return (
     <p className={cn('text-[0.9375rem] text-muted-foreground', className)}>
       {promotionCapNotice(MAX_PROMOTIONS_PER_ORDER)}
@@ -113,22 +121,26 @@ export function PromotionCapNote({ show, className }: { show: boolean; className
 
 /** Next to an offer the order does not take: it would charge the list price (2026-12-14). */
 export function OfferLeftOut({
+  cause,
   listPriceCents,
   currency,
 }: {
+  cause: LeftOutCause;
   listPriceCents: number;
   currency: string;
 }) {
   return (
     <p className="text-sm font-semibold">
-      {offerLeftOutNotice(MAX_PROMOTIONS_PER_ORDER, formatMoney(listPriceCents, currency))}
+      {offerLeftOutNotice(cause, MAX_PROMOTIONS_PER_ORDER, formatMoney(listPriceCents, currency))}
     </p>
   );
 }
 
 /** Under the line of the summary that stays at list price for the same reason. */
-export function LineLeftOut() {
+export function LineLeftOut({ cause }: { cause: LeftOutCause }) {
   return (
-    <p className="mt-1 text-sm font-semibold">{lineLeftOutNotice(MAX_PROMOTIONS_PER_ORDER)}</p>
+    <p className="mt-1 text-sm font-semibold">
+      {lineLeftOutNotice(cause, MAX_PROMOTIONS_PER_ORDER)}
+    </p>
   );
 }

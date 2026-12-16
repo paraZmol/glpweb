@@ -45,9 +45,11 @@ la aplicación):
 - Un pedido lleva como máximo 3 promociones distintas (`MAX_PROMOTIONS_PER_ORDER`, aceptado por el
   usuario el 2026-12-13); si aplicarían más, quedan las que más ahorran y junto al total se lee:
   `Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.` (también en
-  el resumen del pedido por teléfono, §3). Además, en la tarjeta del producto que se queda fuera,
-  en lugar del ahorro: `Tu pedido ya lleva el máximo de 3 ofertas: esta no entra y pagas S/ [precio]
-  cada uno.`, y en su línea del resumen: `Sin oferta: tu pedido ya lleva el máximo de 3.`
+  el resumen del pedido por teléfono, §3; solo cuando la causa es el máximo de ofertas). Además, en la tarjeta del
+  producto que se queda fuera, en lugar del ahorro y con el sello de la oferta en gris, la causa: por el máximo de
+  ofertas, `Esta oferta no entra: tu pedido ya tiene 3 ofertas distintas. Pagas S/ [precio] cada uno.`; porque las
+  líneas del pedido pasarían el límite, `Esta oferta no entra en tu pedido. Pagas S/ [precio] cada uno.` En su línea
+  del resumen: `Sin oferta: el pedido ya tiene 3 ofertas distintas.` o `Sin oferta en esta línea.`
 - Si al enviar la promoción ya terminó, se agotó o cambió un precio, no se envía nada: `Los
   precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar
   «Hacer pedido».` y la pantalla muestra el total nuevo.

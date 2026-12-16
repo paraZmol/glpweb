@@ -8,7 +8,12 @@ import { MAX_ORDER_LINES, MAX_PHONE_ORDER_CYLINDERS } from '@/domain/orders/cons
 import { cylinderCount, lineKey, listPriceOf } from '@/domain/orders/lines';
 import { promotionOnOffer } from '@/domain/pricing/offer';
 import { type Promotion, promotionBadge } from '@/domain/pricing/promotion';
-import { type Cart, isOfferLeftOut, quantityOf, withQuantity } from '@/features/orders/order-cart';
+import {
+  type Cart,
+  offerLeftOutCause,
+  quantityOf,
+  withQuantity,
+} from '@/features/orders/order-cart';
 import { useNow } from '@/lib/use-now';
 
 const MODE_NAME: Record<SaleMode, string> = { refill: 'Recarga', full: 'Balón completo' };
@@ -47,9 +52,17 @@ export function PhoneOrderProducts({
               const quantity = quantityOf(cart, product.id, mode);
               const isNewLine = quantity === 0 && !cart.some((l) => lineKey(l) === lineKey(line));
               const promotion = promotionOnOffer(product, mode, promotions, now);
-              const isLeftOut =
-                promotion !== null &&
-                isOfferLeftOut(cart, line, products, MAX_PHONE_ORDER_CYLINDERS, promotions, now);
+              const leftOut =
+                promotion === null
+                  ? null
+                  : offerLeftOutCause(
+                      cart,
+                      line,
+                      products,
+                      MAX_PHONE_ORDER_CYLINDERS,
+                      promotions,
+                      now,
+                    );
               return (
                 <div key={mode} className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0 text-[0.9375rem]">
@@ -65,8 +78,12 @@ export function PhoneOrderProducts({
                         <span className="wrap-anywhere">{promotion.title}</span>
                       </span>
                     )}
-                    {isLeftOut && (
-                      <OfferLeftOut listPriceCents={price} currency={product.currency} />
+                    {leftOut && (
+                      <OfferLeftOut
+                        cause={leftOut}
+                        listPriceCents={price}
+                        currency={product.currency}
+                      />
                     )}
                   </div>
                   <QuantityStepper

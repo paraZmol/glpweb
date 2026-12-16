@@ -1,18 +1,11 @@
 import { Link, NavLink, useLocation } from 'react-router';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { BarItemFace, barItemClass, CURRENT_ICON, DRIVER_CURRENT_GLYPH } from './bar-item';
+import { MoreMenu } from './more-menu';
 import type { NavItem } from './nav-items';
 
 const NAV_LABEL = 'Principal';
-
-// The current destination: brand tint behind, brand colour on the icon, and the label in ink.
-// A grey or very dark brand derives a `primary-text` dimmer than the other labels, so the label
-// never takes it: the current destination must not look like the disabled one.
-const CURRENT_TINT = 'group-aria-[current=page]:bg-primary-soft';
-const CURRENT_ICON = 'group-aria-[current=page]:text-primary-text';
-// ui-system §13: in the driver ambient ink leads, not the brand: an ink block, inverted glyph.
-const DRIVER_CURRENT_BLOCK = 'in-data-[ambient=driver]:group-aria-[current=page]:bg-foreground';
-const DRIVER_CURRENT_GLYPH = 'in-data-[ambient=driver]:group-aria-[current=page]:text-background';
 
 /**
  * Whether the destination `to` lights up only on its own path: an area home with another
@@ -45,30 +38,23 @@ export function BottomNav({ items, isRoomy }: { items: NavItem[]; isRoomy: boole
       <ul className="grid auto-cols-fr grid-flow-col">
         {items.map((item) => (
           <li key={item.to}>
-            <Link
-              to={item.to}
-              aria-current={isCurrentDestination(item, pathname, items) ? 'page' : undefined}
-              className={cn(
-                'group flex flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold',
-                'text-muted-foreground transition-colors motion-fast',
-                'aria-[current=page]:font-bold aria-[current=page]:text-foreground',
-                isRoomy ? 'min-h-14 text-sm' : 'min-h-12',
-              )}
-            >
-              {/* The pill marks the current destination by shape: never by colour alone. */}
-              <span
-                className={cn(
-                  'grid h-7 w-14 place-items-center rounded-full transition-colors motion-fast',
-                  CURRENT_TINT,
-                  CURRENT_ICON,
-                  DRIVER_CURRENT_BLOCK,
-                  DRIVER_CURRENT_GLYPH,
+            {item.more ? (
+              <MoreMenu
+                item={item}
+                pathname={pathname}
+                isCurrent={item.more.some((inner) =>
+                  isCurrentDestination(inner, pathname, item.more ?? []),
                 )}
+              />
+            ) : (
+              <Link
+                to={item.to}
+                aria-current={isCurrentDestination(item, pathname, items) ? 'page' : undefined}
+                className={barItemClass(isRoomy)}
               >
-                <item.icon aria-hidden="true" className="size-6" strokeWidth={ICON_STROKE} />
-              </span>
-              {item.label}
-            </Link>
+                <BarItemFace item={item} />
+              </Link>
+            )}
           </li>
         ))}
       </ul>

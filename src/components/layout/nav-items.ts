@@ -4,6 +4,7 @@ import {
   ClipboardList,
   House,
   type LucideIcon,
+  Ellipsis,
   Map as MapIcon,
   User,
   Users,
@@ -22,6 +23,13 @@ export interface NavItem {
    * screens show the group as tabs on top (`sectionTabsFor`).
    */
   covers?: readonly string[];
+  /**
+   * Phone: a button that opens these destinations instead of going anywhere ("Más"). `to` is
+   * then only a key, not a route.
+   */
+  more?: readonly NavItem[];
+  /** A grey second line under the label where there is room for it (the panel of "Más"). */
+  detail?: string;
 }
 
 /** The bottom bar of a phone or the side bar of a desktop: only the phone groups screens. */
@@ -41,7 +49,12 @@ const CUSTOMER: NavItem[] = [
 ];
 
 /** The staff of the distributor: only its owners manage it (PLAN 3.2). */
-const STAFF: NavItem = { to: ROUTES.officeStaff, label: 'Personal', icon: Users };
+const STAFF: NavItem = {
+  to: ROUTES.officeStaff,
+  label: 'Personal',
+  icon: Users,
+  detail: 'Quién trabaja contigo',
+};
 
 function moreOf(area: WorkArea, layout: NavLayout): NavItem[] {
   return MORE[area].flatMap(({ label, icon, items }) => {
@@ -51,12 +64,27 @@ function moreOf(area: WorkArea, layout: NavLayout): NavItem[] {
   });
 }
 
+/** Phone, office: the day's three screens stand in the bar; everything else opens from "Más". */
+const OFFICE_MORE_KEY = '#mas';
+
+function officePhoneItems(staff: NavItem[]): NavItem[] {
+  const [daily, ...rest] = MORE.office;
+  const more: NavItem = {
+    to: OFFICE_MORE_KEY,
+    label: 'Más',
+    icon: Ellipsis,
+    more: [...rest.flatMap(({ items }) => items), ...staff],
+  };
+  return [...(daily?.items ?? []), more];
+}
+
 /**
  * Phone: the screens that share the destination of `pathname`, shown as tabs on top of it;
  * null when it shares it with none (or on another area).
  */
 export function sectionTabsFor(area: AppArea, pathname: string): NavItem[] | null {
-  if (area === 'customer') return null;
+  // The office has one bar on a phone: its screens are in the bar or under "Más", never tabs too.
+  if (area === 'customer' || area === 'office') return null;
   const section = MORE[area].find(({ items }) => items.some((item) => item.to === pathname));
   return section && section.items.length > 1 ? section.items : null;
 }
@@ -103,6 +131,7 @@ export function navItemsFor(
     const staff = area === 'office' && account.role === 'owner' ? [STAFF] : [];
     // The office starts with its own group (the monitor is its first screen).
     const home = area === 'office' ? [] : [WORK[area].own];
+    if (area === 'office' && layout === 'phone') return [...officePhoneItems(staff), ACCOUNT];
     return [...home, ...moreOf(area, layout), ...staff, ACCOUNT];
   }
   const shortcuts = workAreasOf(account).map((workArea) => WORK[workArea].shortcut);

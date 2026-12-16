@@ -7,7 +7,12 @@ import { MAX_ORDER_LINES } from '@/domain/orders/constants';
 import { cylinderCount, lineKey } from '@/domain/orders/lines';
 import { promotionOnOffer } from '@/domain/pricing/offer';
 import type { Promotion } from '@/domain/pricing/promotion';
-import { type Cart, isOfferLeftOut, quantityOf, withQuantity } from '@/features/orders/order-cart';
+import {
+  type Cart,
+  offerLeftOutCause,
+  quantityOf,
+  withQuantity,
+} from '@/features/orders/order-cart';
 import { PromotionNote } from './promotion-note';
 import { QuantityStepper } from './quantity-stepper';
 import { useNow } from '@/lib/use-now';
@@ -54,7 +59,7 @@ export function OrderProducts(props: OrderProductsProps) {
                   saleMode={mode}
                   promotion={promotion}
                   now={now}
-                  isLeftOut={isOfferLeftOut(cart, line, products, maxCylinders, promotions, now)}
+                  leftOut={offerLeftOutCause(cart, line, products, maxCylinders, promotions, now)}
                 />
               )
             }

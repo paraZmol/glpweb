@@ -61,7 +61,10 @@ export function OrderNotices({
         open={conditionsOpen}
         onToggle={(event) => onConditionsToggle(event.currentTarget.open)}
       >
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 font-semibold text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid [&::-webkit-details-marker]:hidden">
+        <summary
+          data-focus-key="conditions"
+          className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 font-semibold text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid [&::-webkit-details-marker]:hidden"
+        >
           {conditionsSummary(hasFull)}
           <ChevronDown
             aria-hidden="true"

@@ -12,6 +12,7 @@ import {
   cartTotalCents,
 } from '@/features/orders/order-cart';
 import type { Offer } from '@/features/orders/place-order';
+import { useFocusKeeper } from '@/lib/use-focus-keeper';
 import { CART_PARAM, signInPathFrom } from '@/lib/routes';
 import { type OrderBase, OrderLayout } from './order-layout';
 import { SignedInOrder } from './signed-in-order';
@@ -52,6 +53,7 @@ export function OrderScreen({
   const [fresh, setFresh] = useState<Offer | null>(null);
   // Folded or not, the conditions outlive the states of the form under them (loading, ready).
   const [conditionsOpen, setConditionsOpen] = useState(false);
+  const focusKeeper = useFocusKeeper();
   const session = useSession();
   const products = fresh?.products ?? onSale;
   const promotions = fresh?.promotions ?? inForce;
@@ -77,6 +79,7 @@ export function OrderScreen({
     onCartChange: setCart,
     conditionsOpen,
     onConditionsToggle: setConditionsOpen,
+    focusKeeper,
   };
 
   if (session.status === 'signedIn') {
