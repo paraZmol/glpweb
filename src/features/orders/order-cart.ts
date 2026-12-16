@@ -9,7 +9,11 @@ import {
   type OrderLine,
 } from '../../domain/orders/lines';
 import { freezeLines } from '../../domain/orders/pricer';
-import { linesLeftOut, promotionPricer } from '../../domain/orders/promotion-pricer';
+import {
+  type LeftOutCause,
+  linesLeftOut,
+  promotionPricer,
+} from '../../domain/orders/promotion-pricer';
 import { type OrderTotals, orderTotals } from '../../domain/orders/totals';
 import type { Promotion } from '../../domain/pricing/promotion';
 
@@ -101,7 +105,7 @@ export interface CartPricing {
    * The lines (`lineKey`) at list price because more offers apply than one order takes: the ones
    * that save the least were left out. Empty otherwise.
    */
-  leftOut: ReadonlySet<string>;
+  leftOut: ReadonlyMap<string, LeftOutCause>;
 }
 
 /**
@@ -122,21 +126,21 @@ export function priceCart(
 }
 
 /**
- * Whether the offer of that product would stay out of the order by the cap of promotions, with
- * the product as it is in the cart or, when it is not there yet, with one unit of it.
+ * Why the offer of that product would stay out of the order (null when it would not), with the
+ * product as it is in the cart or, when it is not there yet, with one unit of it.
  */
-export function isOfferLeftOut(
+export function offerLeftOutCause(
   cart: Cart,
   line: Pick<LineRequest, 'productId' | 'saleMode'>,
   products: readonly Product[],
   maxCylinders: number,
   promotions: readonly Promotion[],
   at: Date = new Date(),
-): boolean {
+): LeftOutCause | null {
   const isIn = quantityOf(cart, line.productId, line.saleMode) > 0;
   const tried = isIn ? cart : withQuantity(cart, line, 1, maxCylinders);
   return (
-    priceCart(tried, products, maxCylinders, promotions, at)?.leftOut.has(lineKey(line)) ?? false
+    priceCart(tried, products, maxCylinders, promotions, at)?.leftOut.get(lineKey(line)) ?? null
   );
 }
 

@@ -822,14 +822,29 @@ test.describe('fourth pass: catalogue and staff', () => {
     await expect(page.getByRole('heading', { name: new RegExp(`· ${brand}$`) })).toBeVisible();
   }
 
+  /** On a phone the office bar keeps its main screens; the rest opens from "Más". */
+  async function openMore(page: Page) {
+    const more = page.getByRole('button', { name: 'Más', exact: true });
+    if (await more.isVisible()) await more.click();
+  }
+
   async function openCatalog(page: Page) {
-    await page.getByRole('link', { name: 'Catálogo' }).first().click();
+    await openMore(page);
+    // In the bar (or the panel of "Más"), not the "Cargar catálogo" link of the page behind.
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Catálogo' })
+      .click();
     await expect(page).toHaveURL(/\/central\/catalogo$/);
   }
 
   /** The owner of a fresh distributor invites from its staff screen; returns the link path. */
   async function inviteFromStaff(page: Page, role: 'Central' | 'Reparto', email = '') {
-    await page.getByRole('link', { name: 'Personal' }).first().click();
+    await openMore(page);
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Personal' })
+      .click();
     await expect(page).toHaveURL(/\/central\/personal$/);
     await page.getByRole('button', { name: 'Invitar a alguien' }).click();
     await page.getByRole('radio', { name: new RegExp(`^${role}`) }).click();
@@ -995,7 +1010,11 @@ test.describe('fourth pass: catalogue and staff', () => {
     actors,
   }, testInfo) => {
     const { owner } = await foundedOffice(actors, uniqueTag(testInfo), PHONE);
-    await owner.page.getByRole('link', { name: 'Personal' }).first().click();
+    await openMore(owner.page);
+    await owner.page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Personal' })
+      .click();
     const field = owner.page.getByLabel('Nombre del ayudante');
     await field.fill('​');
     await field.press('Enter');

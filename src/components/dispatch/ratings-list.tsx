@@ -1,12 +1,14 @@
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { EmptyState, ErrorState } from '@/components/common/state-views';
 import { Panel } from '@/components/layout/page-header';
+import { RefreshLine } from '@/components/orders/refresh-line';
 import { RatingStars } from '@/components/orders/rating-stars';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { shortOrderId } from '@/features/orders/office-board';
 import { type RatedDelivery, useRatedDeliveries } from '@/features/orders/ratings';
-import { formatDateTime } from '@/lib/format-date';
+import { formatDateTime, formatTime } from '@/lib/format-date';
+import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
 const LOW_SCORE = 2;
@@ -52,7 +54,10 @@ export function RatingsList({
 }) {
   const ratings = useRatedDeliveries(distributorId, readerUid);
   const isOnline = useOnlineStatus();
-  if (ratings.status === 'error') {
+  // The last list stays while it is read again or the new read fails; it says when it was read.
+  const seen = useLastSeen(ratings, `${distributorId}:${readerUid}`);
+  const list = seen.data;
+  if (ratings.status === 'error' && list === undefined) {
     return (
       <ErrorState
         title={isOnline ? 'No pudimos cargar las calificaciones.' : 'Sin conexión.'}
@@ -67,7 +72,7 @@ export function RatingsList({
       />
     );
   }
-  if (ratings.status !== 'ready') {
+  if (list === undefined) {
     return (
       <LoadingRegion label="Cargando las calificaciones" className="flex flex-col gap-3">
         <Bone className="h-20 rounded-lg" />
@@ -75,7 +80,29 @@ export function RatingsList({
       </LoadingRegion>
     );
   }
-  if (ratings.data.length === 0) {
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Not live: it was read at that hour, and "Actualizar" reads it again. */}
+      <RefreshLine
+        seenAt={seen.seenAt}
+        isOffline={
+          !isOnline || (ratings.status === 'error' && ratings.error instanceof OfflineError)
+        }
+        failure={
+          ratings.status === 'error' && seen.seenAt
+            ? `No pudimos actualizar: mostrando la lista de las ${formatTime(seen.seenAt, DEFAULT_TIMEZONE)}.`
+            : null
+        }
+        onReload={ratings.reload}
+        seenLabel="Lista leída"
+      />
+      <RatingsPanel list={list} />
+    </div>
+  );
+}
+
+function RatingsPanel({ list }: { list: readonly RatedDelivery[] }) {
+  if (list.length === 0) {
     return (
       <Panel dense>
         <EmptyState
@@ -92,7 +119,7 @@ export function RatingsList({
         la central, y nadie ve las de sus propias entregas.
       </p>
       <ul aria-label="Calificaciones" className="mt-2 flex flex-col divide-y">
-        {ratings.data.map((delivery) => (
+        {list.map((delivery) => (
           <RatingRow key={delivery.rating.orderId} delivery={delivery} />
         ))}
       </ul>

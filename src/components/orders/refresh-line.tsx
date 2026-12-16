@@ -18,10 +18,23 @@ type RefreshLineProps = {
   seenAt: Date | null;
   isOffline: boolean;
   onReload: () => void;
+  /**
+   * What the hour is called. A live screen is "Actualizado" (it follows by itself); a list that is
+   * only read when asked says "Lista leída": the hour it was read, nothing more.
+   */
+  seenLabel?: string;
+  /** With a connection but a failed read: what to say instead of the offline words. */
+  failure?: string | null;
 };
 
 /** "Actualizar" with the hour of the last read, and a plain word when it is an old copy. */
-export function RefreshLine({ seenAt, isOffline, onReload }: RefreshLineProps) {
+export function RefreshLine({
+  seenAt,
+  isOffline,
+  onReload,
+  seenLabel = 'Actualizado',
+  failure = null,
+}: RefreshLineProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <Button variant="quiet" className={DRIVER_TOUCH} onClick={onReload}>
@@ -30,7 +43,12 @@ export function RefreshLine({ seenAt, isOffline, onReload }: RefreshLineProps) {
       </Button>
       <p role="status" className="text-sm text-muted-foreground in-data-[ambient=driver]:text-base">
         {seenAt && (
-          <span className="tabular-nums">Actualizado {formatTime(seenAt, DEFAULT_TIMEZONE)}</span>
+          <span className="tabular-nums">
+            {seenLabel} {formatTime(seenAt, DEFAULT_TIMEZONE)}
+          </span>
+        )}
+        {!isOffline && failure && (
+          <span className="block font-semibold text-foreground">{failure}</span>
         )}
         {isOffline && <span className="block font-semibold text-foreground">{OFFLINE_SEEN}</span>}
       </p>

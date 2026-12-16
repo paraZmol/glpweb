@@ -3,6 +3,7 @@ import type { Product } from '@/domain/catalog/product';
 import { formatMoney } from '@/domain/money/format';
 import { listPriceOf, type OrderLine } from '@/domain/orders/lines';
 import { orderTotals } from '@/domain/orders/totals';
+import type { LeftOutCause } from '@/domain/orders/promotion-pricer';
 import type { Promotion } from '@/domain/pricing/promotion';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import type { Cart } from '@/features/orders/order-cart';
@@ -22,7 +23,7 @@ type OrderSummaryProps = {
   /** Null while the cart is empty or holds something that cannot be sold, or not shown yet. */
   totalCents: number | null;
   /** The lines at list price because the order takes no more offers (`CartPricing.leftOut`). */
-  leftOut?: ReadonlySet<string>;
+  leftOut?: ReadonlyMap<string, LeftOutCause>;
   minutes: number | null;
   conditionsOpen: boolean;
   onConditionsToggle: (open: boolean) => void;
@@ -30,7 +31,7 @@ type OrderSummaryProps = {
   children: ReactNode;
 };
 
-const NOTHING_LEFT_OUT: ReadonlySet<string> = new Set();
+const NOTHING_LEFT_OUT: ReadonlyMap<string, LeftOutCause> = new Map();
 
 /**
  * The chosen lines at list price, as frozen lines, while the cart cannot be priced (something
@@ -92,7 +93,7 @@ export function OrderSummary({
             <span className="tabular-nums">{formatMoney(totalCents, currency)}</span>
           </p>
           <OrderSaving discountCents={discountCents} currency={currency} className="mt-1" />
-          <PromotionCapNote show={leftOut.size > 0} className="mt-1" />
+          <PromotionCapNote leftOut={leftOut} className="mt-1" />
           <p className="mt-1 text-[0.9375rem] text-muted-foreground">
             {totalNotice(formatMoney(totalCents, currency))}
           </p>
