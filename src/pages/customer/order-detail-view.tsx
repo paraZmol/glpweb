@@ -83,7 +83,14 @@ export function OrderDetailView({
         </Panel>
         <div className="flex flex-col gap-6">
           <Panel>
-            <OrderReceipt order={order} contact={contact} distributor={distributor} />
+            <OrderReceipt
+              order={order}
+              contact={contact}
+              distributor={{
+                name: distributor.name,
+                yapePlinPhone: isListed ? distributor.yapePlinPhone : null,
+              }}
+            />
           </Panel>
           <Panel>
             <OrderComplaints distributor={distributor} isListed={isListed} />

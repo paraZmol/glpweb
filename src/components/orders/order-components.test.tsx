@@ -85,7 +85,7 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     expect(text).toContain('2 × Balón 10 kg · Marca Uno');
     expect(text).toContain('Recarga · 10 kg · S/ 48.00 cada uno');
     expect(text).toContain('S/ 96.00');
-    expect(text).toContain('Pago: al recibir, directamente a Gas Demo Norte');
+    expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
     expect(text).toContain('Tiempo estimado: unos 25 minutos (referencia, no garantía)');
     expect(text).toContain('Z. Prueba · 900 000 001');
     expect(text).toContain('Calle Uno 123');
@@ -188,6 +188,55 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     expect(
       textOf(html(<OrderReceipt order={order} contact={null} distributor={LIMA} />)),
     ).not.toContain('Tiempo estimado');
+  });
+});
+
+// PLAN 5.4, docs/legal/avisos-pedidos.md §9.3 and §9.4.
+describe('how the customer pays, in the receipt', () => {
+  const WITH_YAPE = { name: 'Gas Demo Norte', yapePlinPhone: '900000019' };
+  const receipt = (order: Order, distributor: typeof LIMA | typeof WITH_YAPE = WITH_YAPE) =>
+    textOf(html(<OrderReceipt order={order} contact={null} distributor={distributor} />));
+
+  it('with an order on its way and a number, says where to pay with Yape or Plin', () => {
+    const text = receipt(orderOf({ status: 'onTheWay', onTheWayAt: AT }));
+
+    expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
+    expect(text).toContain(
+      'Puedes pagar con Yape o Plin al 900 000 019. Pagas directo a Gas Demo Norte: Hornilla no cobra ni recibe ese dinero. Confirma el número con el repartidor antes de pagar.',
+    );
+  });
+
+  it('without a number says nothing of Yape nor Plin', () => {
+    expect(receipt(orderOf(), LIMA)).not.toMatch(/Yape|Plin/);
+  });
+
+  it('a cancelled order offers no number to pay to', () => {
+    expect(receipt(orderOf({ status: 'cancelled', cancelledAt: AT }))).not.toMatch(/Yape/);
+  });
+
+  it('delivered in cash, says what was handed over, the total, the change and who gives the receipt', () => {
+    const payment = {
+      method: 'cash',
+      amountCents: 9600,
+      paidWithCents: 10_000,
+      changeCents: 400,
+    } as const;
+    const text = receipt(orderOf({ status: 'delivered', deliveredAt: AT, payment }));
+
+    expect(text).toContain('Pagaste con S/ 100.00. Total S/ 96.00. Vuelto S/ 4.00.');
+    expect(text).toContain(
+      'Pide tu comprobante a Gas Demo Norte. Hornilla no emite boleta ni factura.',
+    );
+    expect(text).not.toContain('Puedes pagar con Yape');
+  });
+
+  it.each([
+    ['yape', 'Pagaste con Yape.'],
+    ['plin', 'Pagaste con Plin.'],
+  ] as const)('delivered with %s, says so', (method, said) => {
+    const payment = { method, amountCents: 9600 };
+
+    expect(receipt(orderOf({ status: 'delivered', deliveredAt: AT, payment }))).toContain(said);
   });
 });
 
