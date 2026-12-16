@@ -260,7 +260,8 @@ rules_version = '2';
 //     until that change (= request.time then; assignedAt back to null when the driver is taken
 //     off)
 //   payment: null until delivered, then { method: cash, amountCents = totalCents, paidWithCents
-//     (≤ total + 20000), changeCents } or { method: yape | plin, amountCents }
+//     (≤ total + 20000), changeCents } or { method: yape | plin, amountCents } — Yape or Plin
+//     only when the public profile has a yapePlinPhone (PLAN §11, 2026-12-16)
 //   cancellation: null | { reason: one of CANCEL_REASONS } — the customer only
 //     'customerRequest'; its note, if any, lives only in the log entry below (PLAN §11,
 //     2026-11-28)
@@ -2686,7 +2687,10 @@ service cloud.firestore {
         }
 
         // Same checks as paymentIssue in src/domain/orders/payment.ts: the frozen total, and in
-        // cash what was handed over (up to S/ 200 more) and the change it leaves.
+        // cash what was handed over (up to S/ 200 more) and the change it leaves. Yape and Plin
+        // only to the distributor's own number (paymentMethodAllowed, PLAN §11 2026-12-16):
+        // without one, a driver could keep the cash and record "Yape". Reads added by rules: 1
+        // (the public profile), only for Yape and Plin.
         function isPayment(p, total) {
           return p is map
             && p.amountCents == total
@@ -2697,8 +2701,14 @@ service cloud.firestore {
                 && p.paidWithCents >= total
                 && p.paidWithCents - total <= 20000
                 && p.changeCents == p.paidWithCents - total)
-              || (p.method in ['yape', 'plin'] && hasExactly(p, ['method', 'amountCents']))
+              || (p.method in ['yape', 'plin'] && hasExactly(p, ['method', 'amountCents'])
+                && hasYapePlin())
             );
+        }
+
+        // A mobile number, as the profile rule writes it (null or absent: none).
+        function hasYapePlin() {
+          return isPhone(get(distributorPath(d)).data.get('yapePlinPhone', null));
         }
 
         // ------------------------------------------------------------------- the log ----

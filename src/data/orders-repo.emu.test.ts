@@ -3,7 +3,7 @@
 // has it, on its approved shift: p00 6, p01 2, p03 2), and B the customer's live pending order
 // and a driver whose shift waits for approval.
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { deleteField, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
 import {
@@ -80,6 +80,23 @@ async function closeOrders(): Promise<void> {
   try {
     await env.withSecurityRulesDisabled((context) =>
       setDoc(doc(context.firestore(), 'platform/launch'), { ordersOpen: false }),
+    );
+  } finally {
+    await env.cleanup();
+  }
+}
+
+/** Removes the Yape/Plin number of A's profile, past the rules (an owner's edit sends it to review). */
+async function dropYapePlinNumber(): Promise<void> {
+  const env = await initializeTestEnvironment({
+    projectId: EMULATOR_PROJECT_ID,
+    firestore: { host: EMULATOR_HOST, port: emulatorPorts().firestore },
+  });
+  try {
+    await env.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), paths.distributor(A.id)), {
+        yapePlinPhone: deleteField(),
+      }),
     );
   } finally {
     await env.cleanup();
@@ -769,6 +786,25 @@ describe('the driver', () => {
         cancellation: { reason: 'customerUnreachable', note: null },
       }),
     ).rejects.toEqual(new OrderTransitionError('notAllowed'));
+  });
+
+  // PLAN §11 2026-12-16 (anti-theft): no Yape/Plin without the distributor's own number.
+  it('refuses Yape and Plin when the distributor has no Yape/Plin number, and takes cash', async () => {
+    await dropYapePlinNumber();
+    await signInAs(driverA);
+    await step('assigned', 'onTheWay');
+    await step('onTheWay', 'arrived');
+    await backdateArrivalAsAdmin(A.id, SEED_ORDER_IDS.assignedA);
+
+    for (const method of ['yape', 'plin'] as const) {
+      await expect(
+        step('arrived', 'delivered', { payment: { method, amountCents: 19000 } }),
+      ).rejects.toEqual(new OrderTransitionError('noYapePlin'));
+    }
+    await step('arrived', 'delivered', {
+      payment: { method: 'cash', amountCents: 19000, paidWithCents: 19000, changeCents: 0 },
+    });
+    expect(await getOrder(A.id, SEED_ORDER_IDS.assignedA)).toMatchObject({ status: 'delivered' });
   });
 });
 

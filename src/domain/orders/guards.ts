@@ -2,7 +2,7 @@ import type { OrderLine } from './lines';
 import { cylindersByProduct } from './lines';
 import type { Order } from './order';
 import type { Payment, PaymentIssue } from './payment';
-import { paymentIssue } from './payment';
+import { paymentIssue, paymentMethodAllowed } from './payment';
 import type { CancellationIssue, CancellationRequest } from './reasons';
 import { cancellationIssue, isOrderNote } from './reasons';
 import type { OrderStatus } from './status';
@@ -41,6 +41,11 @@ export interface TransitionRequest {
   note?: string;
   /** `arrived → delivered`. */
   payment?: Payment;
+  /**
+   * `arrived → delivered`: the distributor's Yape/Plin number (`yapePlinPhone`). Absent or null
+   * means none, so only cash closes the delivery (PLAN §11, 2026-12-16).
+   */
+  yapePlinPhone?: string | null;
 }
 
 export type AssignmentIssue =
@@ -106,12 +111,20 @@ function assignmentIssue(request: TransitionRequest): OrderRefusal | null {
   return short.length > 0 ? 'notEnoughStock' : null;
 }
 
+/** A valid payment, by a way this distributor takes (no Yape/Plin without its number). */
+function deliveryPaymentIssue(request: TransitionRequest): OrderRefusal | null {
+  const { payment, order, yapePlinPhone } = request;
+  const issue = paymentIssue(payment, order.totalCents);
+  if (issue || !payment) return issue;
+  return paymentMethodAllowed(payment.method, yapePlinPhone) ? null : 'noYapePlin';
+}
+
 /** What the change needs besides the role: a ready driver, a note, a reason, a payment. */
 function requirementIssue(request: TransitionRequest): OrderRefusal | null {
-  const { order, to, actor } = request;
+  const { to, actor } = request;
   if (to === 'assigned') return assignmentIssue(request);
   if (to === 'cancelled') return cancellationIssue(request.cancellation, actor.role === 'customer');
-  if (to === 'delivered') return paymentIssue(request.payment, order.totalCents);
+  if (to === 'delivered') return deliveryPaymentIssue(request);
   if (to === 'pending') return hasNote(request) ? null : 'noteRequired';
   return null;
 }

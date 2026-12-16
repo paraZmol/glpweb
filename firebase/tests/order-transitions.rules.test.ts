@@ -20,7 +20,15 @@ import type { Payment } from '../../src/domain/orders/payment';
 import { ORDER_STATUSES, type OrderStatus, STATUS_TIMESTAMP } from '../../src/domain/orders/status';
 import type { OrderActor } from '../../src/domain/orders/transitions';
 import { line as domainLine } from '../../src/domain/orders/test-fixtures';
-import { createEnv, CUSTOMER_UID, seedProfile, seedWorld, verified, WORLD } from './helpers';
+import {
+  createEnv,
+  CUSTOMER_UID,
+  SEEDED_YAPE_PLIN_PHONE,
+  seedProfile,
+  seedWorld,
+  verified,
+  WORLD,
+} from './helpers';
 import {
   entryId,
   entryPath,
@@ -130,6 +138,7 @@ function attemptOf(from: OrderStatus, to: OrderStatus, actor: OrderActor): Attem
     ...(note ? { note } : {}),
     cancellation,
     payment,
+    yapePlinPhone: SEEDED_YAPE_PLIN_PHONE,
   });
   const shift = to === 'assigned' ? { shift: shiftOf(assignee) } : {};
   return { patch, entry, ...shift, allowed: refusal === null };

@@ -52,6 +52,7 @@ import {
   seedDoc,
   seededControlDoc,
   seedProfile,
+  SEEDED_YAPE_PLIN_PHONE,
   seedWorld,
   slugDoc,
   termsDoc,
@@ -516,7 +517,10 @@ describe('field validation, on founding and on editing', () => {
 
 describe('/distributors/{d} — public read', () => {
   const listed = where('acceptingOrders', '==', true);
-  const PUBLIC_FIELDS = Object.keys(distributorDoc('x')).sort();
+  // The seeded world carries a Yape/Plin number (PLAN §11, 2026-12-16).
+  const PUBLIC_FIELDS = Object.keys(
+    distributorDoc('x', { yapePlinPhone: SEEDED_YAPE_PLIN_PHONE }),
+  ).sort();
 
   const OUTSIDERS: [string, () => Db][] = [
     ['an anonymous visitor', () => anonymous(env)],

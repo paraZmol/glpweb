@@ -175,7 +175,7 @@ Todo lo de abajo es nuevo. **Hoy no existen las pantallas**: se añaden con el p
 - Si queda vacío, no se muestra ninguna línea de Yape ni Plin (ni "paga con", ni ayuda).
 - El número se valida como celular peruano de 9 dígitos y no se acepta texto libre (que no pueda llevar un enlace ni un nombre).
 
-**9.2 Repartidor al cobrar (paso 5.4).** Con el número cargado: `Yape o Plin al [número] (de [Distribuidora]). Confirma en tu celular que el pago llegó antes de marcarlo como pagado.` Sin número: `Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.` Hornilla no verifica el pago: lo anota el repartidor.
+**9.2 Repartidor al cobrar (paso 5.4).** Con el número cargado: `Yape o Plin al [número] (de [Distribuidora]). Confirma en tu celular que el pago llegó antes de marcarlo como pagado.` Sin número: `Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.` Hornilla no verifica el pago: lo anota el repartidor. Desde el 2026-12-16 (PLAN §11, contra el robo de caja), sin número la entrega solo se cobra en efectivo: Yape y Plin no se ofrecen, y si llegan igual se rechazan con ese mismo texto.
 
 **9.3 Cliente, con el pedido en curso (paso 5.4).** Solo si la distribuidora puso un número:
 - Como línea principal, `Paga con Yape o Plin: [número]`, y debajo, más pequeña: `El pago va directo a [Distribuidora], no a Hornilla. Confirma el número con el repartidor antes de pagar.` Al lado, el botón `Copiar número` (si el navegador no deja copiar, se pide anotarlo a mano). Hornilla no cobra ni recibe ese dinero.

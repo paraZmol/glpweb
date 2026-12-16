@@ -841,6 +841,12 @@ export function seededControlDoc(
   });
 }
 
+/**
+ * The Yape/Plin number of every seeded distributor: a delivery paid with Yape or Plin needs one
+ * (PLAN §11, 2026-12-16). Remove it with `seedDoc`/`update` to test a distributor without it.
+ */
+export const SEEDED_YAPE_PLIN_PHONE = '900000009';
+
 export async function seedWorld(env: RulesTestEnvironment): Promise<void> {
   const at = Timestamp.fromDate(new Date('2026-02-01T12:00:00Z'));
   const stamps = { createdAt: at, updatedAt: at };
@@ -852,7 +858,11 @@ export async function seedWorld(env: RulesTestEnvironment): Promise<void> {
       const { d, slug, status, trialEndsAt } = seeded;
       batch.set(
         doc(db, `distributors/${d}`),
-        distributorDoc(slug, { acceptingOrders: takesOrders(seeded), ...stamps }),
+        distributorDoc(slug, {
+          acceptingOrders: takesOrders(seeded),
+          yapePlinPhone: SEEDED_YAPE_PLIN_PHONE,
+          ...stamps,
+        }),
       );
       batch.set(
         doc(db, `distributors/${d}/private/control`),

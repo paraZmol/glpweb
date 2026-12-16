@@ -229,6 +229,8 @@ test('a driver from opening the shift to delivering, with reloads, Back and doub
 }, testInfo) => {
   const tag = uniqueTag(testInfo);
   const own = await plant(tag);
+  // It ends paid by Yape, which needs the distributor's number (PLAN §11, 2026-12-16).
+  await patchDocument(`distributors/${own.id}`, { yapePlinPhone: '900000096' });
   const driverAccount = own.person('reparto');
   const driver = await actors.open(PHONE);
   const customer = await customerOf(actors, own, testInfo, tag);

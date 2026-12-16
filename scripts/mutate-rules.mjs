@@ -3106,7 +3106,7 @@ const MUTANTS = [
     '&& p.paidWithCents - total <= 200000',
   ],
   ['O71', 'a wrong change', '&& p.changeCents == p.paidWithCents - total)', ')'],
-  ['O72', 'Yape or Plin with extra fields', "&& hasExactly(p, ['method', 'amountCents']))", ')'],
+  ['O72', 'Yape or Plin with extra fields', "&& hasExactly(p, ['method', 'amountCents'])\n", '\n'],
   [
     'O73',
     'the driver acts as the office',
@@ -3237,6 +3237,20 @@ const MUTANTS = [
     'any account reads the launch switch',
     'match /platform/{document} {\n      allow read, write: if false;',
     'match /platform/{document} {\n      allow read: if signedInWithGoogle();\n      allow write: if false;',
+  ],
+  // PLAN §11 2026-12-16 (anti-theft): Yape and Plin only to the distributor's own number.
+  ['O100', 'Yape or Plin without a Yape/Plin number', '\n                && hasYapePlin())', ')'],
+  [
+    'O101',
+    'any text counts as a Yape/Plin number',
+    "return isPhone(get(distributorPath(d)).data.get('yapePlinPhone', null));",
+    "return get(distributorPath(d)).data.get('yapePlinPhone', null) != null;",
+  ],
+  [
+    'O102',
+    'the Yape/Plin number of another distributor',
+    "return isPhone(get(distributorPath(d)).data.get('yapePlinPhone', null));",
+    "return isPhone(get(distributorPath('dist-b')).data.get('yapePlinPhone', null));",
   ],
   [
     'E01',

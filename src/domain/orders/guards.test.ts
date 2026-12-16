@@ -220,8 +220,9 @@ describe('cancelling', () => {
 });
 
 describe('delivering (arrived → delivered, §6.3)', () => {
-  const deliver = (payment: Payment | undefined) =>
-    base({ order: withStatus('arrived', DRIVER.uid), to: 'delivered', payment });
+  const YAPE_PLIN = '900000002';
+  const deliver = (payment: Payment | undefined, yapePlinPhone: string | null = YAPE_PLIN) =>
+    base({ order: withStatus('arrived', DRIVER.uid), to: 'delivered', payment, yapePlinPhone });
 
   it.each([
     ['cash with change', cashPayment(TOTAL, 20_000)],
@@ -242,6 +243,29 @@ describe('delivering (arrived → delivered, §6.3)', () => {
     ['cash short of the total', cashPayment(TOTAL, TOTAL - 100), 'invalidCash'],
   ] as const)('refuses %s', (_case, payment, expected) => {
     expect(transitionRefusal(deliver(payment as Payment | undefined))).toBe(expected);
+  });
+
+  // PLAN §11 2026-12-16 (anti-theft): no Yape/Plin without the distributor's own number.
+  it.each([
+    ['Yape', { method: 'yape', amountCents: TOTAL }],
+    ['Plin', { method: 'plin', amountCents: TOTAL }],
+  ] as const)('refuses %s when the distributor has no Yape/Plin number', (_case, payment) => {
+    expect(transitionRefusal(deliver(payment, null))).toBe('noYapePlin');
+    expect(
+      transitionRefusal(
+        base({ order: withStatus('arrived', DRIVER.uid), to: 'delivered', payment }),
+      ),
+    ).toBe('noYapePlin');
+  });
+
+  it('accepts cash when the distributor has no Yape/Plin number', () => {
+    expect(transitionRefusal(deliver(cashPayment(TOTAL, TOTAL), null))).toBeNull();
+  });
+
+  it('reports a wrong amount before the missing number', () => {
+    expect(transitionRefusal(deliver({ method: 'yape', amountCents: 1 }, null))).toBe(
+      'amountMismatch',
+    );
   });
 });
 
