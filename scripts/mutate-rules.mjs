@@ -5210,6 +5210,19 @@ const MUTANTS = [
     '&& after.resumedAt == request.time',
     '&& after.resumedAt is timestamp',
   ],
+  // rules-breaker, 2026-12-16: a toggle must not erase or rewrite the other signature.
+  [
+    'T154',
+    'a pause that erases or rewrites who resumed it',
+    "onlyChanges(['status', 'pausedBy', 'pausedAt', 'updatedAt'])",
+    "onlyChanges(['status', 'pausedBy', 'pausedAt', 'resumedBy', 'resumedAt', 'updatedAt'])",
+  ],
+  [
+    'T155',
+    'a resume that erases or rewrites who paused it',
+    "onlyChanges(['status', 'resumedBy', 'resumedAt', 'updatedAt'])",
+    "onlyChanges(['status', 'resumedBy', 'resumedAt', 'pausedBy', 'pausedAt', 'updatedAt'])",
+  ],
 ];
 
 /**
