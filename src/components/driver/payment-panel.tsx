@@ -3,14 +3,15 @@ import { useId, useState } from 'react';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
 import type { PaymentMethod } from '@/domain/orders/payment';
-import { cashShortcuts, PAYMENT_LABELS, readPayment } from '@/features/orders/delivery-payment';
+import { cashShortcuts, checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import { parseMoneyCents } from '@/domain/money/parse';
 import { YapePlinNotice } from './yape-plin-notice';
 
+// Each chip starts at its content width (flex-auto, not flex-1): the chosen one gains a tick and
+// must not squeeze its word against the edge on a 360–390 px phone.
 const CHOICE = cn(
-  'press flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-lg font-bold min-[400px]:px-3',
+  'press flex min-h-14 min-w-0 flex-auto items-center justify-center gap-2 rounded-lg px-3 text-lg font-bold',
   'inset-ring-2 inset-ring-foreground',
 );
 // The chosen method is solid ink with a tick (never colour alone); the colour change is not
@@ -40,12 +41,12 @@ export function PaymentPanel(props: PaymentPanelProps) {
   const { onMethod, onPaidWith, onTyping } = props;
   const [hasLeftField, setHasLeftField] = useState(false);
   const id = useId();
-  const handed = parseMoneyCents(paidWith);
-  // An amount that does not work is told once the person leaves the field, not while writing.
-  const read =
-    method === 'cash' && paidWith.trim() !== '' ? readPayment(method, totalCents, paidWith) : null;
-  const shownError = error ?? (hasLeftField && read && !read.ok ? read.message : undefined);
-  const change = method === 'cash' && handed !== null ? handed - totalCents : null;
+  const cash = method === 'cash' ? checkCash(totalCents, paidWith, currency) : null;
+  // Short or too much is counted live, like the change; text that is no amount waits for the
+  // person to leave the field, not while writing.
+  const notAmount = hasLeftField && cash?.status === 'notAmount' ? cash.message : undefined;
+  const shownError = error ?? notAmount;
+  const isCashWrong = cash?.status === 'short' || cash?.status === 'tooMuch';
   return (
     <div
       className="flex flex-col gap-4"
@@ -55,7 +56,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
       <p id={id} className="text-xl font-extrabold">
         ¿Cómo pagó {formatMoney(totalCents, currency)}?
       </p>
-      <div role="radiogroup" aria-labelledby={id} className="flex gap-3">
+      <div role="radiogroup" aria-labelledby={id} className="flex gap-2 min-[400px]:gap-3">
         {METHODS.map((option) => (
           <button
             key={option}
@@ -114,7 +115,8 @@ export function PaymentPanel(props: PaymentPanelProps) {
               inputMode="decimal"
               autoComplete="off"
               value={paidWith}
-              aria-invalid={shownError ? true : undefined}
+              aria-invalid={shownError || isCashWrong ? true : undefined}
+              aria-describedby={cn(`${id}-count`, shownError && `${id}-error`)}
               onChange={(event) => onPaidWith(event.target.value)}
               onFocus={() => {
                 setHasLeftField(false);
@@ -127,8 +129,16 @@ export function PaymentPanel(props: PaymentPanelProps) {
               className="h-14 w-full rounded-lg border-2 border-foreground bg-card pr-4 pl-12 font-heading text-2xl font-extrabold tabular-nums outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
           </div>
-          <p aria-live="polite" className="text-lg font-bold tabular-nums">
-            {change !== null && change >= 0 ? `Vuelto: ${formatMoney(change, currency)}` : '\u00a0'}
+          <p
+            id={`${id}-count`}
+            aria-live="polite"
+            className={cn('text-lg font-bold tabular-nums', isCashWrong && 'text-destructive')}
+          >
+            {cash?.status === 'ok'
+              ? `Vuelto: ${formatMoney(cash.changeCents, currency)}`
+              : isCashWrong
+                ? cash.message
+                : '\u00a0'}
           </p>
         </div>
       )}

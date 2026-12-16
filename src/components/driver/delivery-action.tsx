@@ -6,7 +6,7 @@ import { formatMoney } from '@/domain/money/format';
 import type { Order } from '@/domain/orders/order';
 import type { Payment, PaymentMethod } from '@/domain/orders/payment';
 import { type DeliveryMove, MOVE_LABELS } from '@/features/orders/delivery-steps';
-import { isPaymentReady, readPayment } from '@/features/orders/delivery-payment';
+import { paymentHint, readPayment } from '@/features/orders/delivery-payment';
 import {
   DELIVERY_OPEN_ANNOUNCEMENT,
   DELIVERY_WAIT_REASON,
@@ -19,7 +19,6 @@ import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
 
 const ICONS = { onTheWay: Bike, arrived: MapPinCheck, delivered: PackageCheck } as const;
-const PAYMENT_HINT = 'Elige cómo pagó para entregar';
 const AFTER_PRESS: Record<DeliveryMove, string> = {
   onTheWay: 'Tu cliente verá que vas en camino.',
   arrived: 'Tu cliente verá que ya llegaste.',
@@ -49,12 +48,12 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const [isTyping, setIsTyping] = useState(false);
   const hintId = useId();
   const isDelivery = move === 'delivered';
-  const needsPayment = isDelivery && !isPaymentReady(method, order.totalCents, paidWith);
+  const paymentReason = isDelivery ? paymentHint(method, order.totalCents, paidWith) : null;
+  const needsPayment = paymentReason !== null;
   // PLAN 5.4: "Entregado" opens 30 s after "Ya llegué"; the button waits, the write is never refused.
   const { secondsLeft: waitLeft, hasOpened } = useDeliveryWait(isDelivery ? order.arrivedAt : null);
   const isWaiting = waitLeft > 0;
-  const reason =
-    blockedBy ?? (isWaiting ? DELIVERY_WAIT_REASON : needsPayment ? PAYMENT_HINT : null);
+  const reason = blockedBy ?? (isWaiting ? DELIVERY_WAIT_REASON : paymentReason);
 
   const press = () => {
     if (move !== 'delivered') return onAdvance(move);

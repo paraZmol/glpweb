@@ -6,6 +6,7 @@ import {
   type PaymentMethod,
   paymentIssue,
 } from '../../domain/orders/payment';
+import { formatMoney } from '../../domain/money/format';
 import { parseMoneyCents } from '../../domain/money/parse';
 import { describeOrderError } from './order-messages';
 
@@ -58,6 +59,55 @@ export function readPayment(
   return { ok: true, payment };
 }
 
+/** What the cash typed so far amounts to: nothing yet, not an amount, short, too much, or the change. */
+export type CashCheck =
+  | { status: 'empty' }
+  | { status: 'notAmount' | 'short' | 'tooMuch'; message: string }
+  | { status: 'ok'; changeCents: number };
+
+/**
+ * The cash handed over against the total, said the way the driver counts it: how much is
+ * missing, or that the change is beyond what the domain accepts (MAX_CASH_OVERPAY_CENTS).
+ */
+export function checkCash(totalCents: number, paidWithText: string, currency: string): CashCheck {
+  if (paidWithText.trim() === '') return { status: 'empty' };
+  const handed = parseMoneyCents(paidWithText);
+  if (handed === null) return { status: 'notAmount', message: NOT_AN_AMOUNT };
+  const money = (cents: number) => formatMoney(cents, currency);
+  if (handed < totalCents) {
+    const missing = money(totalCents - handed);
+    return { status: 'short', message: `Con ${money(handed)} no alcanza: faltan ${missing}.` };
+  }
+  if (handed - totalCents > MAX_CASH_OVERPAY_CENTS) {
+    const cap = money(MAX_CASH_OVERPAY_CENTS);
+    return {
+      status: 'tooMuch',
+      message: `Revisa el monto: con ${money(handed)} el vuelto pasa de ${cap}.`,
+    };
+  }
+  return { status: 'ok', changeCents: handed - totalCents };
+}
+
+const HINTS = {
+  noMethod: 'Elige cómo pagó para entregar',
+  noCash: 'Escribe con cuánto pagó para entregar',
+  badCash: 'Corrige con cuánto pagó para entregar',
+} as const;
+
+/**
+ * Why "Entregado" cannot be pressed yet because of the payment, or null when it can: the
+ * reason always names the real cause (no way chosen, no amount, an amount that does not work).
+ */
+export function paymentHint(
+  method: PaymentMethod | null,
+  totalCents: number,
+  paidWithText: string,
+): string | null {
+  if (method === null) return HINTS.noMethod;
+  if (readPayment(method, totalCents, paidWithText).ok) return null;
+  return paidWithText.trim() === '' ? HINTS.noCash : HINTS.badCash;
+}
+
 /**
  * Whether "Entregado" may be pressed: a way of paying was chosen and, for cash, an amount that
  * covers the total was written or tapped (nothing is filled in beforehand, so a hurried tap
@@ -68,5 +118,5 @@ export function isPaymentReady(
   totalCents: number,
   paidWithText: string,
 ): boolean {
-  return method !== null && readPayment(method, totalCents, paidWithText).ok;
+  return paymentHint(method, totalCents, paidWithText) === null;
 }

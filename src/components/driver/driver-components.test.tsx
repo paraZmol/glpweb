@@ -286,6 +286,13 @@ describe('PaymentPanel', () => {
     expect(text).not.toContain('Yape o Plin al');
   });
 
+  it('says how much is missing, or that the change is too much, instead of a change', () => {
+    expect(panel('cash', '40')).toContain('Con S/ 40.00 no alcanza: faltan S/ 8.00.');
+    const absurd = panel('cash', '9999');
+    expect(absurd).toContain('Revisa el monto: con S/ 9,999.00 el vuelto pasa de S/ 200.00.');
+    expect(absurd).not.toContain('Vuelto:');
+  });
+
   it('shows no Yape/Plin line while paying in cash', () => {
     expect(panel('cash', '50')).not.toContain('Yape o Plin al');
   });

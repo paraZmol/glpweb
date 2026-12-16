@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cashShortcuts, isPaymentReady, readPayment } from './delivery-payment';
+import {
+  cashShortcuts,
+  checkCash,
+  isPaymentReady,
+  paymentHint,
+  readPayment,
+} from './delivery-payment';
 
 describe('cashShortcuts', () => {
   it('offers the exact total and the bills that cover it', () => {
@@ -52,5 +58,47 @@ describe('isPaymentReady (Entregado needs a counted payment)', () => {
     expect(isPaymentReady('cash', 4800, 'abc')).toBe(false);
     expect(isPaymentReady('cash', 4800, '48')).toBe(true);
     expect(isPaymentReady('cash', 4800, '50.00')).toBe(true);
+  });
+});
+
+describe('checkCash (what the driver reads under the amount)', () => {
+  it('works out the change of an amount that covers the total', () => {
+    expect(checkCash(4800, '50', 'PEN')).toEqual({ status: 'ok', changeCents: 200 });
+    expect(checkCash(4800, '248', 'PEN')).toEqual({ status: 'ok', changeCents: 20_000 });
+  });
+
+  it('says how much is missing when it falls short', () => {
+    expect(checkCash(4800, '40', 'PEN')).toEqual({
+      status: 'short',
+      message: 'Con S/ 40.00 no alcanza: faltan S/ 8.00.',
+    });
+  });
+
+  it('refuses a change beyond the S/ 200 the domain accepts, never showing it', () => {
+    const check = checkCash(4800, '9999', 'PEN');
+    expect(check).toEqual({
+      status: 'tooMuch',
+      message: 'Revisa el monto: con S/ 9,999.00 el vuelto pasa de S/ 200.00.',
+    });
+  });
+
+  it('tells empty and non-amount text apart', () => {
+    expect(checkCash(4800, '  ', 'PEN')).toEqual({ status: 'empty' });
+    expect(checkCash(4800, 'abc', 'PEN')).toMatchObject({ status: 'notAmount' });
+  });
+});
+
+describe('paymentHint (the reason under a disabled "Entregado")', () => {
+  it('names the real cause', () => {
+    expect(paymentHint(null, 4800, '')).toBe('Elige cómo pagó para entregar');
+    expect(paymentHint('cash', 4800, '')).toBe('Escribe con cuánto pagó para entregar');
+    expect(paymentHint('cash', 4800, '40')).toBe('Corrige con cuánto pagó para entregar');
+    expect(paymentHint('cash', 4800, '9999')).toBe('Corrige con cuánto pagó para entregar');
+    expect(paymentHint('cash', 4800, 'abc')).toBe('Corrige con cuánto pagó para entregar');
+  });
+
+  it('is null once the payment can be recorded', () => {
+    expect(paymentHint('cash', 4800, '50')).toBeNull();
+    expect(paymentHint('yape', 4800, '')).toBeNull();
   });
 });
