@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { StateChip } from '@/components/common/state-chip';
 
 type MismatchTagProps = {
@@ -9,10 +10,16 @@ type MismatchTagProps = {
 
 /**
  * How a count stands against what was expected (PLAN 5.5): it squares, something is missing or
- * something is over. System state colours with glyph and text, never the brand's.
+ * something is over. System state colours with glyph and text, never the brand's. "Over" keeps
+ * the amber of `paused` but not its two bars, which read as a pause: a plus says "more".
  */
 export function MismatchTag({ mismatch, label }: MismatchTagProps) {
   if (mismatch === null) return null;
   if (mismatch === 0) return <StateChip state="free">{label}</StateChip>;
-  return <StateChip state={mismatch < 0 ? 'danger' : 'paused'}>{label}</StateChip>;
+  if (mismatch < 0) return <StateChip state="danger">{label}</StateChip>;
+  return (
+    <StateChip state="paused" icon={Plus}>
+      {label}
+    </StateChip>
+  );
 }
