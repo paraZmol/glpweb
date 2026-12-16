@@ -1,6 +1,6 @@
 # Términos y condiciones de Hornilla
 
-> **BORRADOR v0.8 (2026-12-13) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.9 (2026-12-16) — pendiente de revisión por un profesional antes del lanzamiento.**
 > Los datos entre corchetes se completan cuando exista la razón social. Este texto se muestra en
 > la aplicación marcado como borrador en revisión (paso 2.7 del plan) y su número de versión queda
 > registrado con cada aceptación. Mientras queden corchetes en la sección 1 no debe registrarse a
@@ -276,7 +276,7 @@ muestran al público y Hornilla no comprueba que sean ciertos. La jornada la ven
 central y su repartidor; la liquidación, solo el titular y el repartidor de esa jornada. Lo que la
 distribuidora haga con esos registros respecto de su personal (por ejemplo, una diferencia de caja
 o de balones) lo decide y responde ella, con sus propias obligaciones de empleadora o contratante;
-Hornilla no revisa ni valida esas decisiones. Esto no limita los derechos que la ley reconoce a
+Hornilla no revisa ni valida esas decisiones. El titular puede corregir al liquidar el kilometraje de salida y el de llegada que declaró el repartidor; la liquidación guarda los dos, el declarado y el final, y el repartidor los puede ver. Esto no limita los derechos que la ley reconoce a
 su personal.
 
 ## 11. Cambios
@@ -287,12 +287,7 @@ requieren aceptación para seguir usándola.
 Estos términos se rigen por las leyes de la República del Perú.
 
 ## Historial de cambios
-- 0.8, fase 5 del plan (jornada, cobro y liquidación; la 0.8 no se había publicado, por eso se
-  corrige en lugar de abrir una 0.9): sección 5, punto 10: el número de Yape o Plin de la
-  distribuidora, que Hornilla no comprueba, el pago directo a ella y que Hornilla no emite
-  comprobante (se pide a la distribuidora). Sección 10: la jornada y la liquidación son registros
-  internos, quién los ve y que lo que la distribuidora haga con ellos respecto de su personal lo
-  decide y responde ella.
+- 0.9 (2026-12-16): fase 5 del plan (jornada, cobro y liquidación; sustituye a la 0.8, que deja de poder aceptarse; antes estos cambios figuraban dentro de la 0.8). Sección 5, punto 10: el número de Yape o Plin de la distribuidora, que Hornilla no comprueba, el pago directo a ella y que Hornilla no emite comprobante (se pide a la distribuidora). Sección 10: la jornada y la liquidación son registros internos, quién los ve, que el titular puede corregir los kilometrajes al liquidar (se guardan el declarado y el final) y que lo que la distribuidora haga con ellos respecto de su personal lo decide y responde ella.
 - 0.8 (2026-12-13): decisiones del usuario del 2026-12-13 (pasos 4.2, 4.4 y 4.6 del plan). La nota
   inicial dice qué funciona hoy: direcciones, promociones, pedidos por teléfono, salida de los
   repartidores y seguimiento de cada pedido por la distribuidora; los clientes todavía no piden

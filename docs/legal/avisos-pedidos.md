@@ -2,7 +2,7 @@
 
 > Textos para pegar en las pantallas de pedidos. **No es un documento legal versionado** (no se
 > acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
-> `docs/legal/privacidad.md` (0.9) y `docs/legal/terminos.md` (0.8). Si cambia uno de esos, se
+> `docs/legal/privacidad.md` (0.10) y `docs/legal/terminos.md` (0.9). Si cambia uno de esos, se
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
 > pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
 > Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
@@ -188,22 +188,26 @@ Todo lo de abajo es nuevo. **Hoy no existen las pantallas**: se añaden con el p
 **9.5 Pausa de la jornada (paso 5.3).**
 - Repartidor, botón `Pausar jornada` y, en pausa: `Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.` Botón `Reanudar`.
 - Titular y central, al pausar a un repartidor: `[Nombre] dejará de recibir pedidos nuevos hasta que se reanude. Termina el pedido que lleva.` En la jornada queda quién pausó y cuándo.
+- Si la oficina pausa a un repartidor, a este le llega al instante (su jornada abierta se sigue en directo): `Tu jornada está en pausa: [quien la pausó] no te envía pedidos nuevos.` Hay que esperar 10 s entre una pausa y su reanudación: `Espera unos segundos antes de volver a cambiar la pausa.` (sin acusar a nadie; es un límite de la plataforma).
 - No se pide motivo en texto libre (evita datos de salud u otros ajenos); si el plan añade uno, debe llevar el aviso de `Notas` de la sección 4.
 
 **9.6 Terminar la jornada (paso 5.5).**
 - Al terminarla el repartidor (o la oficina por él), con el kilometraje de llegada: `Al terminar tu jornada se anota el kilometraje de llegada y [Distribuidora] cuenta contigo lo que devolviste. Verás tu cuadre: lo que saliste, lo que entregaste, lo que te queda y lo que cobraste.`
 - Con un pedido en curso: `Termina o devuelve tu pedido antes de cerrar la jornada.`
+- Viaje de más de 1 000 km: `El viaje de una jornada no puede pasar de 1 000 km. Revisa los kilometrajes.` (límite de la plataforma; no es una acusación).
 - Kilometraje menor que el último del vehículo: `El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo ([km] km).`
 - Entrega antes de 30 s desde «Ya llegué»: `Espera un momento: la entrega se puede marcar [N] s después de llegar.` (sin acusar al repartidor; el mínimo es de la plataforma).
 
 **9.7 Liquidar (paso 5.5, solo titular).**
 - Encima del formulario: `Esta liquidación la ven solo tú y [Nombre del repartidor]. Queda registrada con la fecha y no se cambia desde Hornilla.`
 - Campos: llenos devueltos y vacíos recibidos por producto, efectivo recibido; la aplicación muestra al lado lo esperado.
-- Con cualquier diferencia, el campo obligatorio `Nota de la diferencia` con la ayuda: `Cuenta qué pasó con los balones o el efectivo. Escribe solo hechos: sin acusaciones, sin datos de otras personas ni de salud.` (límite de [N] caracteres, como las demás notas).
+- Con cualquier diferencia, el campo obligatorio `Nota de la diferencia` con la ayuda: `Cuenta qué pasó con los balones o el efectivo. Escribe solo hechos: sin acusaciones, sin datos de otras personas ni de salud.` (de 1 a 200 caracteres, como las demás notas).
 - Bajo el botón `Liquidar jornada`: `Lo que decidas hacer con una diferencia lo decides y respondes tú, como empleador o contratante: Hornilla no descuenta nada ni revisa si la diferencia es justa.`
-- La pantalla de la central no muestra la liquidación ni su botón.
+- Kilometraje: el formulario muestra el de salida y el de llegada que declaró el repartidor y deja al titular corregirlos, con la ayuda: `Corrige el kilometraje solo si el que declaró [Nombre del repartidor] es un error. Se guardan los dos, el que declaró y el que dejas, y el repartidor los ve. El de llegada pasa a ser el último kilometraje del vehículo.` La corrección no puede dejar la salida por debajo del último kilometraje liquidado del vehículo ni la llegada por debajo de la salida, ni el viaje en más de 1 000 km.
+- La pantalla de la central no muestra la liquidación ni su botón; sí puede ver la lista de jornadas liquidadas, sin dinero ni nota (`La liquidación de cada jornada la ve solo su titular.`).
+- La lista de jornadas liquidadas (titular y central) muestra repartidor, vehículo, fecha y estado `Liquidada`; ninguna cifra de efectivo.
 
-**9.8 Repartidor viendo su liquidación (paso 5.5).** Encabezado: `Así quedó la liquidación de tu jornada del [fecha]. La ven solo [Distribuidora] (su titular) y tú.` Pie: `Si no estás de acuerdo con una diferencia o con su nota, habla con [Distribuidora]. Puedes pedir una copia y anotar tu desacuerdo escribiendo a [correo de contacto].`
+**9.8 Repartidor viendo su liquidación (paso 5.5).** Encabezado: `Así quedó la liquidación de tu jornada del [fecha]. La ven solo [Distribuidora] (su titular) y tú.` Si el titular corrigió un kilometraje, se muestran los dos: `Kilometraje de llegada: declaraste [km] km; quedó en [km] km.` (igual para la salida). Pie: `Si no estás de acuerdo con una diferencia o con su nota, habla con [Distribuidora]. Puedes pedir una copia y anotar tu desacuerdo escribiendo a [correo de contacto].`
 
 **9.9 Al eliminar la cuenta de un repartidor (ver sección 8).** Se añade a su texto: `Las liquidaciones de tus jornadas se conservan, con los números y las notas, y un código interno que ya no corresponde a ninguna cuenta.`
 
