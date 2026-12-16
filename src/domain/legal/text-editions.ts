@@ -10,7 +10,7 @@
 import { PRIVACY_VERSION, TERMS_VERSION } from './versions';
 
 /** Nobody accepts the cookie notice, but it is published with a version and a date like the others. */
-export const COOKIES_VERSION = '0.6';
+export const COOKIES_VERSION = '0.7';
 
 export const LEGAL_TEXT_IDS = ['terms', 'privacy', 'cookies'] as const;
 export type LegalTextId = (typeof LEGAL_TEXT_IDS)[number];
@@ -71,6 +71,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       publishedOn: '2026-12-13',
       sha256: '4703f5fb3e12fc6dd44f9623c0964b67ac15d37450fd9032bbf154311971bee5',
     },
+    {
+      version: '0.9',
+      publishedOn: '2026-12-16',
+      sha256: '3b8f91a8b15098df98eccbf984819553d2a8f63048cabca5fceb461f44839187', // public-ok: SHA-256 fingerprint of docs/legal/terminos.md, not a phone
+    },
   ],
   privacy: [
     {
@@ -113,6 +118,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       publishedOn: '2026-12-13',
       sha256: '958d64e361907d2124a82c547398f137e8ef8484b59fc3139b51b73a3259886e',
     },
+    {
+      version: '0.10',
+      publishedOn: '2026-12-16',
+      sha256: '696948d3a33ddcb4f4ce87c05352a4ed7128d39f8f1241bc014aced294ac061b',
+    },
   ],
   cookies: [
     {
@@ -139,6 +149,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       version: '0.6',
       publishedOn: '2026-11-22',
       sha256: '34196c955f860e2642f99ca457055bd445d9c0ae6132737e411251e00c350171',
+    },
+    {
+      version: '0.7',
+      publishedOn: '2026-12-16',
+      sha256: 'f154fc7f0ccfdceef7863acca3d513b32245e7e10252bdf3b4ea822088912296',
     },
   ],
 };

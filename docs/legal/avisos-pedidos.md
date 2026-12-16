@@ -2,9 +2,10 @@
 
 > Textos para pegar en las pantallas de pedidos. **No es un documento legal versionado** (no se
 > acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
-> `docs/legal/privacidad.md` (0.9) y `docs/legal/terminos.md` (0.8). Si cambia uno de esos, se
+> `docs/legal/privacidad.md` (0.10) y `docs/legal/terminos.md` (0.9). Si cambia uno de esos, se
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
 > pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
+> Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -44,9 +45,11 @@ la aplicación):
 - Un pedido lleva como máximo 3 promociones distintas (`MAX_PROMOTIONS_PER_ORDER`, aceptado por el
   usuario el 2026-12-13); si aplicarían más, quedan las que más ahorran y junto al total se lee:
   `Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.` (también en
-  el resumen del pedido por teléfono, §3). Además, en la tarjeta del producto que se queda fuera,
-  en lugar del ahorro: `Tu pedido ya lleva el máximo de 3 ofertas: esta no entra y pagas S/ [precio]
-  cada uno.`, y en su línea del resumen: `Sin oferta: tu pedido ya lleva el máximo de 3.`
+  el resumen del pedido por teléfono, §3; solo cuando la causa es el máximo de ofertas). Además, en la tarjeta del
+  producto que se queda fuera, en lugar del ahorro y con el sello de la oferta en gris, la causa: por el máximo de
+  ofertas, `Esta oferta no entra: tu pedido ya tiene 3 ofertas distintas. Pagas S/ [precio] cada uno.`; porque las
+  líneas del pedido pasarían el límite, `Esta oferta no entra en tu pedido. Pagas S/ [precio] cada uno.` En su línea
+  del resumen: `Sin oferta: el pedido ya tiene 3 ofertas distintas.` o `Sin oferta en esta línea.`
 - Si al enviar la promoción ya terminó, se agotó o cambió un precio, no se envía nada: `Los
   precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar
   «Hacer pedido».` y la pantalla muestra el total nuevo.
@@ -163,6 +166,51 @@ Repartidor:
 Ayudante (no tiene cuenta; se atiende a mano a su pedido o al de la distribuidora, con `--distributor <d> --helper <hNN>`; no hay botón):
 - Texto para quien la distribuidora o [correo de contacto] respondan: `Quitamos tu nombre de la lista de ayudantes y de las jornadas en que saliste: ahora dice «Cuenta eliminada». Las jornadas se conservan sin tu nombre.`
 
+## 9. Cobro, jornada y liquidación (fase 5; textos exactos que deben mostrar las pantallas)
+
+Todo lo de abajo es nuevo. **Hoy no existen las pantallas**: se añaden con el paso 5.x que se indica. Ninguna lleva casilla de aceptación: los términos (0.8, sección 5 punto 10 y sección 10) y la privacidad (0.9) ya se aceptaron al crear la cuenta, y nada de esto cambia la versión.
+
+**9.1 Número de Yape o Plin (paso 5.4).** Lo escribe el titular en "Editar ficha"; es opcional.
+- Bajo el campo `Número de Yape o Plin (opcional)`: `Lo verá tu repartidor al cobrar y tus clientes en su pedido. Es parte de tu ficha pública: pon el número de tu negocio, no uno personal. Hornilla no comprueba que sea tuyo ni que los pagos lleguen.`
+- Si queda vacío, no se muestra ninguna línea de Yape ni Plin (ni "paga con", ni ayuda).
+- El número se valida como celular peruano de 9 dígitos y no se acepta texto libre (que no pueda llevar un enlace ni un nombre).
+
+**9.2 Repartidor al cobrar (paso 5.4).** Con el número cargado: `Yape o Plin al [número] (de [Distribuidora]). Confirma en tu celular que el pago llegó antes de marcarlo como pagado.` Sin número: `Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.` Hornilla no verifica el pago: lo anota el repartidor.
+
+**9.3 Cliente, con el pedido en curso (paso 5.4).** Solo si la distribuidora puso un número:
+- `Puedes pagar con Yape o Plin al [número]. Pagas directo a [Distribuidora]: Hornilla no cobra ni recibe ese dinero. Confirma el número con el repartidor antes de pagar.`
+- Además del anterior, siempre que pague al recibir: `Pagas al recibir, directo a [Distribuidora].` (el texto de la sección 1 sigue valiendo antes de pedir; no se muestra el número en el formulario).
+
+**9.4 Cliente, con el pedido entregado (paso 5.4).**
+- `Pagaste con [Efectivo | Yape | Plin].` En efectivo: `Pagaste con S/ [billete]. Total S/ [total]. Vuelto S/ [vuelto].`
+- `Pide tu comprobante a [Distribuidora]. Hornilla no emite boleta ni factura.` (junto al enlace al Libro de Reclamaciones de la distribuidora, si lo dio, o al texto alterno de la sección 1).
+
+**9.5 Pausa de la jornada (paso 5.3).**
+- Repartidor, botón `Pausar jornada` y, en pausa: `Estás en pausa: no recibes pedidos nuevos. Terminas el que llevas.` Botón `Reanudar`.
+- Titular y central, al pausar a un repartidor: `[Nombre] dejará de recibir pedidos nuevos hasta que se reanude. Termina el pedido que lleva.` En la jornada queda quién pausó y cuándo.
+- Si la oficina pausa a un repartidor, a este le llega al instante (su jornada abierta se sigue en directo): `Tu jornada está en pausa: [quien la pausó] no te envía pedidos nuevos.` Hay que esperar 10 s entre una pausa y su reanudación: `Espera unos segundos antes de volver a cambiar la pausa.` (sin acusar a nadie; es un límite de la plataforma).
+- No se pide motivo en texto libre (evita datos de salud u otros ajenos); si el plan añade uno, debe llevar el aviso de `Notas` de la sección 4.
+
+**9.6 Terminar la jornada (paso 5.5).**
+- Al terminarla el repartidor (o la oficina por él), con el kilometraje de llegada: `Al terminar tu jornada se anota el kilometraje de llegada y [Distribuidora] cuenta contigo lo que devolviste. Verás tu cuadre: lo que saliste, lo que entregaste, lo que te queda y lo que cobraste.`
+- Con un pedido en curso: `Termina o devuelve tu pedido antes de cerrar la jornada.`
+- Viaje de más de 1 000 km: `El viaje de una jornada no puede pasar de 1 000 km. Revisa los kilometrajes.` (límite de la plataforma; no es una acusación).
+- Kilometraje menor que el último del vehículo: `El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo ([km] km).`
+- Entrega antes de 30 s desde «Ya llegué»: `Espera un momento: la entrega se puede marcar [N] s después de llegar.` (sin acusar al repartidor; el mínimo es de la plataforma).
+
+**9.7 Liquidar (paso 5.5, solo titular).**
+- Encima del formulario: `Esta liquidación la ven solo tú y [Nombre del repartidor]. Queda registrada con la fecha y no se cambia desde Hornilla.`
+- Campos: llenos devueltos y vacíos recibidos por producto, efectivo recibido; la aplicación muestra al lado lo esperado.
+- Con cualquier diferencia, el campo obligatorio `Nota de la diferencia` con la ayuda: `Cuenta qué pasó con los balones o el efectivo. Escribe solo hechos: sin acusaciones, sin datos de otras personas ni de salud.` (de 1 a 200 caracteres, como las demás notas).
+- Bajo el botón `Liquidar jornada`: `Lo que decidas hacer con una diferencia lo decides y respondes tú, como empleador o contratante: Hornilla no descuenta nada ni revisa si la diferencia es justa.`
+- Kilometraje: el formulario muestra el de salida y el de llegada que declaró el repartidor y deja al titular corregirlos, con la ayuda: `Corrige el kilometraje solo si el que declaró [Nombre del repartidor] es un error. Se guardan los dos, el que declaró y el que dejas, y el repartidor los ve. El de llegada pasa a ser el último kilometraje del vehículo.` La corrección no puede dejar la salida por debajo del último kilometraje liquidado del vehículo ni la llegada por debajo de la salida, ni el viaje en más de 1 000 km.
+- La pantalla de la central no muestra la liquidación ni su botón; sí puede ver la lista de jornadas liquidadas, sin dinero ni nota (`La liquidación de cada jornada la ve solo su titular.`).
+- La lista de jornadas liquidadas (titular y central) muestra repartidor, vehículo, fecha y estado `Liquidada`; ninguna cifra de efectivo.
+
+**9.8 Repartidor viendo su liquidación (paso 5.5).** Encabezado: `Así quedó la liquidación de tu jornada del [fecha]. La ven solo [Distribuidora] (su titular) y tú.` Si el titular corrigió un kilometraje, se muestran los dos: `Kilometraje de llegada: declaraste [km] km; quedó en [km] km.` (igual para la salida). Pie: `Si no estás de acuerdo con una diferencia o con su nota, habla con [Distribuidora]. Puedes pedir una copia y anotar tu desacuerdo escribiendo a [correo de contacto].`
+
+**9.9 Al eliminar la cuenta de un repartidor (ver sección 8).** Se añade a su texto: `Las liquidaciones de tus jornadas se conservan, con los números y las notas, y un código interno que ya no corresponde a ninguna cuenta.`
+
 ## Qué debe mostrar la confirmación (Código de Protección y Defensa del Consumidor, Ley N.º 29571)
 
 **Fuentes**: no releí los artículos en El Peruano en esta revisión. Solo cuento como leídos los ya anotados en el PLAN (art. 14.1 del Código; Libro de Reclamaciones, Ley 32495 arts. 150-151, a confirmar). Lo de abajo parte de la regla general de información veraz, suficiente y accesible y del precio total a la vista; se confirma con un profesional (lista privada para el abogado).
@@ -172,10 +220,10 @@ Ayudante (no tiene cuenta; se atiende a mano a su pedido o al de la distribuidor
 | Quién vende (nombre y datos de la distribuidora) | No: el pedido no copia su nombre, solo está en su ruta | La pantalla lo lee de la ficha actual; si la distribuidora cambia de nombre, los pedidos viejos mostrarían el nuevo |
 | Productos, cantidades, forma de venta, precio de cada línea | Sí, congelados (`lines`) | Mostrarlos todos |
 | Precio total a pagar | Sí, `totalCents`, sin otros cargos | Decir «precio final, con impuestos y reparto». No existe campo para un cargo de envío: un recargo aparte sería un cobro no mostrado antes |
-| Forma de pago | No se elige al pedir: se anota al entregar | Decir «Pagas al recibir, directo a [Distribuidora]», sin nombrar medios. No hay campo que diga qué acepta cada distribuidora |
+| Forma de pago | No se elige al pedir: se anota al entregar | Decir «Pagas al recibir, directo a [Distribuidora]». Desde la fase 5 la distribuidora puede dar un número de Yape o Plin y se muestra en el pedido ya hecho (sección 9.3), no en el formulario |
 | Tiempo estimado | Sí, `promisedMinutes` (distancia a 20 km/h más 5 min, calculado por Hornilla, no por la distribuidora) | Llamarlo «estimado», nunca «prometido» ni «garantizado» |
 | Libro de Reclamaciones | Solo si la distribuidora dio el enlace (`complaintsBookUrl`, opcional) | Mostrarlo; si falta, el texto alterno de la sección 1. El de Hornilla no existe todavía |
-| Comprobante de pago | No: Hornilla no emite ni guarda boleta o factura | `Pide tu comprobante a [Distribuidora]` |
+| Comprobante de pago | No: Hornilla no emite ni guarda boleta o factura | `Pide tu comprobante a [Distribuidora]` (sección 9.4, en el pedido entregado; términos §5.10) |
 | Constancia para el cliente | La pantalla del pedido, mientras la cuenta exista | Sin copia por correo |
 
 Huecos que bloquean abrir los pedidos al público:

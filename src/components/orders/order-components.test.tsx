@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { publicDistributorOf } from '../../../tests/support/account-fixtures';
+import {
+  NOW as PRICING_NOW,
+  product as pricingProduct,
+  promotion as pricingPromotion,
+} from '../../../tests/support/pricing-fixtures';
 import { count, renderStatic, textOf } from '../../../tests/support/render-static';
 import type { OrderContact } from '../../domain/orders/contact';
 import type { OrderLine } from '../../domain/orders/lines';
+import type { LeftOutCause } from '../../domain/orders/promotion-pricer';
 import type { Order } from '../../domain/orders/order';
 import type { DeliveryRating } from '../../domain/orders/rating';
 import { unlistedDistributor } from '../../domain/tenancy/unlisted';
@@ -11,6 +17,7 @@ import { CancelOrder } from './cancel-order';
 import { OrderReceipt } from './order-receipt';
 import { OrderSummary } from './order-summary';
 import { lineText, OrderRow } from './order-row';
+import { PromotionNote } from './promotion-note';
 import { RatingStep } from './rate-order';
 import { RefreshLine } from './refresh-line';
 import { StatusTimeline } from './status-timeline';
@@ -410,7 +417,7 @@ describe('an order whose distributor stopped being listed', () => {
 // summary of the customer says why.
 describe('the summary over the cap of offers', () => {
   const NOTE = 'Cada pedido lleva como máximo 3 ofertas distintas: se aplican las que más ahorran.';
-  const summary = (isLeftOut: boolean) =>
+  const summary = (isLeftOut: boolean, cause: LeftOutCause = 'offerCap') =>
     textOf(
       html(
         <OrderSummary
@@ -420,7 +427,7 @@ describe('the summary over the cap of offers', () => {
           cart={[{ productId: 'p00', saleMode: 'refill', quantity: 1 }]}
           lines={[line({ quantity: 1 })]}
           totalCents={4800}
-          leftOut={new Set(isLeftOut ? ['p00:refill'] : [])}
+          leftOut={new Map(isLeftOut ? [['p00:refill', cause]] : [])}
           minutes={null}
           conditionsOpen={false}
           onConditionsToggle={() => undefined}
@@ -436,9 +443,39 @@ describe('the summary over the cap of offers', () => {
   });
 
   it('names the line that stays at list price', () => {
-    const text = 'Sin oferta: tu pedido ya lleva el máximo de 3.';
+    const text = 'Sin oferta: el pedido ya tiene 3 ofertas distintas.';
     expect(summary(true)).toContain(text);
     expect(summary(false)).not.toContain(text);
+  });
+
+  // User 2026-12-15: the cause is said; a line lost to the limit of lines is not "3 ofertas".
+  it('says another thing, and no note by the total, when the lines were the cause', () => {
+    const text = summary(true, 'lineCap');
+    expect(text).toContain('Sin oferta en esta línea.');
+    expect(text).not.toContain(NOTE);
+  });
+
+  it('says on the card why the offer does not enter, with the price that is charged', () => {
+    const card = (leftOut: LeftOutCause | null) =>
+      html(
+        <PromotionNote
+          product={pricingProduct()}
+          saleMode="refill"
+          promotion={pricingPromotion()}
+          now={PRICING_NOW}
+          leftOut={leftOut}
+        />,
+      );
+    expect(textOf(card('offerCap'))).toContain(
+      'Esta oferta no entra: tu pedido ya tiene 3 ofertas distintas. Pagas S/ 52.00 cada uno.',
+    );
+    expect(textOf(card('lineCap'))).toContain(
+      'Esta oferta no entra en tu pedido. Pagas S/ 52.00 cada uno.',
+    );
+    // The seal goes quiet: an offer that does not apply promises no saving.
+    expect(card('offerCap')).toContain('text-muted-foreground');
+    expect(card(null)).not.toContain('bg-muted text-muted-foreground');
+    expect(textOf(card(null))).toContain('Ahorras');
   });
 });
 
