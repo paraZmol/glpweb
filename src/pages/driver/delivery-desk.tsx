@@ -14,15 +14,18 @@ type DeliveryDeskProps = {
   uid: string;
   isWritable: boolean;
   approvedLoad: Load | null;
+  /** False while paused (PLAN 5.3): the order in hand is still shown, no pending list. */
+  takesOrders: boolean;
 };
 
 /**
- * A driver on an approved shift: the order it carries, if it carries one, or else the pending
- * orders it may take. One order at a time: the list is not even read while there is one in
+ * A driver on a shift that is out: the order it carries, if it carries one, or else (unless
+ * paused) the pending orders it may take. One order at a time: the list is not even read while there is one in
  * hand (PLAN 4.5). The order in hand is followed live: if the central cancels or reassigns it,
  * the screen says so by itself and goes back to the pending list.
  */
-export function DeliveryDesk({ distributor, uid, isWritable, approvedLoad }: DeliveryDeskProps) {
+export function DeliveryDesk(props: DeliveryDeskProps) {
+  const { distributor, uid, isWritable, approvedLoad, takesOrders } = props;
   const carried = useLiveDriverOrders(distributor.id, uid);
   const { data: orders, seenAt } = useLastSeen(carried, distributor.id);
   const { vanished, dismiss } = useCarriedOrder(orders?.map((each) => each.id));
@@ -61,14 +64,14 @@ export function DeliveryDesk({ distributor, uid, isWritable, approvedLoad }: Del
       />
     );
   }
-  const board = (
+  const board = takesOrders ? (
     <PendingBoard
       distributor={distributor}
       actor={actor}
       canAccept={isWritable}
       approvedLoad={approvedLoad}
     />
-  );
+  ) : null;
   return vanished ? (
     <VanishedOrder
       distributor={distributor}
