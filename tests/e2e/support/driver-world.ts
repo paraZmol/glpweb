@@ -12,13 +12,15 @@ export interface DriverWorld {
   driver: Actor;
   customer: Actor;
   orderId: string;
+  /** The driver's approved shift. */
+  shiftId: string;
   /** What the driver does through the repository, to put the order in the state to look at. */
   actions: ReturnType<typeof staffActions>;
 }
 
 /** The order is pending; the driver is on its list. Use `actions` to move it on. */
 export async function driverWorld(actors: Actors, testInfo: TestInfo): Promise<DriverWorld> {
-  const { account } = await createTestDriver(uniqueTag(testInfo), { p00: 6 });
+  const { account, shiftId } = await createTestDriver(uniqueTag(testInfo), { p00: 6 });
   const driver = await actors.open(PHONE);
   await signInStaff(driver.page, account);
   const customer = await actors.open(PHONE);
@@ -28,6 +30,7 @@ export async function driverWorld(actors: Actors, testInfo: TestInfo): Promise<D
     driver,
     customer,
     orderId,
+    shiftId,
     actions: staffActions(driver.page, { uid: account.uid, role: 'driver' }),
   };
 }

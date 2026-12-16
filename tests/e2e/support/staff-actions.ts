@@ -16,6 +16,14 @@ interface Who {
   role: Role;
 }
 
+/** What the owner counts when a driver comes back (as `SettlementCount` of the domain). */
+export interface SettlementCount {
+  returnedFull: Record<string, number>;
+  emptiesReceived: Record<string, number>;
+  cashReceivedCents: number;
+  note: string;
+}
+
 /** What a staff action answered: errors arrive as data, never as exceptions. */
 export type Answer = { ok: true; value: unknown } | { ok: false; kind: string; reason?: string };
 
@@ -92,6 +100,9 @@ export function staffActions(page: Page, who: Who, distributorId: string = NORTE
       run('approveShift', { distributorId, shiftId, actor: who, approvedLoad }),
     rejectShift: (shiftId: string, note: string) =>
       run('rejectShift', { distributorId, shiftId, actor: who, note }),
+    /** The owner settles a shift back at the plant with what it counted (PLAN 5.5). */
+    settleShift: (shiftId: string, count: SettlementCount) =>
+      run('settleShift', { distributorId, shiftId, actor: who, count }),
   };
 }
 
