@@ -5,7 +5,8 @@
 import { expect, type Page } from '@playwright/test';
 import { DESKTOP, runOncePerActorDevices, test } from '../support/actors';
 import { driverWorld } from '../support/driver-world';
-import { uniqueTag } from '../support/emulator-admin';
+import { patchDocument, uniqueTag } from '../support/emulator-admin';
+import { NORTE } from '../support/order-fixtures';
 import { openAs, plant } from '../support/plant-walk';
 import { writeShift } from '../support/shift-day';
 import { comesAfter, tabTo } from '../support/tab-to';
@@ -69,9 +70,15 @@ test('the owner settles with the keyboard: the order of the form, the odometer g
 test('the driver: the pause button stays focusable while it waits and the end of the shift opens "Ver más" by keyboard', async ({
   actors,
 }, testInfo) => {
-  const { driver } = await driverWorld(actors, testInfo);
+  const { driver, shiftId } = await driverWorld(actors, testInfo);
   const page = driver.page;
   const pause = page.getByRole('button', { name: 'Pausar jornada' });
+  // The wait runs 10 s from the shift's last change, and on a slow machine the setup above can
+  // take longer than that: the change is stamped now, 10 s ahead (as a phone whose clock runs
+  // behind the server's sees it), so the wait is still on when the keyboard reaches the button.
+  await patchDocument(`distributors/${NORTE.id}/shifts/${shiftId}`, {
+    updatedAt: new Date(Date.now() + 10_000),
+  });
   await tabTo(page, pause);
   // A shift written just now: the pause waits some seconds, focusable (aria-disabled) and doing
   // nothing when pressed; its reason is read from the button.
