@@ -30,7 +30,7 @@ export const SHIFT_STATUS_LABELS: Record<ShiftStatus, string> = {
   paused: 'En pausa',
   closing: 'Por liquidar',
   rejected: 'No aprobada',
-  closed: 'Cerrada',
+  closed: 'Liquidada',
 };
 
 /** Kilometres as said on screen: `1,227 km`. */

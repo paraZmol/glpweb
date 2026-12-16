@@ -33,7 +33,7 @@ export const KM_TOGGLE = 'Corregir kilometraje (solo si está mal)';
 export const CLOSING_FOR_DISPATCHER =
   'Esta jornada está por liquidar. La liquida el titular de la distribuidora: aquí no se muestran el efectivo ni la liquidación.';
 export const CLOSED_FOR_DISPATCHER =
-  'Esta jornada está cerrada. Su liquidación la ven solo el titular y quien repartió.';
+  'Esta jornada está liquidada. Su liquidación la ven solo el titular y quien repartió.';
 export const SETTLED_BY_OWNER = 'La liquida el titular.';
 
 /** Units counted against units expected, in words: never colour alone. */

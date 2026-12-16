@@ -184,6 +184,13 @@ describe('the settled shifts of the office', () => {
     expect(textOf(out)).not.toContain('S/');
   });
 
+  it('says the date first, and the whole row opens it', () => {
+    const out = html(<SettledShiftRow shift={CLOSED} isOwner />);
+
+    expect(textOf(out)).toMatch(/contenido\s+\d{1,2} \w+\.? 2026, .*O\. Repartidora/);
+    expect(out).toMatch(/<a[^>]*class="[^"]*after:absolute after:inset-0/);
+  });
+
   it('the dispatcher opens the shift, which shows no money', () => {
     const out = html(<SettledShiftRow shift={CLOSED} isOwner={false} />);
 
