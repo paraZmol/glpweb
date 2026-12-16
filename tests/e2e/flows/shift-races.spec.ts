@@ -265,7 +265,12 @@ test('the driver ends the shift while the office gives it an order at the same i
     expect(order).toMatchObject({ status: 'pending', driverUid: null });
     expect(shift).toMatchObject({ status: 'closing' });
     await expect(driver.page.getByText('Por liquidar', { exact: true })).toBeVisible();
-    await expect(h1(customer.page, 'Esperando repartidor')).toBeVisible();
+    // Its order never moved: the screen it was sent from still says it waits for a driver
+    // (headed "Pedido enviado." as long as the customer stays on it).
+    await expect(
+      customer.page.getByRole('status').filter({ hasText: /^Esperando repartidor\./ }),
+    ).toBeVisible();
+    await expect(h1(customer.page, 'Pedido enviado.')).toBeVisible();
   }
   expect([customer, driver, central].flatMap((person) => person.errors)).toEqual([]);
 });
