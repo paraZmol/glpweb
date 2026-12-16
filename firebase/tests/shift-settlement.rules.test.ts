@@ -372,6 +372,17 @@ describe('the arrival odometer at the settlement (security review, 2026-12-15)',
     await assertSucceeds(correctedTo(1200 + MAX_SHIFT_KM));
   });
 
+  it('changes nothing else of the shift', async () => {
+    for (const shift of [
+      { endedBy: 'owner-a' },
+      { endedAt: serverTimestamp() },
+      { lastDeliveredOrderId: orderId('other') },
+      { decidedBy: 'owner-a2' },
+    ]) {
+      await assertFails(settle(as('owner-a'), { shift }));
+    }
+  });
+
   it('the declared one is the one the shift came back with', async () => {
     await assertFails(settle(as('owner-a'), { settlement: { declaredEndOdometerKm: 1230 } }));
     await assertFails(correctedTo(1230, { declaredEndOdometerKm: 1230 }));
