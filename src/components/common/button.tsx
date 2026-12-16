@@ -62,6 +62,7 @@ export function Button({
   loading = false,
   loadingLabel = 'Procesando…',
   disabled,
+  focusableWhenDisabled = false,
   children,
   ...props
 }: ButtonProps) {
@@ -69,7 +70,7 @@ export function Button({
     <UiButton
       {...props}
       disabled={disabled || loading}
-      focusableWhenDisabled={loading}
+      focusableWhenDisabled={loading || focusableWhenDisabled}
       aria-busy={loading || undefined}
       className={cn(
         BASE,

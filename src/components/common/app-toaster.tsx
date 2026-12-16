@@ -20,6 +20,8 @@ const BELOW_TOP_CHROME = 'calc(var(--top-inset) + 1rem)';
 const BELOW_PAGE_HEADER = 'calc(var(--top-inset) + 7rem)';
 /** On the driver's phone the top bar (3.5 rem) is covered whole, never half hidden by the toast. */
 const OVER_TOP_BAR = '0.5rem';
+/** On the driver's desktop the toast stays over the map, past the 224 px side bar (14 rem). */
+const PAST_SIDE_BAR = 'calc(14rem + 2rem)';
 
 /** The driver's screens keep their big buttons at the bottom, under the thumb. */
 const isDriverScreen = (pathname: string) =>
@@ -29,26 +31,27 @@ const isDriverScreen = (pathname: string) =>
  * Container of the toasts (motion-system §5): they rise from the bottom on a phone, above the
  * bottom bar, and come in at the top right on desktop. On the driver's phone they come in at
  * the top: at the bottom they would land where the thumb just pressed (a touch leaves the
- * toast "hovered", so it stays open) and cover the next button. Show one with `toast`.
+ * toast "hovered", so it stays open) and cover the next button. On the driver's desktop they
+ * come in at the bottom left, over the map: on the right they covered the payment of the order.
+ * Show one with `toast`.
  */
 export function AppToaster() {
   const isDesktop = useIsDesktop();
-  const { pathname } = useLocation();
+  const isDriver = isDriverScreen(useLocation().pathname);
   const position = isDesktop
-    ? 'top-right'
-    : isDriverScreen(pathname)
+    ? isDriver
+      ? 'bottom-left'
+      : 'top-right'
+    : isDriver
       ? 'top-center'
       : 'bottom-center';
-  const top = isDesktop
-    ? BELOW_PAGE_HEADER
-    : isDriverScreen(pathname)
-      ? OVER_TOP_BAR
-      : BELOW_TOP_CHROME;
+  const top = isDesktop ? BELOW_PAGE_HEADER : isDriver ? OVER_TOP_BAR : BELOW_TOP_CHROME;
+  const left = isDesktop && isDriver ? PAST_SIDE_BAR : OFFSET;
   return (
     <Toaster
       theme="system"
       position={position}
-      offset={{ top, right: OFFSET, bottom: OFFSET, left: OFFSET }}
+      offset={{ top, right: OFFSET, bottom: OFFSET, left }}
       mobileOffset={{
         top,
         bottom: ABOVE_BOTTOM_NAV,

@@ -49,6 +49,11 @@ export function pauseWaitNotice(isPaused: boolean, seconds: number): string {
   return `La jornada acaba de cambiar: podrás ${isPaused ? 'reanudarla' : 'pausarla'} en ${seconds} s.`;
 }
 
+/** The same wait, said discreetly under the driver's own button, which stays in place. */
+export function driverPauseWaitNotice(isPaused: boolean, seconds: number): string {
+  return `Podrás ${isPaused ? 'reanudar' : 'pausar'} en ${seconds} s.`;
+}
+
 const LOAD_RULE = `Indica cuántos balones llenos llevas de cada producto, de 1 a ${MAX_LOAD_UNITS}, hasta ${MAX_LOAD_PRODUCTS} productos.`;
 
 const SHIFT_FIELD_MESSAGES: Record<string, string> = {

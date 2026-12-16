@@ -161,10 +161,22 @@ describe('ShiftPause', () => {
   it('a shift that just changed says how long until it can be paused or resumed', () => {
     const justNow = new Date();
 
-    expect(pause('approved', true, justNow)).toMatch(
-      /La jornada acaba de cambiar: podrás pausarla en (9|10) s\./,
+    expect(pause('approved', true, justNow)).toMatch(/Podrás pausar en (9|10) s\./);
+    expect(pause('paused', true, justNow)).toMatch(/Podrás reanudar en (9|10) s\./);
+    expect(pause('approved')).not.toContain('Podrás');
+  });
+
+  it('keeps the waiting button focusable: aria-disabled, never disabled', () => {
+    const markup = html(
+      <ShiftPause
+        shift={{ id: 's1', status: 'approved', updatedAt: new Date() }}
+        distributorId="d"
+        uid="u"
+        isWritable
+        onChanged={() => {}}
+      />,
     );
-    expect(pause('paused', true, justNow)).toMatch(/podrás reanudarla en (9|10) s\./);
-    expect(pause('approved')).not.toContain('acaba de cambiar');
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>[^]*Pausar jornada/);
+    expect(markup).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>[^]*Pausar jornada/);
   });
 });

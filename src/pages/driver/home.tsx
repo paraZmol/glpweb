@@ -38,8 +38,11 @@ export function DriverHomePage() {
 
   const { distributor, isWritable } = current;
   const isOut = shift ? isShiftOut(shift.status) : false;
+  // One key wherever it lands: pausing or resuming moves it, never mounts a new one (its line
+  // that confirms the change stays).
   const pause = (out: Shift) => (
     <ShiftPause
+      key="pause"
       shift={out}
       distributorId={distributor.id}
       uid={session.uid}
