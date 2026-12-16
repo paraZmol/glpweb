@@ -52,8 +52,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
   const notAmount = hasLeftField && cash?.status === 'notAmount' ? cash.message : undefined;
   const shownError = error ?? notAmount;
   const isCashWrong = cash?.status === 'short' || cash?.status === 'tooMuch';
-  // Without the distributor's number Yape and Plin are not offered (PLAN §11, 2026-12-16).
-  const methods = allowedPaymentMethods(yapePlin.phone);
+  const methods = allowedPaymentMethods(yapePlin.phone); // no number: only cash (PLAN §11)
   return (
     <div
       className="flex flex-col gap-4"
