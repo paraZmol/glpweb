@@ -64,6 +64,10 @@ describe('SettlementView', () => {
     expectedCashCents: 9600,
     cashMismatchCents: -600,
     note: 'Un balón quedó en la tienda.',
+    declaredStartOdometerKm: null,
+    startOdometerKm: null,
+    declaredEndOdometerKm: null,
+    endOdometerKm: null,
     settledBy: 'o1',
     settledAt: new Date('2026-12-15T20:00:00Z'),
   };

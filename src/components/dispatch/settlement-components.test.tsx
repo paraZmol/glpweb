@@ -102,6 +102,10 @@ describe('a settled shift', () => {
     expectedCashCents: 9600,
     cashMismatchCents: -600,
     note: 'Un vacío quedó en la casa del cliente.',
+    declaredStartOdometerKm: 1200,
+    startOdometerKm: 1200,
+    declaredEndOdometerKm: 1227,
+    endOdometerKm: 1227,
     settledBy: 'owner-1',
     settledAt: AT,
   };
