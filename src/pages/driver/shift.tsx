@@ -10,6 +10,7 @@ import { RefreshLine } from '@/components/orders/refresh-line';
 import { isShiftOpen, isShiftOut } from '@/domain/shifts/status';
 import { useAccount } from '@/features/account/account-context';
 import { useCatalog } from '@/features/catalog/use-catalog';
+import { shiftPageLead } from '@/features/shifts/driver-shift-copy';
 import { useLiveOwnShift } from '@/features/shifts/use-live-shifts';
 import { usePageTitle } from '@/lib/page-title';
 import { ROUTES } from '@/lib/routes';
@@ -69,7 +70,10 @@ export function DriverShiftPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Tu jornada."
-        lead={`Pides la salida a ${distributor.name}; la central cuenta tu carga y la aprueba.`}
+        // Until the shift is known the line keeps its room, so the page does not jump.
+        lead={
+          shift === undefined ? '\u00a0' : shiftPageLead(shift?.status ?? null, distributor.name)
+        }
       />
       {!isWritable && <DriverReadOnlyNotice distributor={distributor} />}
       {shiftResource.status === 'error' && shift === undefined ? (
