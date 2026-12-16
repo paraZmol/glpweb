@@ -17,6 +17,20 @@ export const MAX_LOAD_UNITS = 999;
 /** Odometer at departure, whole kilometres. */
 export const MAX_ODOMETER_KM = 9_999_999;
 
+/**
+ * Kilometres one shift may add to the odometer (security review, 2026-12-15): a typo or a false
+ * arrival would otherwise raise the vehicle's odometer for good, and no later shift could leave
+ * with less. Generous for a day of city deliveries; checked when the shift comes back and when
+ * the owner settles it (and may correct it).
+ */
+export const MAX_SHIFT_KM = 1_000;
+
+/**
+ * Seconds between two changes of a shift before it may be paused or resumed (security review,
+ * 2026-12-15): a cap on how fast a client can flip it, measured from the shift's `updatedAt`.
+ */
+export const PAUSE_TOGGLE_MIN_SECONDS = 10;
+
 /** Why the office does not let the shift out. */
 export const REJECTION_NOTE_MAX_LENGTH = 200;
 

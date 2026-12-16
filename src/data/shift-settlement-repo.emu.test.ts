@@ -24,6 +24,8 @@ import {
   tallyOfShift,
 } from './shift-settlement-repo';
 import { getShift, openShift } from './shifts-repo';
+import { MAX_SHIFT_KM } from '../domain/shifts/constants';
+import { backdateShiftAsAdmin } from '../../tests/support/emulator';
 
 const { a: A } = SEED_DISTRIBUTORS;
 const { ownerA, dispatcherA, driverA, driverA2, ownerB } = SEED_USERS;
@@ -62,7 +64,12 @@ describe('pausing and bringing a shift back', () => {
     ).rejects.toEqual(new ShiftChangeError('notApproved'));
 
     await signInAs(dispatcherA);
-    await pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DISPATCHER, to: 'approved' });
+    const resume = () =>
+      pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DISPATCHER, to: 'approved' });
+    // Right after a change it waits PAUSE_TOGGLE_MIN_SECONDS.
+    await expect(resume()).rejects.toEqual(new ShiftChangeError('tooSoon'));
+    await backdateShiftAsAdmin(A.id, OUT);
+    await resume();
     expect(await getShift(A.id, OUT)).toMatchObject({ status: 'approved' });
   });
 
@@ -76,6 +83,40 @@ describe('pausing and bringing a shift back', () => {
     const owner = (endOdometerKm: number) =>
       bringShiftBack({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, endOdometerKm });
     await expect(owner(12100)).rejects.toEqual(new ShiftChangeError('notOut'));
+  });
+
+  it(`the owner corrects the arrival odometer, up to ${MAX_SHIFT_KM} km after the departure`, async () => {
+    await signInAs(ownerA);
+    const shift = await getShift(A.id, BACK);
+    if (!shift?.endOdometerKm) throw new Error('The seed has no closing shift');
+    const settle = (endOdometerKm: number) =>
+      settleShift({
+        distributorId: A.id,
+        shiftId: BACK,
+        actor: AS_OWNER,
+        count: BALANCED,
+        endOdometerKm,
+      });
+    for (const km of [shift.startOdometerKm + MAX_SHIFT_KM + 1, shift.startOdometerKm - 1]) {
+      await expect(settle(km)).rejects.toBeInstanceOf(InvalidInputError);
+    }
+    const corrected = shift.startOdometerKm + 5;
+    await settle(corrected);
+    expect(await getShift(A.id, BACK)).toMatchObject({
+      status: 'closed',
+      endOdometerKm: corrected,
+    });
+    expect(await getSettlement(A.id, BACK)).toMatchObject({
+      declaredEndOdometerKm: shift.endOdometerKm,
+      endOdometerKm: corrected,
+    });
+    // The next departure of the motorcycle starts from the corrected arrival.
+    await signInAs(driverA2);
+    await openShift({
+      distributorId: A.id,
+      driverUid: driverA2.uid,
+      input: { vehicleId: 'v00', helperId: null, load: { p00: 1 }, startOdometerKm: corrected },
+    });
   });
 });
 
@@ -105,6 +146,8 @@ describe('the tally and the settlement (only the owner)', () => {
       expectedCashCents: 13400,
       cashMismatchCents: 0,
       note: null,
+      declaredEndOdometerKm: 12067,
+      endOdometerKm: 12067,
       settledBy: ownerA.uid,
       lines: {
         p00: { returnedFull: 0, expectedFull: 0, emptiesReceived: 2, expectedEmpties: 2 },

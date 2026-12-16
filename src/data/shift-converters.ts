@@ -138,6 +138,9 @@ export const parseShiftSettlement: Parser<ShiftSettlement> = (id, path, data) =>
     cashMismatchCents:
       read.integerOrNull('cashMismatchCents') ?? read.fail('cashMismatchCents', 'cents'),
     note: read.textOrNull('note'),
+    // Added on 2026-12-15 (security review): absent in settlements written before.
+    declaredEndOdometerKm: read.integerOrNull('declaredEndOdometerKm'),
+    endOdometerKm: read.integerOrNull('endOdometerKm'),
     settledBy: read.text('settledBy'),
     settledAt: read.date('settledAt'),
   };

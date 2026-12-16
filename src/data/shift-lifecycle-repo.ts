@@ -28,8 +28,10 @@ export interface ShiftPause {
 
 /**
  * Pauses (`approved → paused`) or resumes (`paused → approved`) a shift. Paused, the driver
- * takes no orders and the office cannot give it one; it still finishes the order in hand.
- * Throws `ShiftChangeError` (`notAllowed`, `readOnly`, `notApproved`, `notPaused`),
+ * takes no orders and the office cannot give it one; it still finishes the order in hand. Not
+ * within `PAUSE_TOGGLE_MIN_SECONDS` of the shift's last change (`pauseWaitMs` tells the screen how
+ * long; judged here with the device's clock, finally by the rules with the server's).
+ * Throws `ShiftChangeError` (`notAllowed`, `readOnly`, `notApproved`, `notPaused`, `tooSoon`),
  * `ShiftNotFoundError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads and 1 write;
  * the rules add 2.
  */
@@ -38,7 +40,8 @@ export async function pauseShift(pause: ShiftPause): Promise<void> {
   await guarded(() =>
     runTransaction(db, async (tx) => {
       const { role, writable, shift } = await readChange(tx, d, shiftId, actor);
-      const refusal = pauseRefusal({ actorUid: actor.uid, role, writable, shift, to });
+      const now = new Date();
+      const refusal = pauseRefusal({ actorUid: actor.uid, role, writable, shift, to, now });
       if (refusal) throw new ShiftChangeError(refusal);
       tx.update(doc(db, paths.shift(d, shiftId)), { status: to, updatedAt: serverTimestamp() });
     }),
@@ -49,7 +52,8 @@ export interface ShiftReturn {
   distributorId: string;
   shiftId: string;
   actor: ShiftActor;
-  /** The odometer when the driver came back: whole km, not below the departure. */
+  /** The odometer when the driver came back: whole km, from the departure's up to
+   * `MAX_SHIFT_KM` more. */
   endOdometerKm: number;
 }
 

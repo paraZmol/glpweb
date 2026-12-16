@@ -101,3 +101,20 @@ export async function backdateArrivalAsAdmin(
     { fields: { arrivedAt: { timestampValue: at } } },
   );
 }
+
+/**
+ * Moves the last change of a shift back by `seconds` (security review, 2026-12-15: the rules
+ * want PAUSE_TOGGLE_MIN_SECONDS between a change and a pause or resume). Rules bypassed, as above.
+ */
+export async function backdateShiftAsAdmin(
+  distributorId: string,
+  shiftId: string,
+  seconds = 60,
+): Promise<void> {
+  const at = new Date(Date.now() - seconds * 1000).toISOString();
+  await firestoreAdmin(
+    'PATCH',
+    `distributors/${distributorId}/shifts/${shiftId}?updateMask.fieldPaths=updatedAt`,
+    { fields: { updatedAt: { timestampValue: at } } },
+  );
+}

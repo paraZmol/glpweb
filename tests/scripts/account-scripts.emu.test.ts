@@ -196,6 +196,8 @@ beforeAll(async () => {
       expectedCashCents: 20800,
       cashMismatchCents: 0,
       note: SETTLEMENT_NOTE,
+      declaredEndOdometerKm: 12067,
+      endOdometerKm: 12067,
       settledBy: SEED_USERS.ownerA.uid,
       settledAt: AT,
     });

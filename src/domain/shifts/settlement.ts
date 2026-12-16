@@ -43,6 +43,13 @@ export interface ShiftSettlement {
   expectedCashCents: number;
   cashMismatchCents: number;
   note: string | null;
+  /**
+   * The arrival odometer the shift came back with, and the one the settlement wrote to the
+   * vehicle: the owner may correct it (security review, 2026-12-15). Null in settlements written
+   * before.
+   */
+  declaredEndOdometerKm: number | null;
+  endOdometerKm: number | null;
   settledBy: string;
   settledAt: Date;
 }

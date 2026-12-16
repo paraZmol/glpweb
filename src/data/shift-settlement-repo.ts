@@ -15,6 +15,7 @@ import { ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
 import type { Order } from '../domain/orders/order';
 import { SETTLEMENTS_QUERY_LIMIT } from '../domain/shifts/constants';
 import { ShiftNotFoundError, ShiftSettlementError } from '../domain/shifts/errors';
+import { endOdometerIssue } from '../domain/shifts/lifecycle';
 import {
   prepareSettlement,
   returnMovementIdOf,
@@ -27,6 +28,7 @@ import type { Shift } from '../domain/shifts/shift';
 import { isTallyComplete, shiftTally, type ShiftTally } from '../domain/shifts/tally';
 import { applyStockChange } from '../domain/stock/plant-stock';
 import { InvalidInputError, PermissionDeniedError } from '../domain/tenancy/errors';
+import type { FieldIssueCode } from '../domain/tenancy/field-checks';
 import { memberConverter, orderConverter, plantStockConverter } from './converters';
 import { guarded } from './errors';
 import { db } from './firebase';
@@ -50,8 +52,10 @@ const DELIVERED_PAGE = ORDERS_QUERY_LIMIT;
 
 /**
  * Every order the shift delivered, newest first, page by page (index `orders (driverUid, shiftId,
- * status, createdAt desc)`). The driver of the shift or the office. Cost: one read per order
- * (one when there is none), plus 1 by the rules per page.
+ * status, createdAt desc)`). For the owner (the settlement) and the driver of the shift (its
+ * "cuadre"); not for the dispatcher, who has no settlement to make (glp-domain §6.14), although
+ * the rules let the office read orders. Cost: one read per order (one when there is none), plus
+ * 1 by the rules per page.
  */
 export function listShiftDeliveries(
   d: string,
@@ -79,7 +83,8 @@ export function listShiftDeliveries(
 
 /**
  * The "cuadre" of a shift (glp-domain §4): went out with, delivered, still has, empties to bring
- * back, collected by method, cash to hand over. Cost: see `listShiftDeliveries`.
+ * back, collected by method, cash to hand over. For the owner and the driver of the shift, not
+ * the dispatcher (see `listShiftDeliveries`). Cost: see `listShiftDeliveries`.
  */
 export async function tallyOfShift(d: string, shift: Shift): Promise<ShiftTally> {
   return shiftTally(shift, await listShiftDeliveries(d, shift));
@@ -127,17 +132,22 @@ export interface ShiftSettling {
   actor: ShiftActor;
   /** What the owner counted. */
   count: SettlementCount;
+  /**
+   * The arrival odometer as the owner corrects it; absent keeps the one the shift came back
+   * with. Whole km, from the departure's up to `MAX_SHIFT_KM` more (`endOdometerIssue`).
+   */
+  endOdometerKm?: number;
 }
 
 /**
  * The owner settles a shift that came back (`closing → closed`, PLAN 5.5). Outside the
  * transaction it reads the shift's delivered orders (the expected empties and cash); then one
  * transaction, in the order distributor → shift → stock, checks the shift still waits, builds the
- * settlement (`prepareSettlement`) and writes it, the shift `closed`, the odometer of the vehicle
- * (never lowered) and, per product that came back, its stock plus the `shiftReturn` movement.
+ * settlement (`prepareSettlement`) and writes it with the declared and the final arrival
+ * odometer, the shift `closed` with the final one, the odometer of the vehicle (never lowered) and, per product that came back, its stock plus the `shiftReturn` movement.
  * The rules accept none of them without the others. Worst case: 6 products, 15 writes and 17
  * documents read by the rules (member, control, shift, settlement, odometer, 6 movements, 6
- * stocks). Throws `InvalidInputError` (the count, the note), `ShiftSettlementError` (`notOwner`,
+ * stocks). Throws `InvalidInputError` (the count, the note, `endOdometerKm`), `ShiftSettlementError` (`notOwner`,
  * `ownShift`, `readOnly`, `notClosing`, `ordersChanged`), `ShiftNotFoundError`, `PermissionDeniedError` or
  * `OfflineError`. Cost: 4 reads + one per delivered order + one per product; one more attempt
  * when the plant stock moved meanwhile.
@@ -175,20 +185,28 @@ async function attemptSettlement(settling: ShiftSettling, delivered: Order[]): P
       if (refusal) throw new ShiftSettlementError(refusal);
       const prepared = prepareSettlement(settling.count, shiftTally(shift, delivered));
       if (!prepared.ok) throw new InvalidInputError(prepared.issues);
+      const declaredKm = shift.endOdometerKm;
+      const endKm = settling.endOdometerKm ?? declaredKm;
+      if (endKm === null) throw odometerError('required');
+      const kmIssue = endOdometerIssue(endKm, shift.startOdometerKm);
+      if (kmIssue) throw odometerError(kmIssue);
       const lastKm = await readOdometer(tx, d, shift.vehicle.vehicleId);
       const returns = await readReturns(tx, d, prepared.value.lines);
       tx.set(doc(db, paths.shiftSettlement(d, shiftId)), {
         driverUid: shift.driverUid,
         ...prepared.value,
+        declaredEndOdometerKm: declaredKm,
+        endOdometerKm: endKm,
         settledBy: actor.uid,
         settledAt: serverTimestamp(),
       });
       tx.update(doc(db, paths.shift(d, shiftId)), {
         status: 'closed',
+        endOdometerKm: endKm,
         updatedAt: serverTimestamp(),
       });
       tx.set(doc(db, paths.vehicleOdometer(d, shift.vehicle.vehicleId)), {
-        km: Math.max(lastKm ?? 0, shift.endOdometerKm ?? 0),
+        km: Math.max(lastKm ?? 0, endKm),
         shiftId,
         updatedAt: serverTimestamp(),
       });
@@ -196,6 +214,10 @@ async function attemptSettlement(settling: ShiftSettling, delivered: Order[]): P
       for (const back of returns) writeReturn(tx, { d, shiftId, author, ...back });
     }),
   );
+}
+
+function odometerError(code: FieldIssueCode): InvalidInputError {
+  return new InvalidInputError([{ field: 'endOdometerKm', code }]);
 }
 
 async function readShift(tx: Transaction, d: string, shiftId: string): Promise<Shift> {
