@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEED_DISTRIBUTORS, SEED_SHIFT_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
 import { signInAs } from '../../tests/support/emulated-session';
+import { setVehicleOdometerAsAdmin } from '../../tests/support/emulator';
 import { departureMovementIdOf } from '../domain/shifts/decision';
 import { ShiftDecisionError, ShiftNotOpenedError } from '../domain/shifts/errors';
 import { InvalidInputError, PermissionDeniedError } from '../domain/tenancy/errors';
@@ -13,6 +14,7 @@ import { listPlantStock, listStockMovements } from './plant-stock-repo';
 import {
   approveShift,
   getShift,
+  getVehicleOdometerKm,
   latestShiftOf,
   listDriverShifts,
   listOpenShifts,
@@ -213,6 +215,23 @@ describe('isolation between distributors', () => {
       status: 'approved',
     });
     await expect(listOpenShifts(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
+
+describe("the vehicle's last settled arrival (PLAN 5.1, 2026-12-16)", () => {
+  it('the staff reads it, null until a shift of the vehicle is settled', async () => {
+    await signInAs(driverA);
+    expect(await getVehicleOdometerKm(A.id, 'v00')).toBeNull();
+    await setVehicleOdometerAsAdmin(A.id, 'v00', { km: 12_067, shiftId: SEED_SHIFT_IDS.closingA });
+    expect(await getVehicleOdometerKm(A.id, 'v00')).toBe(12_067);
+    await signInAs(dispatcherA);
+    expect(await getVehicleOdometerKm(A.id, 'v00')).toBe(12_067);
+  });
+
+  it('another distributor does not', async () => {
+    await setVehicleOdometerAsAdmin(A.id, 'v00', { km: 12_067, shiftId: SEED_SHIFT_IDS.closingA });
+    await signInAs(driverB);
+    await expect(getVehicleOdometerKm(A.id, 'v00')).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
 

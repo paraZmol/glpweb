@@ -23,7 +23,7 @@ import {
   settleShift,
   tallyOfShift,
 } from './shift-settlement-repo';
-import { getShift, openShift } from './shifts-repo';
+import { getShift, listSettledShifts, openShift } from './shifts-repo';
 import { MAX_SHIFT_KM } from '../domain/shifts/constants';
 import { backdateShiftAsAdmin, setVehicleOdometerAsAdmin } from '../../tests/support/emulator';
 
@@ -174,6 +174,21 @@ describe('the owner corrects the departure odometer (rules-breaker, 2026-12-16)'
       declaredStartOdometerKm: shift.startOdometerKm,
       startOdometerKm: shift.startOdometerKm,
     });
+  });
+});
+
+describe('the settled shifts ("Liquidadas", 2026-12-16)', () => {
+  it('the office lists them, the last one back first; a driver does not', async () => {
+    await signInAs(ownerA);
+    expect(await listSettledShifts(A.id)).toEqual([]);
+    await settleShift({ distributorId: A.id, shiftId: BACK, actor: AS_OWNER, count: BALANCED });
+    expect((await listSettledShifts(A.id)).map((shift) => shift.id)).toEqual([BACK]);
+    await signInAs(dispatcherA);
+    expect((await listSettledShifts(A.id)).map((shift) => shift.id)).toEqual([BACK]);
+    await signInAs(driverA2);
+    await expect(listSettledShifts(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await signInAs(ownerB);
+    await expect(listSettledShifts(A.id)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
 

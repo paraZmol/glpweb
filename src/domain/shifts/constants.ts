@@ -37,6 +37,9 @@ export const REJECTION_NOTE_MAX_LENGTH = 200;
 /** A page of shifts: the office's list, or a driver's own. The rules cap 50. */
 export const SHIFTS_QUERY_LIMIT = 50;
 
+/** The latest settled shifts the office lists ("Liquidadas", 2026-12-16). */
+export const SETTLED_SHIFTS_LIMIT = 20;
+
 /** Why the counted cylinders or cash do not match what was expected (PLAN 5.5). */
 export const SETTLEMENT_NOTE_MAX_LENGTH = 200;
 

@@ -81,6 +81,27 @@ describe("watching the driver's own shift while it waits", () => {
   });
 });
 
+describe("watching the driver's own shift while it is out (2026-12-16)", () => {
+  it('reports a pause and a resume by the office without being asked', async () => {
+    await signInAs(driverA);
+    const path = `distributors/${A.id}/shifts/${SEED_SHIFT_IDS.approvedA}`;
+    const seen: (Shift | null)[] = [];
+    const stop = watchShift(
+      A.id,
+      SEED_SHIFT_IDS.approvedA,
+      (shift) => seen.push(shift),
+      () => {},
+    );
+    await vi.waitFor(() => expect(seen.at(-1)?.status).toBe('approved'), { timeout: 15_000 });
+
+    await changeBehindTheirBack(path, { status: 'paused' });
+    await vi.waitFor(() => expect(seen.at(-1)?.status).toBe('paused'), { timeout: 15_000 });
+    await changeBehindTheirBack(path, { status: 'approved' });
+    await vi.waitFor(() => expect(seen.at(-1)?.status).toBe('approved'), { timeout: 15_000 });
+    stop();
+  });
+});
+
 describe("watching the customer's own order", () => {
   it('reports each change of the order and nothing after it is stopped', async () => {
     await signInAs(customer);

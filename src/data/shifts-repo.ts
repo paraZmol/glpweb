@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   where,
 } from 'firebase/firestore';
-import { SHIFTS_QUERY_LIMIT } from '../domain/shifts/constants';
+import { SETTLED_SHIFTS_LIMIT, SHIFTS_QUERY_LIMIT } from '../domain/shifts/constants';
 import {
   approvalRefusal,
   canDecideShifts,
@@ -31,7 +31,7 @@ import {
   type ShiftOpeningInput,
 } from '../domain/shifts/opening';
 import type { Load, Shift } from '../domain/shifts/shift';
-import { OPEN_SHIFT_STATUSES } from '../domain/shifts/status';
+import { OPEN_SHIFT_STATUSES, type ShiftStatus } from '../domain/shifts/status';
 import { applyStockChange } from '../domain/stock/plant-stock';
 import { InvalidInputError, PermissionDeniedError } from '../domain/tenancy/errors';
 import type { MemberRole } from '../domain/tenancy/types';
@@ -143,6 +143,39 @@ export function watchShift(
     ([shift]) => onChange(shift.exists() ? shift.data() : null),
     onError,
   );
+}
+
+/**
+ * The latest settled shifts (`closed`), the last one back first (index `shifts (status, endedAt
+ * desc)`; PLAN §11, 2026-12-16): the office's "Liquidadas". A shift holds no money, so the
+ * dispatcher may read the list; the settlement of each (`getSettlement`) stays the owner's.
+ * Cost: one read per shift (one when there is none), plus 1 by the rules.
+ */
+export function listSettledShifts(d: string, pageSize = SETTLED_SHIFTS_LIMIT): Promise<Shift[]> {
+  return guarded(async () => {
+    const settled = query(
+      collection(db, paths.shifts(d)).withConverter(shiftConverter),
+      where('status', '==', 'closed' satisfies ShiftStatus),
+      orderBy('endedAt', 'desc'),
+      limit(pageSize),
+    );
+    return (await getDocs(settled)).docs.map((shift) => shift.data());
+  });
+}
+
+/**
+ * The arrival odometer of the last settled shift of a vehicle (`vehicleOdometers/{v}`), or null
+ * when none was settled: a new shift of that vehicle cannot leave with less (PLAN 5.1), and the
+ * driver's form says which it is. Any active member of the staff. Cost: 1 read, plus 1 by the
+ * rules.
+ */
+export function getVehicleOdometerKm(d: string, vehicleId: string): Promise<number | null> {
+  return guarded(async () => {
+    const odometer = await getDoc(
+      doc(db, paths.vehicleOdometer(d, vehicleId)).withConverter(vehicleOdometerConverter),
+    );
+    return odometer.exists() ? odometer.data() : null;
+  });
 }
 
 /**
