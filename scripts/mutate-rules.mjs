@@ -3432,7 +3432,7 @@ const MUTANTS = [
   [
     'OC05',
     'a contact with other fields',
-    "data.keys().hasOnly([\n              'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey'\n            ])",
+    "hasExactly(data, [\n              'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt'\n            ])",
     'true',
   ],
   ['OC06', 'any zone', '            && isZoneOf(order.zone, data.address.point)\n', ''],
@@ -5249,7 +5249,12 @@ const MUTANTS = [
     '&& request.resource.data.key != resource.data.key\n',
     '',
   ],
-  ['TK05', 'a key of any shape', '&& isTrackingKey(data.key)', '&& data.key is string'],
+  [
+    'TK05',
+    'a key of any shape',
+    '&& isTrackingKey(data.key)\n            && data.rotatedAt',
+    '&& data.key is string\n            && data.rotatedAt',
+  ],
   [
     'TK06',
     'a key dated by the device',
@@ -5281,23 +5286,79 @@ const MUTANTS = [
     'return getAfter(trackingKeyPath(d)).data.rotatedAt == request.time;',
     'return exists(trackingKeyPath(d));',
   ],
+  // orderTracking/{orderId}: the key of an order's tracking (§11 2026-12-16)
   [
     'TK12',
-    'a tracking key in a phone order',
-    '(isTrackingKey(data.trackingKey) && data.customerUid != null))',
-    'isTrackingKey(data.trackingKey))',
+    'the tracking key of an order read by anyone signed in',
+    ': request.auth.uid in [resource.data.customerUid, resource.data.driverUid]);',
+    ': true);',
   ],
   [
     'TK13',
-    'a tracking key of any shape',
-    '|| (isTrackingKey(data.trackingKey) && ',
-    '|| (data.trackingKey != null && ',
+    'the tracking key of an order not yet out looked at by anyone',
+    '? request.auth.uid in [orderOfTracking().customerUid, orderOfTracking().driverUid]',
+    '? true',
   ],
   [
     'TK14',
-    'a contact with fields of its own',
-    "'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey'\n",
-    "'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey', 'note'\n",
+    'the tracking key of an order written apart from setting it out',
+    '            && order.onTheWayAt == request.time\n',
+    '',
+  ],
+  [
+    'TK15',
+    'the tracking key of an order not on its way',
+    "            && order.status == 'onTheWay'\n",
+    '',
+  ],
+  [
+    'TK16',
+    'the tracking key written by another driver than the order names',
+    '            && order.driverUid == request.auth.uid\n',
+    '',
+  ],
+  [
+    'TK17',
+    'the tracking key naming another driver',
+    '            && data.driverUid == request.auth.uid\n            && data.customerUid is string',
+    '            && data.customerUid is string',
+  ],
+  [
+    'TK18',
+    'the tracking key naming another customer',
+    '            && data.customerUid == order.customerUid;',
+    ';',
+  ],
+  ['TK19', 'the tracking key of a phone order', '            && data.customerUid is string\n', ''],
+  [
+    'TK20',
+    'the tracking key of any shape',
+    '&& isTrackingKey(data.key)\n            && (resource == null',
+    '&& data.key is string\n            && (resource == null',
+  ],
+  [
+    'TK21',
+    'the same tracking key kept when the order is reassigned',
+    '            && (resource == null || data.key != resource.data.key)\n',
+    '',
+  ],
+  [
+    'TK22',
+    'the tracking key dated by the device',
+    '            && data.startedAt == request.time\n',
+    '',
+  ],
+  [
+    'TK23',
+    'the tracking key with fields of its own',
+    "hasExactly(data, ['key', 'driverUid', 'customerUid', 'startedAt'])",
+    "data.keys().hasAll(['key', 'driverUid', 'customerUid', 'startedAt'])",
+  ],
+  [
+    'TK24',
+    'the tracking key with any session',
+    'allow create, update: if signedInWithGoogle()\n          && startsTracking(',
+    'allow create, update: if request.auth != null\n          && startsTracking(',
   ],
 ];
 
@@ -5333,7 +5394,14 @@ const ORDER_SHIFT_PAIR =
   'an order given to a driver and its shift naming it are written in the same request, and each rule holds the same check from its side (PLAN 4.5)';
 const DEPARTURE_PAIR =
   'an approved shift and its departures from the plant are written in the same request and vouch for each other (PLAN 5.2)';
+// The key of an order's tracking is only valid with the request that sets the order out: the
+// order's rule already demands what some of its checks repeat (§11 2026-12-16).
+const SET_OUT_BY_ITS_DRIVER =
+  "order.onTheWayAt == request.time happens only in the change assigned → onTheWay, which the order's rule lets only its carrying driver make, with a session of Google";
 const EQUIVALENT = {
+  TK15: SET_OUT_BY_ITS_DRIVER,
+  TK16: SET_OUT_BY_ITS_DRIVER,
+  TK24: SET_OUT_BY_ITS_DRIVER,
   A01: 'the entry it needs is stamped now, so this request creates it, and creating it requires the profile to hold the acceptance stamped with request.time (profileAccepts, pair of A12)',
   A06: `${ENTRY_NEEDS_PROFILE}, and only the account itself writes its profile`,
   A09: 'the profile that takes the acceptance demands, through logsAcceptance(), that this very entry (same id: A08) be stamped with request.time',

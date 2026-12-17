@@ -21,11 +21,14 @@ description: Ubicación en tiempo real, mapas, PWA y avisos en glpWEB — captur
   Descartar lecturas con `accuracy > 50 m`.
 - Solo se publica con jornada `approved`. En pausa o sin jornada: nada.
 - Destino: RTDB `/locations/{d}/{llave}/{uid}` = `{ lat, lng, heading?, speed?, accuracy,
-  state, online, ts }` y, con pedido activo, `/orderTracking/{trackingKey}` (las llaves salen de
-  Firestore; ver `firebase-tenancy` §4). Nunca a Firestore (cuota). Dominio:
-  `src/domain/tracking/` (`publishableFixOf`, `shouldPublish`, `locationStateOf`,
-  `trackingKeyToPublish`, `shownTracking`, `visibleLocations`, `freshnessOf`); datos:
-  `src/data/positions-repo.ts` (`startPublishing`, `watch*`, `clearLocations`).
+  state, online, ts }` y, con el pedido en camino o en la puerta (nunca en pausa),
+  `/orderTracking/{llave}/{uid}` (las llaves salen de Firestore; ver `firebase-tenancy` §4).
+  Nunca a Firestore (cuota). Dominio: `src/domain/tracking/` (`publishableFixOf`,
+  `shouldPublish`, `locationStateOf`, `trackingKeyToPublish`, `shownTracking`,
+  `visibleLocations`, `freshnessOf`, `orphanedLocations`); datos: `src/data/positions-repo.ts`
+  (`startPublishing`, `watch*`, `removeLocations`) y `src/data/order-tracking-repo.ts`.
+- Llamar a `publisher.stop()` antes de cerrar sesión: sin sesión las reglas no dejan borrar la
+  entrada y queda hasta quedar huérfana (12 h).
 - Además de la cadencia, una señal de vida cada 30 s aunque no se mueva.
 - `onDisconnect().update({ online: false })`.
 - No se guarda historial de recorrido en el MVP (privacidad y cuota).
