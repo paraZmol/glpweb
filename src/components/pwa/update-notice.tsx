@@ -4,6 +4,7 @@ import * as m from 'motion/react-m';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/common/button';
 import { ICON_STROKE } from '@/lib/icons';
+import { cn } from '@/lib/utils';
 import { bannerVariants } from '@/lib/motion';
 import { hasUnsavedWork } from '@/lib/pwa/edited-forms';
 import {
@@ -24,6 +25,7 @@ const COPY = {
     text: 'Tienes algo sin guardar en esta pantalla. Si actualizas ahora, se pierde.',
     action: 'Actualizar igual',
   },
+  updating: { text: 'Actualizando Hornilla…', action: 'Actualizar' },
   stalled: {
     text: 'La actualización está tardando más de lo normal.',
     action: 'Intentar de nuevo',
@@ -55,7 +57,8 @@ export function UpdateNotice() {
   const ask = () => (hasUnsavedWork() ? setStep('confirm') : update());
   const isOpen = isWaiting && step !== 'later';
   const isConfirming = step === 'confirm';
-  const copy = COPY[step === 'confirm' || step === 'stalled' ? step : 'offer'];
+  const copy =
+    COPY[step === 'confirm' || step === 'stalled' || step === 'updating' ? step : 'offer'];
 
   return (
     <div aria-live="polite">
@@ -72,7 +75,10 @@ export function UpdateNotice() {
               <p className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm font-semibold">
                 <RefreshCw
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-flame-text"
+                  className={cn(
+                    'size-4 shrink-0 text-flame-text',
+                    step === 'updating' && 'motion-safe:animate-spin',
+                  )}
                   strokeWidth={ICON_STROKE}
                 />
                 {copy.text}

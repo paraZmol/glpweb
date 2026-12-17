@@ -89,8 +89,12 @@ function CardBody({ kind, isDriver }: { kind: InstallKind; isDriver: boolean }) 
         {kind === 'prompt' && <InstallButton isDriver={isDriver} />}
         {isDriver && (
           <Button
-            variant="quiet"
-            size={kind === 'prompt' ? 'lg' : 'md'}
+            // On iPhone it is the only button: a contour, aligned with the steps, not a loose link.
+            variant={kind === 'ios' ? 'line' : 'quiet'}
+            size="lg"
+            className={
+              kind === 'ios' ? 'h-14 rounded-lg border-2 border-foreground inset-ring-0' : undefined
+            }
             onClick={dismissInstallHint}
           >
             {kind === 'ios' ? 'Entendido' : 'Ahora no'}
