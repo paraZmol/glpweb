@@ -71,10 +71,15 @@
 //      included: they carry no name and are the record of the stock and cash it brought back
 //      (legal review, 2026-12-15); the script only counts them. The return movements of a
 //      settlement it made as owner carry its name like any movement: step 6 replaces it.
-//   9. The Firebase Auth account: deleted.
+//   9. Live positions in Realtime Database (PLAN 6.1, §11 2026-12-16): its pointer
+//      (`publishers/{uid}`), the entries it names (its position and its order tracking) and,
+//      for every key step 3 renews, everything left under the old key. Positions are never
+//      kept. Against the emulators this needs FIREBASE_DATABASE_EMULATOR_HOST too; without it
+//      the step is skipped (and says so), never sent to the real project.
+//  10. The Firebase Auth account: deleted.
 // Steps 1 to 5, and the pointers of step 8, are one atomic batch. Steps 6, 7 and 8 follow in
 // batches of their own, because an account may have made more adjustments than one batch can
-// hold; they run before step 9, so if it stops halfway the account is still there and running
+// hold, then step 9 in one write of Realtime Database; they run before step 10, so if it stops halfway the account is still there and running
 // the script again finishes it. The script can be run again: it tolerates what is already gone.
 //
 // What it cannot do: a session of that account that is still open keeps a valid token for up to
@@ -91,6 +96,7 @@ import {
   forgetHelper,
   shiftsOfDriver,
 } from './account-shifts.mjs';
+import { planRealtime, realtimeOf, removeRealtime } from './account-realtime.mjs';
 import {
   allDocuments,
   isMissingAccount,
@@ -186,6 +192,21 @@ function renewTrackingKey({ db, batch, now }, member, uid) {
   });
 }
 
+/** The current key of positions of each distributor where the member is active, if any. */
+async function oldLocationsKeysOf(activeMemberships) {
+  const keys = await Promise.all(
+    activeMemberships.map(async (member) => {
+      const distributor = member.ref.parent.parent;
+      const current = await distributor.collection('trackingKeys').doc('current').get();
+      const key = current.exists ? current.data().key : null;
+      return typeof key === 'string' && /^[A-Za-z0-9]{20}$/.test(key)
+        ? { distributorId: distributor.id, key }
+        : null;
+    }),
+  );
+  return keys.filter((key) => key !== null);
+}
+
 function clearInvitations({ batch, now }, invitations) {
   const deleted = [];
   const emptied = [];
@@ -250,7 +271,22 @@ async function deleteAuthAccount(sdk, uid) {
  * Deletes or anonymises everything of `uid`. With `dryRun` nothing is written and the summary
  * says what would be done. Returns the summary.
  */
-export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmail = null } = {}) {
+export async function deleteAccount(sdk, uid, options = {}) {
+  const realtime = realtimeOf(sdk);
+  try {
+    return await deleteAccountWith(sdk, realtime, uid, options);
+  } finally {
+    // An open connection of Realtime Database would keep the script running.
+    await realtime?.goOffline();
+  }
+}
+
+async function deleteAccountWith(
+  sdk,
+  realtime,
+  uid,
+  { dryRun = false, email: typedEmail = null } = {},
+) {
   const db = sdk.getFirestore();
   const email = await emailOf(sdk, uid, typedEmail);
   const profileRef = db.doc(`users/${uid}`);
@@ -272,6 +308,10 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
     uid,
     memberships.docs.map((member) => member.ref.parent.parent.id),
   );
+
+  const activeMemberships = memberships.docs.filter((member) => member.data().active === true);
+  const oldKeys = await oldLocationsKeysOf(activeMemberships);
+  const realtimePaths = realtime ? await planRealtime(realtime, uid, oldKeys) : null;
 
   const batch = db.batch();
   const now = sdk.FieldValue.serverTimestamp();
@@ -308,6 +348,7 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
     await renameStockMovementAuthor(db, stockMovements);
     await clearOrders(db, orderPlan);
     await applyUpdates(db, shiftRenames);
+    if (realtime) await removeRealtime(realtime, realtimePaths);
   }
   return {
     uid,
@@ -330,6 +371,7 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
     shiftsRenamed: shiftRenames.map(({ ref }) => ref.path),
     driverShiftPointersDeleted: shiftPointers.map((pointer) => pointer.ref.path),
     settlementsKept: settlementsKept.map((settlement) => settlement.ref.path),
+    realtimeRemoved: realtimePaths,
     authAccount: dryRun ? 'not touched (dry run)' : await deleteAuthAccount(sdk, uid),
   };
 }
@@ -364,6 +406,10 @@ function describe(summary, label) {
     `  shifts it drove, its name replaced: ${summary.shiftsRenamed.length}`,
     `  shift pointers deleted: ${summary.driverShiftPointersDeleted.length}`,
     `  settlements of its shifts, kept as they are (no name in them): ${summary.settlementsKept.length}`,
+    summary.realtimeRemoved === null
+      ? '  live positions in Realtime Database: SKIPPED — set FIREBASE_DATABASE_EMULATOR_HOST too'
+      : `  live positions in Realtime Database, nodes removed: ${summary.realtimeRemoved.length}`,
+    ...(summary.realtimeRemoved ?? []).map((path) => `    - ${path}`),
     `  sign-in account: ${summary.authAccount}`,
   ];
   if (!summary.dryRun) {

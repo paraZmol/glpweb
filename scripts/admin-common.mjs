@@ -77,6 +77,12 @@ export function resolveTarget({ project, confirmedReal }, env = process.env) {
         'one, half of this script would act on the real project.',
     );
   }
+  if (Boolean(env.FIREBASE_DATABASE_EMULATOR_HOST) && !hasFirestoreEmulator) {
+    throw new Error(
+      'FIREBASE_DATABASE_EMULATOR_HOST without the other emulator variables: the rest of this ' +
+        'script would act on the real project.',
+    );
+  }
   const isEmulator = hasFirestoreEmulator;
   if (project.startsWith('demo-') && !isEmulator) {
     throw new Error('A demo-* project only exists in the emulators: set the emulator variables.');
@@ -96,12 +102,18 @@ export async function loadAdminSdk(project) {
       import('firebase-admin/app'),
       import('firebase-admin/auth'),
       import('firebase-admin/firestore'),
+      import('firebase-admin/database'),
     ]);
   } catch {
     throw new Error('firebase-admin is not installed: run `npm ci` in this repository first.');
   }
   const sdk = Object.assign({}, ...modules);
-  sdk.initializeApp({ projectId: project });
+  // The default Realtime Database of the project (live positions, PLAN 6.1); with
+  // FIREBASE_DATABASE_EMULATOR_HOST set, the SDK goes to the emulator under the same name.
+  sdk.initializeApp({
+    projectId: project,
+    databaseURL: `https://${project}-default-rtdb.firebaseio.com`,
+  });
   return sdk;
 }
 

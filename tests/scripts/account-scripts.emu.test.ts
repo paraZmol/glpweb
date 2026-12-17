@@ -2,6 +2,7 @@
 // them, against the emulators of this lane only.
 import { execFile } from 'node:child_process';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { get, ref, set } from 'firebase/database';
 import { collection, doc, getDoc, getDocs, setDoc, Timestamp } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
@@ -23,7 +24,10 @@ const ports = emulatorPorts();
 const EMULATOR_ENV = {
   FIRESTORE_EMULATOR_HOST: `${EMULATOR_HOST}:${ports.firestore}`,
   FIREBASE_AUTH_EMULATOR_HOST: `${EMULATOR_HOST}:${ports.auth}`,
+  FIREBASE_DATABASE_EMULATOR_HOST: `${EMULATOR_HOST}:${ports.database}`,
 };
+/** The Realtime Database the app and the Admin SDK use (`{project}-default-rtdb`). */
+const REALTIME_URL = `http://${EMULATOR_HOST}:${ports.database}?ns=${EMULATOR_PROJECT_ID}-default-rtdb`;
 const NOT_A_DEMO_PROJECT = 'some-real-project';
 const AT = Timestamp.fromDate(new Date('2026-02-01T12:00:00Z'));
 /** PLAN 3.2: invitations tied to the customer's address, one waiting and one used. */
@@ -131,6 +135,17 @@ async function stored(path: string) {
   return data;
 }
 
+/** Reads or writes a node of Realtime Database with the rules out of the way. */
+async function realtimeAt(path: string, value?: unknown): Promise<unknown> {
+  let found: unknown;
+  await env.withSecurityRulesDisabled(async (context) => {
+    const node = ref(context.database(REALTIME_URL), path);
+    if (value !== undefined) await set(node, value);
+    found = (await get(node)).val();
+  });
+  return found;
+}
+
 async function countIn(path: string) {
   let size = 0;
   await env.withSecurityRulesDisabled(async (context) => {
@@ -144,6 +159,7 @@ beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: EMULATOR_PROJECT_ID,
     firestore: { host: EMULATOR_HOST, port: ports.firestore },
+    database: { host: EMULATOR_HOST, port: ports.database },
   });
   await env.withSecurityRulesDisabled(async (context) => {
     const address = {
@@ -272,6 +288,21 @@ describe('safety pattern of the account scripts', () => {
       expect(result.stderr).toContain('FIREBASE_AUTH_EMULATOR_HOST');
     },
   );
+
+  it('delete-account.mjs refuses the emulator of Realtime Database alone (PLAN 6.1)', async () => {
+    const onlyDatabase = {
+      FIREBASE_DATABASE_EMULATOR_HOST: EMULATOR_ENV.FIREBASE_DATABASE_EMULATOR_HOST,
+    };
+    const result = await run(
+      'delete-account.mjs',
+      ['--project', NOT_A_DEMO_PROJECT, '--uid', SEED_USERS.customer.uid, '--yes-real-project'],
+      onlyDatabase,
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('FIREBASE_DATABASE_EMULATOR_HOST');
+    expect(result.stdout).toBe('');
+  });
 
   it.each([
     ['without a project', ['--uid', 'seed-cliente'], EMULATOR_ENV, '--project'],
@@ -610,8 +641,36 @@ describe('delete-account.mjs', () => {
   it('anonymises the membership of a member of the staff and leaves the distributor working', async () => {
     const { driverB } = SEED_USERS;
     const { b } = SEED_DISTRIBUTORS;
+    // PLAN 6.1 (§11 2026-12-16): it publishes under the key of B and tracks an order.
+    const OLD_KEY = 'OldKeyOfB00000000000';
+    const ORDER_KEY = 'TrackOfDriverB000001';
+    const position = { lat: -12.05, lng: -77.04, accuracy: 5, online: true, ts: 1 };
+    await env.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), `distributors/${b.id}/trackingKeys/current`), {
+        key: OLD_KEY,
+        rotatedAt: AT,
+        rotatedBy: 'owner-b',
+      }),
+    );
+    await realtimeAt(`publishers/${driverB.uid}`, {
+      location: `${b.id}/${OLD_KEY}`,
+      tracking: ORDER_KEY,
+    });
+    await realtimeAt(`locations/${b.id}/${OLD_KEY}`, {
+      [driverB.uid]: { ...position, state: 'busy' },
+      'colleague-b': { ...position, state: 'free' },
+    });
+    await realtimeAt(`orderTracking/${ORDER_KEY}`, {
+      [driverB.uid]: position,
+      'another-driver': position,
+    });
 
-    await run('delete-account.mjs', forUid(driverB.uid));
+    const result = await run('delete-account.mjs', forUid(driverB.uid));
+    expect(result.stdout).toContain('live positions in Realtime Database, nodes removed: 3');
+    expect(await realtimeAt(`publishers/${driverB.uid}`)).toBeNull();
+    expect(await realtimeAt(`locations/${b.id}/${OLD_KEY}`)).toBeNull();
+    expect(await realtimeAt(`orderTracking/${ORDER_KEY}/${driverB.uid}`)).toBeNull();
+    expect(await realtimeAt(`orderTracking/${ORDER_KEY}/another-driver`)).not.toBeNull();
 
     expect(await stored(`distributors/${b.id}/members/${driverB.uid}`)).toMatchObject({
       uid: driverB.uid,
@@ -627,6 +686,7 @@ describe('delete-account.mjs', () => {
     // PLAN 6.1: the key of the live positions is renewed, as when the app switches someone off.
     const renewed = await stored(`distributors/${b.id}/trackingKeys/current`);
     expect(renewed).toMatchObject({ rotatedBy: driverB.uid });
+    expect(renewed?.key).not.toBe(OLD_KEY);
     expect(String(renewed?.key)).toMatch(/^[A-Za-z0-9]{20}$/);
     // PLAN 5.1–5.2: its shift stays, without its name; its pointer goes.
     expect(await stored(SHIFT_B)).toMatchObject({
