@@ -63,10 +63,10 @@ test('the owner sees the money of the range and downloads its orders as CSV', as
   await expect(figure(page, 'Ventas')).toContainText('S/ 1,098.00');
   await expect(figure(page, 'Pedidos')).toContainText('14');
   await expect(figure(page, 'Balones entregados')).toContainText('13 recarga · 2 completo');
-  await expect(figure(page, 'Tiempo de entrega')).toContainText('28 min');
+  await expect(figure(page, 'Tiempo de entrega')).toContainText('10 min');
   // The median comes from 5-minute bands (PLAN §11): only that it is said is checked here.
   await expect(figure(page, 'Tiempo de entrega')).toContainText(/mediana \d+ min/);
-  await expect(figure(page, 'A tiempo')).toContainText('70 %');
+  await expect(figure(page, 'A tiempo')).toContainText('60 %');
   const PAYMENTS = 'Ventas por medio de pago';
   await expect(barRow(page, PAYMENTS, 'Efectivo')).toContainText('S/ 544.00');
   await expect(barRow(page, PAYMENTS, 'Yape')).toContainText('S/ 341.00');
@@ -110,7 +110,7 @@ test('the dispatcher sees the operation of the range on a phone without a single
   await openSeedHistory(page);
 
   await expect(figure(page, 'Pedidos')).toContainText('14');
-  await expect(figure(page, 'A tiempo')).toContainText('70 %');
+  await expect(figure(page, 'A tiempo')).toContainText('60 %');
   const drivers = page.getByRole('list', { name: 'Entregas por repartidor' });
   await expect(drivers).toContainText('C. Repartidor');
   await expect(drivers).toContainText('O. Repartidora');

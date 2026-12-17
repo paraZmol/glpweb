@@ -332,8 +332,8 @@ type HistoryEnd =
 
 /**
  * A finished order of A on an earlier day (PLAN 8.1), so the reports of the last week have
- * figures: taken by phone by the dispatcher, or by app by the owner of C acting as a customer
- * (the seeded customer keeps its own list as the other tests expect it).
+ * figures: taken by phone by the founder (no export test counts its log entries), or by app by
+ * the owner of C (the seeded customer keeps its own list as the other tests expect it).
  */
 function historyOrder(
   n: number,
@@ -350,14 +350,15 @@ function historyOrder(
     ...(when.byApp
       ? {}
       : {
-          takenBy: { user: SEED_USERS.dispatcherA, role: 'dispatcher' as const },
+          takenBy: { user: SEED_USERS.ownerA, role: 'owner' as const },
           contact: { name: `V. Vecino ${n}`, phone: '900000056' },
         }),
     driver: isDelivered ? end.driver : null,
     lines: [requested],
     point: { lat: -12.03, lng: -77.05 },
     addressLine: `Calle Pasada ${n}`,
-    promisedMinutes: 30,
+    // promisedMinutesFor(plant, point) of the domain for this point.
+    promisedMinutes: 10,
     ...(isDelivered && end.method === 'cash' ? { paidWithCents: end.paidWithCents } : {}),
     history: {
       daysAgo: when.daysAgo,
@@ -373,7 +374,7 @@ function historyOrder(
 const { driverA: HA, driverA2: HA2 } = SEED_USERS;
 
 /**
- * Six earlier days of A: 10 delivered (3 of them later than the 30 minutes promised) and 4
+ * Six earlier days of A: 10 delivered (4 of them later than the 10 minutes promised) and 4
  * cancelled; cash, Yape and Plin; refills and full cylinders; one line with a promotion.
  */
 export const SEED_HISTORY_A: SeedOrder[] = [
@@ -381,13 +382,13 @@ export const SEED_HISTORY_A: SeedOrder[] = [
     1,
     { daysAgo: 1, hour: 9 },
     { productId: 'p00', saleMode: 'refill', quantity: 2 },
-    { driver: HA, after: 22, method: 'cash', paidWithCents: 10000 },
+    { driver: HA, after: 6, method: 'cash', paidWithCents: 10000 },
   ),
   historyOrder(
     2,
     { daysAgo: 1, hour: 11, byApp: true },
     { productId: 'p01', saleMode: 'full', quantity: 1 },
-    { driver: HA2, after: 41, method: 'yape' },
+    { driver: HA2, after: 14, method: 'yape' },
   ),
   historyOrder(
     3,
@@ -399,13 +400,13 @@ export const SEED_HISTORY_A: SeedOrder[] = [
     4,
     { daysAgo: 2, hour: 10 },
     { productId: 'p02', saleMode: 'refill', quantity: 1 },
-    { driver: HA, after: 18, method: 'plin' },
+    { driver: HA, after: 8, method: 'plin' },
   ),
   historyOrder(
     5,
     { daysAgo: 2, hour: 12, byApp: true },
     { productId: 'p03', saleMode: 'refill', quantity: 1, promotionId: 'o00' },
-    { driver: HA, after: 27, method: 'cash', paidWithCents: 20000 },
+    { driver: HA, after: 9, method: 'cash', paidWithCents: 20000 },
   ),
   historyOrder(
     6,
@@ -417,19 +418,19 @@ export const SEED_HISTORY_A: SeedOrder[] = [
     7,
     { daysAgo: 3, hour: 9 },
     { productId: 'p00', saleMode: 'refill', quantity: 3 },
-    { driver: HA2, after: 35, method: 'cash', paidWithCents: 15000 },
+    { driver: HA2, after: 9, method: 'cash', paidWithCents: 15000 },
   ),
   historyOrder(
     8,
     { daysAgo: 3, hour: 13 },
     { productId: 'p01', saleMode: 'refill', quantity: 1 },
-    { driver: HA, after: 20, method: 'yape' },
+    { driver: HA, after: 7, method: 'yape' },
   ),
   historyOrder(
     9,
     { daysAgo: 4, hour: 10, byApp: true },
     { productId: 'p00', saleMode: 'refill', quantity: 1 },
-    { driver: HA, after: 25, method: 'cash', paidWithCents: 5000 },
+    { driver: HA, after: 12, method: 'cash', paidWithCents: 5000 },
   ),
   historyOrder(
     10,
@@ -441,19 +442,19 @@ export const SEED_HISTORY_A: SeedOrder[] = [
     11,
     { daysAgo: 5, hour: 11 },
     { productId: 'p00', saleMode: 'full', quantity: 1 },
-    { driver: HA2, after: 30, method: 'plin' },
+    { driver: HA2, after: 20, method: 'plin' },
   ),
   historyOrder(
     12,
     { daysAgo: 5, hour: 14 },
     { productId: 'p02', saleMode: 'refill', quantity: 2 },
-    { driver: HA, after: 15, method: 'cash', paidWithCents: 10000 },
+    { driver: HA, after: 5, method: 'cash', paidWithCents: 10000 },
   ),
   historyOrder(
     13,
     { daysAgo: 6, hour: 10, byApp: true },
     { productId: 'p01', saleMode: 'refill', quantity: 2 },
-    { driver: HA2, after: 50, method: 'yape' },
+    { driver: HA2, after: 11, method: 'yape' },
   ),
   historyOrder(
     14,

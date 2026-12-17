@@ -293,7 +293,7 @@ function madeAtOf(order: SeedOrder): Timestamp {
 /** Minutes after the order of each step reached: one apart, or spread over the delivery time. */
 function stepMinutesOf(order: SeedOrder): number[] {
   const after = order.history?.deliveredAfterMinutes;
-  return after ? [2, 4, after - 2, after] : [1, 2, 3, 4];
+  return after ? [1, 2, after - 1, after] : [1, 2, 3, 4];
 }
 
 function priceLines(distributor: SeedDistributor, order: SeedOrder) {
@@ -441,7 +441,7 @@ function writeOrderLog(
   });
   const reason = order.history?.cancelReason;
   if (!reason || !cancelledAt) return;
-  // The customer cancels its own pending order; the office cancels any other with a reason.
+  // The customer cancels its own pending order; the founder cancels any other with a reason.
   const byCustomer = reason === 'customerRequest' && order.customer !== null;
   batch.set(doc(db, `${base}/${seedEntryIdOf(order.id, 1)}`), {
     ...entry,
@@ -449,8 +449,8 @@ function writeOrderLog(
     from: 'pending',
     to: 'cancelled',
     at: cancelledAt,
-    byUid: byCustomer ? (order.customer?.uid ?? '') : SEED_USERS.dispatcherA.uid,
-    byRole: byCustomer ? 'customer' : 'dispatcher',
+    byUid: byCustomer ? (order.customer?.uid ?? '') : founderOf(distributor).uid,
+    byRole: byCustomer ? 'customer' : 'owner',
     driverUid: null,
   });
 }
