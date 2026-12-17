@@ -575,10 +575,14 @@ describe('flooding Realtime Database', () => {
   });
 });
 
-describe('an order reassigned or cancelled', () => {
-  /** The order went to OTHER_DRIVER, who set out with a new key a minute ago. */
+describe('a key the order no longer names, or a cancelled order', () => {
+  /**
+   * The order names OTHER_DRIVER and another key. The app cannot get there (the key is created
+   * once, when the order sets out, and an order on the way is never reassigned): seeded by hand
+   * to show that an old key reaches nothing beyond its own entries.
+   */
   const NEXT_KEY = 'AttackTrack000000003';
-  async function reassign() {
+  async function seedAnotherKey() {
     await seedOrder(
       env,
       MINE,
@@ -594,8 +598,8 @@ describe('an order reassigned or cancelled', () => {
     await seedTracking(OTHER_DRIVER, NEXT_KEY);
   }
 
-  it('the driver the order left gets neither the new key nor the entry of the next driver', async () => {
-    await reassign();
+  it('the driver the order does not name gets neither its key nor the entry of its driver', async () => {
+    await seedAnotherKey();
     await assertFails(getDoc(doc(as('driver-a'), orderTrackingPath(A, MINE))));
     await assertFails(get(ref(rtdb('driver-a'), `orderTracking/${NEXT_KEY}`)));
     await assertFails(
@@ -603,10 +607,10 @@ describe('an order reassigned or cancelled', () => {
     );
   });
 
-  // Known limit: Realtime Database does not know who carries the order now. The driver it left
-  // still writes its own entry under the old key, which the customer no longer reads.
-  it('the driver the order left only touches its own entry under the old key (known limit)', async () => {
-    await reassign();
+  // Known limit: Realtime Database does not know who carries the order. Whoever holds an old key
+  // still writes its own entry under it, which the customer does not read.
+  it('the holder of an old key only touches its own entry under it (known limit)', async () => {
+    await seedAnotherKey();
     await assertSucceeds(
       update(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY, 'driver-a')), tracked()),
     );

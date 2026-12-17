@@ -5338,9 +5338,9 @@ const MUTANTS = [
   ],
   [
     'TK21',
-    'the same tracking key kept when the order is reassigned',
-    '            && (resource == null || data.key != resource.data.key)\n',
-    '',
+    'the tracking key of an order rewritten after it was created',
+    '        allow create: if signedInWithGoogle()\n          && startsTracking(',
+    '        allow create, update: if signedInWithGoogle()\n          && startsTracking(',
   ],
   [
     'TK22',

@@ -304,11 +304,12 @@ rules_version = '2';
 //                                  Realtime Database, /orderTracking/{key}/{driverUid} (PLAN 6.1,
 //                                  §11 2026-12-16). Written by the driver who carries the order,
 //                                  only in the request that sets it out (onTheWay), so it exists
-//                                  only from then on; a driver it is reassigned to replaces it
-//                                  with a new key when it sets out in turn. Read by the order's
-//                                  customer and by that driver; never by the office (it sees every
-//                                  driver under /locations) nor listed. Never deleted by the app.
-//   key: 20 letters and digits, never the previous one · driverUid: the writer · customerUid: the
+//                                  only from then on. Created once: an order on the way is never
+//                                  reassigned nor set out again, and nobody rewrites it. Read by
+//                                  the order's customer and by that driver; never by the office (it
+//                                  sees every driver under /locations) nor listed. Never deleted by
+//                                  the app.
+//   key: 20 letters and digits · driverUid: the writer · customerUid: the
 //   order's (a phone order has none, so no tracking) · startedAt: request.time
 //
 // /distributors/{d}/liveOrders/{uid}   the customer's latest app order there: { orderId,
@@ -2880,10 +2881,11 @@ service cloud.firestore {
             ? request.auth.uid in [orderOfTracking().customerUid, orderOfTracking().driverUid]
             : request.auth.uid in [resource.data.customerUid, resource.data.driverUid]);
 
-        // Only in the request that sets the order out, by the driver carrying it: the order's
-        // onTheWayAt is this request's time only then. Reads added by rules: 1 (getAfter the
+        // Created once, only in the request that sets the order out, by the driver carrying it:
+        // the order's onTheWayAt is this request's time only then, and an order on the way is
+        // never reassigned nor set out again. No update. Reads added by rules: 1 (getAfter the
         // order).
-        allow create, update: if signedInWithGoogle()
+        allow create: if signedInWithGoogle()
           && startsTracking(request.resource.data, getAfter(orderPathOfTracking()).data);
 
         // No delete, no list.
@@ -2899,7 +2901,6 @@ service cloud.firestore {
         function startsTracking(data, order) {
           return hasExactly(data, ['key', 'driverUid', 'customerUid', 'startedAt'])
             && isTrackingKey(data.key)
-            && (resource == null || data.key != resource.data.key)
             && data.startedAt == request.time
             && order.status == 'onTheWay'
             && order.onTheWayAt == request.time

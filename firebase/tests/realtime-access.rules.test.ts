@@ -418,6 +418,8 @@ describe('the driver writes the tracking key when it sets out (§11 2026-12-16)'
     ['another driver', OTHER_DRIVER],
     ['the office', 'dispatcher-a'],
     ['the customer', CUSTOMER_UID],
+    ['a driver of another distributor', 'driver-b'],
+    ['the owner of another distributor', 'owner-b'],
   ])('not by %s', async (_who, uid) => {
     await assertFails(setOut(uid, fresh({ driverUid: uid })));
   });
@@ -445,36 +447,20 @@ describe('the driver writes the tracking key when it sets out (§11 2026-12-16)'
     await assertFails(setOut('driver-a', fresh({ customerUid: null }), { id: phone }));
   });
 
-  it('a reassigned order: the next driver replaces it with a new key when it sets out', async () => {
-    const again = orderId('again');
-    await seedOrder(
-      env,
-      again,
-      storedOrder('assigned', {
-        customerUid: CUSTOMER_UID,
-        driverUid: OTHER_DRIVER,
-        shiftId: shiftOf(OTHER_DRIVER),
-      }),
-    );
-    await seedDoc(env, orderTrackingPath(A, again), storedTracking());
-    const next = (key: string) =>
-      moveOrder(as(OTHER_DRIVER), {
-        id: again,
-        patch: { status: 'onTheWay', onTheWayAt: serverTimestamp() },
-        entry: logEntry({
-          from: 'assigned',
-          to: 'onTheWay',
-          byUid: OTHER_DRIVER,
-          byRole: 'driver',
-          driverUid: OTHER_DRIVER,
-        }),
-        entryLabel: `again${key.slice(-1)}`,
-        tracking: fresh({ key, driverUid: OTHER_DRIVER }),
-      });
-    await assertFails(next(ORDER_KEY));
-    await assertSucceeds(next(NEXT_KEY));
-    await assertFails(trackingOf(as('driver-a'), again));
-    await assertSucceeds(trackingOf(as(OTHER_DRIVER), again));
+  it('once written, nobody rewrites it (an order on the way is never set out again)', async () => {
+    for (const uid of ['driver-a', CUSTOMER_UID, 'owner-a', 'dispatcher-a']) {
+      await assertFails(
+        setDoc(doc(as(uid), orderTrackingPath(A, MINE)), fresh({ key: NEXT_KEY, driverUid: uid })),
+      );
+    }
+  });
+
+  it('a key left there by hand is not replaced even by the request that sets the order out', async () => {
+    // The app cannot leave one before the order sets out: a defence in depth for create-only.
+    await seedDoc(env, orderTrackingPath(A, SET_OUT), storedTracking());
+    await assertFails(setOut('driver-a', fresh({ key: NEXT_KEY })));
+    const kept = await trackingOf(as(CUSTOMER_UID), SET_OUT);
+    expect(kept.data()?.key).toBe(ORDER_KEY);
   });
 
   it('nobody deletes it', async () => {

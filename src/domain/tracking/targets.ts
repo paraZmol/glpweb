@@ -11,8 +11,9 @@ const carries = (order: CarriedOrder | null, uid: string): order is CarriedOrder
 
 /**
  * What the driver publishes as its state, or null when it must publish nothing (tracking-pwa §2:
- * only on a shift that is out). Carrying an order wins over the pause: the customer keeps
- * following the order the driver finishes first.
+ * only on a shift that is out). Carrying an order wins over the pause on the office map, which
+ * shows the driver as busy; the customer's tracking never goes out on a pause
+ * (`trackingKeyToPublish`).
  */
 export function locationStateOf(
   shiftStatus: ShiftStatus | null,

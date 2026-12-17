@@ -638,8 +638,8 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
 
 /**
  * The key of the order's tracking (PLAN 6.1, §11 2026-12-16), written by the driver in the
- * request that sets the order out: a new key each time, so a driver the order left keeps a key
- * its customer no longer reads. Only the customer and this driver read it.
+ * request that sets the order out. Created once (an order on the way is never reassigned nor
+ * set out again); only the customer and this driver read it.
  */
 function writeOrderTracking(
   tx: Transaction,

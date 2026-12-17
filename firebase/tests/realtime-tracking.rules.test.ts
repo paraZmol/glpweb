@@ -97,7 +97,7 @@ describe('the driver carrying an order publishes its tracking', () => {
     );
   });
 
-  it('a reassigned order: the next driver publishes beside the one it left, never over it', async () => {
+  it('another account with the key publishes beside the driver, never over it', async () => {
     await seedTracking(DRIVER);
     await assertSucceeds(publishTracking(as(NEXT_DRIVER), NEXT_DRIVER));
     expect(await valueAt(`${trackingPath(ORDER_KEY, NEXT_DRIVER)}/online`)).toBe(true);

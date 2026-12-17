@@ -12,7 +12,7 @@ import { paths } from './paths';
 /**
  * Follows the tracking key of an order while it is on the road (`onTheWay`, `arrived`): the
  * customer's screen, to read `/orderTracking/{key}/{order.driverUid}`, and the driver's, to
- * publish there. A reassigned order gets a new key when the next driver sets out.
+ * publish there. The key is created once, when the driver sets out, and never changes.
  * `onChange(null)` while there is none (a phone order, an order not yet out): the customer may
  * open it before the driver sets out and the key arrives then. Anyone else gets
  * `PermissionDeniedError`. Cost: 1 read when it starts and 1 per change; the rules add 1 while

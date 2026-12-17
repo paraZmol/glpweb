@@ -4,8 +4,8 @@ import type { OrderStatus } from '../orders/status';
 /**
  * `/distributors/{d}/orderTracking/{orderId}` in Firestore (PLAN 6.1, §11 2026-12-16): the key
  * of the tracking of one app order in Realtime Database, `/orderTracking/{key}/{driverUid}`.
- * The driver creates it in the request that sets the order out, and a driver it is reassigned
- * to replaces it when it sets out in turn. Only its customer and that driver read it.
+ * The driver creates it once, in the request that sets the order out (an order on the way is
+ * never reassigned), and nobody rewrites it. Only its customer and that driver read it.
  */
 export interface OrderTracking {
   orderId: string;
