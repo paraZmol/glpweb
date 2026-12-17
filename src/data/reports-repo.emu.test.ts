@@ -1,5 +1,7 @@
 // PLAN 8.1–8.2, §11 2026-12-16: the reports against the emulators. The seed made every order of
-// A on 2025-12-01 (Peru): two still in progress (so that day stays open), three delivered.
+// A on 2025-12-01 (Peru): two still in progress (so that day stays open), three delivered. The
+// quiet day is a closed day of the last weeks with no order: a summary is only stored within 400
+// days and after the founding of the distributor (2025-12-01), so it moves with the clock.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { SEED_DISTRIBUTORS, SEED_ORDER_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
@@ -23,8 +25,9 @@ import {
 const { a: A } = SEED_DISTRIBUTORS;
 const { ownerA, dispatcherA, driverA, ownerB, customer } = SEED_USERS;
 const SEED_DAY = '2025-12-01';
-const QUIET_DAY = '2025-11-30';
-const RANGE = { from: QUIET_DAY, to: SEED_DAY };
+const QUIET_DAY = addDays(reportDayOf(new Date()), -20);
+const SEED_RANGE = { from: SEED_DAY, to: SEED_DAY };
+const QUIET_RANGE = { from: QUIET_DAY, to: QUIET_DAY };
 const SEED_PERIOD = { start: dayStartOf(SEED_DAY), end: dayEndOf(SEED_DAY) };
 
 const asOwner = (change: Partial<ReportRequest> = {}): ReportRequest => ({
@@ -32,7 +35,7 @@ const asOwner = (change: Partial<ReportRequest> = {}): ReportRequest => ({
   role: 'owner',
   uid: ownerA.uid,
   currency: 'PEN',
-  range: RANGE,
+  range: SEED_RANGE,
   now: new Date(),
   ...change,
 });
@@ -55,8 +58,12 @@ describe('the report of the owner', () => {
     expect(report.operation.byStatus).toMatchObject({ delivered: 3, pending: 1, assigned: 1 });
     expect(report.sales?.delivered).toBe(3);
     expect(report.openDays).toEqual([SEED_DAY]);
-    expect((await listDayOperations(A.id, RANGE)).map((day) => day.day)).toEqual([QUIET_DAY]);
-    expect((await listDaySales(A.id, RANGE)).map((day) => day.day)).toEqual([QUIET_DAY]);
+    expect(await listDayOperations(A.id, SEED_RANGE)).toEqual([]);
+    expect(await listDaySales(A.id, SEED_RANGE)).toEqual([]);
+
+    expect((await loadReport(asOwner({ range: QUIET_RANGE }))).openDays).toEqual([]);
+    expect((await listDayOperations(A.id, QUIET_RANGE)).map((day) => day.day)).toEqual([QUIET_DAY]);
+    expect((await listDaySales(A.id, QUIET_RANGE)).map((day) => day.day)).toEqual([QUIET_DAY]);
   });
 
   it('reads the orders of a day page by page up to the cap', async () => {
@@ -113,8 +120,9 @@ describe('the report of the dispatcher', () => {
 
     expect(report.sales).toBeNull();
     expect(report.operation.orders).toBe(5);
-    expect((await listDayOperations(A.id, RANGE)).map((day) => day.day)).toEqual([QUIET_DAY]);
-    await expect(listDaySales(A.id, RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await loadReport(asOwner({ role: 'dispatcher', uid: dispatcherA.uid, range: QUIET_RANGE }));
+    expect((await listDayOperations(A.id, QUIET_RANGE)).map((day) => day.day)).toEqual([QUIET_DAY]);
+    await expect(listDaySales(A.id, QUIET_RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it('cannot export a CSV', async () => {
@@ -128,8 +136,10 @@ describe('the report of the dispatcher', () => {
 describe('who reads nothing', () => {
   it('refuses a driver the summaries and the orders of a day', async () => {
     await signInAs(driverA);
-    await expect(listDayOperations(A.id, RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(listDaySales(A.id, RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(listDayOperations(A.id, QUIET_RANGE)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(listDaySales(A.id, QUIET_RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(listOrdersMadeIn(A.id, SEED_PERIOD, 50)).rejects.toBeInstanceOf(
       PermissionDeniedError,
     );
@@ -139,8 +149,10 @@ describe('who reads nothing', () => {
     await signInAs(ownerA);
     await loadReport(asOwner());
     await signInAs(ownerB);
-    await expect(listDayOperations(A.id, RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(listDaySales(A.id, RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(listDayOperations(A.id, QUIET_RANGE)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(listDaySales(A.id, QUIET_RANGE)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(
       loadReport(asOwner({ distributorId: A.id, uid: ownerB.uid })),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
