@@ -115,6 +115,12 @@ export function tracked(change: Record<string, unknown> = {}): Record<string, un
 /** 12 h and a minute ago: an orphaned entry (ORPHAN_AFTER_SECONDS) anyone with the key removes. */
 export const ORPHANED_AT = () => Date.now() - 12 * 60 * 60 * 1000 - 60_000;
 
+/**
+ * 3 min ago: an entry disconnected for longer than OFFLINE_REMOVABLE_AFTER_SECONDS (2 min), which
+ * anyone with the key removes once it is offline.
+ */
+export const DISCONNECTED_AT = () => Date.now() - 3 * 60 * 1000;
+
 /** A position written long enough ago for the next write to pass the 2 s gap. */
 export const oldPosition = (change: Record<string, unknown> = {}) =>
   position({ ts: Date.now() - 60_000, ...change });

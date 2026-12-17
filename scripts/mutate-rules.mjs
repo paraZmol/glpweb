@@ -5333,8 +5333,8 @@ const MUTANTS = [
   [
     'TK20',
     'the tracking key of any shape',
-    '&& isTrackingKey(data.key)\n            && (resource == null',
-    '&& data.key is string\n            && (resource == null',
+    '&& isTrackingKey(data.key)\n            && data.startedAt',
+    '&& data.key is string\n            && data.startedAt',
   ],
   [
     'TK21',
@@ -5357,8 +5357,8 @@ const MUTANTS = [
   [
     'TK24',
     'the tracking key with any session',
-    'allow create, update: if signedInWithGoogle()\n          && startsTracking(',
-    'allow create, update: if request.auth != null\n          && startsTracking(',
+    'allow create: if signedInWithGoogle()\n          && startsTracking(',
+    'allow create: if request.auth != null\n          && startsTracking(',
   ],
 ];
 

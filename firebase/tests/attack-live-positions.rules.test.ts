@@ -14,6 +14,7 @@ import {
   get,
   increment,
   limitToFirst,
+  onDisconnect,
   orderByChild,
   orderByKey,
   query as rtdbQuery,
@@ -71,6 +72,7 @@ import {
 } from './order-helpers';
 import {
   createRealtimeEnv,
+  DISCONNECTED_AT,
   googleDb,
   locationPath,
   oldPosition,
@@ -314,10 +316,14 @@ describe('writing or removing the position of someone else', () => {
     expect(Object.keys((await valueAt(`locations/${A}/${KEY_OF_A}`)) as object)).toHaveLength(2);
   });
 
-  it('removes only a disconnected or orphaned entry of someone else', async () => {
+  it('removes only an entry of someone else disconnected for over 2 min or orphaned', async () => {
     const theirs = locationPath(A, KEY_OF_A, OTHER_DRIVER);
     await assertFails(remove(ref(rtdb('driver-a'), theirs)));
     await seedRealtime(env, `${theirs}/online`, false);
+    // Cut a minute ago: neither now nor armed for later.
+    await assertFails(remove(ref(rtdb('driver-a'), theirs)));
+    await assertFails(onDisconnect(ref(rtdb('driver-a'), theirs)).remove());
+    await seedRealtime(env, `${theirs}/ts`, DISCONNECTED_AT());
     await assertSucceeds(remove(ref(rtdb('driver-a'), theirs)));
     await seedPublished(OTHER_DRIVER, A, KEY_OF_A);
     await seedRealtime(env, `${theirs}/ts`, ORPHANED_AT());

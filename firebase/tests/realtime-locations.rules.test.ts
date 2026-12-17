@@ -10,6 +10,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   get,
+  goOffline,
   limitToFirst,
   onDisconnect,
   orderByKey,
@@ -28,6 +29,7 @@ import {
 import {
   clearRealtime,
   createRealtimeEnv,
+  DISCONNECTED_AT,
   DIST_A,
   DIST_B,
   googleDb,
@@ -330,13 +332,44 @@ describe('removing the positions of others (§11 2026-12-16)', () => {
     expect(Object.keys((await valueAt(`locations/${DIST_A}/${KEY_A}`)) as object)).toHaveLength(2);
   });
 
-  it('whoever holds the key removes a disconnected one (the owner after renewing it)', async () => {
+  it('whoever holds the key removes one disconnected for over 2 min (the owner after renewing it)', async () => {
     await seedPublished(DRIVER, DIST_A, KEY_A_OLD, { online: false });
     await seedPublished(OTHER, DIST_A, KEY_A_OLD);
+    // Disconnected a minute ago: a short cut, not yet removable.
+    await assertFails(remove(ref(as('owner-a'), locationPath(DIST_A, KEY_A_OLD, DRIVER))));
+    await seedPublished(DRIVER, DIST_A, KEY_A_OLD, { online: false, ts: DISCONNECTED_AT() });
     await assertSucceeds(remove(ref(as('owner-a'), locationPath(DIST_A, KEY_A_OLD, DRIVER))));
     await assertFails(remove(ref(as('owner-a'), locationPath(DIST_A, KEY_A_OLD, OTHER))));
     // Its pointer names nothing now: the driver moves to the new key freely.
     await assertSucceeds(publish(as(DRIVER), DRIVER));
+  });
+
+  it('a connected one stays however long it went without writing, short of 12 h', async () => {
+    await seedPublished(DRIVER, DIST_A, KEY_A, { ts: DISCONNECTED_AT() });
+    await assertFails(remove(ref(as(OTHER), mine)));
+  });
+
+  it('nobody arms a removal on disconnect against an entry cut a moment ago', async () => {
+    await seedPublished(DRIVER, DIST_A, KEY_A, { online: false });
+    await assertFails(onDisconnect(ref(as(OTHER), mine)).remove());
+    await assertFails(onDisconnect(ref(as(OTHER), mine)).set(null));
+    await assertFails(
+      onDisconnect(ref(as(OTHER), `locations/${DIST_A}/${KEY_A}`)).update({ [DRIVER]: null }),
+    );
+  });
+
+  // The emulator checks an armed removal again when it fires: a driver back online stays.
+  it.each([
+    ['still disconnected: it goes', false, false],
+    ['back online meanwhile: it stays', true, true],
+  ])('a removal armed on disconnect against an entry, %s', async (_when, backOnline, stays) => {
+    await seedPublished(DRIVER, DIST_A, KEY_A, { online: false, ts: DISCONNECTED_AT() });
+    const armedBy = googleDb(env, `armed-by-${String(backOnline)}`);
+    await assertSucceeds(onDisconnect(ref(armedBy, mine)).remove());
+    if (backOnline) await seedRealtime(env, mine, position({ ts: Date.now() }));
+    goOffline(armedBy);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect((await valueAt(mine)) !== null).toBe(stays);
   });
 
   it('whoever holds the key removes an orphaned one (12 h), even marked online', async () => {
@@ -348,7 +381,8 @@ describe('removing the positions of others (§11 2026-12-16)', () => {
   });
 
   it('but nobody writes there anything else than its own entry, and nobody removes a distributor', async () => {
-    await seedPublished(DRIVER, DIST_A, KEY_A, { online: false });
+    // Removable by others, yet never writable by them.
+    await seedPublished(DRIVER, DIST_A, KEY_A, { online: false, ts: DISCONNECTED_AT() });
     await assertFails(set(ref(as('owner-a'), mine), position()));
     await assertFails(set(ref(as('owner-a'), `locations/${DIST_A}/${KEY_A}`), { x: position() }));
     await assertFails(remove(ref(as('owner-a'), `locations/${DIST_A}`)));

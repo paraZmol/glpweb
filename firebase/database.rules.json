@@ -25,11 +25,14 @@
 //   listener beside the value, up to 768 bytes, and no field rule sees it; also on the tracking
 //   and the pointers). The only write that keeps ts is the one that sets online to false and
 //   changes nothing else (onDisconnect). Nobody deletes the whole {key} node; whoever holds the key
-//   may delete one entry of another account only once it is offline or orphaned (ts older than
+//   may delete one entry of another account only once it is offline for more than 2 min (online
+//   false and ts older than 120000 ms, OFFLINE_REMOVABLE_AFTER_SECONDS) or orphaned (ts older than
 //   12 h, ORPHAN_AFTER_SECONDS): the office's map clears the orphans, the owner's app the old key.
+//   The 2 min keep a removal armed with onDisconnect from catching someone on a short cut.
 // /orderTracking/{trackingKey}/{uid}   the position of the driver carrying the order
 //   The fields above without state, written only by that account and only where its pointer
-//   says. Deleted by it on delivery, or by anyone holding the key once orphaned (12 h).
+//   says. Deleted by it on delivery, or by anyone holding the key once orphaned (12 h): the
+//   customer's screen clears one its order left behind (clearOrphanedTracking).
 // /publishers/{uid}              where that account publishes; read and written by it only
 //   location: '{d}/{key}' · tracking: '{trackingKey}'. {d} is a document id of Firestore (1..64
 //   letters, digits, - and _; the app makes 20 of letters and digits, the seed others). Each account has at most one live entry
@@ -45,7 +48,7 @@
         "$key": {
           ".read": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && $d.matches(/^[A-Za-z0-9_-]{1,64}$/) && $key.matches(/^[A-Za-z0-9]{20}$/)",
           "$uid": {
-            ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && $d.matches(/^[A-Za-z0-9_-]{1,64}$/) && $key.matches(/^[A-Za-z0-9]{20}$/) && ((auth.uid === $uid && (!newData.exists() || newData.parent().parent().parent().parent().child('publishers').child($uid).child('location').val() === $d + '/' + $key)) || (!newData.exists() && (data.child('online').val() === false || data.child('ts').val() < now - 43200000)))",
+            ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && $d.matches(/^[A-Za-z0-9_-]{1,64}$/) && $key.matches(/^[A-Za-z0-9]{20}$/) && ((auth.uid === $uid && (!newData.exists() || newData.parent().parent().parent().parent().child('publishers').child($uid).child('location').val() === $d + '/' + $key)) || (!newData.exists() && ((data.child('online').val() === false && data.child('ts').val() < now - 120000) || data.child('ts').val() < now - 43200000)))",
             ".validate": "newData.hasChildren(['lat', 'lng', 'accuracy', 'state', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('ts').val() === data.child('ts').val() && newData.child('lat').val() === data.child('lat').val() && newData.child('lng').val() === data.child('lng').val() && newData.child('accuracy').val() === data.child('accuracy').val() && newData.child('heading').val() === data.child('heading').val() && newData.child('speed').val() === data.child('speed').val() && newData.child('state').val() === data.child('state').val())) && newData.getPriority() === null && newData.child('lat').getPriority() === null && newData.child('lng').getPriority() === null && newData.child('accuracy').getPriority() === null && newData.child('heading').getPriority() === null && newData.child('speed').getPriority() === null && newData.child('state').getPriority() === null && newData.child('online').getPriority() === null && newData.child('ts').getPriority() === null",
             "lat": {
               ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"

@@ -81,26 +81,26 @@ const MUTANTS = [
   [
     'R09',
     'a live entry of another account removed',
-    "|| (!newData.exists() && (data.child('online').val() === false || data.child('ts').val() < now - 43200000)))",
+    "|| (!newData.exists() && ((data.child('online').val() === false && data.child('ts').val() < now - 120000) || data.child('ts').val() < now - 43200000)))",
     '|| !newData.exists())',
   ],
   [
     'R27',
     'a connected entry of another account removed before it is orphaned',
-    "(data.child('online').val() === false || data.child('ts').val() < now - 43200000)",
-    "(data.child('online').val() === false || data.child('ts').val() < now)",
+    "|| data.child('ts').val() < now - 43200000)))",
+    "|| data.child('ts').val() < now)))",
   ],
   [
     'R28',
     'an entry of another account removed while online and fresh',
-    "(data.child('online').val() === false || data.child('ts')",
-    "(data.child('online').val() !== null || data.child('ts')",
+    "((data.child('online').val() === false && data.child('ts').val() < now - 120000)",
+    "((data.child('online').val() !== null && data.child('ts').val() < now - 120000)",
   ],
   [
     'R29',
     'an entry of another account written, not removed',
-    "|| (!newData.exists() && (data.child('online')",
-    "|| ((data.child('online')",
+    "|| (!newData.exists() && ((data.child('online')",
+    "|| (((data.child('online')",
   ],
   // /locations/{d}/{key}/{uid}: shape
   [
@@ -368,6 +368,24 @@ const MUTANTS = [
     'a priority on the tracking pointer',
     '"newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/) && newData.getPriority() === null"',
     '"newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/)"',
+  ],
+  [
+    'R59',
+    'an entry of another account removed as soon as it disconnects (onDisconnect armed against it)',
+    "(data.child('online').val() === false && data.child('ts').val() < now - 120000)",
+    "data.child('online').val() === false",
+  ],
+  [
+    'R60',
+    'an entry of another account removed when offline or merely 2 min old',
+    "(data.child('online').val() === false && data.child('ts').val() < now - 120000)",
+    "(data.child('online').val() === false || data.child('ts').val() < now - 120000)",
+  ],
+  [
+    'R61',
+    'an entry of another account removed when offline for a few seconds',
+    "data.child('ts').val() < now - 120000)",
+    "data.child('ts').val() < now - 1000)",
   ],
 ];
 
