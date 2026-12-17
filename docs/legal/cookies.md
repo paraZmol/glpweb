@@ -53,7 +53,8 @@ personas. **No guarda ni intercepta** tus datos, tu sesión ni lo que se lee de 
 de datos (eso sigue en la copia local de arriba), ni las imágenes del mapa ni la búsqueda de
 direcciones: esas peticiones van directo del navegador a sus servicios, sin pasar por él. Por eso
 cerrar sesión no borra estos archivos y no hace falta. Cuando hay una versión nueva, la aplicación
-te avisa y tú decides cuándo actualizar; mientras tanto, y cada hora con la aplicación abierta,
+te avisa y tú decides cuándo actualizar; mientras tanto, cada hora con la aplicación abierta y
+al volver a ella tras un rato en otra aplicación (como mucho una vez cada diez minutos),
 tu navegador le pregunta a Hornilla (a la misma dirección de la aplicación, a nadie más) si hay
 una versión nueva, como cualquier carga de la página. Para instalarla, el navegador usa un archivo
 de descripción de la aplicación (nombre, colores e iconos) que no contiene datos tuyos. Nada de
@@ -98,7 +99,8 @@ publicidad, antes se pedirá tu consentimiento expreso** y esta página se actua
   archivos de la aplicación y algunas fotos, que guarda el trabajador de servicio en la caché del
   navegador (iguales para todos, sin datos personales ni de las cuentas; cerrar sesión no los
   borra), la marca de que se cerró la invitación a instalar (almacenamiento local) y la consulta
-  horaria de versión nueva a la propia aplicación. El identificador para avisos sigue pendiente.
+  de versión nueva a la propia aplicación (cada hora y al volver a ella, como mucho una vez cada
+  diez minutos). El identificador para avisos sigue pendiente.
   No se añade ninguna cookie, analítica ni tercero.
 - 0.7 (2026-12-16): fase 5 del plan. La copia local puede incluir la liquidación de una jornada, solo en el dispositivo del titular y del repartidor que la leyeron, y la lista de jornadas liquidadas y el último kilometraje de un vehículo, y se borra igual al cerrar sesión. No hay nada nuevo de otro tipo: la fase 5 no añade cookies ni otro almacenamiento.
 - 0.6, pantallas de error (paso 4.7 del plan; la 0.6 no se había publicado, por eso se amplía en
