@@ -30,13 +30,26 @@ const LOCALE = 'es-PE';
 /** Noon UTC of a day is that same calendar day anywhere in the Americas. */
 const NOON = 'T12:00:00Z';
 
+// Building an Intl formatter is the slow part (tens of ms on a modest phone): one of each kind,
+// made the first time it is needed and reused by every label after it.
+const dayFormats = new Map<boolean, Intl.DateTimeFormat>();
+
+function dayFormat(withYear: boolean): Intl.DateTimeFormat {
+  let format = dayFormats.get(withYear);
+  if (!format) {
+    format = new Intl.DateTimeFormat(LOCALE, {
+      day: 'numeric',
+      month: 'short',
+      ...(withYear ? { year: 'numeric' } : {}),
+      timeZone: 'UTC',
+    });
+    dayFormats.set(withYear, format);
+  }
+  return format;
+}
+
 const dayParts = (day: ReportDay, withYear: boolean) =>
-  new Intl.DateTimeFormat(LOCALE, {
-    day: 'numeric',
-    month: 'short',
-    ...(withYear ? { year: 'numeric' } : {}),
-    timeZone: 'UTC',
-  }).format(new Date(`${day}${NOON}`));
+  dayFormat(withYear).format(new Date(`${day}${NOON}`));
 
 /** "16 dic 2026" or "del 10 dic al 16 dic 2026" (the year once when both share it). */
 export function rangeLabel(range: ReportRange): string {

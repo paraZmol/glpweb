@@ -17,7 +17,8 @@ test.skip(
 test.skip(({ isMobile }) => !isMobile, 'It measures the phone: it runs once, under that project');
 test.slow();
 
-const CPU_SLOWDOWN = 4;
+/** `E2E_CPU_SLOW=6` measures it slower still (never faster than 4x). */
+const CPU_SLOWDOWN = Math.max(4, Number(process.env.E2E_CPU_SLOW ?? 4));
 const LONG_TASK_MS = 200;
 /** Layout properties: animating any of them moves the screen on every frame. */
 const LAYOUT_PROPERTIES = /^(width|height|margin|padding|top|left|right|bottom|inset|flex|gap)/;
@@ -43,6 +44,7 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
       longest: 0,
       animated: [] as string[],
       byPhase: {} as Record<string, number>,
+      longestByPhase: {} as Record<string, number>,
       phase: 'open',
     };
     (window as unknown as { hornillaPerf: typeof seen }).hornillaPerf = seen;
@@ -57,7 +59,11 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
       }
     }).observe({ type: 'layout-shift', buffered: true });
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) seen.longest = Math.max(seen.longest, entry.duration);
+      for (const entry of list.getEntries()) {
+        seen.longest = Math.max(seen.longest, entry.duration);
+        const before = seen.longestByPhase[seen.phase] ?? 0;
+        seen.longestByPhase[seen.phase] = Math.max(before, Math.round(entry.duration));
+      }
     }).observe({ type: 'longtask', buffered: true });
     const pattern = new RegExp(layout);
     const watch = () => {
@@ -85,7 +91,7 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
   await page.getByRole('radio', { name: '7 días' }).click();
   await expect(page.getByText(/^Leído/)).toBeVisible();
   await page.waitForTimeout(1_000);
-  const { shift, longest, animated, byPhase } = await page.evaluate(
+  const { shift, longest, animated, byPhase, longestByPhase } = await page.evaluate(
     () =>
       (
         window as unknown as {
@@ -94,6 +100,7 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
             longest: number;
             animated: string[];
             byPhase: Record<string, number>;
+            longestByPhase: Record<string, number>;
           };
         }
       ).hornillaPerf,
@@ -101,7 +108,7 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
   reportMeasure(
     testInfo,
     'fluidity',
-    `CPU ${CPU_SLOWDOWN}x, phone: CLS ${shift.toFixed(3)}, longest task ${Math.round(longest)} ms, layout properties animated: ${animated.length}, shift by phase ${JSON.stringify(byPhase)}`,
+    `CPU ${CPU_SLOWDOWN}x, phone: CLS ${shift.toFixed(3)}, longest task ${Math.round(longest)} ms, layout properties animated: ${animated.length}, shift by phase ${JSON.stringify(byPhase)}, longest task by phase ${JSON.stringify(longestByPhase)}`,
   );
   // Opening and choosing a range are the screen loading: nothing may move. Replacing a report
   // by another of a different shape, when the person asks for it, is not counted (the old one

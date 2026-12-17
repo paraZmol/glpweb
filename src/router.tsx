@@ -33,12 +33,22 @@ const areas = {
 type Areas = typeof areas;
 type AreaModule<Area extends keyof Areas> = Awaited<ReturnType<Areas[Area]>>;
 
+/**
+ * A task of its own before an area is asked for. Asking for one adds a preload link per file it
+ * needs; on the first load the router asks for three areas while the app starts, and all those
+ * links in the same task as the start held a slow phone for close to half a second.
+ */
+const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 /** Route `lazy` that takes one component out of the chunk of its area. */
 function from<Area extends keyof Areas>(
   area: Area,
   pick: (module: AreaModule<Area>) => ComponentType,
 ) {
-  return async () => ({ Component: pick((await areas[area]()) as AreaModule<Area>) });
+  return async () => {
+    await nextTask();
+    return { Component: pick((await areas[area]()) as AreaModule<Area>) };
+  };
 }
 
 /** A guard, the frame of its area inside it, and the screens inside the frame. */
