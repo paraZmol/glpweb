@@ -37,8 +37,9 @@ test('the central on a phone has one bar and reaches every destination from it',
   await expect(bar.getByText('Quién trabaja contigo')).toBeVisible();
   await bar.getByRole('link', { name: /Vehículos/ }).click();
   await expect(page).toHaveURL(/\/central\/vehiculos$/);
-  // The new page's heading takes the focus.
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  // The new page's heading takes the focus, and keeps it: not the heading of the page that
+  // fades out, which unmounts and drops the focus to <body> (CI flake, 2026-12-17).
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus vehículos.' })).toBeFocused();
   // Standing on something under "Más" marks it, and no tabs of sections appear on top.
   const more = bar.getByRole('button', { name: 'Más, ahora en Vehículos' });
   await expect(more).toHaveAttribute('aria-current', 'page');
