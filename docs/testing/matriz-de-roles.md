@@ -69,9 +69,16 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 
 Instalable (7.1–7.2), igual para todos los roles: en cualquier ruta, la franja «Hay una versión
 nueva de Hornilla.» aparece solo con una versión esperando («Actualizar», «Después»; si hay algo
-escrito sin enviar, pregunta antes). En `/cuenta`, el panel «Instala Hornilla» aparece solo si el
-navegador permite instalar (Chromium en Android o escritorio, o los pasos de Compartir en iPhone
-y iPad) y la app no está ya instalada.
+escrito sin enviar, pregunta antes: «Lo que escribiste y no enviaste se perderá si actualizas
+ahora.», con «Seguir editando» y «Actualizar igual», y el foco vuelve al campo que se editaba o
+al título de la pantalla). Mientras dice «Actualizando Hornilla…» no ofrece «Después»; si la
+actualización se traba dos veces, añade «Si sigue igual, cierra y abre Hornilla.». Al volver al
+inicio de su área con una versión esperando, la franja se ve entera aunque antes se hubiera
+bajado. En las rutas `/reparto…` sus botones miden 56 px y quedan separados al menos 12 px. En
+`/cuenta`, el panel «Instala Hornilla» aparece solo si el navegador permite instalar (Chromium en
+Android o escritorio, o los pasos de Compartir en iPhone y iPad) y la app no está ya instalada;
+también para el repartidor que cerró la tarjeta de `/reparto` con «Ahora no» o «Entendido» (es su
+otra vía para instalar).
 
 | Ruta | VI | SV | ST | CL | RE | CE | DU | DO | DS | SA |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -89,7 +96,7 @@ y iPad) y la app no está ya instalada.
 | `/aceptar-terminos` | → ingresar | ve el aviso | ve | → su área | → su área | → su área | → su área | → su área | → su área | → su área |
 | `/inicio`, `/pedidos`, `/cuenta` | → ingresar | ve el aviso | → `/aceptar-terminos` | ve | ve | ve | ve | ve | ve | ve |
 | `/distribuidora/nueva` | → ingresar | ve el aviso | → `/aceptar-terminos` | ve | ve | ve | ve (hasta 3) | ve (hasta 3) | ve el aviso "por ahora no puedes registrar otra" | ve |
-| `/reparto` (4.5, 5.1) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve: sin jornada aprobada (no abierta, esperando aprobación, en pausa o rechazada con su motivo) lo dice y lleva a `/reparto/jornada`, y debajo, si el navegador permite instalar y no la cerró antes, la tarjeta «Instala Hornilla en tu celular» (7.1; «Ahora no» o «Entendido» la quita para siempre en ese dispositivo); con jornada aprobada y libre, los pedidos por tomar; con un pedido en mano, ese pedido y ninguna lista | → su área | → su área | → su área | → su área | → su área |
+| `/reparto` (4.5, 5.1) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve: sin jornada aprobada (no abierta, esperando aprobación, en pausa o rechazada con su motivo) lo dice y lleva a `/reparto/jornada`, y debajo, si el navegador permite instalar y no la cerró antes, la tarjeta «Instala Hornilla en tu celular» (7.1; «Ahora no» o «Entendido» la quita para siempre de `/reparto` en ese dispositivo, y el panel de `/cuenta` sigue ofreciendo instalar; a 360 px, al bajar hasta el final, sus botones quedan por encima de la barra inferior); con jornada aprobada y libre, los pedidos por tomar; con un pedido en mano, ese pedido y ninguna lista | → su área | → su área | → su área | → su área | → su área |
 | `/reparto/jornada` (5.1–5.2, mínimo adelantado) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve su jornada (esperando, aprobada con la carga que contó la central, rechazada con motivo) y, si no tiene una abierta y la distribuidora se puede escribir, el formulario para abrirla; con la distribuidora en solo lectura, solo el aviso | → su área | → su área | → su área | → su área | → su área |
 | `/reparto/catalogo` (3.1) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve el catálogo de A en solo lectura (también lo retirado), sin un solo botón | → su área | → su área | → su área | → su área | → su área |
 | `/central` | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | → su área | ve (la de A) | ve (la de A) | ve (la de B, nada de A) | ve, con aviso de solo lectura | → su área |
@@ -457,3 +464,4 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-16 | Novena pasada, sobre jornada, cobro, pausa, cuadre y liquidación (5.1–5.5) a 390 y 1440 px: repartidor (abrir con la pista del kilometraje, aprobación de la central, aceptar, en camino, llegué, los 30 s, efectivo con vuelto, Yape y Plin con y sin número, pausa propia y de la oficina en vivo, no terminar con pedido en mano, kilometraje vacío/bajo/enorme, cuadre, su liquidación con kilometraje corregido y el historial), central (pausar con pregunta, "Por liquidar" sin dinero, "Liquidadas", URL directa a una liquidación: 403 al leerla), titular (liquidar con y sin diferencia, nota con emoji, kilometraje corregido, vista cerrada, número de Yape o Plin que devuelve la ficha a revisión y se aprueba), cliente (línea de Yape en curso, "Pagaste con…" con vuelto y comprobante), visitante, repartidor y titular de B (todo rechazado, también por reglas), suspendida en vivo (sin pausa, sin entregar, liquidar en solo lectura), términos 0.9 y privacidad 0.10 vencidos. Dos MEDIO y un BAJO (§4c) | `fase-5/q-rw` |
 | 2026-12-16 | Arreglos de la novena pasada (no es una pasada nueva): las tres de §4c, más los botones de pago con su ancho a 390 px y la pastilla "Sobra" con un más en vez de las barras de pausa | `fase-5/pantallas-reparto` |
 | 2026-12-16 | No es una pasada: fila del cobro con Yape o Plin solo con número de la distribuidora (decisión anti-robo). Lado de datos y reglas en `fase-5/yape-sin-numero`; la pantalla que esconde Yape y Plin llega aparte. Sin recorrer todavía con `role-walker` | `fase-5/yape-sin-numero` |
+| 2026-12-17 | No es una pasada: hallazgos del `ux-reviewer` sobre instalar y la versión nueva (7.1–7.2): botones de 56 px en la franja de las rutas del repartidor, texto de confirmación nuevo y foco devuelto, sin «Después» mientras actualiza, segunda traba con su línea, la franja entera al volver al inicio del área, la tarjeta de `/reparto` libre de la barra inferior a 360 px y el panel de `/cuenta` como otra vía del repartidor. Probadas en `tests/e2e/field/pwa.spec.ts` y `pwa-street.spec.ts`; sin recorrer todavía con `role-walker` | `fase-7/instalable` |
