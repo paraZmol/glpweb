@@ -49,15 +49,30 @@ function onlyChanges(fields)   { return request.resource.data.diff(resource.data
 Lo que las reglas **no** pueden garantizar (unicidad compleja, agregados, enviar push, elegir al
 repartidor más cercano) se anota como riesgo y va al Worker (`worker/`, verifica el ID token).
 
-## 4. Realtime Database (solo posiciones)
-- `/locations/{d}/{driverUid}`: escribe solo ese repartidor; lee el personal de `d`
-  (según `/staff/{d}/{uid}`, espejo del rol que escribe el dueño junto con `members`).
-- `/orderTracking/{orderId}`: escribe el repartidor asignado; lee solo `customerUid` guardado ahí.
-  Se borra al entregar o cancelar.
-- Validar en reglas: lat/lng numéricos en rango, `ts <= now`, sin campos extra.
-- `onDisconnect()` marca al repartidor como desconectado.
-- Conectar RTDB (`goOnline`) solo con mapa abierto o jornada activa; `goOffline` al salir
-  (límite gratis: 100 conexiones simultáneas).
+## 4. Realtime Database (solo posiciones; PLAN §11 2026-12-16)
+Sus reglas no leen Firestore y no hay servidor: **no hay espejo del rol**. El acceso va por
+**llaves que reparte Firestore** (patrón de las invitaciones: secreto como id + leer sin listar).
+- `/distributors/{d}/trackingKeys/current` = `{ key, rotatedAt, rotatedBy }`: lo lee solo el
+  personal activo; lo crea cualquier miembro activo si falta; lo renueva solo el titular (también
+  en solo lectura). **Desactivar a alguien exige renovarla en la misma petición** (`members`:
+  `renewsTrackingKey`, +1 `getAfter`). Repos: `src/data/tracking-keys-repo.ts`.
+- `/locations/{d}/{llave}/{uid}`: lo escribe solo esa cuenta y solo donde dice su puntero
+  `/publishers/{uid}/location`; se lee bajo una llave con forma válida, nunca se lista
+  `/locations/{d}`. Quien tiene la llave puede borrar el nodo entero (la app del titular limpia
+  la vieja tras renovar: `clearLocations`).
+- `/orderTracking/{trackingKey}`: la llave va en `orderContacts/{id}.trackingKey` (solo pedidos
+  de la app): la leen el cliente, la oficina y el repartidor mientras lo lleva. Escribe quien se
+  nombra en `driverUid` con su puntero `/publishers/{uid}/tracking`; la pantalla del cliente solo
+  la muestra si es el repartidor del pedido (`shownTracking`). Se borra al entregar o dejar el
+  pedido.
+- Forma validada: lat/lng en rango, precisión ≤ 50 m, rumbo y velocidad opcionales acotados,
+  estado `free|busy|paused`, `online`, `ts == now` (hora del servidor) y ≥ 2 s entre escrituras;
+  ningún otro campo. `onDisconnect()` solo puede poner `online: false`.
+- Conectar solo con mapa abierto o jornada activa: cada uso hace `holdRealtime()` y lo suelta;
+  con nadie sosteniéndola, `goOffline` (`src/data/realtime.ts`). No publicar sin conexión (la
+  escritura llegaría tarde con hora nueva).
+- Tests: `firebase/tests/realtime-*.rules.test.ts` (con `realtime-helpers.ts`); mutantes en
+  `scripts/mutate-database-rules.mjs` (`npm run test:mutation:database`).
 
 ## 5. Transacciones
 - Más de un documento → `runTransaction` o `writeBatch`. Orden fijo de lectura:

@@ -5223,6 +5223,82 @@ const MUTANTS = [
     "onlyChanges(['status', 'resumedBy', 'resumedAt', 'updatedAt'])",
     "onlyChanges(['status', 'resumedBy', 'resumedAt', 'pausedBy', 'pausedAt', 'updatedAt'])",
   ],
+  // PLAN 6.1 (§11 2026-12-16): the key of the live positions and the key of each order's
+  // tracking, which decide who reaches Realtime Database.
+  [
+    'K01',
+    'the key of the positions read by any account',
+    "allow get: if keyId == 'current' && isStaff(d);",
+    "allow get: if keyId == 'current' && signedInWithGoogle();",
+  ],
+  [
+    'K02',
+    'the key of the positions created by any account',
+    '&& isNewTrackingKey(request.resource.data)\n          && isStaff(d);',
+    '&& isNewTrackingKey(request.resource.data)\n          && signedInWithGoogle();',
+  ],
+  [
+    'K03',
+    'the key of the positions renewed by any member',
+    "&& request.resource.data.key != resource.data.key\n          && hasRole(d, ['owner']);",
+    '&& request.resource.data.key != resource.data.key\n          && isStaff(d);',
+  ],
+  [
+    'K04',
+    'the key of the positions renewed to the same key',
+    '&& request.resource.data.key != resource.data.key\n',
+    '',
+  ],
+  ['K05', 'a key of any shape', '&& isTrackingKey(data.key)', '&& data.key is string'],
+  [
+    'K06',
+    'a key dated by the device',
+    '&& data.rotatedAt == request.time',
+    '&& data.rotatedAt is timestamp',
+  ],
+  [
+    'K07',
+    'a key signed by anybody',
+    '&& data.rotatedBy == request.auth.uid',
+    '&& data.rotatedBy is string',
+  ],
+  [
+    'K08',
+    'a key with fields of its own',
+    "hasExactly(data, ['key', 'rotatedAt', 'rotatedBy'])",
+    "data.keys().hasAll(['key', 'rotatedAt', 'rotatedBy'])",
+  ],
+  [
+    'K09',
+    'other documents next to the key',
+    "allow create: if keyId == 'current'\n",
+    'allow create: if true\n',
+  ],
+  ['K10', 'someone switched off without renewing the key', '|| renewsTrackingKey())', '|| true)'],
+  [
+    'K11',
+    'a key renewed in an earlier request counts',
+    'return getAfter(trackingKeyPath(d)).data.rotatedAt == request.time;',
+    'return exists(trackingKeyPath(d));',
+  ],
+  [
+    'K12',
+    'a tracking key in a phone order',
+    '(isTrackingKey(data.trackingKey) && data.customerUid != null))',
+    'isTrackingKey(data.trackingKey))',
+  ],
+  [
+    'K13',
+    'a tracking key of any shape',
+    '|| (isTrackingKey(data.trackingKey) && ',
+    '|| (data.trackingKey != null && ',
+  ],
+  [
+    'K14',
+    'a contact with fields of its own',
+    "'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey'\n",
+    "'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey', 'note'\n",
+  ],
 ];
 
 /**

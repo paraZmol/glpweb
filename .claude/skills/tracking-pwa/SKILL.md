@@ -20,8 +20,13 @@ description: Ubicación en tiempo real, mapas, PWA y avisos en glpWEB — captur
 - Publicar cuando: pasaron ≥ 5 s **y** se movió ≥ 10 m (con pedido activo); ≥ 30 s libre.
   Descartar lecturas con `accuracy > 50 m`.
 - Solo se publica con jornada `approved`. En pausa o sin jornada: nada.
-- Destino: RTDB `/locations/{d}/{uid}` = `{ lat, lng, heading, speed, accuracy, ts, state }`
-  y, con pedido activo, `/orderTracking/{orderId}`. Nunca a Firestore (cuota).
+- Destino: RTDB `/locations/{d}/{llave}/{uid}` = `{ lat, lng, heading?, speed?, accuracy,
+  state, online, ts }` y, con pedido activo, `/orderTracking/{trackingKey}` (las llaves salen de
+  Firestore; ver `firebase-tenancy` §4). Nunca a Firestore (cuota). Dominio:
+  `src/domain/tracking/` (`publishableFixOf`, `shouldPublish`, `locationStateOf`,
+  `trackingKeyToPublish`, `shownTracking`, `visibleLocations`, `freshnessOf`); datos:
+  `src/data/positions-repo.ts` (`startPublishing`, `watch*`, `clearLocations`).
+- Además de la cadencia, una señal de vida cada 30 s aunque no se mueva.
 - `onDisconnect().update({ online: false })`.
 - No se guarda historial de recorrido en el MVP (privacidad y cuota).
 
