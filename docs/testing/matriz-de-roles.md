@@ -301,6 +301,10 @@ Lo que cada rol consigue llamando a la base con su propia sesión, sin pasar por
 | Calificaciones: crear | rechaza | rechaza | rechaza | una vez, solo su pedido entregado, con el repartidor del pedido (también en solo lectura y con la cuenta bloqueada) | rechaza | rechaza | rechaza | rechaza | — | rechaza |
 | Calificaciones: cambiar o borrar | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza |
 | Liquidaciones (`shiftSettlements/{id}`, 5.5): leer una | rechaza | rechaza | rechaza | rechaza | la de su propia jornada | rechaza (403, probado en `office-settlement.spec.ts`) | puede | rechaza | puede leer (sin probar) | rechaza |
+| Reportes, operación del día (`dailyOps/{día}`, 8.1, §11 2026-12-16; sin dinero): leer uno o listar un rango (tope 31) | rechaza | rechaza | rechaza | rechaza | rechaza | puede (probado en `day-summaries.rules.test.ts`) | puede | rechaza en A | puede (solo lectura) | rechaza |
+| Reportes, operación del día: guardar un día ya terminado en hora de Perú | rechaza | rechaza | rechaza | rechaza | rechaza | puede si aún no está; no reescribe el del titular | puede y recalcula | rechaza en A | rechaza (solo lectura) | rechaza |
+| Reportes, dinero del día (`dailySales/{día}`; invariante 14): leer, listar o guardar | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | puede (guardar solo un día terminado) | rechaza en A | leer sí; guardar rechaza | rechaza |
+| Reportes: borrar un resumen, o guardar el de hoy o un día futuro | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza |
 | Realtime Database: leer o escribir cualquier ruta | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza | rechaza |
 
 ## 4. Celdas sin probar

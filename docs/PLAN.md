@@ -372,7 +372,9 @@ Estimación: una persona con Claude, ~25 h/semana.
 
 ### Fase 8 — Reportes
 - [ ] 8.1 Resumen del día y por rango; tiempos de entrega; por repartidor
+  - [x] Datos (2026-12-16, rama `fase-8/reportes`; §11): dominio `src/domain/reports/` (día de Perú, rango de hasta 31 días, operación sin dinero, ventas, tiempo de entrega promedio y mediana, puntualidad contra `promisedMinutes`, por repartidor, calificación promedio), resúmenes `dailyOps` y `dailySales` con reglas, tests `firebase/tests/day-summaries.rules.test.ts` y casos en `google-session-only`, mutantes `DS01`–`DS33`, repositorio `src/data/reports-repo.ts` con test contra el emulador, caso de uso `loadReport` y `useReport` en `src/features/reports/`. **Falta**: pantallas
 - [ ] 8.2 Exportar CSV (pedidos, jornadas)
+  - [x] Datos (2026-12-16, rama `fase-8/reportes`): escape y protección contra fórmulas en `src/domain/reports/csv.ts`; `exportOrdersCsv` y `exportShiftsCsv` (solo titular, sin contacto del cliente) en `src/features/reports/export-csv.ts`; `saveTextFile` en `src/lib/`. **Falta**: pantallas
 
 ### Fase 9 — Plataforma y planes
 - [ ] 9.1 Panel del super admin: distribuidoras, estado, mapa global

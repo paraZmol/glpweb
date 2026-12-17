@@ -402,5 +402,14 @@ correos.
   recorre, pero `keys()[i]` sí: validar un mapa pequeño con una condición por posición
   (`n < k || …`). Límite del servicio: **20 documentos distintos por petición de varios documentos**
   (el emulador no lo aplica): aprobar 6 productos lee 15.
+- **Resúmenes del día de los reportes** (PLAN 8.1, §11 2026-12-16). `dailyOps/{AAAA-MM-DD}` (operación
+  sin dinero: titular y central) y `dailySales/{AAAA-MM-DD}` (dinero: solo el titular). Patrón
+  **caché validada por forma**: la app de quien abre primero un día cerrado (terminado en hora de
+  Perú, todos sus pedidos finales, sin tope alcanzado) lo calcula de los pedidos y lo guarda; desde
+  entonces se lee un documento por día. Las reglas exigen día terminado (`request.time` > medianoche
+  UTC + 29 h), distribuidora escribible, firma (`computedBy`, `computedAt == request.time`) y forma
+  acotada; no pueden comprobar las sumas (riesgo aceptado). La central crea solo la operación y no
+  reescribe la del titular; el titular recalcula. Consulta de rango por `day` con `limit <= 31`.
+  Mutantes `DS01`–`DS33`.
 - **Cobertura en reglas**: sin trigonometría; distancia equirectangular con el coseno por serie
   y 0,1 % de margen (`coverageHolds`), igual que `haversineKm` dentro de 50 km.
