@@ -1,6 +1,6 @@
 # Cookies y almacenamiento en tu dispositivo
 
-> **BORRADOR v0.7 (2026-12-16) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.8 (2026-12-17) — pendiente de revisión por un profesional antes del lanzamiento.**
 
 Hornilla guarda en tu navegador solo lo necesario para funcionar. **No usa cookies de publicidad
 ni de seguimiento, ni herramientas de analítica de terceros.**
@@ -15,6 +15,9 @@ ni de seguimiento, ni herramientas de analítica de terceros.**
 | Distribuidora elegida, junto con el identificador interno de tu cuenta (solo si trabajas en una distribuidora) | Abrir tu panel en la última distribuidora que elegiste | Hasta que elijas otra o cierres sesión |
 | Marca interna de la sesión en este dispositivo (un código al azar, que no te identifica) | Saber qué copia local hay que borrar al cerrar sesión y terminar de borrarla si quedó pendiente | Hasta que se borra la copia local |
 | Marca de que ya viste el aviso de almacenamiento | No mostrártelo cada vez | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
+| Marca de que cerraste la invitación a instalar Hornilla en el inicio del repartidor ("Ahora no" o "Entendido"). Solo dice que la cerraste en este dispositivo; no contiene datos tuyos | No volver a mostrarte esa invitación | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
+| Archivos de la aplicación (su código, estilos, letras e iconos), que guarda el trabajador de servicio del navegador (service worker) en el almacenamiento de caché. Son los mismos para todas las personas: no contienen tus datos, ni los de ninguna distribuidora, ni tu sesión | Instalar Hornilla y abrirla sin conexión después de la primera visita | Cada versión nueva reemplaza a la anterior; los de la versión vieja se borran al activar la nueva. Si no vuelves a abrir Hornilla, quedan hasta que borres los datos del sitio. Cerrar sesión no los borra |
+| Algunas fotos de la aplicación (las mismas para todos), guardadas en ese almacenamiento de caché la primera vez que las ves: hasta 40 y por un máximo de 30 días | Que se vean otra vez sin gastar datos | Hasta 30 días desde que se guardaron, o hasta que borres los datos del sitio. Cerrar sesión no las borra |
 
 El modo claro u oscuro no se guarda: la aplicación sigue el ajuste de tu dispositivo.
 
@@ -34,18 +37,31 @@ botón para actualizar y, al tocarlo, guarda en el almacenamiento de sesión de 
 de ese intento (no te identifica ni contiene datos tuyos). Sirve para no ofrecer la misma
 actualización en bucle si falla; se borra al cerrar la pestaña y nunca sale del dispositivo.
 
-Técnicamente se usan el almacenamiento local, la base de datos interna del navegador y, solo para
-esa marca, el almacenamiento de sesión de la pestaña. Hornilla no crea cookies propias. El servicio de Google que aloja las cuentas y los datos (Firebase) guarda en
+Técnicamente se usan el almacenamiento local, la base de datos interna del navegador, el
+almacenamiento de caché del navegador con su trabajador de servicio (solo para los archivos y las
+fotos de la aplicación, que son iguales para todos) y, solo para esa marca, el almacenamiento de
+sesión de la pestaña. Hornilla no crea cookies propias. El servicio de Google que aloja las cuentas y los datos (Firebase) guarda en
 esas mismas áreas sus propios registros técnicos, por ejemplo para coordinar varias pestañas
 abiertas o para terminar el ingreso con Google cuando el navegador no deja abrir una ventana;
 Hornilla no los usa para publicidad ni para seguirte. Al tocar "Continuar con Google", que es la
 única forma de ingresar, se abre una ventana de Google, que usa sus propias cookies para reconocer tu cuenta de Google según su política;
 Hornilla no las lee.
 
+## Instalar Hornilla y abrirla sin conexión
+El trabajador de servicio solo guarda archivos de la propia aplicación, los mismos para todas las
+personas. **No guarda ni intercepta** tus datos, tu sesión ni lo que se lee de las cuentas y bases
+de datos (eso sigue en la copia local de arriba), ni las imágenes del mapa ni la búsqueda de
+direcciones: esas peticiones van directo del navegador a sus servicios, sin pasar por él. Por eso
+cerrar sesión no borra estos archivos y no hace falta. Cuando hay una versión nueva, la aplicación
+te avisa y tú decides cuándo actualizar; mientras tanto, y cada hora con la aplicación abierta,
+tu navegador le pregunta a Hornilla (a la misma dirección de la aplicación, a nadie más) si hay
+una versión nueva, como cualquier carga de la página. Para instalarla, el navegador usa un archivo
+de descripción de la aplicación (nombre, colores e iconos) que no contiene datos tuyos. Nada de
+esto envía información tuya a terceros ni sirve para seguirte. Borrar los datos del sitio desde los
+ajustes del navegador también borra estos archivos.
+
 ## Lo que se añadirá más adelante
-Todavía no existen. Esta página se actualizará antes de activarlos:
-- Archivos de la aplicación, para instalarla y abrirla sin conexión; durarán hasta la siguiente
-  actualización.
+Todavía no existe. Esta página se actualizará antes de activarlo:
 - Identificador para avisos, para enviarte el estado de tu pedido si lo permites; durará hasta
   que desactives los avisos o cierres sesión.
 
@@ -78,6 +94,12 @@ con enlace a esta página, y no un panel de consentimiento. **Si en el futuro se
 publicidad, antes se pedirá tu consentimiento expreso** y esta página se actualizará.
 
 ## Historial de cambios
+- 0.8 (2026-12-17): pasos 7.1 y 7.2 del plan (aplicación instalable y sin conexión). Se declaran los
+  archivos de la aplicación y algunas fotos, que guarda el trabajador de servicio en la caché del
+  navegador (iguales para todos, sin datos personales ni de las cuentas; cerrar sesión no los
+  borra), la marca de que se cerró la invitación a instalar (almacenamiento local) y la consulta
+  horaria de versión nueva a la propia aplicación. El identificador para avisos sigue pendiente.
+  No se añade ninguna cookie, analítica ni tercero.
 - 0.7 (2026-12-16): fase 5 del plan. La copia local puede incluir la liquidación de una jornada, solo en el dispositivo del titular y del repartidor que la leyeron, y la lista de jornadas liquidadas y el último kilometraje de un vehículo, y se borra igual al cerrar sesión. No hay nada nuevo de otro tipo: la fase 5 no añade cookies ni otro almacenamiento.
 - 0.6, pantallas de error (paso 4.7 del plan; la 0.6 no se había publicado, por eso se amplía en
   lugar de abrir una 0.7): se declara la marca de la hora del último intento de actualizar la

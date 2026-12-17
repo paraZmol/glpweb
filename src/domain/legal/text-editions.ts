@@ -10,7 +10,7 @@
 import { PRIVACY_VERSION, TERMS_VERSION } from './versions';
 
 /** Nobody accepts the cookie notice, but it is published with a version and a date like the others. */
-export const COOKIES_VERSION = '0.7';
+export const COOKIES_VERSION = '0.8';
 
 export const LEGAL_TEXT_IDS = ['terms', 'privacy', 'cookies'] as const;
 export type LegalTextId = (typeof LEGAL_TEXT_IDS)[number];
@@ -154,6 +154,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       version: '0.7',
       publishedOn: '2026-12-16',
       sha256: 'f154fc7f0ccfdceef7863acca3d513b32245e7e10252bdf3b4ea822088912296',
+    },
+    {
+      version: '0.8',
+      publishedOn: '2026-12-17',
+      sha256: '917b15e7c80b5afb3453c1ad4175cdd9a81d00f61c2df1e5fe8a25a2be1fcf5f',
     },
   ],
 };
