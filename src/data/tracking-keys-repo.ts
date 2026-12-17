@@ -64,7 +64,7 @@ export interface RenewedKey {
 /**
  * Owner only, also while read-only: replaces the key of the positions, so whoever held the old
  * one reaches nothing new (switching someone off does it on its own, in `changeStaffMember`).
- * Clear what was left under the old key afterwards (`clearLocations` in positions-repo.ts).
+ * Clean the old key afterwards (`readLocations`, `leftUnderOldKey`, `removeLocations`).
  * Throws `PermissionDeniedError` or `OfflineError`. Cost: 1 read + 1 write, 1 lookup each.
  */
 export function renewLocationsKey(d: string, uid: string): Promise<RenewedKey> {

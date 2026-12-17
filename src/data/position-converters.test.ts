@@ -73,13 +73,14 @@ describe('parseDriverLocations', () => {
 });
 
 describe('parseTrackedPosition', () => {
-  it('reads the position and who wrote it', () => {
+  it('reads the position under the uid of its driver', () => {
     const { state: _s, ...rest } = STORED;
-    expect(parseTrackedPosition({ ...rest, driverUid: 'driver-a' })?.driverUid).toBe('driver-a');
+    expect(parseTrackedPosition('driver-a', rest)?.driverUid).toBe('driver-a');
   });
 
-  it('skips one without its driver', () => {
-    expect(parseTrackedPosition(STORED)).toBeNull();
+  it('skips one it cannot read', () => {
+    expect(parseTrackedPosition('driver-a', { online: false })).toBeNull();
+    expect(parseTrackedPosition('driver-a', null)).toBeNull();
   });
 });
 
@@ -91,8 +92,9 @@ describe('what is written', () => {
   });
 
   it('carries heading and speed when known', () => {
-    const entry = trackingEntryOf({ ...FIX, headingDegrees: 10, speedMetersPerSecond: 2 }, 'd');
-    expect(entry).toMatchObject({ heading: 10, speed: 2, driverUid: 'd', online: true });
+    const entry = trackingEntryOf({ ...FIX, headingDegrees: 10, speedMetersPerSecond: 2 });
+    expect(entry).toMatchObject({ heading: 10, speed: 2, online: true });
     expect(entry).not.toHaveProperty('state');
+    expect(entry).not.toHaveProperty('driverUid');
   });
 });

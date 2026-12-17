@@ -37,6 +37,7 @@ import type { CancellationRequest } from '../domain/orders/reasons';
 import { ALIVE, isAlive, type OrderStatus, WITH_DRIVER } from '../domain/orders/status';
 import { orderTotals } from '../domain/orders/totals';
 import type { Promotion } from '../domain/pricing/promotion';
+import { startsTracking } from '../domain/tracking/order-tracking';
 import type { OrderActor, OrderActorRole } from '../domain/orders/transitions';
 import { isWritable } from '../domain/tenancy/status';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
@@ -546,8 +547,6 @@ function writeNewOrder(tx: Transaction, orderRef: DocumentReference, order: NewO
       reference: request.address.reference,
     },
     createdAt: serverTimestamp(),
-    // PLAN 6.1: the customer of an app order follows its driver with this key.
-    ...(customerUid ? { trackingKey: newTrackingKey() } : {}),
   });
   const entry = creationEntry({ createdBy, createdAt: new Date() }, byRole);
   tx.set(entryRef, { ...entry, at: serverTimestamp() });
@@ -586,7 +585,9 @@ export interface StatusChange {
  * Delivering costs one more read and one more write (the shift), and the rules 1 more; with
  * Yape or Plin, one more read (the public profile) and the rules 1 more. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
  * add up to 4 + 3. Cancelling adds one read and one write per promotion of the lines, and the
- * rules 1 per promotion (2 for the order, 1 for the promotion).
+ * rules 1 per promotion (2 for the order, 1 for the promotion). Setting an app order out
+ * (`→ onTheWay`) also writes the key of its tracking (`writeOrderTracking`): one more write, and
+ * the rules 1 more read.
  */
 export async function changeOrderStatus(change: StatusChange): Promise<void> {
   const { distributorId: d, orderId, actor } = change;
@@ -620,6 +621,9 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
           lastEntryId: entryRef.id,
         });
         tx.set(entryRef, { ...entry, at: serverTimestamp() });
+        if (startsTracking(change.to, order) && order.customerUid && order.driverUid) {
+          writeOrderTracking(tx, d, orderId, order.driverUid, order.customerUid);
+        }
         writeUnitsGivenBack(tx, d, orderId, unitsBack);
         if (counted) writeDeliveryCount(tx, d, orderId, counted);
       }),
@@ -630,6 +634,26 @@ export async function changeOrderStatus(change: StatusChange): Promise<void> {
     }
     throw error;
   }
+}
+
+/**
+ * The key of the order's tracking (PLAN 6.1, §11 2026-12-16), written by the driver in the
+ * request that sets the order out: a new key each time, so a driver the order left keeps a key
+ * its customer no longer reads. Only the customer and this driver read it.
+ */
+function writeOrderTracking(
+  tx: Transaction,
+  d: string,
+  orderId: string,
+  driverUid: string,
+  customerUid: string,
+) {
+  tx.set(doc(db, paths.orderTracking(d, orderId)), {
+    key: newTrackingKey(),
+    driverUid,
+    customerUid,
+    startedAt: serverTimestamp(),
+  });
 }
 
 /**

@@ -2,19 +2,24 @@
 // screens will use. The key of the positions comes from Firestore; the publisher writes to
 // Realtime Database; switching a driver off renews the key and shuts it out.
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
-import { SEED_DISTRIBUTORS, SEED_USERS } from '../../tests/seed/data';
+import { SEED_DISTRIBUTORS, SEED_ORDER_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
 import { signInAs } from '../../tests/support/emulated-session';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
 import { isTrackingKey } from '../domain/tracking/position';
-import type { DriverLocation, GpsFix } from '../domain/tracking/position';
+import type { DriverLocation, GpsFix, TrackedPosition } from '../domain/tracking/position';
+import type { OrderTracking } from '../domain/tracking/order-tracking';
 import { signOutSession } from './auth-repo';
-import { type AppOrderRequest, getOrderContact, placeAppOrder } from './orders-repo';
+import { changeOrderStatus } from './orders-repo';
+import { watchOrderTrackingKey } from './order-tracking-repo';
+import { paths } from './paths';
 import {
-  clearLocations,
   type Publisher,
+  readLocations,
+  removeLocations,
   startPublishing,
   watchDistributorLocations,
   watchOrderTracking,
@@ -64,6 +69,7 @@ beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: EMULATOR_PROJECT_ID,
     database: { host: EMULATOR_HOST, port: emulatorPorts().database },
+    firestore: { host: EMULATOR_HOST, port: emulatorPorts().firestore },
   });
 });
 
@@ -145,8 +151,15 @@ describe('the positions of a distributor', () => {
     await signInAs(ownerA);
     const { previous, key } = await renewLocationsKey(A.id, ownerA.uid);
     expect(previous).toBe(oldKey);
-    await clearLocations(A.id, oldKey);
-    expect(await locationsOf(oldKey)).toEqual([]);
+    // Still connected: nobody else may remove it; it moves by itself on its next position.
+    const left = await readLocations(A.id, oldKey);
+    expect(
+      await removeLocations(
+        A.id,
+        oldKey,
+        left.map((l) => l.driverUid),
+      ),
+    ).toBe(0);
 
     await signInAs(driverA);
     await publisher?.publish(
@@ -156,6 +169,23 @@ describe('the positions of a distributor', () => {
     );
     await signInAs(ownerA);
     expect((await locationsOf(key)).map((l) => l.driverUid)).toEqual([driverA.uid]);
+    expect(await locationsOf(oldKey)).toEqual([]);
+  });
+
+  it('a tracking the rules refuse never takes the position of the distributor with it', async () => {
+    const key = await publishAsDriverA();
+    // The rules want 2 s between two positions of one entry (MIN_PUBLISH_GAP_SECONDS).
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await expect(
+      publisher?.publish(
+        { distributorId: A.id, locationsKey: key, trackingKey: 'not-a-key' },
+        { ...FIX, point: { lat: -12.06, lng: -77.04 } },
+        'busy',
+      ),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await signInAs(dispatcherA);
+    const [seen] = await locationsOf(key);
+    expect(seen).toMatchObject({ point: { lat: -12.06, lng: -77.04 }, state: 'busy' });
   });
 
   it('stopping removes the position', async () => {
@@ -202,29 +232,62 @@ describe('switching a driver off shuts it out of the positions', () => {
 });
 
 describe('the tracking of an order — PLAN 6 criterion', () => {
-  const appOrder: AppOrderRequest = {
-    distributorId: A.id,
-    customerUid: customer.uid,
-    customerName: customer.displayName,
-    customerPhone: customer.phone,
-    address: { point: { lat: -12.05, lng: -77.04 }, line: 'Calle Ejemplo 123', reference: null },
-    lines: [{ productId: 'p00', saleMode: 'refill', quantity: 2 }],
-    promotions: [],
-    shownTotalCents: 9600,
-  };
+  const ORDER = SEED_ORDER_IDS.assignedA;
 
-  it('an app order carries a key in its contact; the customer follows the driver through it', async () => {
-    await signInAs(customer);
-    const orderId = await placeAppOrder(appOrder);
-    const trackingKey = (await getOrderContact(A.id, orderId))?.trackingKey ?? null;
-    expect(isTrackingKey(trackingKey)).toBe(true);
+  /** The seeded order of driverA, made an app order of the customer past the rules. */
+  async function makeItTheCustomers(): Promise<void> {
+    await env.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), paths.order(A.id, ORDER)), { customerUid: customer.uid }),
+    );
+  }
 
-    await publishAsDriverA(trackingKey);
+  const keyOf = () =>
+    firstValue<OrderTracking | null>((onChange, onError) =>
+      watchOrderTrackingKey(A.id, ORDER, onChange, onError),
+    );
+
+  it('the driver writes the key when it sets out; the customer follows that driver only', async () => {
+    await makeItTheCustomers();
     await signInAs(customer);
-    const seen = await firstValue((onChange, onError) =>
-      watchOrderTracking(String(trackingKey), onChange, onError),
+    expect(await keyOf()).toBeNull();
+
+    await signInAs(driverA);
+    await changeOrderStatus({
+      distributorId: A.id,
+      orderId: ORDER,
+      actor: { uid: driverA.uid, role: 'driver' },
+      from: 'assigned',
+      to: 'onTheWay',
+    });
+    const tracking = await keyOf();
+    expect(tracking).toMatchObject({ driverUid: driverA.uid, customerUid: customer.uid });
+    expect(isTrackingKey(tracking?.key)).toBe(true);
+    await publishAsDriverA(tracking?.key ?? null);
+
+    await signInAs(customer);
+    expect((await keyOf())?.key).toBe(tracking?.key);
+    const seen = await firstValue<TrackedPosition | null>((onChange, onError) =>
+      watchOrderTracking(
+        { trackingKey: String(tracking?.key), driverUid: driverA.uid },
+        onChange,
+        onError,
+      ),
     );
     expect(seen).toMatchObject({ driverUid: driverA.uid, point: FIX.point, online: true });
+  });
+
+  it('a phone order gets no key, and the office never reads one', async () => {
+    await signInAs(driverA);
+    await changeOrderStatus({
+      distributorId: A.id,
+      orderId: ORDER,
+      actor: { uid: driverA.uid, role: 'driver' },
+      from: 'assigned',
+      to: 'onTheWay',
+    });
+    expect(await keyOf()).toBeNull();
+    await signInAs(dispatcherA);
+    await expect(keyOf()).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 
   it('without its key the customer reaches no position of the distributor', async () => {

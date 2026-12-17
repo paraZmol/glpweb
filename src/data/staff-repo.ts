@@ -378,7 +378,7 @@ export function changeStaffMember({
 export interface StaffChangeResult {
   /**
    * The key of the live positions the change retired (switching someone off renews it); null
-   * when it renewed none, or there was none. Clear what is left under it (`clearLocations`).
+   * when it renewed none, or there was none. Clean it afterwards (`leftUnderOldKey`).
    */
   previousLocationsKey: string | null;
 }

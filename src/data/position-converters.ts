@@ -52,11 +52,11 @@ export function parseDriverLocations(raw: unknown): DriverLocation[] {
     .filter((location): location is DriverLocation => location !== null);
 }
 
-/** `/orderTracking/{key}`, or null when there is none or it cannot be read. */
-export function parseTrackedPosition(raw: unknown): TrackedPosition | null {
-  if (!isRecord(raw) || typeof raw.driverUid !== 'string') return null;
+/** `/orderTracking/{key}/{driverUid}`, or null when there is none or it cannot be read. */
+export function parseTrackedPosition(driverUid: string, raw: unknown): TrackedPosition | null {
+  if (!isRecord(raw)) return null;
   const fix = readFix(raw);
-  return fix && { driverUid: raw.driverUid, ...fix };
+  return fix && { driverUid, ...fix };
 }
 
 /** The fields of a fix as stored: heading and speed only when known. */
@@ -77,7 +77,7 @@ export function locationEntryOf(fix: GpsFix, state: LocationState): Raw {
   return { ...fixFields(fix), state };
 }
 
-/** The tracking of an order as the rules accept it: the position and who writes it. */
-export function trackingEntryOf(fix: GpsFix, driverUid: string): Raw {
-  return { ...fixFields(fix), driverUid };
+/** The tracking of an order as the rules accept it: the position (the uid is in the path). */
+export function trackingEntryOf(fix: GpsFix): Raw {
+  return fixFields(fix);
 }

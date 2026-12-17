@@ -32,13 +32,14 @@ import { guardedRealtime, toRealtimeError } from './realtime-errors';
 
 // Live positions in Realtime Database (PLAN 6.1, §11 2026-12-16; tracking-pwa §2). Every
 // function holds the connection only while it works or listens (src/data/realtime.ts). The keys
-// come from Firestore: `tracking-keys-repo.ts` for the distributor, the order's contact for its
-// tracking. Positions are never stored as history (privacy, quota).
+// come from Firestore: `tracking-keys-repo.ts` for the distributor, `order-tracking-repo.ts` for
+// an order. Positions are never stored as history (privacy, quota).
 
-/** Where a driver publishes: its distributor's key and, while it carries an order, the order's. */
+/** Where a driver publishes: its distributor's key and, while on the road, the order's. */
 export interface PublishTarget {
   distributorId: string;
   locationsKey: string;
+  /** `trackingKeyToPublish`: only on the road (`onTheWay`, `arrived`) and never on pause. */
   trackingKey: string | null;
 }
 
@@ -48,7 +49,11 @@ export type PublishOutcome = 'published' | 'offline';
 export interface Publisher {
   /** One reading already filtered (`publishableFixOf`) and judged due (`shouldPublish`). */
   publish(target: PublishTarget, fix: GpsFix, state: LocationState): Promise<PublishOutcome>;
-  /** At the end of the shift: removes its entries and pointers, and lets the connection go. */
+  /**
+   * At the end of the shift: removes its entries and pointers, and lets the connection go. Call
+   * it before signing out: once signed out the rules refuse the removal and the entry stays
+   * until it is orphaned (§11 2026-12-16).
+   */
   stop(): Promise<void>;
 }
 
@@ -72,7 +77,8 @@ function readPlacement(raw: unknown): Placement {
  * Starts publishing the positions of `uid` (a driver whose shift is out): holds the connection
  * until `stop`. Picks up where a previous session left its entries, so the first publication
  * cleans them. Throws `PermissionDeniedError` (not a Google session) or what the network throws.
- * Each publication is one write of a few hundred bytes; Realtime Database bills no writes.
+ * Each publication is one write of a few hundred bytes, two while on the road; Realtime
+ * Database bills no writes.
  */
 export async function startPublishing(uid: string): Promise<Publisher> {
   const release = holdRealtime();
@@ -95,22 +101,26 @@ class RealtimePublisher implements Publisher {
     private readonly release: () => void,
   ) {}
 
+  /**
+   * The position of the distributor and the tracking of the order go in two writes (§11
+   * 2026-12-16): a refusal of one never takes the other with it, so the office keeps seeing the
+   * driver whatever happens to the tracking.
+   */
   async publish(target: PublishTarget, fix: GpsFix, state: LocationState) {
     if (this.stopped) throw new Error('Publisher used after stop()');
     if (!isRealtimeConnected()) return 'offline' as const;
-    const next = {
-      location: `${target.distributorId}/${target.locationsKey}`,
-      tracking: target.trackingKey,
-    };
-    const writes: Record<string, unknown> = {
-      ...this.leaveLocation(next.location),
-      [locationPathOf(next.location, this.uid)]: locationEntryOf(fix, state),
-      [pointerPathOf(this.uid, 'location')]: next.location,
-      ...(await this.trackingWrites(next.tracking, fix)),
-    };
-    await guardedRealtime(() => update(ref(heldDatabase()), writes));
-    this.current = next;
-    await this.armDisconnection();
+    const location = `${target.distributorId}/${target.locationsKey}`;
+    await this.write({
+      ...this.leaveLocation(location),
+      [locationPathOf(location, this.uid)]: locationEntryOf(fix, state),
+      [pointerPathOf(this.uid, 'location')]: location,
+    });
+    this.current = { ...this.current, location };
+    await this.arm('location', location);
+    const writes = this.trackingWrites(target.trackingKey, fix);
+    if (Object.keys(writes).length > 0) await this.write(writes);
+    this.current = { ...this.current, tracking: target.trackingKey };
+    await this.arm('tracking', target.trackingKey);
     return 'published' as const;
   }
 
@@ -120,13 +130,15 @@ class RealtimePublisher implements Publisher {
     try {
       await this.disarm('location', null);
       await this.disarm('tracking', null);
-      const writes = { ...this.leaveLocation(null), ...(await this.trackingWrites(null, null)) };
-      if (Object.keys(writes).length > 0) {
-        await guardedRealtime(() => update(ref(heldDatabase()), writes));
-      }
+      const writes = { ...this.leaveLocation(null), ...this.trackingWrites(null, null) };
+      if (Object.keys(writes).length > 0) await this.write(writes);
     } finally {
       this.release();
     }
+  }
+
+  private write(writes: Record<string, unknown>) {
+    return guardedRealtime(() => update(ref(heldDatabase()), writes));
   }
 
   /** Removes the entry it had elsewhere (another key, another distributor). */
@@ -139,18 +151,15 @@ class RealtimePublisher implements Publisher {
     };
   }
 
-  /**
-   * The tracking of the order it carries now, and the removal of the previous one, unless
-   * another driver took it over (a reassigned order: that entry is no longer this driver's).
-   */
-  private async trackingWrites(next: string | null, fix: GpsFix | null) {
+  /** Its entry under the order it carries now, and the removal of the one it had before. */
+  private trackingWrites(next: string | null, fix: GpsFix | null): Record<string, unknown> {
     const writes: Record<string, unknown> = {};
     const previous = this.current.tracking;
-    if (previous !== null && previous !== next && (await this.stillWrites(previous))) {
-      writes[realtimePaths.orderTracking(previous)] = null;
+    if (previous !== null && previous !== next) {
+      writes[realtimePaths.orderTracking(previous, this.uid)] = null;
     }
     if (next !== null && fix !== null) {
-      writes[realtimePaths.orderTracking(next)] = trackingEntryOf(fix, this.uid);
+      writes[realtimePaths.orderTracking(next, this.uid)] = trackingEntryOf(fix);
       writes[pointerPathOf(this.uid, 'tracking')] = next;
     } else if (previous !== null) {
       writes[pointerPathOf(this.uid, 'tracking')] = null;
@@ -158,37 +167,26 @@ class RealtimePublisher implements Publisher {
     return writes;
   }
 
-  private async stillWrites(trackingKey: string): Promise<boolean> {
-    const path = `${realtimePaths.orderTracking(trackingKey)}/driverUid`;
-    const owner = await guardedRealtime(() => get(ref(heldDatabase(), path)));
-    return owner.val() === this.uid;
+  private pathOf(field: keyof Placement, at: string) {
+    return field === 'location'
+      ? locationPathOf(at, this.uid)
+      : realtimePaths.orderTracking(at, this.uid);
   }
 
-  /** What the server writes if this device disconnects: its entries marked offline. */
-  private async armDisconnection() {
-    const { location, tracking } = this.current;
-    await this.disarm('location', location);
-    await this.disarm('tracking', tracking);
-    if (location !== null && this.armed.location !== location) {
-      await this.arm(locationPathOf(location, this.uid));
-      this.armed.location = location;
-    }
-    if (tracking !== null && this.armed.tracking !== tracking) {
-      await this.arm(realtimePaths.orderTracking(tracking));
-      this.armed.tracking = tracking;
-    }
-  }
-
-  private arm(path: string) {
-    return guardedRealtime(() => onDisconnect(ref(heldDatabase(), path)).update({ online: false }));
+  /** What the server writes if this device disconnects: that entry marked offline. */
+  private async arm(field: keyof Placement, at: string | null) {
+    await this.disarm(field, at);
+    if (at === null || this.armed[field] === at) return;
+    const path = this.pathOf(field, at);
+    await guardedRealtime(() => onDisconnect(ref(heldDatabase(), path)).update({ online: false }));
+    this.armed[field] = at;
   }
 
   /** Cancels what was armed for `field` unless it is still `keep`. */
   private async disarm(field: keyof Placement, keep: string | null) {
     const armed = this.armed[field];
     if (armed === null || armed === keep) return;
-    const path =
-      field === 'location' ? locationPathOf(armed, this.uid) : realtimePaths.orderTracking(armed);
+    const path = this.pathOf(field, armed);
     await guardedRealtime(() => onDisconnect(ref(heldDatabase(), path)).cancel());
     this.armed[field] = null;
   }
@@ -270,17 +268,18 @@ export function watchDriverLocation(
 }
 
 /**
- * The tracking of an order by the key in its contact (null while there is none). Show it only
- * through `shownTracking`, which drops any driver the order does not name.
+ * The tracking of an order: the entry of the driver the order names under the key of its
+ * `OrderTracking` (null while there is none). Show it only through `shownTracking`, which also
+ * hides it once the order leaves the road.
  */
 export function watchOrderTracking(
-  trackingKey: string,
+  where: { trackingKey: string; driverUid: string },
   onChange: (position: TrackedPosition | null) => void,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   return watchHeld(
-    (db) => ref(db, realtimePaths.orderTracking(trackingKey)),
-    (snapshot) => parseTrackedPosition(snapshot.val()),
+    (db) => ref(db, realtimePaths.orderTracking(where.trackingKey, where.driverUid)),
+    (snapshot) => parseTrackedPosition(where.driverUid, snapshot.val()),
     onChange,
     onError,
   );
@@ -303,14 +302,50 @@ export function watchServerTimeOffset(onChange: (offsetMs: number) => void): Uns
 }
 
 /**
- * Removes everything left under an old key of `d`, right after the owner renewed it (switching
- * someone off, or `renewLocationsKey`): whoever kept the old key finds nothing. Every driver
- * moves to the new key on its next publication anyway; this covers those whose app is closed.
+ * Removes these entries of `d` under `key`, one by one; returns how many went. The rules let
+ * anyone holding the key remove only an entry that is disconnected or orphaned (§11
+ * 2026-12-16), so pick them with `orphanedLocations` (a map of the office when it opens) or
+ * `leftUnderOldKey` (right after renewing the key). Best effort: an entry that came back to life
+ * meanwhile is refused and stays.
  */
-export async function clearLocations(d: string, oldKey: string): Promise<void> {
+export async function removeLocations(
+  d: string,
+  key: string,
+  driverUids: readonly string[],
+): Promise<number> {
+  if (driverUids.length === 0) return 0;
   const release = holdRealtime();
   try {
-    await guardedRealtime(() => remove(ref(heldDatabase(), realtimePaths.locations(d, oldKey))));
+    const results = await Promise.allSettled(
+      driverUids.map((uid) =>
+        guardedRealtime(() =>
+          remove(ref(heldDatabase(), realtimePaths.driverLocation(d, key, uid))),
+        ),
+      ),
+    );
+    return results.filter((result) => result.status === 'fulfilled').length;
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Every readable entry of `d` under `key`, once (up to `MAX_LISTENED_LOCATIONS`): to clean an
+ * old key right after renewing it (`leftUnderOldKey`).
+ */
+export async function readLocations(d: string, key: string): Promise<DriverLocation[]> {
+  const release = holdRealtime();
+  try {
+    const snapshot = await guardedRealtime(() =>
+      get(
+        query(
+          ref(heldDatabase(), realtimePaths.locations(d, key)),
+          orderByKey(),
+          limitToFirst(MAX_LISTENED_LOCATIONS),
+        ),
+      ),
+    );
+    return parseDriverLocations(snapshot.val());
   } finally {
     release();
   }
