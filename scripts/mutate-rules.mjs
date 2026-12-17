@@ -5430,8 +5430,8 @@ const MUTANTS = [
   [
     'DS38',
     'a drivers text of any characters',
-    "\n          && value.matches('^(?:[A-Za-z0-9_-]{1,128}:[0-9]{1,9}(?:,[0-9]{1,9}){28};)*$');",
-    ';',
+    "\n          && value.matches('^(?:[A-Za-z0-9_-]{1,128}:[0-9]{1,9}(?:,[0-9]{1,9}){28};)*$')",
+    '',
   ],
   ['DS39', 'a driver uid of any characters', '(?:[A-Za-z0-9_-]{1,128}:', '(?:[^;]{1,128}:'],
   ['DS40', 'a driver with bands missing', '(?:,[0-9]{1,9}){28};)*$', '(?:,[0-9]{1,9}){0,28};)*$'],
@@ -5477,6 +5477,18 @@ const MUTANTS = [
     'more drivers than the cap in the sales',
     '&& data.drivers.size() <= 100;\n      }\n\n      match /dailyOps',
     '&& data.drivers.size() <= 101;\n      }\n\n      match /dailyOps',
+  ],
+  [
+    'DS49',
+    'more drivers than the cap in the text of the operation',
+    "&& value.split(';').size() <= 100;",
+    "&& value.split(';').size() <= 101;",
+  ],
+  [
+    'DS50',
+    'any number of drivers in the text of the operation',
+    "\n          && value.split(';').size() <= 100;",
+    ';',
   ],
 ];
 

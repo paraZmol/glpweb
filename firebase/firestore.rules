@@ -380,7 +380,7 @@ rules_version = '2';
 //   day: = {day} · version: 2 · orders, refillUnits, fullUnits: int 0..99999999
 //   byStatus: { every status: int } · byOrigin: { app, phone: int } · cancelled: { every reason:
 //   int } · drivers: text `uid:delivered,units,onTime,totalMinutes,band0,…,band24;` per driver,
-//   up to 45000 characters
+//   up to 45000 characters and 100 drivers
 //   computedBy: the caller · computedAt: request.time
 //
 // /distributors/{d}/dailySales/{day}  the money of that day (glp-domain §6.14): the owner only, in
@@ -3715,11 +3715,14 @@ service cloud.firestore {
 
       // Same pattern and length as encodeDrivers() in src/domain/reports/driver-codec.ts: per
       // driver `uid:delivered,units,onTime,totalMinutes,band0,…,band24;`. One text, so every
-      // character is checked and the size is capped (a map of maps could not be).
+      // character is checked and the size is capped (a map of maps could not be). Up to 100
+      // drivers (MAX_SUMMARY_DRIVERS): split() drops the empty part after the last `;`, so 100
+      // entries are 100 parts (an empty text is one); the pattern alone takes some 700 short ones.
       function isDriversText(value) {
         return value is string
           && value.size() <= 45000
-          && value.matches('^(?:[A-Za-z0-9_-]{1,128}:[0-9]{1,9}(?:,[0-9]{1,9}){28};)*$');
+          && value.matches('^(?:[A-Za-z0-9_-]{1,128}:[0-9]{1,9}(?:,[0-9]{1,9}){28};)*$')
+          && value.split(';').size() <= 100;
       }
 
       function isStatusTallies(tallies) {
