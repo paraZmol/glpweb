@@ -274,15 +274,37 @@ function writeOrders(batch: Batch, db: Db, distributor: SeedDistributor) {
   for (const order of distributor.orders ?? []) writeOrder(batch, db, distributor, order);
 }
 
-function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: SeedOrder) {
-  const { id: d, products } = distributor;
-  const lines = order.lines.map(({ productId, saleMode, quantity }) => {
-    const product = products.find((candidate) => candidate.id === productId);
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+/** Peru is UTC−5 all year: the day of the reports (src/domain/reports/report-day.ts). */
+const PERU_OFFSET_MS = -5 * HOUR_MS;
+/** A cancelled order of the history is cancelled this long after it was made. */
+const CANCEL_AFTER_MINUTES = 6;
+
+/** When an order was made: `SEED_CREATED_AT`, or its earlier day in Peru for the history. */
+function madeAtOf(order: SeedOrder): Timestamp {
+  const { history } = order;
+  if (!history) return createdAt;
+  const now = Date.now();
+  const peruMidnight = Math.floor((now + PERU_OFFSET_MS) / DAY_MS) * DAY_MS - PERU_OFFSET_MS;
+  return Timestamp.fromMillis(peruMidnight - history.daysAgo * DAY_MS + history.hour * HOUR_MS);
+}
+
+/** Minutes after the order of each step reached: one apart, or spread over the delivery time. */
+function stepMinutesOf(order: SeedOrder): number[] {
+  const after = order.history?.deliveredAfterMinutes;
+  return after ? [2, 4, after - 2, after] : [1, 2, 3, 4];
+}
+
+function priceLines(distributor: SeedDistributor, order: SeedOrder) {
+  const promotion = distributor.promotions?.find((p) => p.id === order.history?.promotionId);
+  return order.lines.map(({ productId, saleMode, quantity }) => {
+    const product = distributor.products.find((candidate) => candidate.id === productId);
     const price = saleMode === 'full' ? product?.fullPriceCents : product?.refillPriceCents;
     if (!product || typeof price !== 'number')
       throw new Error(`Seed order: no price for ${productId}`);
     const { brand, name, weightKg } = product;
-    const listPriceCents = price;
+    const off = promotion?.productId === productId ? promotion.amountCents : 0;
     return {
       productId,
       saleMode,
@@ -290,15 +312,36 @@ function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: S
       brand,
       name,
       weightKg,
-      listPriceCents,
-      unitPriceCents: price,
-      discountCents: 0,
-      promotionId: null,
-      promotionTitle: null,
+      listPriceCents: price,
+      unitPriceCents: price - off,
+      discountCents: off * quantity,
+      promotionId: off > 0 && promotion ? promotion.id : null,
+      promotionTitle: off > 0 && promotion ? promotion.title : null,
     };
   });
+}
+
+function paymentOf(order: SeedOrder, totalCents: number) {
+  const method = order.history?.method ?? 'cash';
+  if (order.status !== 'delivered') return null;
+  if (method !== 'cash') return { method, amountCents: totalCents };
+  if (order.paidWithCents === undefined) return null;
+  return {
+    method,
+    amountCents: totalCents,
+    paidWithCents: order.paidWithCents,
+    changeCents: order.paidWithCents - totalCents,
+  };
+}
+
+function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: SeedOrder) {
+  const { id: d } = distributor;
+  const lines = priceLines(distributor, order);
   const totalCents = lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
-  const at = (step: number) => Timestamp.fromMillis(createdAt.toMillis() + step * MINUTE_MS);
+  const madeAt = madeAtOf(order);
+  const minutes = stepMinutesOf(order);
+  const at = (step: number) =>
+    Timestamp.fromMillis(madeAt.toMillis() + (minutes[step - 1] ?? step) * MINUTE_MS);
   const author = order.customer ?? order.takenBy?.user;
   if (!author) throw new Error(`Seed order ${order.id}: nobody placed it`);
   const steps = ORDER_STEPS.slice(
@@ -308,8 +351,11 @@ function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: S
   const timestamps = Object.fromEntries(
     steps.map((step, index) => [STEP_TIMESTAMP[step], at(index + 1)]),
   );
-  const delivered = order.status === 'delivered' && order.paidWithCents !== undefined;
-  const last = steps.length;
+  const cancelReason = order.history?.cancelReason ?? null;
+  const cancelledAt = cancelReason
+    ? Timestamp.fromMillis(madeAt.toMillis() + CANCEL_AFTER_MINUTES * MINUTE_MS)
+    : null;
+  const last = steps.length + (cancelReason ? 1 : 0);
   batch.set(doc(db, `distributors/${d}/orders/${order.id}`), {
     status: order.status,
     origin: order.customer ? 'app' : 'phone',
@@ -323,23 +369,16 @@ function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: S
     driverUid: order.driver?.uid ?? null,
     shiftId: order.shift ?? null,
     createdBy: author.uid,
-    createdAt,
-    updatedAt: at(last),
+    createdAt: madeAt,
+    updatedAt: cancelledAt ?? at(last),
     assignedAt: null,
     onTheWayAt: null,
     arrivedAt: null,
     deliveredAt: null,
-    cancelledAt: null,
+    cancelledAt,
     ...timestamps,
-    payment: delivered
-      ? {
-          method: 'cash',
-          amountCents: totalCents,
-          paidWithCents: order.paidWithCents,
-          changeCents: (order.paidWithCents ?? 0) - totalCents,
-        }
-      : null,
-    cancellation: null,
+    payment: paymentOf(order, totalCents),
+    cancellation: cancelReason ? { reason: cancelReason } : null,
     lastEntryId: seedEntryIdOf(order.id, last),
   });
   // Who it is for lives apart (user, 2026-11-22): a driver reads it only while it carries the order.
@@ -348,40 +387,72 @@ function writeOrder(batch: Batch, db: Db, distributor: SeedDistributor, order: S
     customerName: order.customer?.displayName ?? order.contact?.name ?? '',
     customerPhone: order.customer?.phone ?? order.contact?.phone ?? '',
     address: { point: order.point, line: order.addressLine, reference: null },
-    createdAt,
+    createdAt: madeAt,
   });
+  writeOrderLog(batch, db, distributor, order, { madeAt, at, steps, cancelledAt });
+  // The live order of a customer is its latest: the history of earlier days never is.
+  if (order.customer && !order.history) {
+    batch.set(doc(db, `distributors/${d}/liveOrders/${order.customer.uid}`), {
+      orderId: order.id,
+      updatedAt: createdAt,
+    });
+  }
+}
+
+interface OrderTimes {
+  madeAt: Timestamp;
+  at: (step: number) => Timestamp;
+  steps: readonly (typeof ORDER_STEPS)[number][];
+  cancelledAt: Timestamp | null;
+}
+
+/** One log entry per change, as the repository writes them. */
+function writeOrderLog(
+  batch: Batch,
+  db: Db,
+  distributor: SeedDistributor,
+  order: SeedOrder,
+  { madeAt, at, steps, cancelledAt }: OrderTimes,
+) {
+  const base = `distributors/${distributor.id}/orders/${order.id}/history`;
+  const author = order.customer ?? order.takenBy?.user;
   const entry = { previousDriverUid: null, reason: null, note: null };
-  batch.set(doc(db, `distributors/${d}/orders/${order.id}/history/${seedEntryIdOf(order.id, 0)}`), {
+  batch.set(doc(db, `${base}/${seedEntryIdOf(order.id, 0)}`), {
     ...entry,
     from: null,
     to: 'pending',
-    at: createdAt,
-    byUid: author.uid,
+    at: madeAt,
+    byUid: author?.uid ?? '',
     byRole: order.customer ? 'customer' : (order.takenBy?.role ?? 'owner'),
     driverUid: null,
   });
   steps.forEach((step, index) => {
     const byDriver = step !== 'assigned';
     const by = byDriver ? order.driver : founderOf(distributor);
-    batch.set(
-      doc(db, `distributors/${d}/orders/${order.id}/history/${seedEntryIdOf(order.id, index + 1)}`),
-      {
-        ...entry,
-        from: index === 0 ? 'pending' : steps[index - 1],
-        to: step,
-        at: at(index + 1),
-        byUid: by?.uid ?? '',
-        byRole: byDriver ? 'driver' : 'owner',
-        driverUid: order.driver?.uid ?? null,
-      },
-    );
-  });
-  if (order.customer) {
-    batch.set(doc(db, `distributors/${d}/liveOrders/${order.customer.uid}`), {
-      orderId: order.id,
-      updatedAt: createdAt,
+    batch.set(doc(db, `${base}/${seedEntryIdOf(order.id, index + 1)}`), {
+      ...entry,
+      from: index === 0 ? 'pending' : steps[index - 1],
+      to: step,
+      at: at(index + 1),
+      byUid: by?.uid ?? '',
+      byRole: byDriver ? 'driver' : 'owner',
+      driverUid: order.driver?.uid ?? null,
     });
-  }
+  });
+  const reason = order.history?.cancelReason;
+  if (!reason || !cancelledAt) return;
+  // The customer cancels its own pending order; the office cancels any other with a reason.
+  const byCustomer = reason === 'customerRequest' && order.customer !== null;
+  batch.set(doc(db, `${base}/${seedEntryIdOf(order.id, 1)}`), {
+    ...entry,
+    reason,
+    from: 'pending',
+    to: 'cancelled',
+    at: cancelledAt,
+    byUid: byCustomer ? (order.customer?.uid ?? '') : SEED_USERS.dispatcherA.uid,
+    byRole: byCustomer ? 'customer' : 'dispatcher',
+    driverUid: null,
+  });
 }
 
 /**
