@@ -79,16 +79,38 @@ export function joinWithInvite(
 /**
  * Owner only: changes the role of another member, or switches it off or back on. Nobody
  * changes itself, the founder never changes, and only the founder touches another owner.
+ * Switching someone off also shuts it out of the live positions (PLAN 6.1).
  * Throws `MemberChangeNotAllowedError` (`reason`: `self`, `founder`, `ownersByFounderOnly`),
  * `MemberNotFoundError`, `NothingChangedError`, `PermissionDeniedError` or `OfflineError`.
  */
-export function changeStaffMember(
+export async function changeStaffMember(
   distributorId: string,
   actor: Actor,
   uid: string,
   change: MemberChange,
 ): Promise<void> {
-  return staffRepo.changeStaffMember({ distributorId, actorUid: actor.uid, uid, change });
+  const { previousLocationsKey } = await staffRepo.changeStaffMember({
+    distributorId,
+    actorUid: actor.uid,
+    uid,
+    change,
+  });
+  if (previousLocationsKey !== null) await clearOldLocations(distributorId, previousLocationsKey);
+}
+
+/**
+ * Switching someone off renewed the key of the live positions (PLAN 6.1): what was left under
+ * the old one is cleared, so that person finds nothing there. Best effort: the change is already
+ * made, and every driver moves to the new key on its next position anyway. Loaded on demand, so
+ * the staff screen does not carry Realtime Database until it is needed.
+ */
+async function clearOldLocations(distributorId: string, oldKey: string): Promise<void> {
+  try {
+    const { clearLocations } = await import('../../data/positions-repo');
+    await clearLocations(distributorId, oldKey);
+  } catch {
+    // Left for the drivers' next positions; nothing the person on screen can do about it.
+  }
 }
 
 /**

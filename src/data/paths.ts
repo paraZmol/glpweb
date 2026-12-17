@@ -78,6 +78,8 @@ export const paths = {
   /** The owner's settlement of a shift, by the id of the shift (PLAN 5.5). */
   shiftSettlements: (d: string) => `distributors/${d}/shiftSettlements`,
   shiftSettlement: (d: string, shiftId: string) => `distributors/${d}/shiftSettlements/${shiftId}`,
+  /** The key of the live positions in Realtime Database (PLAN 6.1): its active staff only. */
+  trackingKey: (d: string) => `distributors/${d}/trackingKeys/current`,
 } as const;
 
 /** Collection ids for collection-group queries. */
@@ -87,9 +89,18 @@ export const collectionGroups = {
   private: 'private',
 } as const;
 
+/**
+ * Realtime Database (PLAN 6.1, §11 2026-12-16): live positions only. Access goes by keys that
+ * Firestore hands out (`trackingKey` below and `OrderContact.trackingKey`).
+ */
 export const realtimePaths = {
-  driverLocation: (d: string, driverUid: string) => `locations/${d}/${driverUid}`,
-  distributorLocations: (d: string) => `locations/${d}`,
-  orderTracking: (orderId: string) => `orderTracking/${orderId}`,
-  staff: (d: string, uid: string) => `staff/${d}/${uid}`,
+  /** Every position of a distributor under its current key: read, never listed above it. */
+  locations: (d: string, key: string) => `locations/${d}/${key}`,
+  driverLocation: (d: string, key: string, driverUid: string) =>
+    `locations/${d}/${key}/${driverUid}`,
+  /** The tracking of one order, by the key in its contact. */
+  orderTracking: (trackingKey: string) => `orderTracking/${trackingKey}`,
+  /** Where an account publishes: `{ location: '{d}/{key}', tracking: '{trackingKey}' }`. */
+  publisher: (uid: string) => `publishers/${uid}`,
+  serverTimeOffset: () => '.info/serverTimeOffset',
 } as const;

@@ -61,6 +61,7 @@ import {
   writeUnitsGivenBack,
 } from './order-promotions';
 import { paths } from './paths';
+import { newTrackingKey } from './tracking-keys-repo';
 import { shiftConverter } from './shift-converters';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
@@ -545,6 +546,8 @@ function writeNewOrder(tx: Transaction, orderRef: DocumentReference, order: NewO
       reference: request.address.reference,
     },
     createdAt: serverTimestamp(),
+    // PLAN 6.1: the customer of an app order follows its driver with this key.
+    ...(customerUid ? { trackingKey: newTrackingKey() } : {}),
   });
   const entry = creationEntry({ createdBy, createdAt: new Date() }, byRole);
   tx.set(entryRef, { ...entry, at: serverTimestamp() });

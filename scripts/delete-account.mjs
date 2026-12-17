@@ -27,7 +27,9 @@
 //      (scripts/export-account.mjs) and keep that copy with the register of requests.
 //   2. /platformAdmins/{uid}: deleted.
 //   3. Every /distributors/{d}/members/{uid}: kept (orders and shifts will point at it), with the
-//      name replaced by "Cuenta eliminada" and `active: false`.
+//      name replaced by "Cuenta eliminada" and `active: false`. Where it was active, the key of
+//      the live positions (`trackingKeys/current`, PLAN 6.1) is renewed, as the rules demand of
+//      the app when someone is switched off; `rotatedBy` is then the uid of the deleted account.
 //   4. Every distributor the account founded: suspended and unlisted (control document and
 //      public flag), and the founder's name, phone and e-mail emptied in private/settings,
 //      together with the RUC, the legal name and the record number. The text of a note of the
@@ -171,6 +173,19 @@ async function invitationsOf(db, uid, email) {
   return { forEmail: forEmail.docs, created: created.docs };
 }
 
+/**
+ * A new key of the live positions of the member's distributor (PLAN 6.1): the account's old one
+ * reaches nothing new. The generator of automatic ids, like the app's `newTrackingKey`.
+ */
+function renewTrackingKey({ db, batch, now }, member, uid) {
+  const distributor = member.ref.parent.parent;
+  batch.set(distributor.collection('trackingKeys').doc('current'), {
+    key: db.collection('keys').doc().id,
+    rotatedAt: now,
+    rotatedBy: uid,
+  });
+}
+
 function clearInvitations({ batch, now }, invitations) {
   const deleted = [];
   const emptied = [];
@@ -280,6 +295,7 @@ export async function deleteAccount(sdk, uid, { dryRun = false, email: typedEmai
   const invites = clearInvitations({ batch, now }, invitations);
   for (const member of memberships.docs) {
     batch.update(member.ref, { displayName: DELETED_ACCOUNT_NAME, active: false, updatedAt: now });
+    if (member.data().active === true) renewTrackingKey({ db, batch, now }, member, uid);
   }
   for (const pointer of shiftPointers) batch.delete(pointer.ref);
   for (const address of addresses.docs) batch.delete(address.ref);

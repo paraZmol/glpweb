@@ -8,6 +8,7 @@ import {
   memberChangeRefusal,
   sortMembers,
   stopsBeingActiveOwner,
+  switchesOff,
 } from './member-management';
 
 const FOUNDER = 'founder';
@@ -190,5 +191,24 @@ describe('mayStopAnOwner', () => {
     [{}, false],
   ] as const)('reads %o as %s', (change, expected) => {
     expect(mayStopAnOwner(change)).toBe(expected);
+  });
+});
+
+// PLAN 6.1 (§11 2026-12-16): switching someone off renews the key of the live positions.
+describe('switchesOff', () => {
+  it.each([
+    ['an active member switched off', true, { active: false }, true],
+    [
+      'an active member switched off and given another role',
+      true,
+      { active: false, role: 'driver' },
+      true,
+    ],
+    ['an active member given another role', true, { role: 'dispatcher' }, false],
+    ['an active member left as it is', true, {}, false],
+    ['a member already off', false, { active: false }, false],
+    ['a member switched back on', false, { active: true }, false],
+  ] as const)('%s → %s', (_why, active, changed, expected) => {
+    expect(switchesOff({ active }, changed)).toBe(expected);
   });
 });

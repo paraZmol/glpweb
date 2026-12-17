@@ -56,6 +56,7 @@ const CONTACT: OrderContact = {
   customerPhone: '900000052',
   address: { point: { lat: -12.04, lng: -77.04 }, line: 'Jr. Ficticio 45', reference: null },
   createdAt: minutesAgo(10),
+  trackingKey: null,
 };
 
 const html = (element: React.ReactElement) => renderStatic(element, { path: '/' });

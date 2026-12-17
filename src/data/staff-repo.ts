@@ -30,6 +30,7 @@ import {
   memberChangeRefusal,
   sortMembers,
   stopsBeingActiveOwner,
+  switchesOff,
 } from '../domain/staff/member-management';
 import { MEMBERS_QUERY_LIMIT } from '../domain/tenancy/constants';
 import {
@@ -43,11 +44,13 @@ import type { Member, MemberRole } from '../domain/tenancy/types';
 import {
   controlConverter,
   inviteConverter,
+  locationsKeyConverter,
   memberConverter,
   publicDistributorConverter,
   userProfileConverter,
 } from './converters';
 import { guarded, toDataError } from './errors';
+import { writeNewKey } from './tracking-keys-repo';
 import { db } from './firebase';
 import { paths } from './paths';
 
@@ -329,15 +332,23 @@ async function revokeWaitingInvites(tx: Transaction, d: string, codes: string[],
  * hold the same). Staff is never deleted. Writes only what changes. When an owner is switched
  * off or demoted, the same transaction revokes the invitations it created that still wait, up
  * to `INVITES_QUERY_MAX` (PLAN §11, 2026-10-16): the rules already refuse them, and switching
- * the person back on does not bring them back.
+ * the person back on does not bring them back. Switching someone off also renews, in the same
+ * transaction, the key of the live positions (PLAN 6.1, §11 2026-12-16; the rules demand it) and
+ * returns the retired key.
  * Throws `MemberNotFoundError`, `MemberChangeNotAllowedError` (with its reason),
  * `NothingChangedError`, `PermissionDeniedError` (not an owner, read-only distributor) or
  * `OfflineError`.
  * Cost: 2 reads + 1 write, plus 2 lookups by the rules for the reads and 2 for the write. When
  * the change could leave an owner as something else, 1 query first (one read per waiting
  * invitation of that person, at least one) and, when it does, 1 read + 1 write per invitation.
+ * Switching someone off: +1 read and +1 write (the key), +1 lookup by the rules on the member.
  */
-export function changeStaffMember({ distributorId: d, actorUid, uid, change }: StaffChange) {
+export function changeStaffMember({
+  distributorId: d,
+  actorUid,
+  uid,
+  change,
+}: StaffChange): Promise<StaffChangeResult> {
   return guarded(async () => {
     const waiting = mayStopAnOwner(change) ? await pendingInviteCodesBy(d, uid) : [];
     return runTransaction(db, async (tx) => {
@@ -350,10 +361,29 @@ export function changeStaffMember({ distributorId: d, actorUid, uid, change }: S
       if (reason) throw new MemberChangeNotAllowedError(reason);
       const changed = memberChangeOf(target, change);
       if (Object.keys(changed).length === 0) throw new NothingChangedError();
+      // Every read before the first write: the key, then the invitations.
+      const switching = switchesOff(target, changed);
+      const previousKey = switching ? await readLocationsKey(tx, d) : null;
       if (stopsBeingActiveOwner(target, changed)) {
         await revokeWaitingInvites(tx, d, waiting, actorUid);
       }
       tx.update(memberRef(d, uid), { ...changed, updatedAt: serverTimestamp() });
+      if (switching) writeNewKey(tx, d, actorUid);
+      return { previousLocationsKey: previousKey };
     });
   });
+}
+
+/** What changed besides the member. */
+export interface StaffChangeResult {
+  /**
+   * The key of the live positions the change retired (switching someone off renews it); null
+   * when it renewed none, or there was none. Clear what is left under it (`clearLocations`).
+   */
+  previousLocationsKey: string | null;
+}
+
+async function readLocationsKey(tx: Transaction, d: string): Promise<string | null> {
+  const ref = doc(db, paths.trackingKey(d)).withConverter(locationsKeyConverter);
+  return (await tx.get(ref)).data()?.key ?? null;
 }

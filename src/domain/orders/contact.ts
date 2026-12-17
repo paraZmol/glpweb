@@ -32,6 +32,12 @@ export interface OrderContact extends ContactDetails {
   customerUid: string | null;
   /** The order's `createdAt`: the same request wrote both. */
   createdAt: Date;
+  /**
+   * The key of the order's tracking in Realtime Database (PLAN 6.1, §11 2026-12-16): only app
+   * orders have one, chosen at random when the order is made. Whoever reads this contact can
+   * follow the driver carrying it. Null for phone orders and orders made before the tracking.
+   */
+  trackingKey: string | null;
 }
 
 /**

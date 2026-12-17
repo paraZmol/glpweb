@@ -58,6 +58,15 @@ export function stopsBeingActiveOwner(
   return (changed.role ?? current.role) !== 'owner' || !(changed.active ?? current.active);
 }
 
+/**
+ * Whether `changed` (from `memberChangeOf`) switches an active member off. Realtime Database
+ * cannot see that, so the same request renews the key of the live positions (PLAN 6.1, §11
+ * 2026-12-16; `renewsTrackingKey` in firebase/firestore.rules).
+ */
+export function switchesOff(current: Pick<Member, 'active'>, changed: MemberChange): boolean {
+  return current.active && changed.active === false;
+}
+
 /** Whether a change asked for could leave an owner as anything else (worth looking first). */
 export function mayStopAnOwner(change: MemberChange): boolean {
   return change.active === false || (change.role !== undefined && change.role !== 'owner');

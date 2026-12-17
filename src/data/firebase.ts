@@ -25,6 +25,17 @@ const FIRESTORE_EMULATOR_PORT = Number(import.meta.env.VITE_FIRESTORE_EMULATOR_P
 const useEmulators = import.meta.env.DEV || import.meta.env.VITE_USE_EMULATORS === 'true';
 const projectId = useEmulators ? EMULATOR_PROJECT_ID : firebaseConfig.projectId;
 
+/** Where Realtime Database lives (src/data/realtime.ts): its emulator namespace or the real one. */
+export const realtimeTarget = useEmulators
+  ? {
+      url: `https://${EMULATOR_PROJECT_ID}-default-rtdb.firebaseio.com`,
+      emulator: {
+        host: EMULATOR_HOST,
+        port: Number(import.meta.env.VITE_DATABASE_EMULATOR_PORT ?? 9000),
+      },
+    }
+  : { url: firebaseConfig.databaseURL, emulator: null };
+
 export const app = initializeApp({ ...firebaseConfig, projectId });
 
 // App Check (PLAN 2.11): OFF. It only starts when a build is given a reCAPTCHA Enterprise site

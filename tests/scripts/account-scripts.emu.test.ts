@@ -624,6 +624,10 @@ describe('delete-account.mjs', () => {
     });
     expect(await stored(`distributors/${b.id}`)).toMatchObject({ acceptingOrders: true });
     expect(await accountExists(driverB.uid)).toBe(false);
+    // PLAN 6.1: the key of the live positions is renewed, as when the app switches someone off.
+    const renewed = await stored(`distributors/${b.id}/trackingKeys/current`);
+    expect(renewed).toMatchObject({ rotatedBy: driverB.uid });
+    expect(String(renewed?.key)).toMatch(/^[A-Za-z0-9]{20}$/);
     // PLAN 5.1–5.2: its shift stays, without its name; its pointer goes.
     expect(await stored(SHIFT_B)).toMatchObject({
       driverUid: driverB.uid,
