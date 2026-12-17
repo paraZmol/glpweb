@@ -39,7 +39,7 @@ beforeAll(async () => {
   // A staff mirror like the one the plan once had, so a read that slips through returns something.
   await seedRealtime(env, '/', {
     locations: { [DIST_A]: { [KEY_A]: { 'driver-a': oldPosition() } } },
-    orderTracking: { [ORDER_KEY]: tracked('driver-a', { ts: 1 }) },
+    orderTracking: { [ORDER_KEY]: { 'driver-a': tracked({ ts: 1 }) } },
     staff: { [DIST_A]: { 'driver-a': 'driver', 'owner-a': 'owner' } },
   });
 });
@@ -111,7 +111,7 @@ describe.each(ACTORS)('Realtime Database outside the open trees — %s', (_who, 
       }),
     );
     await assertFails(set(ref(db, locationPath(DIST_A, KEY_A, 'driver-a')), position()));
-    await assertFails(set(ref(db, trackingPath(ORDER_KEY)), tracked('driver-a')));
+    await assertFails(set(ref(db, trackingPath(ORDER_KEY, 'driver-a')), tracked()));
   });
 });
 

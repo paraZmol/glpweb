@@ -59,6 +59,19 @@ export const entryPath = (d: string, id: string, entry: string) =>
   `distributors/${d}/orders/${id}/history/${entry}`;
 export const livePath = (d: string, uid: string) => `distributors/${d}/liveOrders/${uid}`;
 export const contactPath = (d: string, id: string) => `distributors/${d}/orderContacts/${id}`;
+/** The key of an order's tracking (PLAN 6.1, §11 2026-12-16). */
+export const orderTrackingPath = (d: string, id: string) => `distributors/${d}/orderTracking/${id}`;
+
+/** The tracking key the driver writes when it sets out, stamped now. */
+export function newOrderTracking(change: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    key: 'Track000000000000001',
+    driverUid: 'driver-a',
+    customerUid: 'customer',
+    startedAt: serverTimestamp(),
+    ...change,
+  };
+}
 /** The rating of the delivery of an order (user 2026-12-13): apart from it, same id. */
 export const ratingPath = (d: string, id: string) => `distributors/${d}/ratings/${id}`;
 
@@ -249,6 +262,8 @@ export interface Placing {
    * shift going from nothing sold to the 2 units of p00 of `REFILL_LINE`; `null` writes none.
    */
   count?: Count | null;
+  /** The key of the order's tracking written in the same batch (setting it out, PLAN 6.1). */
+  tracking?: Record<string, unknown>;
 }
 
 export interface Count {
@@ -367,6 +382,8 @@ export interface Move {
    * shift going from nothing sold to the 2 units of p00 of `REFILL_LINE`; `null` writes none.
    */
   count?: Count | null;
+  /** The key of the order's tracking written in the same batch (setting it out, PLAN 6.1). */
+  tracking?: Record<string, unknown>;
 }
 
 export interface Count {
@@ -403,6 +420,7 @@ export function moveOrder(db: Db, move: Move): Promise<void> {
       ...move.shiftPatch,
     });
   }
+  if (move.tracking) batch.set(doc(db, orderTrackingPath(d, move.id)), move.tracking);
   for (const [slot, patch] of Object.entries(move.promotions ?? {})) {
     batch.update(doc(db, `distributors/${move.promotionsIn ?? d}/promotions/${slot}`), {
       lastCancelledOrderId: move.id,

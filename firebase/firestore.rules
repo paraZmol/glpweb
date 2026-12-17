@@ -299,10 +299,17 @@ rules_version = '2';
 //   customerUid: the order's (null for a phone order) · customerName: visible text 1..80
 //   customerPhone: '9' + 8 digits · createdAt: the order's (= request.time)
 //   address: { point: { lat, lng }, line: visible text 1..160, reference: null | visible 1..160 }
-//   trackingKey: optional, app orders only — 20 letters and digits chosen at random by the app:
-//     the key of /orderTracking/{trackingKey} in Realtime Database, where the driver carrying the
-//     order publishes its position (PLAN 6.1, §11 2026-12-16). Whoever reads this document can
-//     follow the order; nobody else learns the key. Never rewritten.
+//
+// /distributors/{d}/orderTracking/{orderId}   the key of the tracking of one app order in
+//                                  Realtime Database, /orderTracking/{key}/{driverUid} (PLAN 6.1,
+//                                  §11 2026-12-16). Written by the driver who carries the order,
+//                                  only in the request that sets it out (onTheWay), so it exists
+//                                  only from then on; a driver it is reassigned to replaces it
+//                                  with a new key when it sets out in turn. Read by the order's
+//                                  customer and by that driver; never by the office (it sees every
+//                                  driver under /locations) nor listed. Never deleted by the app.
+//   key: 20 letters and digits, never the previous one · driverUid: the writer · customerUid: the
+//   order's (a phone order has none, so no tracking) · startedAt: request.time
 //
 // /distributors/{d}/liveOrders/{uid}   the customer's latest app order there: { orderId,
 //                                  updatedAt }. Replaced only once that order is delivered or
@@ -2861,6 +2868,48 @@ service cloud.firestore {
         }
       }
 
+      // ----------------------------------------------------------------- order tracking ----
+      // The key of the tracking of an app order (PLAN 6.1, §11 2026-12-16): reading it is what
+      // lets someone reach /orderTracking/{key} in Realtime Database. Same id as the order.
+      match /orderTracking/{orderId} {
+        // Its customer and the driver who set out. While it does not exist yet, the customer
+        // and the driver of the order may look (the customer's screen follows it before the
+        // driver sets out). Reads added by rules: 0 once it exists; 1 before (get the order).
+        allow get: if signedInWithGoogle()
+          && (resource == null
+            ? request.auth.uid in [orderOfTracking().customerUid, orderOfTracking().driverUid]
+            : request.auth.uid in [resource.data.customerUid, resource.data.driverUid]);
+
+        // Only in the request that sets the order out, by the driver carrying it: the order's
+        // onTheWayAt is this request's time only then. Reads added by rules: 1 (getAfter the
+        // order).
+        allow create, update: if signedInWithGoogle()
+          && startsTracking(request.resource.data, getAfter(orderPathOfTracking()).data);
+
+        // No delete, no list.
+
+        function orderPathOfTracking() {
+          return /databases/$(database)/documents/distributors/$(d)/orders/$(orderId);
+        }
+
+        function orderOfTracking() {
+          return get(orderPathOfTracking()).data;
+        }
+
+        function startsTracking(data, order) {
+          return hasExactly(data, ['key', 'driverUid', 'customerUid', 'startedAt'])
+            && isTrackingKey(data.key)
+            && (resource == null || data.key != resource.data.key)
+            && data.startedAt == request.time
+            && order.status == 'onTheWay'
+            && order.onTheWayAt == request.time
+            && order.driverUid == request.auth.uid
+            && data.driverUid == request.auth.uid
+            && data.customerUid is string
+            && data.customerUid == order.customerUid;
+        }
+      }
+
       // ----------------------------------------------------------------- order contacts ----
       // Who an order is for (user, 2026-11-22): name, phone, address and pin, apart from the
       // order because Firestore hands over whole documents. Same id as the order. Its customer
@@ -2902,17 +2951,10 @@ service cloud.firestore {
             || (holdsRole(held, ['driver']) && carriesNow(get(orderPathOf()).data));
         }
 
-        // The tracking key (PLAN 6.1) only in an app order: a phone order has no customer to
-        // follow it.
         function isNewContact(data, order) {
-          return data.keys().hasAll([
+          return hasExactly(data, [
               'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt'
             ])
-            && data.keys().hasOnly([
-              'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey'
-            ])
-            && (!('trackingKey' in data)
-              || (isTrackingKey(data.trackingKey) && data.customerUid != null))
             && order.createdAt == request.time
             && data.createdAt == request.time
             && data.customerUid == order.customerUid

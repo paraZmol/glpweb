@@ -37,6 +37,7 @@ import {
   KEY_B,
   locationPath,
   oldPosition,
+  ORPHANED_AT,
   pointerPath,
   position,
   publish,
@@ -118,7 +119,6 @@ describe('a driver publishes its own position', () => {
 
 describe('a driver writes nothing but its own entry, where its pointer says', () => {
   it('refuses the entry of another account', async () => {
-    // Two entries: removing the only one under a key is clearing the key (see below).
     await seedPublished(OTHER);
     await seedPublished(DRIVER);
     await assertFails(set(ref(as(DRIVER), locationPath(DIST_A, KEY_A, OTHER)), position()));
@@ -316,25 +316,47 @@ describe('who reads the positions', () => {
   });
 });
 
-describe('clearing an old key', () => {
-  it('whoever holds the key removes everything under it at once (the owner after renewing it)', async () => {
-    await seedPublished(DRIVER, DIST_A, KEY_A_OLD);
+describe('removing the positions of others (§11 2026-12-16)', () => {
+  it('nobody removes a live one, nor the whole key at once, not even the owner', async () => {
+    await seedPublished(DRIVER);
+    await seedPublished(OTHER);
+    await assertFails(remove(ref(as('owner-a'), locationPath(DIST_A, KEY_A, DRIVER))));
+    await assertFails(remove(ref(as(OTHER), locationPath(DIST_A, KEY_A, DRIVER))));
+    await assertFails(remove(ref(as('owner-a'), `locations/${DIST_A}/${KEY_A}`)));
+    await assertFails(set(ref(as('owner-a'), `locations/${DIST_A}/${KEY_A}`), null));
+    await assertFails(
+      update(ref(as('owner-a'), `locations/${DIST_A}/${KEY_A}`), { [DRIVER]: null, [OTHER]: null }),
+    );
+    expect(Object.keys((await valueAt(`locations/${DIST_A}/${KEY_A}`)) as object)).toHaveLength(2);
+  });
+
+  it('whoever holds the key removes a disconnected one (the owner after renewing it)', async () => {
+    await seedPublished(DRIVER, DIST_A, KEY_A_OLD, { online: false });
     await seedPublished(OTHER, DIST_A, KEY_A_OLD);
-    await assertSucceeds(remove(ref(as('owner-a'), `locations/${DIST_A}/${KEY_A_OLD}`)));
-    expect(await valueAt(`locations/${DIST_A}/${KEY_A_OLD}`)).toBeNull();
-    // Their pointers name nothing now: each driver moves to the new key freely.
+    await assertSucceeds(remove(ref(as('owner-a'), locationPath(DIST_A, KEY_A_OLD, DRIVER))));
+    await assertFails(remove(ref(as('owner-a'), locationPath(DIST_A, KEY_A_OLD, OTHER))));
+    // Its pointer names nothing now: the driver moves to the new key freely.
     await assertSucceeds(publish(as(DRIVER), DRIVER));
   });
 
+  it('whoever holds the key removes an orphaned one (12 h), even marked online', async () => {
+    await seedPublished(DRIVER, DIST_A, KEY_A, { ts: Date.now() - 11 * 60 * 60 * 1000 });
+    await assertFails(remove(ref(as(OTHER), mine)));
+    await seedPublished(DRIVER, DIST_A, KEY_A, { ts: ORPHANED_AT() });
+    await assertSucceeds(remove(ref(as(OTHER), mine)));
+    expect(await valueAt(mine)).toBeNull();
+  });
+
   it('but nobody writes there anything else than its own entry, and nobody removes a distributor', async () => {
-    await seedPublished(DRIVER);
+    await seedPublished(DRIVER, DIST_A, KEY_A, { online: false });
+    await assertFails(set(ref(as('owner-a'), mine), position()));
     await assertFails(set(ref(as('owner-a'), `locations/${DIST_A}/${KEY_A}`), { x: position() }));
     await assertFails(remove(ref(as('owner-a'), `locations/${DIST_A}`)));
     await assertFails(remove(ref(as('owner-a'), 'locations')));
   });
 
   it.each(HOSTILE_SESSIONS)('refuses %s', async (_who, connect) => {
-    await seedPublished(DRIVER);
-    await assertFails(remove(ref(connect(env, 'owner-a'), `locations/${DIST_A}/${KEY_A}`)));
+    await seedPublished(DRIVER, DIST_A, KEY_A, { ts: ORPHANED_AT(), online: false });
+    await assertFails(remove(ref(connect(env, 'owner-a'), mine)));
   });
 });

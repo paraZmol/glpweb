@@ -1,7 +1,8 @@
 // Attacks on the live positions (PLAN 6.1, §11 2026-12-16) by a modified client that talks to
 // both databases with the SDK. The design: a secret key per distributor, read but never listed
-// (/locations/{d}/{key}/{uid}); a key per order in its contact (/orderTracking/{key}); a pointer
-// per account (/publishers/{uid}). Each case is either refused, or pinned down as a known limit
+// (/locations/{d}/{key}/{uid}); a key per order that its driver writes when it sets out
+// (orderTracking/{orderId} in Firestore, /orderTracking/{key}/{uid} in Realtime Database); a
+// pointer per account (/publishers/{uid}). Each case is either refused, or pinned down as a known limit
 // of rules without a server (PLAN §9 "Ubicaciones en Realtime Database sin servidor").
 import {
   assertFails,
@@ -52,9 +53,13 @@ import {
 } from './helpers';
 import {
   contactPath,
+  logEntry,
+  moveOrder,
   newContact,
   newOrder,
+  newOrderTracking,
   orderId,
+  orderTrackingPath,
   OTHER_DRIVER,
   PAST,
   placeOrder,
@@ -62,7 +67,6 @@ import {
   seedDrivers,
   seedOrder,
   shiftOf,
-  storedContact,
   storedOrder,
 } from './order-helpers';
 import {
@@ -70,6 +74,7 @@ import {
   googleDb,
   locationPath,
   oldPosition,
+  ORPHANED_AT,
   pointerPath,
   position,
   publish,
@@ -102,6 +107,10 @@ const valueAt = async (path: string): Promise<unknown> => {
   return value;
 };
 const keyDoc = (key: string, rotatedBy: string) => ({ key, rotatedAt: PAST, rotatedBy });
+const trackingDoc = (key: string, driverUid: string, customerUid: string) =>
+  newOrderTracking({ key, driverUid, customerUid, startedAt: PAST });
+const trackingKeyOf = async (uid: string, id: string) =>
+  (await getDoc(doc(as(uid), orderTrackingPath(A, id)))).data()?.key as string;
 
 /** `uid` published at `d/key` a minute ago, pointer included. */
 async function seedPublished(uid: string, d: string, key: string) {
@@ -111,7 +120,7 @@ async function seedPublished(uid: string, d: string, key: string) {
 
 /** `uid` tracks the order of `key`, a minute ago, pointer included. */
 async function seedTracking(uid: string, key: string) {
-  await seedRealtime(env, trackingPath(key), tracked(uid, { ts: Date.now() - 60_000 }));
+  await seedRealtime(env, trackingPath(key, uid), tracked({ ts: Date.now() - 60_000 }));
   await seedRealtime(env, pointerPath(uid, 'tracking'), key);
 }
 
@@ -136,8 +145,8 @@ beforeEach(async () => {
   await seedOrder(env, MINE, storedOrder('onTheWay'));
   await seedDoc(
     env,
-    contactPath(A, MINE),
-    storedContact(CUSTOMER_UID, { trackingKey: MY_ORDER_KEY }),
+    orderTrackingPath(A, MINE),
+    trackingDoc(MY_ORDER_KEY, 'driver-a', CUSTOMER_UID),
   );
   await seedOrder(
     env,
@@ -150,8 +159,8 @@ beforeEach(async () => {
   );
   await seedDoc(
     env,
-    contactPath(A, THEIRS),
-    storedContact(OTHER_CUSTOMER, { trackingKey: THEIR_ORDER_KEY }),
+    orderTrackingPath(A, THEIRS),
+    trackingDoc(THEIR_ORDER_KEY, OTHER_DRIVER, OTHER_CUSTOMER),
   );
   await seedPublished('driver-a', A, KEY_OF_A);
   await seedPublished(OTHER_DRIVER, A, KEY_OF_A);
@@ -177,7 +186,9 @@ describe('listing or guessing keys', () => {
     for (const guess of ['AAAAAAAAAAAAAAAAAAAA', 'AttackKeyA0000000001', 'attackkeya0000000000']) {
       const found = await assertSucceeds(get(ref(rtdb(CUSTOMER_UID), `locations/${A}/${guess}`)));
       expect(found.val()).toBeNull();
-      const tracking = await assertSucceeds(get(ref(rtdb(CUSTOMER_UID), trackingPath(guess))));
+      const tracking = await assertSucceeds(
+        get(ref(rtdb(CUSTOMER_UID), trackingPath(guess, 'driver-a'))),
+      );
       expect(tracking.val()).toBeNull();
     }
   });
@@ -192,41 +203,22 @@ describe('listing or guessing keys', () => {
   it('Firestore hands out no key by a collection-group query', async () => {
     for (const uid of [CUSTOMER_UID, 'owner-a', 'driver-b']) {
       await assertFails(getDocs(query(collectionGroup(as(uid), 'trackingKeys'), limit(10))));
-      await assertFails(
-        getDocs(
-          query(
-            collectionGroup(as(uid), 'orderContacts'),
-            where('customerUid', '==', uid),
-            limit(10),
+      for (const group of ['orderContacts', 'orderTracking']) {
+        await assertFails(
+          getDocs(
+            query(collectionGroup(as(uid), group), where('customerUid', '==', uid), limit(10)),
           ),
-        ),
-      );
+        );
+      }
     }
   });
 
-  it('a customer cannot look a contact up by its tracking key', async () => {
+  it('a customer cannot look a tracking up by its key, nor list its own', async () => {
+    const trackings = collection(as(CUSTOMER_UID), `distributors/${A}/orderTracking`);
+    await assertFails(getDocs(query(trackings, where('key', '==', THEIR_ORDER_KEY), limit(1))));
     await assertFails(
-      getDocs(
-        query(
-          collection(as(CUSTOMER_UID), `distributors/${A}/orderContacts`),
-          where('trackingKey', '==', THEIR_ORDER_KEY),
-          limit(1),
-        ),
-      ),
+      getDocs(query(trackings, where('customerUid', '==', CUSTOMER_UID), limit(50))),
     );
-  });
-
-  it('its own contacts, through the query the app sends, carry only its own keys', async () => {
-    const mine = await assertSucceeds(
-      getDocs(
-        query(
-          collection(as(CUSTOMER_UID), `distributors/${A}/orderContacts`),
-          where('customerUid', '==', CUSTOMER_UID),
-          limit(50),
-        ),
-      ),
-    );
-    expect(mine.docs.map((d) => d.data().trackingKey as string)).toEqual([MY_ORDER_KEY]);
   });
 });
 
@@ -240,17 +232,22 @@ describe('reading the positions of another distributor, or of a driver who does 
   });
 
   it('the key of an order reaches that order only, never the positions of the distributor', async () => {
-    const contact = await getDoc(doc(as(CUSTOMER_UID), contactPath(A, MINE)));
-    const key = contact.data()?.trackingKey as string;
+    const key = await trackingKeyOf(CUSTOMER_UID, MINE);
     const fleet = await assertSucceeds(get(ref(rtdb(CUSTOMER_UID), `locations/${A}/${key}`)));
     expect(fleet.val()).toBeNull();
-    const own = await get(ref(rtdb(CUSTOMER_UID), trackingPath(key)));
-    expect((own.val() as { driverUid: string }).driverUid).toBe('driver-a');
+    const own = await get(ref(rtdb(CUSTOMER_UID), trackingPath(key, 'driver-a')));
+    expect((own.val() as { online: boolean }).online).toBe(true);
   });
 
   it('a driver reads the key of the order it carries, not the one of its colleague', async () => {
-    await assertSucceeds(getDoc(doc(as('driver-a'), contactPath(A, MINE))));
-    await assertFails(getDoc(doc(as('driver-a'), contactPath(A, THEIRS))));
+    await assertSucceeds(getDoc(doc(as('driver-a'), orderTrackingPath(A, MINE))));
+    await assertFails(getDoc(doc(as('driver-a'), orderTrackingPath(A, THEIRS))));
+  });
+
+  it('the office never gets the key of an order: it sees the drivers under /locations', async () => {
+    for (const uid of ['owner-a', 'dispatcher-a']) {
+      await assertFails(getDoc(doc(as(uid), orderTrackingPath(A, MINE))));
+    }
   });
 
   it('the order itself never carries the tracking key', async () => {
@@ -294,21 +291,37 @@ describe('writing or removing the position of someone else', () => {
     await assertSucceeds(remove(ref(rtdb(OTHER_DRIVER), locationPath(A, KEY_OF_A, OTHER_DRIVER))));
   });
 
-  it('refuses writing a tracking that names another driver', async () => {
+  it('refuses writing the tracking entry of another driver', async () => {
+    const entry = trackingPath(MY_ORDER_KEY, 'driver-a');
     await assertFails(
-      publishTracking(rtdb(CUSTOMER_UID), CUSTOMER_UID, MY_ORDER_KEY, tracked('driver-a')),
+      publishTracking(rtdb(CUSTOMER_UID), CUSTOMER_UID, MY_ORDER_KEY, tracked(), 'driver-a'),
     );
     await assertFails(
-      publishTracking(rtdb(OTHER_DRIVER), OTHER_DRIVER, MY_ORDER_KEY, tracked('driver-a')),
+      publishTracking(rtdb(OTHER_DRIVER), OTHER_DRIVER, MY_ORDER_KEY, tracked(), 'driver-a'),
     );
+    await assertFails(update(ref(rtdb(CUSTOMER_UID), entry), { online: false }));
+    await assertFails(remove(ref(rtdb(CUSTOMER_UID), entry)));
   });
 
-  // Known limit (PLAN 6.1: "deleting the whole {key} node is open to whoever holds the key"):
-  // any active member wipes the map until each driver publishes again (5 to 30 s).
-  it('lets whoever holds the key of the distributor wipe every position (known limit)', async () => {
-    await assertSucceeds(remove(ref(rtdb('driver-a'), `locations/${A}/${KEY_OF_A}`)));
-    expect(await valueAt(`locations/${A}/${KEY_OF_A}`)).toBeNull();
-    await assertSucceeds(publish(rtdb(OTHER_DRIVER), OTHER_DRIVER, { d: A, key: KEY_OF_A }));
+  // §11 2026-12-16: nobody wipes the map at once any more; only an entry that is disconnected or
+  // orphaned can be removed by someone else.
+  it('refuses wiping every position of the distributor, even holding the key', async () => {
+    await assertFails(remove(ref(rtdb('driver-a'), `locations/${A}/${KEY_OF_A}`)));
+    await assertFails(remove(ref(rtdb('owner-a'), `locations/${A}/${KEY_OF_A}`)));
+    await assertFails(
+      update(ref(rtdb('driver-a'), `locations/${A}/${KEY_OF_A}`), { [OTHER_DRIVER]: null }),
+    );
+    expect(Object.keys((await valueAt(`locations/${A}/${KEY_OF_A}`)) as object)).toHaveLength(2);
+  });
+
+  it('removes only a disconnected or orphaned entry of someone else', async () => {
+    const theirs = locationPath(A, KEY_OF_A, OTHER_DRIVER);
+    await assertFails(remove(ref(rtdb('driver-a'), theirs)));
+    await seedRealtime(env, `${theirs}/online`, false);
+    await assertSucceeds(remove(ref(rtdb('driver-a'), theirs)));
+    await seedPublished(OTHER_DRIVER, A, KEY_OF_A);
+    await seedRealtime(env, `${theirs}/ts`, ORPHANED_AT());
+    await assertSucceeds(remove(ref(rtdb('driver-a'), theirs)));
   });
 });
 
@@ -377,52 +390,75 @@ describe('a member switched off, after the key is renewed', () => {
     );
   });
 
-  it('the new key moves the drivers away: under the old one it finds only what was left', async () => {
+  it('the new key moves the drivers away: under the old one it finds only its own entry', async () => {
     const renewed = (await getDoc(doc(as('owner-a'), trackingKeyPath(A)))).data()?.key as string;
     expect(renewed).not.toBe(KEY_OF_A);
-    // The owner's app clears the old key; the colleague moves to the new one.
-    await assertSucceeds(remove(ref(rtdb('owner-a'), `locations/${A}/${KEY_OF_A}`)));
+    // The colleague moves to the new key, removing its old entry in the same write (the app's
+    // way); the owner's app removes what was left disconnected.
     await assertSucceeds(
       update(ref(rtdb(OTHER_DRIVER)), {
+        [locationPath(A, KEY_OF_A, OTHER_DRIVER)]: null,
         [locationPath(A, renewed, OTHER_DRIVER)]: position(),
         [pointerPath(OTHER_DRIVER, 'location')]: `${A}/${renewed}`,
       }),
     );
     const old = await assertSucceeds(get(ref(rtdb('driver-a'), `locations/${A}/${KEY_OF_A}`)));
-    expect(old.val()).toBeNull();
+    expect(Object.keys(old.val() as object)).toEqual(['driver-a']);
   });
 });
 
 describe('the tracking key of an order', () => {
-  it('cannot be changed on a contact once written', async () => {
+  it('cannot be written apart from setting the order out, by anyone', async () => {
     for (const uid of [CUSTOMER_UID, 'owner-a', 'dispatcher-a', 'driver-a']) {
       await assertFails(
-        updateDoc(doc(as(uid), contactPath(A, MINE)), { trackingKey: THEIR_ORDER_KEY }),
+        setDoc(
+          doc(as(uid), orderTrackingPath(A, MINE)),
+          newOrderTracking({ key: THEIR_ORDER_KEY, driverUid: uid, customerUid: CUSTOMER_UID }),
+        ),
       );
     }
   });
 
-  it('cannot be set on the contact of an order of someone else', async () => {
+  it('the contact carries no key, and cannot be given one', async () => {
     await assertFails(
       setDoc(doc(as(CUSTOMER_UID), contactPath(A, orderId('atkForeign'))), {
         ...newContact(OTHER_CUSTOMER, { trackingKey: MY_ORDER_KEY }),
       }),
     );
-  });
-
-  // Known limit: the rules cannot check that a key is unique. Whoever knows the key of an order
-  // (its customer, the office, a driver that carried it) can give it to a new order of its own,
-  // even at another distributor; the driver of that order then takes the entry over. The screen
-  // of the first customer hides a driver its order does not name (shownTracking), so this only
-  // blanks that tracking. Nobody learns a position it could not read already.
-  it('lets a customer reuse a key it knows on a new order (known limit)', async () => {
-    await assertSucceeds(
+    await assertFails(
       placeOrder(as(CUSTOMER_UID), {
-        id: orderId('atkReuse'),
+        id: orderId('atkKeyed'),
         order: newOrder(CUSTOMER_UID),
-        contact: newContact(CUSTOMER_UID, { trackingKey: THEIR_ORDER_KEY }),
+        contact: newContact(CUSTOMER_UID, { trackingKey: MY_ORDER_KEY }),
       }),
     );
+  });
+
+  // Known limit: the rules cannot check that a key is unique. A driver that learned the key of
+  // an order (it carried it before) can set out with it again. Each account writes only its own
+  // entry and each customer reads only the entry of its own order's driver, so this takes no
+  // tracking over and shows nobody a position it could not read already.
+  it('lets a driver set out with a key it knows (known limit), taking nothing over', async () => {
+    const reused = orderId('atkReuse');
+    await seedOrder(env, reused, storedOrder('assigned', { customerUid: CUSTOMER_UID }));
+    await assertSucceeds(
+      moveOrder(as('driver-a'), {
+        id: reused,
+        patch: { status: 'onTheWay', onTheWayAt: serverTimestamp() },
+        entry: logEntry({
+          from: 'assigned',
+          to: 'onTheWay',
+          byUid: 'driver-a',
+          byRole: 'driver',
+          driverUid: 'driver-a',
+        }),
+        tracking: newOrderTracking({ key: THEIR_ORDER_KEY, customerUid: CUSTOMER_UID }),
+      }),
+    );
+    await assertFails(
+      publishTracking(rtdb('driver-a'), 'driver-a', THEIR_ORDER_KEY, tracked(), OTHER_DRIVER),
+    );
+    expect(await valueAt(trackingPath(THEIR_ORDER_KEY, OTHER_DRIVER))).not.toBeNull();
   });
 });
 
@@ -431,7 +467,7 @@ describe('shape, time and size of what is written', () => {
     const mine = locationPath(A, KEY_OF_A, 'driver-a');
     await assertFails(update(ref(rtdb('driver-a'), mine), { lat: -12.05, ts: increment(60_000) }));
     await assertFails(
-      update(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY)), {
+      update(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY, 'driver-a')), {
         lat: -12.05,
         ts: increment(60_000),
       }),
@@ -444,7 +480,7 @@ describe('shape, time and size of what is written', () => {
     const big = 'x'.repeat(700);
     const junk = (value: unknown) => ({ '.value': value, '.priority': big });
     const mine = locationPath(A, KEY_OF_A, 'driver-a');
-    const tracking = trackingPath(MY_ORDER_KEY);
+    const tracking = trackingPath(MY_ORDER_KEY, 'driver-a');
     const db = () => rtdb('driver-a');
 
     it('on a position', async () => {
@@ -468,19 +504,19 @@ describe('shape, time and size of what is written', () => {
     });
 
     it('on a tracking', async () => {
-      await assertFails(setWithPriority(ref(db(), tracking), tracked('driver-a'), big));
+      await assertFails(setWithPriority(ref(db(), tracking), tracked(), big));
     });
 
-    it.each(['driverUid', 'lat', 'lng', 'accuracy', 'heading', 'speed', 'online'])(
+    it.each(['lat', 'lng', 'accuracy', 'heading', 'speed', 'online'])(
       'on the %s of a tracking',
       async (field) => {
-        const fresh = tracked('driver-a');
+        const fresh = tracked();
         await assertFails(set(ref(db(), tracking), { ...fresh, [field]: junk(fresh[field]) }));
       },
     );
 
     it('on the time of a tracking', async () => {
-      await assertFails(set(ref(db(), tracking), { ...tracked('driver-a'), ts: junk(rtdbNow()) }));
+      await assertFails(set(ref(db(), tracking), { ...tracked(), ts: junk(rtdbNow()) }));
     });
 
     it('on a pointer', async () => {
@@ -493,9 +529,9 @@ describe('shape, time and size of what is written', () => {
     });
   });
 
-  it('refuses a uid of another account as the writer, however long', async () => {
+  it('refuses an entry under a uid of another account, however long', async () => {
     await assertFails(
-      publishTracking(rtdb(CUSTOMER_UID), CUSTOMER_UID, MY_ORDER_KEY, tracked('x'.repeat(5000))),
+      publishTracking(rtdb(CUSTOMER_UID), CUSTOMER_UID, MY_ORDER_KEY, tracked(), 'x'.repeat(500)),
     );
   });
 
@@ -540,15 +576,9 @@ describe('flooding Realtime Database', () => {
 });
 
 describe('an order reassigned or cancelled', () => {
-  // Known limit (PLAN §9): a driver keeps the key of an order it carried until the order ends.
-  /** The order went to OTHER_DRIVER, who took its tracking over a minute ago. */
+  /** The order went to OTHER_DRIVER, who set out with a new key a minute ago. */
+  const NEXT_KEY = 'AttackTrack000000003';
   async function reassign() {
-    await seedRealtime(env, trackingPath(THEIR_ORDER_KEY), null);
-    await seedTracking(OTHER_DRIVER, MY_ORDER_KEY);
-  }
-
-  it('the driver the order left still reads the key it had, and so the next driver (known limit)', async () => {
-    await reassign();
     await seedOrder(
       env,
       MINE,
@@ -556,37 +586,49 @@ describe('an order reassigned or cancelled', () => {
     );
     await seedDoc(
       env,
-      contactPath(A, MINE),
-      storedContact(CUSTOMER_UID, { trackingKey: MY_ORDER_KEY }),
+      orderTrackingPath(A, MINE),
+      trackingDoc(NEXT_KEY, OTHER_DRIVER, CUSTOMER_UID),
     );
-    await assertFails(getDoc(doc(as('driver-a'), contactPath(A, MINE))));
-    const seen = await assertSucceeds(get(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY))));
-    expect((seen.val() as { driverUid: string }).driverUid).toBe(OTHER_DRIVER);
+    await seedRealtime(env, trackingPath(THEIR_ORDER_KEY, OTHER_DRIVER), null);
+    await seedRealtime(env, pointerPath(OTHER_DRIVER, 'tracking'), null);
+    await seedTracking(OTHER_DRIVER, NEXT_KEY);
+  }
+
+  it('the driver the order left gets neither the new key nor the entry of the next driver', async () => {
+    await reassign();
+    await assertFails(getDoc(doc(as('driver-a'), orderTrackingPath(A, MINE))));
+    await assertFails(get(ref(rtdb('driver-a'), `orderTracking/${NEXT_KEY}`)));
+    await assertFails(
+      publishTracking(rtdb('driver-a'), 'driver-a', NEXT_KEY, tracked(), OTHER_DRIVER),
+    );
   });
 
   // Known limit: Realtime Database does not know who carries the order now. The driver it left
-  // can take the entry back or remove it; the customer's screen shows only the driver the order
-  // names (shownTracking), so this blanks the tracking but shows no one else.
-  it('the driver the order left can take the entry back or remove it (known limit)', async () => {
+  // still writes its own entry under the old key, which the customer no longer reads.
+  it('the driver the order left only touches its own entry under the old key (known limit)', async () => {
     await reassign();
     await assertSucceeds(
-      update(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY)), tracked('driver-a')),
+      update(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY, 'driver-a')), tracked()),
     );
-    await assertSucceeds(remove(ref(rtdb('driver-a'), trackingPath(MY_ORDER_KEY))));
+    expect(await valueAt(trackingPath(NEXT_KEY, OTHER_DRIVER))).not.toBeNull();
   });
 
-  it('a cancelled order: the office removes its tracking, and the customer cannot write one', async () => {
+  it('a cancelled order: the office has no key and removes nothing; the driver removes its own', async () => {
     await seedOrder(env, MINE, storedOrder('cancelled'));
-    await seedDoc(
-      env,
-      contactPath(A, MINE),
-      storedContact(CUSTOMER_UID, { trackingKey: MY_ORDER_KEY }),
+    const entry = trackingPath(MY_ORDER_KEY, 'driver-a');
+    await assertFails(getDoc(doc(as('dispatcher-a'), orderTrackingPath(A, MINE))));
+    await assertFails(remove(ref(rtdb('dispatcher-a'), entry)));
+    await assertFails(update(ref(rtdb(CUSTOMER_UID)), { [entry]: tracked() }));
+    await assertSucceeds(
+      update(ref(rtdb('driver-a')), { [entry]: null, [pointerPath('driver-a', 'tracking')]: null }),
     );
-    await assertSucceeds(getDoc(doc(as('dispatcher-a'), contactPath(A, MINE))));
-    await assertSucceeds(remove(ref(rtdb('dispatcher-a'), trackingPath(MY_ORDER_KEY))));
-    await assertFails(
-      update(ref(rtdb(CUSTOMER_UID)), { [trackingPath(MY_ORDER_KEY)]: tracked('driver-a') }),
-    );
+  });
+
+  it('a tracking left behind is removed by its customer once orphaned', async () => {
+    const entry = trackingPath(MY_ORDER_KEY, 'driver-a');
+    await assertFails(remove(ref(rtdb(CUSTOMER_UID), entry)));
+    await seedRealtime(env, `${entry}/ts`, ORPHANED_AT());
+    await assertSucceeds(remove(ref(rtdb(CUSTOMER_UID), entry)));
   });
 });
 

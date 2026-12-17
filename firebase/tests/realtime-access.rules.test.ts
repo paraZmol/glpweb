@@ -1,8 +1,9 @@
 // PLAN 6.1 and the criterion of phase 6 (§11 2026-12-16), across both databases: Realtime
 // Database cannot read roles or orders, so who reaches a position is decided by who Firestore
 // hands the key to. The positions of a distributor: its active staff (trackingKeys/current),
-// cut off in the same request that switches someone off. The tracking of an order: whoever reads
-// its contact (its customer, the office, the driver only while carrying it).
+// cut off in the same request that switches someone off. The tracking of an order: its key is
+// written by the driver when it sets out (orderTracking/{orderId}) and read only by the order's
+// customer and that driver; the office never gets it.
 import {
   assertFails,
   assertSucceeds,
@@ -39,18 +40,17 @@ import {
 import {
   contactPath,
   INACTIVE_DRIVER,
-  newContact,
-  newOrder,
+  logEntry,
+  moveOrder,
+  newOrderTracking,
   orderId,
+  orderTrackingPath,
   OTHER_DRIVER,
   PAST,
-  phoneOrder,
-  placeOrder,
   seedCatalog,
   seedDrivers,
   seedOrder,
   shiftOf,
-  storedContact,
   storedOrder,
 } from './order-helpers';
 import {
@@ -92,6 +92,10 @@ const renewal = (uid: string, key = NEW_KEY) => ({
   rotatedBy: uid,
 });
 const stamp = () => ({ updatedAt: serverTimestamp() });
+/** The tracking key of MINE as driver-a wrote it when it set out, long ago. */
+const storedTracking = (change: Record<string, unknown> = {}) =>
+  newOrderTracking({ key: ORDER_KEY, customerUid: CUSTOMER_UID, startedAt: PAST, ...change });
+const trackingOf = (db: Db, id = MINE) => getDoc(doc(db, orderTrackingPath(A, id)));
 
 beforeAll(async () => {
   env = await createRealtimeEnv('rtdb-access', { firestore: true });
@@ -112,7 +116,7 @@ beforeEach(async () => {
   await seedDoc(env, keyPath(SUSPENDED), keyDoc({ rotatedBy: 'owner-suspended' }));
   // driver-a carries the customer's order; another driver carries the order of someone else.
   await seedOrder(env, MINE, storedOrder('onTheWay'));
-  await seedDoc(env, contactPath(A, MINE), storedContact(CUSTOMER_UID, { trackingKey: ORDER_KEY }));
+  await seedDoc(env, orderTrackingPath(A, MINE), storedTracking());
   await seedOrder(
     env,
     THEIRS,
@@ -124,12 +128,12 @@ beforeEach(async () => {
   );
   await seedDoc(
     env,
-    contactPath(A, THEIRS),
-    storedContact(OTHER_CUSTOMER, { trackingKey: OTHER_ORDER_KEY }),
+    orderTrackingPath(A, THEIRS),
+    storedTracking({ key: OTHER_ORDER_KEY, driverUid: OTHER_DRIVER, customerUid: OTHER_CUSTOMER }),
   );
   await seedRealtime(env, locationPath(DIST_A, KEY, 'driver-a'), oldPosition());
-  await seedRealtime(env, trackingPath(ORDER_KEY), tracked('driver-a', { ts: 1 }));
-  await seedRealtime(env, trackingPath(OTHER_ORDER_KEY), tracked(OTHER_DRIVER, { ts: 1 }));
+  await seedRealtime(env, trackingPath(ORDER_KEY, 'driver-a'), tracked({ ts: 1 }));
+  await seedRealtime(env, trackingPath(OTHER_ORDER_KEY, OTHER_DRIVER), tracked({ ts: 1 }));
 });
 
 const readKey = (db: Db, d = A) => getDoc(doc(db, keyPath(d)));
@@ -137,18 +141,22 @@ const readKey = (db: Db, d = A) => getDoc(doc(db, keyPath(d)));
 const bounded = (reference: ReturnType<typeof collection>) => firestoreQuery(reference, limit(10));
 
 describe('PLAN 6 criterion: a customer cannot read the position of a driver that does not carry its order', () => {
-  it('its own order: its contact hands it the key, and the key the position of its driver', async () => {
-    const contact = await assertSucceeds(getDoc(doc(as(CUSTOMER_UID), contactPath(A, MINE))));
-    const key = contact.data()?.trackingKey as string;
-    const position = await assertSucceeds(get(ref(rtdb(CUSTOMER_UID), trackingPath(key))));
-    expect((position.val() as { driverUid: string }).driverUid).toBe('driver-a');
+  it('its own order: the tracking key, and with it the entry of the driver its order names', async () => {
+    const tracking = await assertSucceeds(trackingOf(as(CUSTOMER_UID)));
+    const key = tracking.data()?.key as string;
+    const order = await assertSucceeds(
+      getDoc(doc(as(CUSTOMER_UID), `distributors/${A}/orders/${MINE}`)),
+    );
+    const driver = order.data()?.driverUid as string;
+    const position = await assertSucceeds(get(ref(rtdb(CUSTOMER_UID), trackingPath(key, driver))));
+    expect((position.val() as { online: boolean }).online).toBe(true);
   });
 
-  it('never the key of an order of someone else, so never the position of that driver', async () => {
-    await assertFails(getDoc(doc(as(CUSTOMER_UID), contactPath(A, THEIRS))));
-    await assertFails(getDocs(collection(as(CUSTOMER_UID), `distributors/${A}/orderContacts`)));
+  it('never the tracking key of an order of someone else, so never that driver', async () => {
+    await assertFails(trackingOf(as(CUSTOMER_UID), THEIRS));
+    await assertFails(getDocs(collection(as(CUSTOMER_UID), `distributors/${A}/orderTracking`)));
     await assertFails(
-      getDocs(bounded(collection(as(CUSTOMER_UID), `distributors/${A}/orderContacts`))),
+      getDocs(bounded(collection(as(CUSTOMER_UID), `distributors/${A}/orderTracking`))),
     );
   });
 
@@ -160,6 +168,7 @@ describe('PLAN 6 criterion: a customer cannot read the position of a driver that
   it('and Realtime Database lists nothing it could pick a key from', async () => {
     const db = rtdb(CUSTOMER_UID);
     await assertFails(get(ref(db, 'orderTracking')));
+    await assertFails(get(ref(db, `orderTracking/${OTHER_ORDER_KEY}`)));
     await assertFails(get(query(ref(db, 'orderTracking'), limitToFirst(1))));
     await assertFails(get(ref(db, `locations/${DIST_A}`)));
     await assertFails(get(ref(db, 'locations')));
@@ -167,18 +176,39 @@ describe('PLAN 6 criterion: a customer cannot read the position of a driver that
   });
 
   it('a driver that does not carry the order does not get its key either', async () => {
-    await assertFails(getDoc(doc(as(OTHER_DRIVER), contactPath(A, MINE))));
-    await assertFails(getDoc(doc(as('driver-b'), contactPath(A, MINE))));
+    await assertFails(trackingOf(as(OTHER_DRIVER)));
+    await assertFails(trackingOf(as('driver-b')));
+  });
+});
+
+describe('who reads the tracking key of an order', () => {
+  it('its customer and the driver who set out with it', async () => {
+    await assertSucceeds(trackingOf(as(CUSTOMER_UID)));
+    await assertSucceeds(trackingOf(as('driver-a')));
   });
 
-  it('once delivered, not even the driver that carried it reads the key again', async () => {
-    await seedOrder(env, MINE, storedOrder('delivered'));
-    await seedDoc(
-      env,
-      contactPath(A, MINE),
-      storedContact(CUSTOMER_UID, { trackingKey: ORDER_KEY }),
-    );
-    await assertFails(getDoc(doc(as('driver-a'), contactPath(A, MINE))));
+  it.each([
+    ['the owner', 'owner-a'],
+    ['the office', 'dispatcher-a'],
+    ['another customer', OTHER_CUSTOMER],
+    ['the owner of another distributor', 'owner-b'],
+    ['a platform admin', ADMIN_UID],
+  ])('not %s: the office sees every driver under /locations', async (_who, uid) => {
+    await assertFails(trackingOf(as(uid)));
+  });
+
+  it('before the driver sets out, the customer and the driver of the order may look', async () => {
+    const early = orderId('early');
+    await seedOrder(env, early, storedOrder('assigned', { customerUid: CUSTOMER_UID }));
+    expect((await assertSucceeds(trackingOf(as(CUSTOMER_UID), early))).exists()).toBe(false);
+    expect((await assertSucceeds(trackingOf(as('driver-a'), early))).exists()).toBe(false);
+    await assertFails(trackingOf(as(OTHER_CUSTOMER), early));
+    await assertFails(trackingOf(as('dispatcher-a'), early));
+  });
+
+  it('not a session that did not come in through Google', async () => {
+    await assertFails(trackingOf(verifiedThrough(env, CUSTOMER_UID, 'password')));
+    await assertFails(trackingOf(unverified(env, CUSTOMER_UID)));
   });
 });
 
@@ -338,44 +368,124 @@ describe('switching someone off renews the key in the same request', () => {
   });
 });
 
-describe('the tracking key of an order', () => {
-  const place = (contact: Record<string, unknown>, id = orderId('keyed')) =>
-    placeOrder(as(CUSTOMER_UID), { id, order: newOrder(CUSTOMER_UID), contact });
+describe('the driver writes the tracking key when it sets out (§11 2026-12-16)', () => {
+  const SET_OUT = orderId('setOut');
+  const NEXT_KEY = 'Track000000000000009';
 
-  it('goes in the contact of an app order', async () => {
-    await assertSucceeds(place(newContact(CUSTOMER_UID, { trackingKey: ORDER_KEY })));
+  beforeEach(async () => {
+    await seedOrder(env, SET_OUT, storedOrder('assigned', { customerUid: CUSTOMER_UID }));
+  });
+
+  const setOut = (
+    uid: string,
+    tracking: Record<string, unknown> | undefined,
+    change: { id?: string; status?: string } = {},
+  ) =>
+    moveOrder(as(uid), {
+      id: change.id ?? SET_OUT,
+      patch: { status: change.status ?? 'onTheWay', onTheWayAt: serverTimestamp() },
+      entry: logEntry({
+        from: 'assigned',
+        to: 'onTheWay',
+        byUid: uid,
+        byRole: 'driver',
+        driverUid: 'driver-a',
+      }),
+      tracking,
+    });
+  const fresh = (change: Record<string, unknown> = {}) =>
+    newOrderTracking({ customerUid: CUSTOMER_UID, ...change });
+
+  it('in the same request that sets the order out', async () => {
+    await assertSucceeds(setOut('driver-a', fresh()));
+    const written = await trackingOf(as(CUSTOMER_UID), SET_OUT);
+    expect(written.data()?.driverUid).toBe('driver-a');
+  });
+
+  it('setting out without it still works (a phone order has none)', async () => {
+    await assertSucceeds(setOut('driver-a', undefined));
+  });
+
+  it('never apart from setting the order out', async () => {
+    await assertFails(setDoc(doc(as('driver-a'), orderTrackingPath(A, SET_OUT)), fresh()));
+    // MINE is already on the way: no request of now set it out.
+    await assertFails(
+      setDoc(doc(as('driver-a'), orderTrackingPath(A, MINE)), fresh({ key: NEXT_KEY })),
+    );
   });
 
   it.each([
-    ['too short', 'Track1'],
-    ['with a symbol', 'Track_0000000000001'],
-    ['not text', 20],
-    ['null', null],
-  ])('refuses a key %s', async (_why, trackingKey) => {
-    await assertFails(place(newContact(CUSTOMER_UID, { trackingKey })));
+    ['another driver', OTHER_DRIVER],
+    ['the office', 'dispatcher-a'],
+    ['the customer', CUSTOMER_UID],
+  ])('not by %s', async (_who, uid) => {
+    await assertFails(setOut(uid, fresh({ driverUid: uid })));
   });
 
-  it('refuses a field more beside the key', async () => {
-    await assertFails(place(newContact(CUSTOMER_UID, { trackingKey: ORDER_KEY, note: 'x' })));
+  it.each([
+    ['naming another driver', { driverUid: OTHER_DRIVER }],
+    ['naming another customer', { customerUid: OTHER_CUSTOMER }],
+    ['without a customer', { customerUid: null }],
+    ['with a short key', { key: 'Track1' }],
+    ['with a key with a symbol', { key: 'Track_0000000000001' }],
+    ['dated by the device', { startedAt: PAST }],
+    ['with a field more', { note: 'x' }],
+  ])('refuses one %s', async (_why, change) => {
+    await assertFails(setOut('driver-a', fresh(change)));
   });
 
-  it('never in a phone order: it has no customer to follow it', async () => {
-    const phone = (contact: Record<string, unknown>) =>
-      placeOrder(as('dispatcher-a'), {
-        id: orderId('phoneKey'),
-        order: phoneOrder('dispatcher-a'),
-        byRole: 'dispatcher',
-        contact,
+  it('refuses one without a field', async () => {
+    const { startedAt: _gone, ...rest } = fresh();
+    await assertFails(setOut('driver-a', rest));
+  });
+
+  it('never for a phone order: it has no customer to follow it', async () => {
+    const phone = orderId('phoneOut');
+    await seedOrder(env, phone, storedOrder('assigned', { customerUid: null }));
+    await assertFails(setOut('driver-a', fresh({ customerUid: null }), { id: phone }));
+  });
+
+  it('a reassigned order: the next driver replaces it with a new key when it sets out', async () => {
+    const again = orderId('again');
+    await seedOrder(
+      env,
+      again,
+      storedOrder('assigned', {
+        customerUid: CUSTOMER_UID,
+        driverUid: OTHER_DRIVER,
+        shiftId: shiftOf(OTHER_DRIVER),
+      }),
+    );
+    await seedDoc(env, orderTrackingPath(A, again), storedTracking());
+    const next = (key: string) =>
+      moveOrder(as(OTHER_DRIVER), {
+        id: again,
+        patch: { status: 'onTheWay', onTheWayAt: serverTimestamp() },
+        entry: logEntry({
+          from: 'assigned',
+          to: 'onTheWay',
+          byUid: OTHER_DRIVER,
+          byRole: 'driver',
+          driverUid: OTHER_DRIVER,
+        }),
+        entryLabel: `again${key.slice(-1)}`,
+        tracking: fresh({ key, driverUid: OTHER_DRIVER }),
       });
-    await assertFails(phone(newContact(null, { trackingKey: ORDER_KEY })));
-    await assertSucceeds(phone(newContact(null)));
+    await assertFails(next(ORDER_KEY));
+    await assertSucceeds(next(NEXT_KEY));
+    await assertFails(trackingOf(as('driver-a'), again));
+    await assertSucceeds(trackingOf(as(OTHER_DRIVER), again));
   });
 
-  it('is never rewritten', async () => {
-    for (const uid of [CUSTOMER_UID, 'owner-a', 'driver-a']) {
-      await assertFails(
-        updateDoc(doc(as(uid), contactPath(A, MINE)), { trackingKey: OTHER_ORDER_KEY }),
-      );
+  it('nobody deletes it', async () => {
+    for (const uid of ['driver-a', CUSTOMER_UID, 'owner-a']) {
+      await assertFails(deleteDoc(doc(as(uid), orderTrackingPath(A, MINE))));
     }
+  });
+
+  it('the contact never carries a key any more', async () => {
+    await assertFails(
+      updateDoc(doc(as('owner-a'), contactPath(A, MINE)), { trackingKey: OTHER_ORDER_KEY }),
+    );
   });
 });

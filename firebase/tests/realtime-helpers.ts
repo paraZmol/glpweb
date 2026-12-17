@@ -87,7 +87,7 @@ export const ORDER_KEY = 'Track000000000000001';
 export const OTHER_ORDER_KEY = 'Track000000000000002';
 
 export const locationPath = (d: string, key: string, uid: string) => `locations/${d}/${key}/${uid}`;
-export const trackingPath = (key: string) => `orderTracking/${key}`;
+export const trackingPath = (key: string, uid: string) => `orderTracking/${key}/${uid}`;
 export const pointerPath = (uid: string, field: 'location' | 'tracking') =>
   `publishers/${uid}/${field}`;
 
@@ -106,14 +106,14 @@ export function position(change: Record<string, unknown> = {}): Record<string, u
   };
 }
 
-/** The tracking of an order as the repository writes it. */
-export function tracked(
-  driverUid: string,
-  change: Record<string, unknown> = {},
-): Record<string, unknown> {
+/** The tracking of an order as the repository writes it (the uid is in the path). */
+export function tracked(change: Record<string, unknown> = {}): Record<string, unknown> {
   const { state: _state, ...rest } = position();
-  return { ...rest, driverUid, ...change };
+  return { ...rest, ...change };
 }
+
+/** 12 h and a minute ago: an orphaned entry (ORPHAN_AFTER_SECONDS) anyone with the key removes. */
+export const ORPHANED_AT = () => Date.now() - 12 * 60 * 60 * 1000 - 60_000;
 
 /** A position written long enough ago for the next write to pass the 2 s gap. */
 export const oldPosition = (change: Record<string, unknown> = {}) =>
@@ -134,15 +134,16 @@ export function publish(
   });
 }
 
-/** The tracking of an order by `uid`, with its pointer, in one write. */
+/** The tracking of an order by `uid`, with its pointer, in one write; `entryOf` names the entry. */
 export function publishTracking(
   db: RealtimeDb,
   uid: string,
   key: string = ORDER_KEY,
-  data: Record<string, unknown> = tracked(uid),
+  data: Record<string, unknown> = tracked(),
+  entryOf: string = uid,
 ): Promise<void> {
   return update(ref(db), {
-    [trackingPath(key)]: data,
+    [trackingPath(key, entryOf)]: data,
     [pointerPath(uid, 'tracking')]: key,
   });
 }
