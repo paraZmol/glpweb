@@ -408,8 +408,12 @@ correos.
   Perú, todos sus pedidos finales, sin tope alcanzado) lo calcula de los pedidos y lo guarda; desde
   entonces se lee un documento por día. Las reglas exigen día terminado (`request.time` > medianoche
   UTC + 29 h), distribuidora escribible, firma (`computedBy`, `computedAt == request.time`) y forma
-  acotada; no pueden comprobar las sumas (riesgo aceptado). La central crea solo la operación y no
-  reescribe la del titular; el titular recalcula. Consulta de rango por `day` con `limit <= 31`.
-  Mutantes `DS01`–`DS33`.
+  acotada y de **tamaño fijo** (los mapas no se recorren: lo variable, como los repartidores, va
+  en un texto con patrón y tope de largo; cada conteo se valida por clave). Ventana: día de hace
+  menos de 400 días y posterior a `control.createdAt`. No pueden comprobar las sumas: el titular
+  guarda operación y ventas en un lote y su app solo cree una operación firmada por la misma
+  cuenta que las ventas; si no, recalcula y la reemplaza (permitido enseguida si la firmó otro; si
+  la firmó él, una hora después de `computedAt`). Consulta de rango por `day` con `limit <= 31`.
+  Mutantes `DS01`–`DS48`.
 - **Cobertura en reglas**: sin trigonometría; distancia equirectangular con el coseno por serie
   y 0,1 % de margen (`coverageHolds`), igual que `haversineKm` dentro de 50 km.
