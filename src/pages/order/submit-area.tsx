@@ -7,9 +7,14 @@ import { ICON_STROKE } from '@/lib/icons';
 import { REFUSALS, ORDER_BUTTON, underButtonNotice } from '@/features/orders/order-copy';
 import type { OrderForm } from '@/features/orders/use-order-form';
 import { customerOrdersPath } from '@/lib/routes';
+import { useLongWait } from '@/lib/use-long-wait';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
 const OFFLINE_TEXT = 'Sin conexión: para hacer el pedido necesitas internet.';
+/** A send with no answer after this long says so: a spinner alone reads as a frozen screen. */
+const SLOW_SEND_MS = 8_000;
+const SLOW_TEXT =
+  'Tu pedido está tardando más de lo normal. No cierres esta pantalla: apenas llegue la respuesta, verás la confirmación.';
 const CHANGED_TEXT =
   'Los precios o los productos cambiaron mientras armabas tu pedido. Revisa el total y vuelve a tocar «Hacer pedido».';
 
@@ -33,6 +38,7 @@ export function SubmitArea({
   hasProducts,
 }: SubmitAreaProps) {
   const isOnline = useOnlineStatus();
+  const isSlow = useLongWait(form.isSending, SLOW_SEND_MS);
   const { problem } = form;
   const callHref = telHref(contactPhone);
   const cannot = !hasProducts || form.totalCents === null || form.isOutside || !form.selected;
@@ -64,6 +70,7 @@ export function SubmitArea({
         </InlineAlert>
       )}
       {!isOnline && <InlineAlert tone="info">{OFFLINE_TEXT}</InlineAlert>}
+      {isSlow && <InlineAlert tone="info">{SLOW_TEXT}</InlineAlert>}
       <Button
         id="hacer-pedido"
         className="scroll-mt-80 scroll-mb-[calc(var(--bottom-nav-height)+1rem)]"
