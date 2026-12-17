@@ -294,7 +294,14 @@ const MUTANTS = [
 ];
 
 /** Mutants no test can tell apart from the real rules, with the reason. */
-const EQUIVALENT = {};
+const EQUIVALENT = {
+  R22:
+    "the position's own .validate already demands ts === now, or the stored ts untouched in the " +
+    'offline branch, which the 2 s gap on ts refuses whenever ts itself is written',
+  R39:
+    "the tracking's own .validate already demands ts === now, or the stored ts untouched in the " +
+    'offline branch, which the 2 s gap on ts refuses whenever ts itself is written',
+};
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 const occurrences = (text, part) => text.split(part).length - 1;
@@ -340,6 +347,9 @@ async function judge([id, description, search, replacement], original, worker) {
   const compileError = /Failed to (update|load)[^\n]*rules[^\n]*|Parse error[^\n]*/i.exec(output);
   let outcome = status === 0 ? 'SURVIVED' : 'killed';
   if (!ran || (compileError && status !== 0 && !/FAIL\s+/.test(output))) outcome = 'BROKEN';
+  if (outcome === 'BROKEN' && process.env.MUTATION_DUMP) {
+    writeFileSync(join(process.env.MUTATION_DUMP, `${id}.txt`), output);
+  }
   return {
     id,
     description,
@@ -360,6 +370,12 @@ async function main() {
   const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (repeated.length > 0) {
     process.stderr.write(`Mutant ids used twice: ${repeated.join(', ')}\n`);
+    process.exit(1);
+  }
+  // A mutant only counts as killed if the same tests pass on the real rules first.
+  const baseline = await judge(['R00', 'the rules as they are', '', ''], original, 0);
+  if (baseline.outcome !== 'SURVIVED') {
+    process.stderr.write(`The tests fail on the unmutated rules: ${baseline.by}\n`);
     process.exit(1);
   }
   const wanted = process.env.MUTANTS ? process.env.MUTANTS.split(',') : null;

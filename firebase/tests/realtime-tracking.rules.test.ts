@@ -118,6 +118,13 @@ describe('the driver carrying an order publishes its tracking', () => {
     await assertFails(remove(ref(as(DRIVER), pointerPath(DRIVER, 'tracking'))));
   });
 
+  it('refuses writing the pointer of another account', async () => {
+    await assertFails(set(ref(as(CUSTOMER), pointerPath(DRIVER, 'tracking')), ORDER_KEY));
+    await seedRealtime(env, pointerPath(DRIVER, 'tracking'), OTHER_ORDER_KEY);
+    await assertFails(set(ref(as(CUSTOMER), pointerPath(DRIVER, 'tracking')), ORDER_KEY));
+    await assertFails(remove(ref(as(CUSTOMER), pointerPath(DRIVER, 'tracking'))));
+  });
+
   it.each([
     ['too short', 'Track1'],
     ['with a symbol', 'Track-0000000000001'],
@@ -161,6 +168,10 @@ describe('a tracking has the shape the rules accept', () => {
     await seedTracking(DRIVER);
     await assertFails(update(ref(as(DRIVER), node), { online: false, lat: 0 }));
     await assertFails(update(ref(as(DRIVER), node), { lng: -77 }));
+    await assertFails(update(ref(as(DRIVER), node), { online: false, lng: -77.05 }));
+    await assertFails(update(ref(as(DRIVER), node), { online: false, accuracy: 20 }));
+    await assertFails(update(ref(as(DRIVER), node), { online: false, heading: 10 }));
+    await assertFails(update(ref(as(DRIVER), node), { online: false, speed: 9 }));
     await assertSucceeds(onDisconnect(ref(as(DRIVER), node)).update({ online: false }));
     await assertSucceeds(update(ref(as(DRIVER), node), { online: false }));
   });

@@ -245,7 +245,11 @@ describe('a position has the shape the rules accept', () => {
   it('lets the device be marked offline and nothing else, without a new time', async () => {
     await seedPublished(DRIVER);
     await assertFails(update(ref(as(DRIVER), mine), { online: false, lat: -12.05 }));
+    await assertFails(update(ref(as(DRIVER), mine), { online: false, lng: -77.05 }));
+    await assertFails(update(ref(as(DRIVER), mine), { online: false, accuracy: 20 }));
     await assertFails(update(ref(as(DRIVER), mine), { online: false, heading: 10 }));
+    await assertFails(update(ref(as(DRIVER), mine), { online: false, speed: 9 }));
+    await assertFails(update(ref(as(DRIVER), mine), { online: false, state: 'free' }));
     await assertSucceeds(update(ref(as(DRIVER), mine), { online: false }));
   });
 
