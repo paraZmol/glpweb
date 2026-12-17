@@ -2,6 +2,7 @@ import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import { ShiftPause } from '@/components/driver/shift-pause';
 import { PageHeader } from '@/components/layout/page-header';
+import { InstallCard } from '@/components/pwa/install-card';
 import type { Shift } from '@/domain/shifts/shift';
 import { isShiftOut } from '@/domain/shifts/status';
 import { useAccount } from '@/features/account/account-context';
@@ -83,13 +84,17 @@ export function DriverHomePage() {
           {shift.status === 'approved' && pause(shift)}
         </>
       ) : (
-        <IdleShift
-          shift={shift}
-          distributor={distributor}
-          isWritable={isWritable}
-          seenAt={seenAt}
-          onReload={resource.reload}
-        />
+        <>
+          <IdleShift
+            shift={shift}
+            distributor={distributor}
+            isWritable={isWritable}
+            seenAt={seenAt}
+            onReload={resource.reload}
+          />
+          {/* Before going out, never during a delivery (PLAN 7.1). */}
+          <InstallCard place="driver" />
+        </>
       )}
     </div>
   );

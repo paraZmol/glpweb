@@ -1,0 +1,97 @@
+// Installing Hornilla on the device (PLAN 7.1). Android and desktop Chromium browsers hand the
+// page a `beforeinstallprompt` event that opens their own install dialog; iPhone and iPad have
+// no such event, only "Compartir → Agregar a inicio" by hand. Other browsers (Firefox, Safari on
+// a Mac) install from their own menu, or not at all: the app offers nothing there.
+
+/** Chromium's install event; not in the DOM types because it is not a standard. */
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+/** What the app can offer on this device. */
+export type InstallKind = 'prompt' | 'ios' | 'installed' | 'none';
+
+const DISMISSED_KEY = 'hornilla.installHintDismissed';
+const DISMISSED = '1';
+
+let deferred: InstallPromptEvent | null = null;
+let isInstalledNow = false;
+const listeners = new Set<() => void>();
+
+const notify = () => listeners.forEach((listener) => listener());
+
+/**
+ * Keeps the install event for later. Called once from `main.tsx`, before React: the browser
+ * fires it as soon as the page qualifies, long before the screen that offers to install exists.
+ */
+export function captureInstallPrompt(target: Window = window): void {
+  target.addEventListener('beforeinstallprompt', (event) => {
+    // Without this Chromium shows its own mini bar on the phone, which is what we replace.
+    event.preventDefault();
+    deferred = event as InstallPromptEvent;
+    notify();
+  });
+  target.addEventListener('appinstalled', () => {
+    deferred = null;
+    isInstalledNow = true;
+    notify();
+  });
+}
+
+export function subscribeInstall(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The app is already open as an installed app (from the home screen or the desktop). */
+function runsInstalled(): boolean {
+  const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return iosStandalone || window.matchMedia('(display-mode: standalone)').matches;
+}
+
+/** iPhone, iPod or iPad (an iPad on iPadOS says it is a Mac with a touch screen). */
+export function isAppleMobile(userAgent: string, maxTouchPoints: number): boolean {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return true;
+  return /Macintosh/.test(userAgent) && maxTouchPoints > 1;
+}
+
+export function installKind(): InstallKind {
+  if (isInstalledNow || runsInstalled()) return 'installed';
+  if (deferred) return 'prompt';
+  if (isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)) return 'ios';
+  return 'none';
+}
+
+/** Whether the app has something to offer: the browser's dialog or the Share steps. */
+export const canOfferInstall = (kind: InstallKind): boolean => kind === 'prompt' || kind === 'ios';
+
+/** Opens the browser's own install dialog. Resolves true when the person accepted. */
+export async function promptInstall(): Promise<boolean> {
+  const event = deferred;
+  if (!event) return false;
+  // The event works once: after this the browser fires a new one if the page still qualifies.
+  deferred = null;
+  await event.prompt();
+  const { outcome } = await event.userChoice;
+  notify();
+  return outcome === 'accepted';
+}
+
+export function isInstallHintDismissed(): boolean {
+  try {
+    return localStorage.getItem(DISMISSED_KEY) === DISMISSED;
+  } catch {
+    return false;
+  }
+}
+
+/** "Ahora no": the card that offered it on its own does not come back on this device. */
+export function dismissInstallHint(): void {
+  try {
+    localStorage.setItem(DISMISSED_KEY, DISMISSED);
+  } catch {
+    // Blocked storage: it shows again next visit, the person can close it again.
+  }
+  notify();
+}
