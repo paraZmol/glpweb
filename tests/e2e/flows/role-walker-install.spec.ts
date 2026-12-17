@@ -2,14 +2,13 @@
 // Pass of 2026-12-17 over PLAN 7.1-7.2 (docs/testing/matriz-de-roles.md, "Instalable"): what each
 // role finds of the install offer, the new-version strip and the offline copy, on a phone and
 // on a desktop screen. Runs once (desktop project), opening its own contexts at 390 and 1440 px.
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { currentLane } from '../../../scripts/lane-ports.mjs';
 import { uniqueTag } from '../support/emulator-admin';
 import { type SeedUserKey, signInAsSeedUser, signOutHere } from '../support/sign-in';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
 import { dismissStorageNotice } from '../support/storage-notice';
+import { publishWorkerVersion } from '../support/worker-version';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true',
@@ -225,18 +224,9 @@ for (const size of ['phone', 'desktop'] as const) {
 }
 
 test.describe('the new version strip on every role', () => {
-  const workerFile = join(process.cwd(), `dist-e2e-${currentLane()}`, 'sw.js');
-  let original = '';
-  test.beforeAll(() => {
-    original = readFileSync(workerFile, 'utf8');
-  });
-  test.afterAll(() => {
-    writeFileSync(workerFile, original);
-  });
-
   async function stripOver(context: BrowserContext, page: Page, path: string, label: string) {
     await waitForWorker(page);
-    appendFileSync(workerFile, `\n// walker: new version ${label} ${Date.now()}\n`);
+    await publishWorkerVersion(page, `walker-${label}`);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
     const strip = page.getByRole('region', { name: 'Versión nueva' });
     await expect(strip).toContainText(NEW_VERSION);

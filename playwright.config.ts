@@ -57,13 +57,16 @@ export default defineConfig({
     // The launcher adds the emulator ports of the lane to the build's environment.
     // VITE_E2E_SIGN_IN puts the test-only sign-in entry in this build (PLAN 2.1): it only works
     // against the Auth emulator, and `scripts/check-dist.mjs` keeps it out of what is deployed.
+    // E2E_WORKER_VERSIONS lets a test publish a new service worker to its own browser context
+    // only (tests/e2e/support/worker-version.ts), never to the other workers of the run.
     env: withEmulators
       ? {
+          E2E_WORKER_VERSIONS: 'true',
           VITE_USE_EMULATORS: 'true',
           VITE_E2E_SIGN_IN: 'true',
           VITE_ORDERS_OPEN: ordersOpen ? 'true' : 'false',
         }
-      : {},
+      : { E2E_WORKER_VERSIONS: 'true' },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: withEmulators ? 240_000 : 120_000,

@@ -1,13 +1,11 @@
 // PLAN 7.1 and 7.2: Hornilla installs and opens without a connection. Every other spec runs with
 // the service worker blocked (playwright.config.ts); here it is allowed, on the production-like
 // build that `vite preview` serves.
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { currentLane } from '../../../scripts/lane-ports.mjs';
 import { uniqueTag } from '../support/emulator-admin';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
 import { dismissStorageNotice } from '../support/storage-notice';
+import { publishWorkerVersion } from '../support/worker-version';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -86,19 +84,8 @@ test('after the first visit the app opens without a connection and says so', asy
 });
 
 test.describe('a new version', () => {
-  // It rewrites the worker the server sends: one browser at a time, and it is put back after.
-  test.describe.configure({ mode: 'serial' });
-  test.skip(({ isMobile }) => isMobile, 'It changes a file the server shares: it runs once');
-
-  const workerFile = join(process.cwd(), `dist-e2e-${currentLane()}`, 'sw.js');
-  let original = '';
-  test.beforeAll(() => {
-    original = readFileSync(workerFile, 'utf8');
-  });
-  test.afterAll(() => {
-    writeFileSync(workerFile, original);
-  });
-
+  // The new version reaches only this test's context (support/worker-version.ts): the build
+  // the other workers share is never touched.
   test('waits for the person, asks first if something was typed, then takes over', async ({
     page,
     context,
@@ -109,7 +96,7 @@ test.describe('a new version', () => {
     await waitForWorker(page);
     const notice = page.getByRole('region', { name: 'Versión nueva' });
 
-    appendFileSync(workerFile, `\n// e2e: a new version ${Date.now()}\n`);
+    await publishWorkerVersion(page);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
 
     await expect(notice).toContainText(NEW_VERSION);
@@ -135,6 +122,29 @@ test.describe('a new version', () => {
         page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting),
       )
       .toBeFalsy();
+  });
+
+  // CI runs four workers on one server: a version published by one test reaches no other.
+  test('a new version published in one browser does not reach another', async ({
+    page,
+    browser,
+  }) => {
+    const other = await browser.newContext({ serviceWorkers: 'allow' });
+    const otherPage = await other.newPage();
+    for (const tab of [page, otherPage]) {
+      await tab.goto('/');
+      await waitForWorker(tab);
+    }
+    await publishWorkerVersion(page);
+    const update = (tab: Page) =>
+      tab.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration?.update();
+        return Boolean(registration?.waiting ?? registration?.installing);
+      });
+    await expect.poll(() => update(page)).toBe(true);
+    expect(await update(otherPage)).toBe(false);
+    await other.close();
   });
 });
 

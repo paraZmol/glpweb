@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { pwaManifest } from './src/lib/pwa/manifest.ts';
+import { e2eWorkerVersions } from './tests/e2e/support/worker-version.ts';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -50,6 +51,8 @@ export default defineConfig({
         ],
       },
     }),
+    // `vite preview` of the E2E run only: a new worker version per browser context.
+    e2eWorkerVersions(),
   ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

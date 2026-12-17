@@ -1,16 +1,14 @@
 // PLAN 7.1 and 7.2 under street conditions: no signal on opening and in the middle of use, slow
 // roads, a new version while something is half typed, other accounts on the same phone, an app
 // already installed. Allowed service worker, like pwa.spec.ts (the rest of the battery blocks it).
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { currentLane } from '../../../scripts/lane-ports.mjs';
 import { PHONE } from '../support/actors';
 import { uniqueTag } from '../support/emulator-admin';
 import { signInAsSeedUser, signOutHere } from '../support/sign-in';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
 import { dismissStorageNotice } from '../support/storage-notice';
 import { lookAway, makeLookable } from '../support/tab-visibility';
+import { publishWorkerVersion } from '../support/worker-version';
 import { slowThreeG } from './street';
 
 test.use({ serviceWorkers: 'allow' });
@@ -304,20 +302,9 @@ test('with the tab in the background and back, the app and its worker go on as t
 });
 
 test.describe('a new version in the street', () => {
-  test.describe.configure({ mode: 'serial' });
-  test.skip(({ isMobile }) => isMobile, 'It changes a file the server shares: it runs once');
-  const workerFile = join(process.cwd(), `dist-e2e-${currentLane()}`, 'sw.js');
-  let original = '';
-  test.beforeAll(() => {
-    original = readFileSync(workerFile, 'utf8');
-  });
-  test.afterAll(() => {
-    writeFileSync(workerFile, original);
-  });
-  const publishQuietly = () =>
-    appendFileSync(workerFile, `\n// e2e: a new version ${Date.now()}\n`);
+  // Each new version reaches only its test's context (support/worker-version.ts).
   const publish = async (page: Page) => {
-    publishQuietly();
+    await publishWorkerVersion(page);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
   };
   /** Publishes, presses "Actualizar" on the notice and returns the notice. */
@@ -411,7 +398,7 @@ test.describe('a new version in the street', () => {
     await page.clock.install();
     await page.goto('/');
     await waitForWorker(page);
-    publishQuietly();
+    await publishWorkerVersion(page);
     await lookAway(page, 'hidden');
     // The hourly check skipped the hidden tab; eleven minutes later it is seen again.
     await page.clock.fastForward('11:00');
