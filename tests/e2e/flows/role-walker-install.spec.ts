@@ -3,7 +3,7 @@
 // role finds of the install offer, the new-version strip and the offline copy, on a phone and
 // on a desktop screen. Runs once (desktop project), opening its own contexts at 390 and 1440 px.
 import { join } from 'node:path';
-import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 import { uniqueTag } from '../support/emulator-admin';
 import { type SeedUserKey, signInAsSeedUser, signOutHere } from '../support/sign-in';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
@@ -15,7 +15,7 @@ test.skip(
   'Needs the seeded emulators: run with E2E_EMULATORS=true',
 );
 test.skip(({ isMobile }) => isMobile, 'Opens its own contexts at both sizes: runs once');
-test.describe.configure({ mode: 'serial' });
+// Not serial: every case opens its own contexts, so the cases spread over the workers.
 test.slow();
 
 const OFFLINE_BANNER = 'Sin conexión. Mostrando lo último que se guardó.';
@@ -23,9 +23,18 @@ const NEW_VERSION = 'Hay una versión nueva de Hornilla.';
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 const SHOTS = join(process.cwd(), '.private', 'capturas-p7');
 
-async function newPerson(browser: Browser, size: keyof typeof SIZES) {
+/**
+ * A browser of its own at `size`. The worker is blocked unless the case is about it (offline,
+ * new version, sign-out): the install offer needs none, and installing it downloads the whole
+ * app from the preview server every worker of the run shares.
+ */
+async function newPerson(
+  browser: Browser,
+  size: keyof typeof SIZES,
+  serviceWorkers: 'allow' | 'block' = 'block',
+) {
   const context = await browser.newContext({
-    serviceWorkers: 'allow',
+    serviceWorkers,
     viewport: SIZES[size],
     locale: 'es-PE',
     timezoneId: 'America/Lima',
@@ -163,7 +172,7 @@ for (const size of ['phone', 'desktop'] as const) {
   test(`${size}: after signing out, nothing of ${size === 'phone' ? 'the owner' : 'the admin'} is served to the next account, online or not`, async ({
     browser,
   }) => {
-    const { context, page } = await newPerson(browser, size);
+    const { context, page } = await newPerson(browser, size, 'allow');
     const key: SeedUserKey = size === 'phone' ? 'ownerA' : 'admin';
     const user = await signInAsSeedUser(page, key);
     await waitForWorker(page);
@@ -206,7 +215,7 @@ for (const size of ['phone', 'desktop'] as const) {
     browser,
   }) => {
     for (const { key, home } of AREAS) {
-      const { context, page } = await newPerson(browser, size);
+      const { context, page } = await newPerson(browser, size, 'allow');
       await signInAsSeedUser(page, key);
       await waitForWorker(page);
       await context.setOffline(true);
@@ -224,7 +233,7 @@ for (const size of ['phone', 'desktop'] as const) {
 }
 
 test.describe('the new version strip on every role', () => {
-  async function stripOver(context: BrowserContext, page: Page, path: string, label: string) {
+  async function stripOver(page: Page, path: string, label: string) {
     await waitForWorker(page);
     await publishWorkerVersion(page, `walker-${label}`);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
@@ -233,10 +242,10 @@ test.describe('the new version strip on every role', () => {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     // No visible control outside the strip may be covered by it, at any scroll.
     const covered = await page.evaluate(() => {
-      const strip = document.querySelector('[aria-label="Versión nueva"]');
+      const region = document.querySelector('[aria-label="Versión nueva"]');
       const out: string[] = [];
       const controls = [...document.querySelectorAll<HTMLElement>('a[href], button')].filter(
-        (el) => !strip?.contains(el) && !el.getAttribute('href')?.startsWith('#'),
+        (el) => !region?.contains(el) && !el.getAttribute('href')?.startsWith('#'),
       );
       for (const el of controls) {
         el.scrollIntoView({ block: 'center' });
@@ -245,13 +254,12 @@ test.describe('the new version strip on every role', () => {
           continue;
         if (r.bottom < 0 || r.top > innerHeight) continue;
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        if (top && strip?.contains(top))
+        if (top && region?.contains(top))
           out.push(el.textContent?.trim().slice(0, 40) ?? el.tagName);
       }
       return out;
     });
     expect(covered, `controls under the strip on ${path}`).toEqual([]);
-    void context;
     return strip;
   }
 
@@ -260,9 +268,9 @@ test.describe('the new version strip on every role', () => {
       test(`${size}: ${label} sees it on ${home} and on the account, and it hides nothing`, async ({
         browser,
       }) => {
-        const { context, page } = await newPerson(browser, size);
+        const { context, page } = await newPerson(browser, size, 'allow');
         await signInAsSeedUser(page, key);
-        const strip = await stripOver(context, page, home, `${label}-${size}`);
+        const strip = await stripOver(page, home, `${label}-${size}`);
         await page.evaluate(() => scrollTo(0, 0));
         await shot(page, `franja-${label}-${size}`);
         await page.goto('/cuenta');
@@ -276,19 +284,22 @@ test.describe('the new version strip on every role', () => {
     test(`${size}: the driver sees it on the home, on the shift and covers none of the bottom bar`, async ({
       browser,
     }, testInfo) => {
-      const { context, page } = await newPerson(browser, size);
+      const { context, page } = await newPerson(browser, size, 'allow');
       await signInStaff(page, await createDriverWithoutShift(uniqueTag(testInfo)));
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
       await offerInstall(page);
-      const strip = await stripOver(context, page, '/reparto', `driver-${size}`);
+      const strip = await stripOver(page, '/reparto', `driver-${size}`);
       await page.evaluate(() => scrollTo(0, 0));
       await shot(page, `franja-repartidor-${size}`);
       await page.getByRole('link', { name: 'Abrir jornada' }).first().click();
       await expect(strip).toContainText(NEW_VERSION);
-      // Signing out with the strip showing leaves no strip for the next account.
+      // Signing out with the strip showing works, and the strip is the device's, not the
+      // account's: the version is still waiting, so the public home offers it again (matrix,
+      // "Instalable": it shows on any route while a version waits).
       await page.goto('/cuenta');
       await signOutHere(page);
-      await expect(page.getByRole('region', { name: 'Versión nueva' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Versión nueva' })).toContainText(NEW_VERSION);
+      await expect(page.getByText(/Sin jornada aprobada|Tu jornada/)).toHaveCount(0);
       await context.close();
     });
   }
