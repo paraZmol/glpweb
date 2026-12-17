@@ -48,7 +48,7 @@ export function BarList({ label, rows, total, className }: BarListProps) {
           >
             <div
               data-bar=""
-              className="h-full origin-left rounded-full bg-chart-1"
+              className="h-full origin-left rounded-full bg-chart-1 outline-1 -outline-offset-1 outline-foreground/30"
               style={{ transform: `scaleX(${shareOf(row.value, full)})` }}
             />
           </div>

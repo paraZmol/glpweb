@@ -78,7 +78,7 @@ function CustomRange({
       noValidate
       onSubmit={submit}
       aria-label="Otras fechas"
-      className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start"
+      className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:items-start"
     >
       <TextField
         label="Desde"
@@ -87,7 +87,7 @@ function CustomRange({
         max={today}
         value={from}
         onChange={(event) => setFrom(event.target.value)}
-        className="sm:w-48"
+        className="min-w-0 sm:w-48"
       />
       <TextField
         label="Hasta"
@@ -98,9 +98,9 @@ function CustomRange({
         error={error ?? undefined}
         hint={error ? undefined : `Hasta ${MAX_REPORT_RANGE_DAYS} días.`}
         onChange={(event) => setTo(event.target.value)}
-        className="sm:w-48"
+        className="min-w-0 sm:w-48"
       />
-      <Button variant="ink" type="submit" className="sm:mt-7">
+      <Button variant="ink" type="submit" className="col-span-2 sm:mt-7">
         Ver estas fechas
       </Button>
     </form>

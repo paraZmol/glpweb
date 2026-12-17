@@ -68,32 +68,59 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
       as="ul"
       className={cn(
         'grid grid-cols-2 gap-3 lg:gap-4',
-        sales ? 'lg:grid-cols-5 print:grid-cols-3' : 'lg:grid-cols-4 print:grid-cols-4',
+        sales
+          ? 'lg:grid-cols-[1.5fr_repeat(4,1fr)] print:grid-cols-3'
+          : 'lg:grid-cols-4 print:grid-cols-4',
       )}
       itemClassName={cn(
         'flex',
         sales && 'first:col-span-2 lg:first:col-span-1 print:first:col-span-2',
       )}
     >
-      {figures.map((figure) => (
-        <div
-          key={figure.key}
-          className="flex w-full flex-col rounded-lg bg-card p-4 shadow-card lg:p-5"
-        >
-          <p className="text-sm font-semibold text-muted-foreground">{figure.label}</p>
-          <p className="mt-1 font-heading text-2xl font-extrabold tabular-nums lg:text-[1.75rem]">
-            {figure.value}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-            {figure.detail.split(' · ').map((part, index) => (
-              <Fragment key={part}>
-                {index > 0 && ' · '}
-                <span className="whitespace-nowrap">{part}</span>
-              </Fragment>
-            ))}
-          </p>
-        </div>
-      ))}
+      {figures.map((figure, index) => {
+        const lead = Boolean(sales) && index === 0;
+        return (
+          <div
+            key={figure.key}
+            className={cn(
+              'flex w-full flex-col rounded-lg p-4 shadow-card lg:p-5',
+              lead
+                ? 'bg-foreground text-background print:bg-card print:text-foreground'
+                : 'bg-card',
+            )}
+          >
+            <p
+              className={cn(
+                'text-sm font-semibold',
+                lead ? 'text-background/75 print:text-muted-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {figure.label}
+            </p>
+            <p
+              className={cn(
+                'mt-1 font-heading text-2xl font-extrabold tabular-nums',
+                lead ? 'text-3xl lg:text-4xl' : 'lg:text-[1.75rem]',
+              )}
+            >
+              {figure.value}
+            </p>
+            <p
+              className={cn(
+                'mt-1 text-sm tabular-nums',
+                lead ? 'text-background/75 print:text-muted-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {figure.detail.split(' · ').map((part, partIndex) => (
+                <Fragment key={part}>
+                  {partIndex > 0 && ' · '}
+                  <span className="whitespace-nowrap">{part}</span>
+                </Fragment>
+              ))}
+            </p>
+          </div>
+        );
+      })}
     </Stagger>
   );
 }
