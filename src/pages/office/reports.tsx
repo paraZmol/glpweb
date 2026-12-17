@@ -88,7 +88,7 @@ export function ReportsPage() {
             setRange(nextRange);
           }}
         />
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <div className="flex flex-col items-start gap-y-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
           <p className="font-heading text-lg font-bold first-letter:uppercase tabular-nums">
             {choice === 'today' ? `Hoy, ${rangeLabel(range)}` : rangeLabel(range)}
           </p>
