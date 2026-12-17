@@ -2,7 +2,7 @@ import { FieldError } from '@/components/common/text-field';
 import type { Product } from '@/domain/catalog/product';
 import type { Promotion } from '@/domain/pricing/promotion';
 import type { Cart } from '@/features/orders/order-cart';
-import { PhoneOrderNoPromotions } from './phone-order-notices';
+import { PhoneOrderNoPromotions, type PromotionsRetry } from './phone-order-notices';
 import { PhoneOrderProducts } from './phone-order-products';
 
 type PhoneOrderCartProps = {
@@ -12,7 +12,7 @@ type PhoneOrderCartProps = {
   error?: string | undefined;
   onChange: (cart: Cart) => void;
   /** The promotions could not be read: the notice of list price, with a retry (user 2026-12-13). */
-  onRetryPromotions?: (() => void) | undefined;
+  onRetryPromotions?: PromotionsRetry | undefined;
 };
 
 /** "Productos" of the phone form: what the caller asks for, and what is wrong with it. */
@@ -24,7 +24,7 @@ export function PhoneOrderCart({ error, onRetryPromotions, ...products }: PhoneO
       tabIndex={error ? -1 : undefined}
     >
       <h3 className="font-heading text-lg font-bold">Productos</h3>
-      {onRetryPromotions && <PhoneOrderNoPromotions onRetry={onRetryPromotions} />}
+      {onRetryPromotions && <PhoneOrderNoPromotions {...onRetryPromotions} />}
       <PhoneOrderProducts {...products} />
       {error && <FieldError id="phone-cart-error">{error}</FieldError>}
     </div>
