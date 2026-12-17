@@ -21,10 +21,11 @@ test.skip(
 runOncePerActorDevices();
 test.slow();
 
-test('the driver paused, waiting the 30 s, ending the shift and reading the cuadre', async ({
-  actors,
-}, testInfo) => {
-  const { driver, actions, orderId, shiftId } = await driverWorld(actors, testInfo);
+// Each call of `noViolations` measures four looks. The driver's screens are split in two tests so
+// each one has room in its time on a busy runner: together, 24 measures did not fit (CI,
+// 2026-12-17: 90 s gone at the last one, nothing stuck).
+test('the driver paused and waiting the 30 s after arriving', async ({ actors }, testInfo) => {
+  const { driver, actions, orderId } = await driverWorld(actors, testInfo);
   const page = driver.page;
   await page.getByRole('button', { name: 'Pausar jornada' }).click();
   await expect(page.getByRole('button', { name: 'Reanudar' })).toBeVisible();
@@ -39,7 +40,16 @@ test('the driver paused, waiting the 30 s, ending the shift and reading the cuad
   await page.getByRole('button', { name: 'Justo' }).click();
   await expect(page.getByRole('button', { name: /^Entregado en \d+ s$/ })).toBeVisible();
   await noViolations(page, 'arrived, waiting 30 s');
+});
 
+test('the driver ends the shift, reads the cuadre and then the settlement', async ({
+  actors,
+}, testInfo) => {
+  const { driver, actions, orderId, shiftId } = await driverWorld(actors, testInfo);
+  const page = driver.page;
+  expect(await actions.accept(orderId)).toMatchObject({ ok: true });
+  expect(await actions.start(orderId)).toMatchObject({ ok: true });
+  expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
   await backdateArrivalAsAdmin(NORTE.id, orderId);
   expect(await actions.deliver(orderId, 4800)).toMatchObject({ ok: true });
   await page.goto('/reparto/jornada');

@@ -4,17 +4,20 @@ import { renderStatic, textOf } from '../../../tests/support/render-static';
 import { AppShell } from '../../components/layout/app-shell';
 import { ROUTES } from '../../lib/routes';
 import { OrdersPage } from './orders';
+import { ReportsPage } from './reports';
 import { ShiftsPage } from './shifts';
 
 const as = (role: 'owner' | 'dispatcher') => accountOf({ current: workingAs([memberOf(role)]) });
 
-// PLAN 4.4, 4.5, 5.2: the orders and the shifts of the central draw their place while they load.
+// PLAN 4.4, 4.5, 5.2, 8.1: the orders, the shifts and the reports of the central draw their place while they load.
 describe('orders and shifts of the central', () => {
   it.each([
     ['owner', OrdersPage, ROUTES.officeOrders, 'Pedidos.', 'Cargando los pedidos'],
     ['dispatcher', OrdersPage, ROUTES.officeOrders, 'Pedidos.', 'Cargando los pedidos'],
     ['owner', ShiftsPage, ROUTES.officeShifts, 'Jornadas.', 'Cargando las jornadas'],
     ['dispatcher', ShiftsPage, ROUTES.officeShifts, 'Jornadas.', 'Cargando las jornadas'],
+    ['owner', ReportsPage, ROUTES.officeReports, 'Reportes.', 'Cargando el reporte'],
+    ['dispatcher', ReportsPage, ROUTES.officeReports, 'Reportes.', 'Cargando el reporte'],
   ] as const)(
     'the %s opens %s with its title and its skeleton',
     (role, Page, path, title, loading) => {

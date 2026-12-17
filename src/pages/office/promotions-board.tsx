@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/state-views';
 import { Panel } from '@/components/layout/page-header';
@@ -9,9 +9,9 @@ import type { Promotion } from '@/domain/pricing/promotion';
 import type { Distributor } from '@/domain/tenancy/types';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { cn } from '@/lib/utils';
-import { PromotionEditPanel } from './promotion-edit-panel';
-import { PromotionFormPanel } from './promotion-form-panel';
 import { groupPromotions, PromotionList } from './promotion-list';
+import { PromotionEditPanel } from './promotion-edit-panel';
+import { FORM_LOADING, PromotionFormPanel } from './promotion-panels';
 
 /** What the screen is doing besides listing: adding (maybe repeating one) or editing one. */
 export type PromotionMode =
@@ -50,16 +50,18 @@ export function PromotionsBoard(props: PromotionsBoardProps) {
 
   if (mode?.kind === 'add' && promotions && products) {
     return (
-      <PromotionFormPanel
-        key={mode.repeat?.id ?? 'new'}
-        distributor={distributor}
-        uid={uid}
-        catalog={products}
-        promotions={promotions}
-        repeat={mode.repeat}
-        onSaved={saved}
-        onCancel={() => onMode(null)}
-      />
+      <Suspense fallback={FORM_LOADING}>
+        <PromotionFormPanel
+          key={mode.repeat?.id ?? 'new'}
+          distributor={distributor}
+          uid={uid}
+          catalog={products}
+          promotions={promotions}
+          repeat={mode.repeat}
+          onSaved={saved}
+          onCancel={() => onMode(null)}
+        />
+      </Suspense>
     );
   }
 

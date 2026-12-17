@@ -211,6 +211,26 @@ export interface SeedOrder {
   paidWithCents?: number;
   /** The shift it went out with, for an order with a driver. */
   shift?: string;
+  /**
+   * A finished order of an earlier day of the reports (PLAN 8.1): made that many days before the
+   * day the seed runs, in Peru, at `hour`. Without it the order is made at `SEED_CREATED_AT`.
+   */
+  history?: SeedHistory;
+}
+
+/** When a finished order of the reports happened and how it ended. */
+export interface SeedHistory {
+  daysAgo: number;
+  /** Hour of the day in Peru, 8–18. */
+  hour: number;
+  /** Delivered: minutes from the order to its delivery. */
+  deliveredAfterMinutes?: number;
+  /** Delivered: how it was paid (cash needs `paidWithCents` on the order). */
+  method?: 'cash' | 'yape' | 'plin';
+  /** Cancelled: the reason, never `other` (it would need a note). */
+  cancelReason?: 'customerRequest' | 'noEmptyCylinder' | 'customerUnreachable' | 'outOfStock';
+  /** Lines sold with the seeded promotion of their product. */
+  promotionId?: string;
 }
 
 /** The ids of the seeded orders, so tests can name them. */
@@ -244,7 +264,7 @@ export const SEED_INVITE_CODE = 'SeedInviteA000000001';
 
 /** Versions of the terms and of the privacy policy every seeded profile accepted. */
 export const SEED_TERMS_VERSION = '0.9';
-export const SEED_PRIVACY_VERSION = '0.10';
+export const SEED_PRIVACY_VERSION = '0.11';
 
 const user = (key: string, displayName: string, phoneSuffix: string, emailVerified = true) => ({
   uid: `seed-${key}`,
@@ -302,6 +322,148 @@ export const SEED_CUSTOMER_LOCATION = { lat: -12.05, lng: -77.04 };
  * `2000000003` → 6, `2000000004` → 4. They are plainly test numbers: no real taxpayer number
  * has seven zeros in its identity part. `src/domain/tenancy/tax-id.test.ts` checks them.
  */
+/** Ids of the finished orders of earlier days: the shape of an automatic id. */
+export const seedHistoryIdOf = (n: number) => `SeedHistA${String(n).padStart(11, '0')}`;
+
+type HistoryEnd =
+  | { driver: SeedUser; after: number; method: 'cash'; paidWithCents: number }
+  | { driver: SeedUser; after: number; method: 'yape' | 'plin' }
+  | { cancelReason: NonNullable<SeedHistory['cancelReason']> };
+
+/**
+ * A finished order of A on an earlier day (PLAN 8.1), so the reports of the last week have
+ * figures: taken by phone by the founder (no export test counts its log entries), or by app by
+ * the owner of C (the seeded customer keeps its own list as the other tests expect it).
+ */
+function historyOrder(
+  n: number,
+  when: { daysAgo: number; hour: number; byApp?: boolean },
+  line: { productId: string; saleMode: 'refill' | 'full'; quantity: number; promotionId?: string },
+  end: HistoryEnd,
+): SeedOrder {
+  const isDelivered = 'driver' in end;
+  const { promotionId, ...requested } = line;
+  return {
+    id: seedHistoryIdOf(n),
+    status: isDelivered ? 'delivered' : 'cancelled',
+    customer: when.byApp ? SEED_USERS.ownerC : null,
+    ...(when.byApp
+      ? {}
+      : {
+          takenBy: { user: SEED_USERS.ownerA, role: 'owner' as const },
+          contact: { name: `V. Vecino ${n}`, phone: '900000056' },
+        }),
+    driver: isDelivered ? end.driver : null,
+    lines: [requested],
+    point: { lat: -12.03, lng: -77.05 },
+    addressLine: `Calle Pasada ${n}`,
+    // promisedMinutesFor(plant, point) of the domain for this point.
+    promisedMinutes: 10,
+    ...(isDelivered && end.method === 'cash' ? { paidWithCents: end.paidWithCents } : {}),
+    history: {
+      daysAgo: when.daysAgo,
+      hour: when.hour,
+      ...(isDelivered
+        ? { deliveredAfterMinutes: end.after, method: end.method }
+        : { cancelReason: end.cancelReason }),
+      ...(promotionId ? { promotionId } : {}),
+    },
+  };
+}
+
+const { driverA: HA, driverA2: HA2 } = SEED_USERS;
+
+/**
+ * Six earlier days of A: 10 delivered (4 of them later than the 10 minutes promised) and 4
+ * cancelled; cash, Yape and Plin; refills and full cylinders; one line with a promotion.
+ */
+export const SEED_HISTORY_A: SeedOrder[] = [
+  historyOrder(
+    1,
+    { daysAgo: 1, hour: 9 },
+    { productId: 'p00', saleMode: 'refill', quantity: 2 },
+    { driver: HA, after: 6, method: 'cash', paidWithCents: 10000 },
+  ),
+  historyOrder(
+    2,
+    { daysAgo: 1, hour: 11, byApp: true },
+    { productId: 'p01', saleMode: 'full', quantity: 1 },
+    { driver: HA2, after: 14, method: 'yape' },
+  ),
+  historyOrder(
+    3,
+    { daysAgo: 1, hour: 15 },
+    { productId: 'p00', saleMode: 'refill', quantity: 1 },
+    { cancelReason: 'noEmptyCylinder' },
+  ),
+  historyOrder(
+    4,
+    { daysAgo: 2, hour: 10 },
+    { productId: 'p02', saleMode: 'refill', quantity: 1 },
+    { driver: HA, after: 8, method: 'plin' },
+  ),
+  historyOrder(
+    5,
+    { daysAgo: 2, hour: 12, byApp: true },
+    { productId: 'p03', saleMode: 'refill', quantity: 1, promotionId: 'o00' },
+    { driver: HA, after: 9, method: 'cash', paidWithCents: 20000 },
+  ),
+  historyOrder(
+    6,
+    { daysAgo: 2, hour: 17, byApp: true },
+    { productId: 'p00', saleMode: 'refill', quantity: 1 },
+    { cancelReason: 'customerRequest' },
+  ),
+  historyOrder(
+    7,
+    { daysAgo: 3, hour: 9 },
+    { productId: 'p00', saleMode: 'refill', quantity: 3 },
+    { driver: HA2, after: 9, method: 'cash', paidWithCents: 15000 },
+  ),
+  historyOrder(
+    8,
+    { daysAgo: 3, hour: 13 },
+    { productId: 'p01', saleMode: 'refill', quantity: 1 },
+    { driver: HA, after: 7, method: 'yape' },
+  ),
+  historyOrder(
+    9,
+    { daysAgo: 4, hour: 10, byApp: true },
+    { productId: 'p00', saleMode: 'refill', quantity: 1 },
+    { driver: HA, after: 12, method: 'cash', paidWithCents: 5000 },
+  ),
+  historyOrder(
+    10,
+    { daysAgo: 4, hour: 16 },
+    { productId: 'p01', saleMode: 'refill', quantity: 1 },
+    { cancelReason: 'customerUnreachable' },
+  ),
+  historyOrder(
+    11,
+    { daysAgo: 5, hour: 11 },
+    { productId: 'p00', saleMode: 'full', quantity: 1 },
+    { driver: HA2, after: 20, method: 'plin' },
+  ),
+  historyOrder(
+    12,
+    { daysAgo: 5, hour: 14 },
+    { productId: 'p02', saleMode: 'refill', quantity: 2 },
+    { driver: HA, after: 5, method: 'cash', paidWithCents: 10000 },
+  ),
+  historyOrder(
+    13,
+    { daysAgo: 6, hour: 10, byApp: true },
+    { productId: 'p01', saleMode: 'refill', quantity: 2 },
+    { driver: HA2, after: 11, method: 'yape' },
+  ),
+  historyOrder(
+    14,
+    { daysAgo: 6, hour: 18 },
+    { productId: 'p03', saleMode: 'refill', quantity: 1 },
+    { cancelReason: 'outOfStock' },
+  ),
+];
+
 export const SEED_TAX_IDS = {
   a: '20000000001',
   b: '20000000010',
@@ -435,6 +597,7 @@ export const SEED_DISTRIBUTORS = {
         paidWithCents: 4000,
         shift: SEED_SHIFT_IDS.closingA,
       },
+      ...SEED_HISTORY_A,
     ],
     shifts: [
       {

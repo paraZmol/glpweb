@@ -12,6 +12,12 @@ const TONES = {
   },
   /** Context the person should read before acting. */
   info: { icon: Info, role: 'status', box: 'bg-flame-soft text-flame-text' },
+  /** Something to be wary of, though nothing failed (an incomplete figure). */
+  warning: {
+    icon: TriangleAlert,
+    role: 'status',
+    box: 'bg-[color-mix(in_srgb,var(--state-paused)_16%,var(--card))] text-state-paused-text',
+  },
   /** It worked. */
   success: {
     icon: CircleCheck,

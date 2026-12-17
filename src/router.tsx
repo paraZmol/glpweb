@@ -18,22 +18,37 @@ const areas = {
   customer: () => import('./pages/customer'),
   driver: () => import('./pages/driver'),
   office: () => import('./pages/office'),
+  // The guard and frame of the office alone: no screen pays for the others' code.
+  officeFrame: () => import('./pages/office/frame'),
   // Screens of the office opened now and then: they stay out of the chunk of every other one.
   officeTeam: () => import('./pages/office/team'),
-  officeShifts: () => import('./pages/office/shifts-area'),
+  officeShifts: () => import('./pages/office/shifts'),
+  // The settlement of one shift, opened from the list: apart, so the list paints with less code.
+  officeShift: () => import('./pages/office/shift-detail'),
   officePromotions: () => import('./pages/office/promotions'),
+  officeReports: () => import('./pages/office/reports-area'),
   platform: () => import('./pages/platform'),
 };
 
 type Areas = typeof areas;
 type AreaModule<Area extends keyof Areas> = Awaited<ReturnType<Areas[Area]>>;
 
+/**
+ * A task of its own before an area is asked for. Asking for one adds a preload link per file it
+ * needs; on the first load the router asks for three areas while the app starts, and all those
+ * links in the same task as the start held a slow phone for close to half a second.
+ */
+const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 /** Route `lazy` that takes one component out of the chunk of its area. */
 function from<Area extends keyof Areas>(
   area: Area,
   pick: (module: AreaModule<Area>) => ComponentType,
 ) {
-  return async () => ({ Component: pick((await areas[area]()) as AreaModule<Area>) });
+  return async () => {
+    await nextTask();
+    return { Component: pick((await areas[area]()) as AreaModule<Area>) };
+  };
 }
 
 /** A guard, the frame of its area inside it, and the screens inside the frame. */
@@ -128,20 +143,21 @@ const accountRoutes: RouteObject = {
       ],
     ),
     guarded(
-      'office',
+      'officeFrame',
       (m) => m.OfficeGate,
       (m) => m.OfficeShell,
       [
         { path: ROUTES.officeHome, lazy: from('office', (m) => m.OfficeHomePage) },
         { path: ROUTES.officeOrders, lazy: from('office', (m) => m.OrdersPage) },
         { path: ROUTES.officeShifts, lazy: from('officeShifts', (m) => m.ShiftsPage) },
-        { path: ROUTES.officeShift, lazy: from('officeShifts', (m) => m.ShiftPage) },
+        { path: ROUTES.officeShift, lazy: from('officeShift', (m) => m.ShiftPage) },
         { path: ROUTES.officeProfile, lazy: from('officeTeam', (m) => m.EditProfilePage) },
         { path: ROUTES.officeCatalog, lazy: from('office', (m) => m.CatalogPage) },
         { path: ROUTES.officePromotions, lazy: from('officePromotions', (m) => m.PromotionsPage) },
         { path: ROUTES.officeStock, lazy: from('office', (m) => m.PlantStockPage) },
         { path: ROUTES.officeVehicles, lazy: from('office', (m) => m.VehiclesPage) },
         { path: ROUTES.officeStaff, lazy: from('officeTeam', (m) => m.StaffPage) },
+        { path: ROUTES.officeReports, lazy: from('officeReports', (m) => m.ReportsPage) },
       ],
     ),
     guarded(

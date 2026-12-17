@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { router } from './router';
 import { followSystemTheme } from './lib/theme';
+import { warmIntlWhenIdle } from './lib/warm-intl';
 import './index.css';
 
 followSystemTheme();
+warmIntlWhenIdle();
 
 // Browser tests open their sessions through a test-only entry (PLAN 2.1). The switch is
 // decided when the app is built: without it this branch, and the file it loads, are not in

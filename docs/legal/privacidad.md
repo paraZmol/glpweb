@@ -1,6 +1,6 @@
 # Política de privacidad de Hornilla
 
-> **BORRADOR v0.10 (2026-12-16) — pendiente de revisión por un profesional antes del lanzamiento**
+> **BORRADOR v0.11 (2026-12-16) — pendiente de revisión por un profesional antes del lanzamiento**
 > (Ley N.º 29733 de Protección de Datos Personales y su reglamento). Los datos entre corchetes se
 > completan cuando exista la razón social. Mientras queden corchetes en las secciones 1 y 7 no
 > debe registrarse a personas reales: sin responsable identificado y sin un correo que funcione,
@@ -77,6 +77,8 @@ clientes más adelante. La ubicación en vivo y los avisos todavía no existen.
 | Calificación de la entrega: de 1 a 5 estrellas sobre cómo te trató la persona que te llevó el pedido (por ejemplo, si fue respetuosa o si te intimidó), no sobre la distribuidora ni el gas; el identificador interno de tu cuenta, el del pedido y el del repartidor que lo entregó (códigos, no nombres) y la fecha y hora. Se guarda aparte del pedido, se da una sola vez y no se cambia ni se borra desde la aplicación. No lleva comentario escrito | Clientes con cuenta que deciden calificar; se refiere al repartidor que entregó ese pedido | Que la distribuidora sepa cómo trata su personal de reparto a los clientes y pueda corregir un mal trato | Tú; titulares y central de esa distribuidora, que ven también el nombre de quien entregó. **No la ve ningún repartidor**: ni el que entregó ni otro, ni la calificación ni quién la puso, para que nadie pueda tomar represalias por ella. No es pública ni la ven las demás distribuidoras |
 | Jornada de un repartidor en una distribuidora: su nombre (una copia del de su perfil al abrirla), el vehículo (una copia de su tipo, nombre, placa y capacidad), el ayudante si sale uno (su casilla y una copia de su nombre; solo en camión), los balones que declara llevar y los que se aprueban, por producto, el kilometraje de salida y el de llegada tal como los declaró (un viaje de una jornada no pasa de 1 000 km), su estado (pedida, aprobada, en pausa, por liquidar, rechazada o cerrada), quién la puso en pausa o la reanudó y cuándo (identificadores internos; la pausa y la reanudación se pueden cambiar cada 10 segundos como mínimo), quién decidió (identificador interno), cuándo, la nota si se rechaza, el último pedido que se le dio, cuántos balones de cada producto entregó (un contador que suma cada entrega) y las fechas. Además, un puntero con el identificador de su última jornada y su fecha | Repartidores, que abren su jornada; titulares y central, que la aprueban o rechazan | Que la distribuidora sepa con qué sale cada repartidor, con quién y qué stock de planta salió, pausar el trabajo del repartidor, comprobar lo entregado y el kilometraje, y aceptar pedidos solo con una jornada aprobada | Titulares y central de esa distribuidora, y el repartidor de esa jornada. El titular y la central ven también la lista de las últimas jornadas ya liquidadas (sin el dinero de la liquidación). La aplicación del repartidor sigue su jornada abierta en directo para que una pausa puesta por la oficina le llegue al instante; es la misma jornada, no se guarda nada más. No es público ni lo ven los demás repartidores. Para el ayudante, ver la fila de ayudantes: sus datos los ven esas mismas personas |
 | **Liquidación de una jornada** (cuenta de caja del repartidor): por producto, los balones llenos que devolvió y los vacíos que recibió el titular; el efectivo que recibió; lo que la aplicación esperaba de cada cosa según los pedidos entregados de esa jornada; las diferencias; la nota que el titular debe escribir cuando hay una diferencia (de 1 a 200 caracteres); el kilometraje de salida y el de llegada tal como los declaró el repartidor y como quedaron, porque el titular puede corregirlos al liquidar; el identificador interno de la jornada y del repartidor, el de quien liquidó y la fecha y hora. La liquidación guarda solo identificadores internos, no nombres. Es un registro sobre cómo un trabajador manejó el dinero y el gas de su empleador o contratante | Titulares, que liquidan la jornada de un repartidor | Que la distribuidora deje constancia de lo que salió, se entregó, se cobró y volvió, y del stock de planta que regresa. La nota explica una diferencia: debe contar lo que pasó con los balones o el efectivo, sin acusar, sin datos de otras personas y sin datos de salud o de otro tipo ajenos a la diferencia | **Solo el titular de esa distribuidora y el repartidor de esa jornada.** No la ve la central, ni los otros repartidores, ni otras distribuidoras, ni es pública. Hornilla no la usa para ningún fin. No se cambia desde la aplicación una vez hecha. Lo que la distribuidora haga con ella respecto de su personal (por ejemplo, descontar una diferencia o dejar de darle trabajo) lo decide y responde ella |
+| **Resúmenes diarios de la distribuidora** (reportes), uno de operación y uno de ventas por cada día ya terminado en hora de Perú. **Operación**: cantidad de pedidos por estado, origen y motivo de cancelación, balones entregados y, por repartidor (por el identificador interno de su cuenta, no su nombre): entregas, balones, cuántas fueron a tiempo contra los minutos prometidos y los tiempos de entrega, agrupados en franjas de 5 minutos. **Ventas**: totales por medio de pago, por producto y forma de venta y descuentos de promociones y, por repartidor, cuántas entregas, cuánto vendió y cuánto efectivo cobró. Son cifras sumadas de los pedidos entregados; no llevan datos de ningún cliente. Se guardan además el identificador interno de la cuenta que lo calculó y la fecha y hora. La calificación promedio de un repartidor se calcula al abrir el reporte a partir de las calificaciones de la fila anterior y no se guarda en el resumen | Repartidores, por lo que hicieron sus entregas; los calcula y guarda la aplicación de un titular o de la central | Que la distribuidora vea cómo va su operación (pedidos, tiempos, puntualidad, ventas) y cómo trabaja cada repartidor, y que el reporte no tenga que leer todos los pedidos otra vez. Hornilla no las usa para ningún otro fin | **Operación**: titulares y central de esa distribuidora. **Ventas** (dinero, también por repartidor): solo titulares. La central no ve ningún monto en los reportes. No las ve ningún repartidor, ni sus propias cifras, ni las demás distribuidoras; no son públicas. No se cambian ni se borran desde la aplicación: se recalculan, solo por un titular. Lo que la distribuidora haga con ellas respecto de su personal (evaluarlo, premiarlo, descontarle o dejar de darle trabajo) lo decide y responde ella |
+| **Archivos que descarga el titular**: pedidos en CSV (número, fecha y hora, origen, estado, nombre del repartidor, productos, balones, total, descuento, medio de pago, billete y vuelto, motivo de cancelación, si salió de la zona, minutos prometidos y de entrega y si fue a tiempo; **sin** nombre, celular ni dirección del cliente) y jornadas en CSV (con el nombre del repartidor y del ayudante, el vehículo y su placa, kilometraje, balones, y efectivo y la nota de la liquidación). También se puede imprimir o guardar en PDF el reporte con el botón de impresión del navegador: lo ve el titular con dinero y la central sin dinero | Titulares (los dos CSV); titulares y central (impresión) | Que la distribuidora lleve sus cifras a su contabilidad o a su planilla | El archivo se arma y se guarda en el dispositivo de quien lo descarga; **no se envía a Hornilla ni a ningún servicio**. Desde ese momento los datos salen de la aplicación y los protege y responde quien lo descargó: Hornilla no controla dónde se guarda, a quién se reenvía ni cuánto se conserva, ni puede borrarlo |
 | Registro "último pedido" de tu cuenta en cada distribuidora (solo el identificador del pedido y la fecha) | Clientes con cuenta | Permitir un pedido en curso por distribuidora | Tú |
 | Bloqueo de tu cuenta por una distribuidora: el identificador interno de tu cuenta, el del pedido desde el que se decidió, el identificador interno de quien lo decidió (un código, no su nombre), la fecha y hora y, si lo escribió, un motivo de hasta 200 caracteres. No guarda tu nombre, tu celular ni tu dirección | Clientes con cuenta a los que una distribuidora decide no atender más por la aplicación | Que la distribuidora pueda dejar de recibir pedidos de esa cuenta por la aplicación, por ejemplo tras pedidos que nunca se pudieron entregar. Mientras exista, esa cuenta no puede hacerle pedidos desde la aplicación; sí a las demás distribuidoras, y puede seguir pidiéndole por teléfono, cancelar sus pedidos pendientes y calificar los entregados. La aplicación no avisa del bloqueo: al intentar pedir, solo dice que el pedido no se pudo enviar | Titulares y central de esa distribuidora. No lo ven sus repartidores, las demás distribuidoras ni tu cuenta desde la aplicación; puedes pedir saber si existe y una copia (sección 7) |
 | Ubicación en vivo | Repartidores | Asignar pedidos y mostrar el avance | Su distribuidora, y el cliente del pedido en curso mientras dura |
@@ -105,6 +107,18 @@ que el titular, y lo que el titular haga con ella respecto de quien reparte lo d
 distribuidora, que es quien lo emplea o contrata; Hornilla no revisa si una diferencia es real ni
 si un descuento es válido, y la aplicación no descuenta nada a nadie. El número de Yape o Plin que
 la distribuidora escribe es suyo: Hornilla no comprueba que le pertenezca ni que un pago llegue.
+
+Los reportes de la distribuidora funcionan igual: sus cifras (cuántas entregas hizo cada repartidor, en
+cuánto tiempo, si llegó a tiempo, cuánto vendió y cuánto efectivo cobró) las usa la distribuidora, que
+como empleadora o contratante decide y responde por lo que haga con ellas. Hornilla solo las suma y
+las guarda; no evalúa a nadie, no califica ni ordena a los repartidores por su cuenta, y no revisa
+si una cifra es justa. Que el reporte muestre a un repartidor con menos entregas o más demoras no
+es un juicio de Hornilla [confirmar con un profesional si Hornilla actúa aquí como encargada del
+tratamiento por cuenta de la distribuidora, y qué debe decir el contrato].
+El repartidor no ve estas cifras en la aplicación; si quiere conocerlas, puede pedirlas (sección 7).
+Quien descarga un CSV o imprime un reporte se lleva datos de su personal (nombres, placas, notas de
+liquidación, cifras por repartidor) fuera de Hornilla: el cuidado de ese archivo y lo que se haga con
+él es de la distribuidora, y debe avisar a su personal de que sus datos se tratan así.
 
 No vendemos datos personales ni los usamos para publicidad de terceros.
 
@@ -242,6 +256,17 @@ código que ya no corresponde a ninguna cuenta). Un ayudante no tiene cuenta: su
 pasa a decir "Cuenta eliminada"; hoy se hace a mano, a pedido suyo o de la distribuidora
 (sección 7). Una jornada también conserva la placa del vehículo que usó.
 
+**Resúmenes diarios y reportes.** Un resumen no se borra desde la aplicación: se conserva mientras
+exista la distribuidora, para sus reportes [plazo máximo por definir con el profesional]. La
+aplicación no guarda días de hace más de 400 días ni anteriores al alta de la distribuidora, pero
+eso limita lo que se calcula de nuevo, no borra lo ya guardado. Al eliminar la cuenta de un
+repartidor, los resúmenes **conservan** las cifras de sus entregas bajo el identificador interno de
+su cuenta (un código que ya no corresponde a ninguna cuenta y no lleva su nombre): hoy la
+aplicación no las quita. Con las fechas y lo que la distribuidora recuerde, podría seguir
+sabiendo de quién eran [confirmar con un profesional si esto basta o si deben borrarse o
+agruparse sin identificador al eliminar la cuenta]. Los archivos CSV y las hojas impresas no los
+conserva Hornilla: quedan donde los guarde quien los descargó.
+
 **Liquidaciones.** Una liquidación no se borra desde la aplicación: se conserva mientras exista la
 distribuidora, como constancia de lo que se devolvió y se cobró de cada jornada [plazo máximo por
 definir con el profesional, también por la ley laboral y tributaria]. Al eliminar la cuenta de un
@@ -337,6 +362,15 @@ Acceso, rectificación, cancelación y oposición.
   escribe a [correo de contacto] para pedir una copia o que se anote tu desacuerdo; Hornilla no
   decide quién tiene la razón sobre un conteo de balones o de dinero [confirmar con un profesional
   cómo se atiende la rectificación de un registro que es de la distribuidora].
+- Si eres o fuiste repartidor, la distribuidora guarda cifras de tus entregas en sus resúmenes
+  diarios (entregas, tiempos, puntualidad, y, solo para el titular, ventas y efectivo) y puede
+  descargarlas en un archivo. La aplicación no te las muestra ni te deja corregirlas: para pedir
+  una copia de las que llevan tu código, escribe a [correo de contacto]; si no estás de acuerdo con
+  una cifra, pide a la distribuidora que la revise (se calculan a partir de los pedidos que
+  entregaste) y escribe a [correo de contacto] para anotar tu desacuerdo [confirmar con un
+  profesional cómo se atienden acceso, rectificación y oposición sobre cifras que son de la
+  distribuidora y cuándo debe Hornilla pasarle la solicitud]. Los ayudantes aparecen con su nombre
+  en el CSV de jornadas: se corrige como se dice más arriba.
 - El nombre de un repartidor en sus jornadas es una copia del de su perfil al abrirlas y no cambia
   con "Tu cuenta": pide el cambio a [correo de contacto].
 - Si una distribuidora bloqueó tu cuenta, la aplicación no te lo dice, pero puedes preguntar a
@@ -375,6 +409,14 @@ Por eso, en un dispositivo compartido o prestado, cierra sesión al terminar.
 Los cambios importantes se avisan en la aplicación.
 
 ## Historial de cambios
+- 0.11 (2026-12-16): fase 8 del plan, reportes (sustituye a la 0.10, que deja de poder aceptarse).
+  Fila nueva de los resúmenes diarios de operación y de ventas, con cifras por repartidor (quién las
+  ve: operación, titulares y central; dinero, solo titulares; nunca el repartidor), de los archivos
+  CSV y de la impresión del reporte, que salen de la aplicación sin pasar por Hornilla (sección 2).
+  Quién responde por esas cifras y que el cuidado del archivo descargado es de quien lo descarga
+  (sección 2). Se conservan mientras exista la distribuidora y, al eliminar la cuenta del repartidor,
+  siguen bajo su código (sección 6). Cómo pedir una copia o anotar un desacuerdo (sección 7). Los
+  pedidos exportados no llevan nombre, celular ni dirección del cliente.
 - 0.10 (2026-12-16): fase 5 del plan, datos de la jornada, el cobro y la liquidación (sustituye a la 0.9, que deja de poder aceptarse; antes estos cambios figuraban dentro de la 0.9). La ficha pública puede llevar un número de Yape o Plin, que ven el repartidor al cobrar y el cliente en su pedido, y que Hornilla no comprueba (sección 2 y términos, sección 5). La jornada añade el kilometraje de llegada con un tope de 1 000 km por viaje, la pausa y su estado (con 10 segundos mínimos entre un cambio y otro), el contador de balones entregados por producto y los punteros del ayudante y del vehículo; el repartidor ve su jornada abierta en directo y el titular y la central ven la lista de jornadas liquidadas, sin dinero. Fila nueva de la liquidación (devueltos, vacíos, efectivo, diferencias, nota de 1 a 200 caracteres y kilometraje de salida y de llegada declarado y final, que el titular puede corregir; solo identificadores, sin nombres): solo la ven el titular y el repartidor de esa jornada; quién responde por lo que se haga con ella; cuánto se conserva y qué pasa al eliminar la cuenta del repartidor; cómo pedir una copia o anotar un desacuerdo (secciones 2, 6 y 7). El vehículo guarda el último kilometraje liquidado, legible por su personal. La forma de pago anotada ya estaba declarada y no cambia: el cliente la ve en su pedido entregado.
 - 0.9 (2026-12-13): decisiones del usuario del 2026-12-13 (paso 4.2 del plan), en la misma edición
   que los términos 0.8. Las promociones ya no se describen como algo que Hornilla todavía no

@@ -23,6 +23,7 @@ test.slow();
 const send = (page: Page) => page.getByRole('button', { name: 'Hacer pedido', exact: true });
 const OFFLINE_TEXT = 'Sin conexión: para hacer el pedido necesitas internet.';
 const NO_SIGNAL = 'No hay conexión. Vuelve a intentar cuando regrese.';
+const SLOW_TEXT = /Tu pedido está tardando más de lo normal/;
 const ordersOf = (shop: OwnDistributor) => `distributors/${shop.id}/orders`;
 
 async function openForm(page: Page, shop: OwnDistributor) {
@@ -152,6 +153,33 @@ test('the order reaches the server but the answer is lost: trying again never ma
 
   // The second press is refused as "you already have an order", with the way to it.
   await expect(page.getByRole('link', { name: 'Ver mi pedido' })).toBeVisible();
+  expect(await countDocuments(ordersOf(shop))).toBe(1);
+  expect(actor.errors).toEqual([]);
+});
+
+// CI 2026-12-17: an order whose answer did not come left the form spinning in silence. A send
+// with no answer for a while says so; when the answer arrives, the confirmation follows.
+test('the server takes long to answer the order: the form says so, sends nothing else and confirms once it answers', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const { actor } = await customerOf(actors, shop, testInfo);
+  const { page, context } = actor;
+  await openForm(page, shop);
+  let answer: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await context.route(/documents:commit/, async (route) => {
+    await answered;
+    await route.continue();
+  });
+
+  await send(page).click();
+
+  await expect(page.getByText(SLOW_TEXT)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviando tu pedido…' })).toBeDisabled();
+  expect(await countDocuments(ordersOf(shop))).toBe(0);
+  answer();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pedido enviado.' })).toBeVisible();
   expect(await countDocuments(ordersOf(shop))).toBe(1);
   expect(actor.errors).toEqual([]);
 });

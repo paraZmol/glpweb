@@ -9,7 +9,14 @@
  * The spec (meaning, contrast and usage of every token) lives in .claude/skills/ui-system/SKILL.md.
  * Change a value there first, then here. Components never write a hex: they use these tokens.
  */
-@custom-variant dark (&:is(.dark *));
+/* Dark is a screen theme: a printed page is always the light one, white paper and ink. */
+@custom-variant dark {
+  @media screen {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * `.light` pins the light theme on a subtree whatever the device says, the way `.dark` pins the
@@ -137,75 +144,77 @@
   --sidebar-ring: #1565e8;
 }
 
-.dark {
-  --background: #0d111e;
-  --foreground: #f3f5fa;
-  --surface-soft: #121727;
-  --card: #191f31;
-  --card-foreground: #f3f5fa;
-  --popover: #191f31;
-  --popover-foreground: #f3f5fa;
-  --secondary: #222a40;
-  --secondary-foreground: #f3f5fa;
-  --muted: #222a40;
-  --muted-foreground: #a9b1c6;
-  --accent: #222a40;
-  --accent-foreground: #f3f5fa;
-  --border: #2d3650;
-  --input: #727c98;
-  --ring: #3d85f5;
-  --destructive: #ff8a80;
-  --band: #191f31;
-  --band-foreground: #ffffff;
+@media screen {
+  .dark {
+    --background: #0d111e;
+    --foreground: #f3f5fa;
+    --surface-soft: #121727;
+    --card: #191f31;
+    --card-foreground: #f3f5fa;
+    --popover: #191f31;
+    --popover-foreground: #f3f5fa;
+    --secondary: #222a40;
+    --secondary-foreground: #f3f5fa;
+    --muted: #222a40;
+    --muted-foreground: #a9b1c6;
+    --accent: #222a40;
+    --accent-foreground: #f3f5fa;
+    --border: #2d3650;
+    --input: #727c98;
+    --ring: #3d85f5;
+    --destructive: #ff8a80;
+    --band: #191f31;
+    --band-foreground: #ffffff;
 
-  --primary-text: #ff833b;
-  --primary-soft: #453439;
+    --primary-text: #ff833b;
+    --primary-soft: #453439;
 
-  --flame: #3d85f5;
-  --flame-foreground: #0d111e;
-  --flame-text: #7fb0ff;
-  --flame-soft: #17274a;
+    --flame: #3d85f5;
+    --flame-foreground: #0d111e;
+    --flame-text: #7fb0ff;
+    --flame-soft: #17274a;
 
-  --state-free: #2cc36b;
-  --state-free-text: #5bdc92;
-  --state-free-foreground: #0d111e;
-  --state-busy: #3d85f5;
-  --state-busy-text: #7fb0ff;
-  --state-busy-foreground: #0d111e;
-  --state-paused: #f2b632;
-  --state-paused-text: #f7cb66;
-  --state-paused-foreground: #0d111e;
-  --state-offline: #8c94a8;
-  --state-offline-text: #aab1c4;
-  --state-offline-foreground: #0d111e;
-  --state-danger: #f0554a;
-  --state-danger-text: #ff8a80;
-  --state-danger-foreground: #0d111e;
+    --state-free: #2cc36b;
+    --state-free-text: #5bdc92;
+    --state-free-foreground: #0d111e;
+    --state-busy: #3d85f5;
+    --state-busy-text: #7fb0ff;
+    --state-busy-foreground: #0d111e;
+    --state-paused: #f2b632;
+    --state-paused-text: #f7cb66;
+    --state-paused-foreground: #0d111e;
+    --state-offline: #8c94a8;
+    --state-offline-text: #aab1c4;
+    --state-offline-foreground: #0d111e;
+    --state-danger: #f0554a;
+    --state-danger-text: #ff8a80;
+    --state-danger-foreground: #0d111e;
 
-  --map-street: #2a3350;
-  --map-block: #151b2d;
-  --map-block-alt: #111727;
-  --map-park: #143524;
-  --map-water: #12294d;
-  --map-label: #a3acc6;
-  --map-casing: #0d111e;
+    --map-street: #2a3350;
+    --map-block: #151b2d;
+    --map-block-alt: #111727;
+    --map-park: #143524;
+    --map-water: #12294d;
+    --map-label: #a3acc6;
+    --map-casing: #0d111e;
 
-  --elevation-1: 0 1px 2px rgb(0 0 0 / 40%), 0 2px 8px rgb(0 0 0 / 25%);
-  --elevation-2: 0 2px 4px rgb(0 0 0 / 35%), 0 12px 28px rgb(0 0 0 / 40%);
-  --elevation-3: 0 4px 10px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 55%);
-  --elevation-sheet: 0 -8px 32px rgb(0 0 0 / 50%);
-  --rim: rgb(255 255 255 / 8%);
-  --highlight-strength: 70%;
-  --photo-brightness: 0.92;
+    --elevation-1: 0 1px 2px rgb(0 0 0 / 40%), 0 2px 8px rgb(0 0 0 / 25%);
+    --elevation-2: 0 2px 4px rgb(0 0 0 / 35%), 0 12px 28px rgb(0 0 0 / 40%);
+    --elevation-3: 0 4px 10px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 55%);
+    --elevation-sheet: 0 -8px 32px rgb(0 0 0 / 50%);
+    --rim: rgb(255 255 255 / 8%);
+    --highlight-strength: 70%;
+    --photo-brightness: 0.92;
 
-  --chart-2: #3d85f5;
-  --chart-3: #2cc36b;
-  --chart-4: #f2b632;
-  --chart-5: #8c94a8;
-  --sidebar: #191f31;
-  --sidebar-foreground: #f3f5fa;
-  --sidebar-border: #2d3650;
-  --sidebar-ring: #3d85f5;
+    --chart-2: #3d85f5;
+    --chart-3: #2cc36b;
+    --chart-4: #f2b632;
+    --chart-5: #8c94a8;
+    --sidebar: #191f31;
+    --sidebar-foreground: #f3f5fa;
+    --sidebar-border: #2d3650;
+    --sidebar-ring: #3d85f5;
+  }
 }
 
 /*
@@ -223,12 +232,14 @@
   --sidebar-accent-foreground: var(--primary-text);
   --chart-1: var(--primary);
 }
-.dark [data-brand],
-.dark[data-brand] {
-  --primary: var(--brand-fill-dark);
-  --primary-foreground: var(--brand-on-dark);
-  --primary-text: var(--brand-text-dark);
-  --primary-soft: var(--brand-soft-dark);
+@media screen {
+  .dark [data-brand],
+  .dark[data-brand] {
+    --primary: var(--brand-fill-dark);
+    --primary-foreground: var(--brand-on-dark);
+    --primary-text: var(--brand-text-dark);
+    --primary-soft: var(--brand-soft-dark);
+  }
 }
 /* After the dark rule on purpose: a light sample inside a dark page keeps its light tones. */
 .light [data-brand] {
@@ -245,11 +256,13 @@
   --gas-brand-text: var(--gas-text-light);
   --gas-brand-soft: var(--gas-soft-light);
 }
-.dark [data-gas-brand] {
-  --gas-brand: var(--gas-fill-dark);
-  --gas-brand-foreground: var(--gas-on-dark);
-  --gas-brand-text: var(--gas-text-dark);
-  --gas-brand-soft: var(--gas-soft-dark);
+@media screen {
+  .dark [data-gas-brand] {
+    --gas-brand: var(--gas-fill-dark);
+    --gas-brand-foreground: var(--gas-on-dark);
+    --gas-brand-text: var(--gas-text-dark);
+    --gas-brand-soft: var(--gas-soft-dark);
+  }
 }
 
 /* Ambients: the driver reads ink in full sun, the office is dense. */
@@ -257,8 +270,10 @@
   --muted-foreground: #2e3550;
   font-size: 1.125rem;
 }
-.dark [data-ambient='driver'] {
-  --muted-foreground: #d5dae8;
+@media screen {
+  .dark [data-ambient='driver'] {
+    --muted-foreground: #d5dae8;
+  }
 }
 [data-ambient='office'] {
   font-size: 0.875rem;
@@ -609,5 +624,63 @@ details[open] > .faq-answer {
   :focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Printing a report (PLAN §11, 2026-12-16: the browser's own print, also "save as PDF"). A page
+ * with a print sheet keeps only the sheet: no frame, no navigation, no notices that ask for a tap.
+ * Light tokens always (the dark theme is screen-only), Hornilla and the page number at the foot.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 16mm;
+    @bottom-left {
+      content: 'Hornilla';
+      font:
+        600 9pt 'Figtree Variable',
+        sans-serif;
+      color: #565e76;
+    }
+    @bottom-right {
+      content: 'Página ' counter(page) ' de ' counter(pages);
+      font:
+        600 9pt 'Figtree Variable',
+        sans-serif;
+      color: #565e76;
+    }
+  }
+  html {
+    color-scheme: light;
+  }
+  body:has([data-print-sheet]) [data-ambient] > aside,
+  body:has([data-print-sheet]) [data-ambient] > div > header,
+  body:has([data-print-sheet]) [data-bottom-nav],
+  body:has([data-print-sheet]) [data-offline-banner],
+  body:has([data-print-sheet]) [data-sonner-toaster],
+  body:has([data-print-sheet]) [aria-label='Aviso de almacenamiento'] {
+    display: none !important;
+  }
+  body:has([data-print-sheet]) main#contenido {
+    max-width: none;
+    padding: 0;
+  }
+  [data-print-sheet] .shadow-card {
+    box-shadow: none;
+    border: 1px solid var(--border);
+  }
+  [data-print-sheet] tr,
+  [data-print-sheet] li,
+  [data-print-sheet] .shadow-card {
+    break-inside: avoid;
+  }
+  [data-print-sheet] h2 {
+    break-after: avoid;
+  }
+  /* The bars carry no datum of their own, but they print as they look on screen. */
+  [data-print-sheet] [data-bar] {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

@@ -371,6 +371,26 @@ rules_version = '2';
 //     correct both)
 //   note: null (only when nothing differs) | visible text 1..200
 //
+// /distributors/{d}/dailyOps/{day}   the operation of a closed day of the reports, without money
+//                                  (PLAN 8.1, §11 2026-12-16). {day} is AAAA-MM-DD in Peru (UTC−5),
+//                                  already over, less than 400 days old and after the founding.
+//                                  Created by the owner or the dispatcher, stored again only by the
+//                                  owner (an hour after its own), never deleted; read by both. The
+//                                  rules hold the shape, not that the numbers add up to the orders.
+//   day: = {day} · version: 2 · orders, refillUnits, fullUnits: int 0..99999999
+//   byStatus: { every status: int } · byOrigin: { app, phone: int } · cancelled: { every reason:
+//   int } · drivers: text `uid:delivered,units,onTime,totalMinutes,band0,…,band24;` per driver,
+//   up to 45000 characters and 100 drivers
+//   computedBy: the caller · computedAt: request.time
+//
+// /distributors/{d}/dailySales/{day}  the money of that day (glp-domain §6.14): the owner only, in
+//                                  every way; same days and rewriting as above.
+//   day, version, computedBy, computedAt: as above · currency: 3 capital letters
+//   delivered: int · totalCents, discountCents: int 0..9999999999
+//   byMethod: { cash | yape | plin: { count, cents } }
+//   products: { productId:saleMode: { productId, saleMode, brand, name, weightKg, units, cents } }
+//     — up to 60 · drivers: { uid: { delivered, totalCents, cashCents } } — up to 100
+//
 // Billed reads added by the rules (get / exists / getAfter) are noted on each `allow`.
 // ===============================================================================================
 service cloud.firestore {
@@ -588,7 +608,7 @@ service cloud.firestore {
 
     // Same list as PRIVACY_VERSIONS in src/domain/legal/versions.ts.
     function acceptedPrivacyVersions() {
-      return ['0.10'];
+      return ['0.11'];
     }
 
     function isAcceptance(acceptance, versions) {
@@ -3637,6 +3657,173 @@ service cloud.firestore {
               ).data.createdAt == request.time
             );
         }
+      }
+
+      // ------------------------------------------------------------------- day summaries ----
+      // The summaries of a closed day of the reports (PLAN 8.1, §11 2026-12-16): the app of
+      // whoever opens a report first computes a day that is over and whose orders are all
+      // delivered or cancelled, and stores it, so the next openings read one document per day
+      // instead of every order. dailyOps holds the operation without money (the owner and the
+      // dispatcher); dailySales holds the money (the owner only: glp-domain §6.14). The rules
+      // cannot add up orders: they hold who writes, when and the shape, never that the numbers
+      // are the sum of the orders. The owner stores both together under its uid and its app
+      // believes an operation only when the same account stored the sales of that day
+      // (isTrustedPair in src/domain/reports/trust.ts). Never deleted.
+
+      // Same pattern as isReportDay() in src/domain/reports/report-day.ts.
+      function isReportDay(day) {
+        return day.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+      }
+
+      // The day is over in Peru (UTC−5 fixed, REPORT_UTC_OFFSET_MINUTES: it starts at 05:00 UTC
+      // and ends 24 hours later), it started less than 400 days ago (MAX_SUMMARY_AGE_DAYS) and it
+      // ended after the distributor was founded; and the distributor is writable. Reads added:
+      // 1 (get control).
+      function storesDay(day) {
+        let parts = day.split('-');
+        let start = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]))
+          + duration.value(5, 'h');
+        let control = get(controlPath(d)).data;
+        return request.time > start + duration.value(24, 'h')
+          && request.time < start + duration.value(400, 'd')
+          && start + duration.value(24, 'h') > control.createdAt
+          && isWritableData(control);
+      }
+
+      // A summary stored before may be stored again by the owner (the rule of each update
+      // demands the owner): at once when another account stored it, and an hour after its own
+      // otherwise (SUMMARY_REWRITE_MIN_MINUTES), so a loop cannot rewrite it on every request.
+      function mayStoreAgain() {
+        return resource.data.computedBy != request.auth.uid
+          || request.time > resource.data.computedAt + duration.value(60, 'm');
+      }
+
+      function isTally(value) {
+        return value is int && value >= 0 && value < 100000000;
+      }
+
+      function isSummaryCents(value) {
+        return value is int && value >= 0 && value < 10000000000;
+      }
+
+      function signsSummary(data, day) {
+        return data.day == day
+          && data.version == 2
+          && data.computedBy == request.auth.uid
+          && data.computedAt == request.time;
+      }
+
+      // Same pattern and length as encodeDrivers() in src/domain/reports/driver-codec.ts: per
+      // driver `uid:delivered,units,onTime,totalMinutes,band0,…,band24;`. One text, so every
+      // character is checked and the size is capped (a map of maps could not be). Up to 100
+      // drivers (MAX_SUMMARY_DRIVERS): split() drops the empty part after the last `;`, so 100
+      // entries are 100 parts (an empty text is one); the pattern alone takes some 700 short ones.
+      function isDriversText(value) {
+        return value is string
+          && value.size() <= 45000
+          && value.matches('^(?:[A-Za-z0-9_-]{1,128}:[0-9]{1,9}(?:,[0-9]{1,9}){28};)*$')
+          && value.split(';').size() <= 100;
+      }
+
+      function isStatusTallies(tallies) {
+        return tallies is map
+          && hasExactly(tallies, [
+            'pending', 'assigned', 'onTheWay', 'arrived', 'delivered', 'cancelled'
+          ])
+          && isTally(tallies.pending) && isTally(tallies.assigned) && isTally(tallies.onTheWay)
+          && isTally(tallies.arrived) && isTally(tallies.delivered)
+          && isTally(tallies.cancelled);
+      }
+
+      function isOriginTallies(tallies) {
+        return tallies is map
+          && hasExactly(tallies, ['app', 'phone'])
+          && isTally(tallies.app) && isTally(tallies.phone);
+      }
+
+      function isReasonTallies(tallies) {
+        return tallies is map
+          && hasExactly(tallies, [
+            'customerRequest', 'noEmptyCylinder', 'customerUnreachable', 'outOfStock',
+            'outOfCoverage', 'duplicate', 'other'
+          ])
+          && isTally(tallies.customerRequest) && isTally(tallies.noEmptyCylinder)
+          && isTally(tallies.customerUnreachable) && isTally(tallies.outOfStock)
+          && isTally(tallies.outOfCoverage) && isTally(tallies.duplicate)
+          && isTally(tallies.other);
+      }
+
+      // DayOperation in src/domain/reports/operations.ts, every value checked: a fixed size.
+      function isDayOperation(data, day) {
+        return hasExactly(data, [
+            'day', 'version', 'orders', 'byStatus', 'byOrigin', 'cancelled', 'refillUnits',
+            'fullUnits', 'drivers', 'computedBy', 'computedAt'
+          ])
+          && signsSummary(data, day)
+          && isTally(data.orders)
+          && isTally(data.refillUnits)
+          && isTally(data.fullUnits)
+          && isStatusTallies(data.byStatus)
+          && isOriginTallies(data.byOrigin)
+          && isReasonTallies(data.cancelled)
+          && isDriversText(data.drivers);
+      }
+
+      // DaySales in src/domain/reports/sales.ts. Up to 60 product lines (MAX_SUMMARY_PRODUCTS)
+      // and 100 drivers; what each holds is not checked (the owner alone writes them; the app
+      // reads at most those many and caps the texts).
+      function isDaySales(data, day) {
+        return hasExactly(data, [
+            'day', 'version', 'currency', 'delivered', 'totalCents', 'discountCents', 'byMethod',
+            'products', 'drivers', 'computedBy', 'computedAt'
+          ])
+          && signsSummary(data, day)
+          && data.currency is string
+          && data.currency.matches('^[A-Z]{3}$')
+          && isTally(data.delivered)
+          && isSummaryCents(data.totalCents)
+          && isSummaryCents(data.discountCents)
+          && data.byMethod is map
+          && data.byMethod.keys().hasOnly(['cash', 'yape', 'plin'])
+          && data.products is map
+          && data.products.size() <= 60
+          && data.drivers is map
+          && data.drivers.size() <= 100;
+      }
+
+      match /dailyOps/{day} {
+        // The owner and the dispatcher; a query carries at most a range of 31 days
+        // (MAX_REPORT_RANGE_DAYS). Also while read-only. Reads added by rules: 1 (get member).
+        allow get: if hasRole(d, ['owner', 'dispatcher']);
+        allow list: if request.query.limit <= 31 && hasRole(d, ['owner', 'dispatcher']);
+
+        // Stored by the owner or the dispatcher; stored again only by the owner (a dispatcher
+        // cannot rewrite what anyone stored). Reads added by rules: 2 (get member, get control).
+        allow create: if hasRole(d, ['owner', 'dispatcher'])
+          && isReportDay(day)
+          && storesDay(day)
+          && isDayOperation(request.resource.data, day);
+        allow update: if hasRole(d, ['owner'])
+          && isReportDay(day)
+          && mayStoreAgain()
+          && storesDay(day)
+          && isDayOperation(request.resource.data, day);
+      }
+
+      match /dailySales/{day} {
+        // The owner only, in every way (glp-domain §6.14). Reads added by rules: 1 (get
+        // member) to read, 2 (get member, get control) to write.
+        allow get: if hasRole(d, ['owner']);
+        allow list: if request.query.limit <= 31 && hasRole(d, ['owner']);
+        allow create: if hasRole(d, ['owner'])
+          && isReportDay(day)
+          && storesDay(day)
+          && isDaySales(request.resource.data, day);
+        allow update: if hasRole(d, ['owner'])
+          && isReportDay(day)
+          && mayStoreAgain()
+          && storesDay(day)
+          && isDaySales(request.resource.data, day);
       }
     }
 
