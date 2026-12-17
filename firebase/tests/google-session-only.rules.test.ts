@@ -36,6 +36,7 @@ import { HELPERS_QUERY_LIMIT, INVITES_QUERY_LIMIT } from '../../src/domain/staff
 import { MOVEMENTS_QUERY_LIMIT } from '../../src/domain/stock/constants';
 import { DAY_SUMMARY_VERSION, MAX_REPORT_RANGE_DAYS } from '../../src/domain/reports/constants';
 import { summarizeOperation } from '../../src/domain/reports/operations';
+import { addDays, reportDayOf } from '../../src/domain/reports/report-day';
 import { summarizeSales } from '../../src/domain/reports/sales';
 import { MAX_ACCEPTANCE_ENTRIES, TERMS_VERSION } from '../../src/domain/legal/versions';
 import {
@@ -816,7 +817,7 @@ const RATINGS: Case[] = [
 ];
 
 /** PLAN 8.1 (§11 2026-12-16): the summaries of a closed day of the reports. */
-const SUMMARY_DAY = '2026-03-10';
+const SUMMARY_DAY = addDays(reportDayOf(new Date()), -30);
 const signed = (by: string) => ({
   version: DAY_SUMMARY_VERSION,
   computedBy: by,
@@ -829,6 +830,7 @@ const SUMMARIES: Case[] = [
     (db) =>
       setDoc(doc(db, `distributors/${A}/dailyOps/${SUMMARY_DAY}`), {
         ...summarizeOperation(SUMMARY_DAY, []),
+        drivers: '',
         ...signed('dispatcher-a'),
       }),
   ],

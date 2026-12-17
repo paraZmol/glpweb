@@ -23,6 +23,8 @@ import {
   where,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { WAIT_BANDS } from '../../src/domain/reports/delivery-stats';
+import { encodeDrivers, MAX_DRIVERS_TEXT_LENGTH } from '../../src/domain/reports/driver-codec';
 import {
   DAY_SUMMARY_VERSION,
   MAX_REPORT_RANGE_DAYS,
@@ -38,7 +40,9 @@ import {
   createEnv,
   CUSTOMER_UID,
   type Db,
+  memberDoc,
   seedDoc,
+  seededControlDoc,
   seedWorld,
   verified,
   without,
@@ -53,12 +57,35 @@ const EXPIRED = WORLD.expired.d;
 const OWNER = 'owner-a';
 const DISPATCHER = 'dispatcher-a';
 const DRIVER = 'driver-a';
+const CO_OWNER = 'owner-a2';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const STATUSES = {
+  pending: 0,
+  assigned: 0,
+  onTheWay: 0,
+  arrived: 0,
+  delivered: 2,
+  cancelled: 1,
+};
+const REASONS = {
+  customerRequest: 0,
+  noEmptyCylinder: 0,
+  customerUnreachable: 0,
+  outOfStock: 0,
+  outOfCoverage: 0,
+  duplicate: 1,
+  other: 0,
+};
 
-const PAST_DAY = '2026-03-10';
 const TODAY = reportDayOf(new Date());
+/** Days over, inside the window of 400 days and after the seeded founding (2026-02-01). */
+const PAST_DAY = addDays(TODAY, -30);
+const OTHER_PAST_DAY = addDays(TODAY, -31);
 const YESTERDAY = addDays(TODAY, -1);
 const TOMORROW = addDays(TODAY, 1);
 const AT = Timestamp.fromDate(new Date('2026-03-11T12:00:00Z'));
+const HOURS_AGO = (hours: number) => Timestamp.fromMillis(Date.now() - hours * 60 * 60 * 1000);
+const RANGE_FROM = addDays(TODAY, -40);
 
 const as = (uid: string) => verified(env, uid);
 const opsPath = (d: string, day: string) => `distributors/${d}/dailyOps/${day}`;
@@ -70,10 +97,12 @@ const ORDERS = [
   order({ status: 'cancelled', cancellation: { reason: 'duplicate' } }),
 ];
 
-/** The operation of a day as the repository stores it. */
+/** The operation of a day as the repository stores it: its drivers as one text. */
 function opsDoc(by: string, day = PAST_DAY, change: Record<string, unknown> = {}) {
+  const operation = summarizeOperation(day, ORDERS);
   return {
-    ...summarizeOperation(day, ORDERS),
+    ...operation,
+    drivers: encodeDrivers(operation.drivers),
     version: DAY_SUMMARY_VERSION,
     computedBy: by,
     computedAt: serverTimestamp(),
@@ -97,22 +126,34 @@ const storeOps = (db: Db, data: Record<string, unknown>, day = PAST_DAY, d = A) 
 const storeSales = (db: Db, data: Record<string, unknown>, day = PAST_DAY, d = A) =>
   setDoc(doc(db, salesPath(d, day)), data);
 
-const seeded = (data: Record<string, unknown>) => ({ ...data, computedAt: AT });
-const seedOps = (d = A, day = PAST_DAY) =>
-  seedDoc(env, opsPath(d, day), seeded(opsDoc(OWNER, day)));
-const seedSales = (d = A, day = PAST_DAY) =>
-  seedDoc(env, salesPath(d, day), seeded(salesDoc(OWNER, day)));
+const seeded = (data: Record<string, unknown>, at = AT) => ({ ...data, computedAt: at });
+const seedOps = (d = A, day = PAST_DAY, by = OWNER, at = AT) =>
+  seedDoc(env, opsPath(d, day), seeded(opsDoc(by, day), at));
+const seedSales = (d = A, day = PAST_DAY, by = OWNER, at = AT) =>
+  seedDoc(env, salesPath(d, day), seeded(salesDoc(by, day), at));
 
 const listDays = (db: Db, collectionId: string, cap = MAX_REPORT_RANGE_DAYS, d = A) =>
   getDocs(
     query(
       collection(db, `distributors/${d}/${collectionId}`),
-      where('day', '>=', '2026-03-01'),
-      where('day', '<=', '2026-03-31'),
+      where('day', '>=', RANGE_FROM),
+      where('day', '<=', TODAY),
       orderBy('day'),
       limit(cap),
     ),
   );
+
+/** Moves the founding of A (its control's createdAt). */
+const foundedAt = (createdAt: Timestamp) =>
+  seedDoc(
+    env,
+    `distributors/${A}/private/control`,
+    seededControlDoc(OWNER, { slug: WORLD.a.slug, createdAt }),
+  );
+
+/** One driver of the text of the operation, under `uid`. */
+const driverEntry = (uid: string) =>
+  `${uid}:1,1,1,20,${Array.from({ length: WAIT_BANDS }, (_, band) => (band === 4 ? 1 : 0)).join(',')};`;
 
 /** A map with `count` keys. */
 const keys = (count: number) =>
@@ -162,6 +203,22 @@ describe('storing the operation of a day', () => {
     await assertFails(storeOps(as(uid), opsDoc(uid), PAST_DAY, d));
   });
 
+  it('refuses a day that started 400 days ago or more, and takes one a little younger', async () => {
+    await foundedAt(Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')));
+    const old = addDays(TODAY, -401);
+    await assertFails(storeOps(as(OWNER), opsDoc(OWNER, old), old));
+    const recent = addDays(TODAY, -390);
+    await assertSucceeds(storeOps(as(OWNER), opsDoc(OWNER, recent), recent));
+  });
+
+  it('refuses a day over before the distributor was founded', async () => {
+    await foundedAt(Timestamp.fromMillis(Date.now() - 10 * DAY_MS));
+    const before = addDays(TODAY, -20);
+    await assertFails(storeOps(as(OWNER), opsDoc(OWNER, before), before));
+    const after = addDays(TODAY, -5);
+    await assertSucceeds(storeOps(as(OWNER), opsDoc(OWNER, after), after));
+  });
+
   it.each(['2026-3-10', '2026-03-10x', '10-03-2026', 'hoy', '2026-13-01', '2026-02-30'])(
     'refuses the id %s',
     async (day) => {
@@ -170,19 +227,36 @@ describe('storing the operation of a day', () => {
   );
 
   it('refuses a summary that names another day', async () => {
-    await assertFails(storeOps(as(OWNER), opsDoc(OWNER, '2026-03-09')));
+    await assertFails(storeOps(as(OWNER), opsDoc(OWNER, OTHER_PAST_DAY)));
   });
 
   it.each([
     ['signed by another account', { computedBy: DISPATCHER }],
     ['dated by the client', { computedAt: AT }],
-    ['of another version', { version: 2 }],
+    ['of another version', { version: 1 }],
     ['with a negative count', { orders: -1 }],
     ['with a fractional count', { fullUnits: 1.5 }],
-    ['with an unknown status', { byStatus: { lost: 1 } }],
-    ['with an unknown origin', { byOrigin: { web: 1 } }],
-    ['with an unknown reason', { cancelled: { whim: 1 } }],
+    ['with an unknown status', { byStatus: { ...STATUSES, lost: 1 } }],
+    ['without a status', { byStatus: without(STATUSES, 'arrived') }],
+    ['with a negative status count', { byStatus: { ...STATUSES, delivered: -1 } }],
+    ['with a status count as text', { byStatus: { ...STATUSES, cancelled: '1' } }],
+    ['with a huge status count', { byStatus: { ...STATUSES, pending: 100000000 } }],
+    ['with an unknown origin', { byOrigin: { app: 0, phone: 0, web: 1 } }],
+    ['with a negative origin count', { byOrigin: { app: -1, phone: 0 } }],
+    ['with a fractional origin count', { byOrigin: { app: 0, phone: 0.5 } }],
+    ['with an unknown reason', { cancelled: { ...REASONS, whim: 1 } }],
+    ['without a reason', { cancelled: without(REASONS, 'other') }],
+    ['with a negative reason count', { cancelled: { ...REASONS, duplicate: -2 } }],
+    ['with a reason count as a map', { cancelled: { ...REASONS, outOfStock: { n: 1 } } }],
+    ['with drivers as a map', { drivers: { 'driver-1': {} } }],
     ['with drivers as a list', { drivers: [] }],
+    ['with a driver uid of other characters', { drivers: driverEntry('driver/1') }],
+    ['with a driver missing a band', { drivers: driverEntry('driver-1').replace(',0;', ';') }],
+    [
+      'with a negative wait',
+      { drivers: driverEntry('driver-1').replace(':1,1,1,20', ':1,1,1,-20') },
+    ],
+    ['with a formula in the drivers', { drivers: `=1+1;${driverEntry('driver-1')}` }],
     ['with money in it', { totalCents: 100 }],
   ])('refuses a summary %s', async (_label, change) => {
     await assertFails(storeOps(as(OWNER), opsDoc(OWNER, PAST_DAY, change)));
@@ -192,26 +266,40 @@ describe('storing the operation of a day', () => {
     await assertFails(storeOps(as(OWNER), without(opsDoc(OWNER), 'refillUnits')));
   });
 
-  it('takes up to the cap of drivers and refuses one more', async () => {
-    await assertSucceeds(
-      storeOps(as(OWNER), opsDoc(OWNER, PAST_DAY, { drivers: keys(MAX_SUMMARY_DRIVERS) })),
-    );
+  it('takes the largest drivers text and refuses one over the length cap', async () => {
+    const entry = (i: number) =>
+      `${String(i).padStart(128, 'u')}:${Array.from({ length: WAIT_BANDS + 4 }, () => '9'.repeat(9)).join(',')};`;
+    const largest = Array.from({ length: MAX_SUMMARY_DRIVERS }, (_, i) => entry(i)).join('');
+    const tooLong = Array.from({ length: 108 }, (_, i) => entry(i)).join('');
+    expect(largest.length).toBeLessThanOrEqual(MAX_DRIVERS_TEXT_LENGTH);
+    expect(tooLong.length).toBeGreaterThan(MAX_DRIVERS_TEXT_LENGTH);
+    await assertSucceeds(storeOps(as(OWNER), opsDoc(OWNER, PAST_DAY, { drivers: largest })));
     await assertFails(
-      storeOps(
-        as(OWNER),
-        opsDoc(OWNER, '2026-03-11', { drivers: keys(MAX_SUMMARY_DRIVERS + 1) }),
-        '2026-03-11',
-      ),
+      storeOps(as(OWNER), opsDoc(OWNER, OTHER_PAST_DAY, { drivers: tooLong }), OTHER_PAST_DAY),
     );
   });
 
-  it('lets the owner compute a stored day again', async () => {
-    await seedOps();
+  it('lets the owner store again a day it stored more than an hour ago', async () => {
+    await seedOps(A, PAST_DAY, OWNER, HOURS_AGO(2));
     await assertSucceeds(storeOps(as(OWNER), opsDoc(OWNER)));
   });
 
-  it('does not let the dispatcher rewrite a stored day', async () => {
-    await seedOps();
+  it('refuses the owner storing again within the hour what it stored itself', async () => {
+    await seedOps(A, PAST_DAY, OWNER, HOURS_AGO(0.5));
+    await assertFails(storeOps(as(OWNER), opsDoc(OWNER)));
+  });
+
+  // Security review 2026-12-16: the owner replaces at once an operation another account stored.
+  it('lets the owner replace at once an operation the dispatcher stored', async () => {
+    await seedOps(A, PAST_DAY, DISPATCHER, HOURS_AGO(0));
+    await assertSucceeds(storeOps(as(OWNER), opsDoc(OWNER)));
+  });
+
+  it.each([
+    ['the owner', OWNER],
+    ['another dispatcher', DISPATCHER],
+  ])('does not let the dispatcher rewrite a day stored by %s', async (_label, by) => {
+    await seedOps(A, PAST_DAY, by, HOURS_AGO(2));
     await assertFails(storeOps(as(DISPATCHER), opsDoc(DISPATCHER)));
   });
 
@@ -290,16 +378,48 @@ describe('storing the sales of a day', () => {
     await assertFails(
       storeSales(
         as(OWNER),
-        salesDoc(OWNER, '2026-03-11', { products: keys(MAX_SUMMARY_PRODUCTS + 1) }),
-        '2026-03-11',
+        salesDoc(OWNER, OTHER_PAST_DAY, { products: keys(MAX_SUMMARY_PRODUCTS + 1) }),
+        OTHER_PAST_DAY,
       ),
     );
   });
 
-  it('lets the owner compute stored sales again, and nobody delete them', async () => {
-    await seedSales();
+  it('takes up to the cap of drivers and refuses one more', async () => {
+    await assertSucceeds(
+      storeSales(as(OWNER), salesDoc(OWNER, PAST_DAY, { drivers: keys(MAX_SUMMARY_DRIVERS) })),
+    );
+    await assertFails(
+      storeSales(
+        as(OWNER),
+        salesDoc(OWNER, OTHER_PAST_DAY, { drivers: keys(MAX_SUMMARY_DRIVERS + 1) }),
+        OTHER_PAST_DAY,
+      ),
+    );
+  });
+
+  it('refuses a day older than the window', async () => {
+    const old = addDays(TODAY, -401);
+    await assertFails(storeSales(as(OWNER), salesDoc(OWNER, old), old));
+  });
+
+  it('does not let the dispatcher rewrite the sales the owner stored', async () => {
+    await seedSales(A, PAST_DAY, OWNER, HOURS_AGO(2));
+    await assertFails(storeSales(as(DISPATCHER), salesDoc(DISPATCHER)));
+  });
+
+  it('lets the owner store sales again after an hour, not before, and nobody delete them', async () => {
+    await seedSales(A, PAST_DAY, OWNER, HOURS_AGO(0.5));
+    await assertFails(storeSales(as(OWNER), salesDoc(OWNER)));
+    await seedSales(A, PAST_DAY, OWNER, HOURS_AGO(2));
     await assertSucceeds(storeSales(as(OWNER), salesDoc(OWNER)));
     await assertFails(deleteDoc(doc(as(OWNER), salesPath(A, PAST_DAY))));
+  });
+
+  // A co-owner may replace the sales another owner stored (PLAN §11, like risk (b) of phase 5).
+  it('lets a co-owner replace at once the sales another owner stored', async () => {
+    await seedDoc(env, `distributors/${A}/members/${CO_OWNER}`, memberDoc(A, CO_OWNER, 'owner'));
+    await seedSales(A, PAST_DAY, OWNER, HOURS_AGO(0));
+    await assertSucceeds(storeSales(as(CO_OWNER), salesDoc(CO_OWNER)));
   });
 });
 
@@ -334,7 +454,7 @@ describe('invariant 14: only the owner reads the money of a day', () => {
 
 describe('the end of the day in the rules matches the domain', () => {
   it('is 05:00 UTC of the next day', () => {
-    // The rule adds 29 hours to the UTC midnight of the day: 24 + 5 (Peru is UTC−5).
-    expect(dayEndOf(PAST_DAY).getTime()).toBe(Date.UTC(2026, 2, 10) + 29 * 60 * 60 * 1000);
+    // The rule starts the day 5 hours after its UTC midnight (Peru is UTC−5) and ends it 24 later.
+    expect(dayEndOf('2026-03-10').getTime()).toBe(Date.UTC(2026, 2, 10) + 29 * 60 * 60 * 1000);
   });
 });
