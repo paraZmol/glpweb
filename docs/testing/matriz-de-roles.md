@@ -67,6 +67,12 @@ paso 4.7 no es una redirección: la cuenta se queda en la dirección y ve la pan
 es para tu cuenta" (403), que dice para quién es la zona y ofrece "Ir a mi inicio" hacia su área.
 Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su aviso.
 
+Instalable (7.1–7.2), igual para todos los roles: en cualquier ruta, la franja «Hay una versión
+nueva de Hornilla.» aparece solo con una versión esperando («Actualizar», «Después»; si hay algo
+escrito sin enviar, pregunta antes). En `/cuenta`, el panel «Instala Hornilla» aparece solo si el
+navegador permite instalar (Chromium en Android o escritorio, o los pasos de Compartir en iPhone
+y iPad) y la app no está ya instalada.
+
 | Ruta | VI | SV | ST | CL | RE | CE | DU | DO | DS | SA |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `/` portada y buscador | ve | ve | ve | ve | ve | ve | ve | ve | ve | ve |
@@ -83,7 +89,7 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 | `/aceptar-terminos` | → ingresar | ve el aviso | ve | → su área | → su área | → su área | → su área | → su área | → su área | → su área |
 | `/inicio`, `/pedidos`, `/cuenta` | → ingresar | ve el aviso | → `/aceptar-terminos` | ve | ve | ve | ve | ve | ve | ve |
 | `/distribuidora/nueva` | → ingresar | ve el aviso | → `/aceptar-terminos` | ve | ve | ve | ve (hasta 3) | ve (hasta 3) | ve el aviso "por ahora no puedes registrar otra" | ve |
-| `/reparto` (4.5, 5.1) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve: sin jornada aprobada (no abierta, esperando aprobación, en pausa o rechazada con su motivo) lo dice y lleva a `/reparto/jornada`; con jornada aprobada y libre, los pedidos por tomar; con un pedido en mano, ese pedido y ninguna lista | → su área | → su área | → su área | → su área | → su área |
+| `/reparto` (4.5, 5.1) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve: sin jornada aprobada (no abierta, esperando aprobación, en pausa o rechazada con su motivo) lo dice y lleva a `/reparto/jornada`, y debajo, si el navegador permite instalar y no la cerró antes, la tarjeta «Instala Hornilla en tu celular» (7.1; «Ahora no» o «Entendido» la quita para siempre en ese dispositivo); con jornada aprobada y libre, los pedidos por tomar; con un pedido en mano, ese pedido y ninguna lista | → su área | → su área | → su área | → su área | → su área |
 | `/reparto/jornada` (5.1–5.2, mínimo adelantado) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve su jornada (esperando, aprobada con la carga que contó la central, rechazada con motivo) y, si no tiene una abierta y la distribuidora se puede escribir, el formulario para abrirla; con la distribuidora en solo lectura, solo el aviso | → su área | → su área | → su área | → su área | → su área |
 | `/reparto/catalogo` (3.1) | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | ve el catálogo de A en solo lectura (también lo retirado), sin un solo botón | → su área | → su área | → su área | → su área | → su área |
 | `/central` | → ingresar | ve el aviso | → `/aceptar-terminos` | → su área | → su área | ve (la de A) | ve (la de A) | ve (la de B, nada de A) | ve, con aviso de solo lectura | → su área |
