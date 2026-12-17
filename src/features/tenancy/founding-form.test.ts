@@ -10,6 +10,7 @@ import {
   firstStepWithProblems,
   type FoundingForm,
   foundingErrorsOf,
+  isFoundingStarted,
   plantOf,
   stepOfErrors,
   toFoundingInput,
@@ -44,6 +45,20 @@ describe('emptyFoundingForm', () => {
       acceptTerms: false,
       declaresAuthority: false,
     });
+  });
+});
+
+// PLAN 7.2: a new version of the app asks before a reload empties a started draft.
+describe('isFoundingStarted', () => {
+  it('is not started while every answer is the empty one', () => {
+    expect(isFoundingStarted(emptyFoundingForm(OWNER), OWNER)).toBe(false);
+  });
+
+  it('is started by a typed answer, a radius set with +/− or a ticked box', () => {
+    const empty = emptyFoundingForm(OWNER);
+    expect(isFoundingStarted({ ...empty, name: 'Gas Demo' }, OWNER)).toBe(true);
+    expect(isFoundingStarted({ ...empty, coverageRadiusKm: 8 }, OWNER)).toBe(true);
+    expect(isFoundingStarted({ ...empty, acceptTerms: true }, OWNER)).toBe(true);
   });
 });
 

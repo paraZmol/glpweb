@@ -1,22 +1,33 @@
 import { RefreshCw } from 'lucide-react';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/common/button';
 import { ICON_STROKE } from '@/lib/icons';
 import { bannerVariants } from '@/lib/motion';
-import { hasEditedForm } from '@/lib/pwa/edited-forms';
+import { hasUnsavedWork } from '@/lib/pwa/edited-forms';
 import {
   isNewVersionWaiting,
   subscribeNewVersion,
   updateToNewVersion,
 } from '@/lib/pwa/service-worker';
 
-type Step = 'offer' | 'confirm' | 'updating' | 'later';
+type Step = 'offer' | 'confirm' | 'updating' | 'stalled' | 'later';
 
+/** The new version takes over in a second or two; past this, something held it back. */
+const UPDATE_STALL_MS = 10_000;
+
+/** What the strip says and what its main button reads, at each moment it can be read. */
 const COPY = {
-  offer: 'Hay una versión nueva de Hornilla.',
-  confirm: 'Tienes algo sin guardar en esta pantalla. Si actualizas ahora, se pierde.',
+  offer: { text: 'Hay una versión nueva de Hornilla.', action: 'Actualizar' },
+  confirm: {
+    text: 'Tienes algo sin guardar en esta pantalla. Si actualizas ahora, se pierde.',
+    action: 'Actualizar igual',
+  },
+  stalled: {
+    text: 'La actualización está tardando más de lo normal.',
+    action: 'Intentar de nuevo',
+  },
 } as const;
 
 /**
@@ -24,19 +35,27 @@ const COPY = {
  * Nothing reloads on its own, so a delivery or a half-written form is never cut; if something
  * was typed and not sent, "Actualizar" asks first. A strip in the flow, like the storage
  * notice: it pushes the screen down and covers nothing. "Después" hides it until the next visit.
+ * If the new version does not take over in time, "Actualizando…" gives way to a new try.
  */
 export function UpdateNotice() {
   const isWaiting = useSyncExternalStore(subscribeNewVersion, isNewVersionWaiting, () => false);
   const [step, setStep] = useState<Step>('offer');
   const variants = bannerVariants(useReducedMotion() ?? false);
 
+  useEffect(() => {
+    if (step !== 'updating') return undefined;
+    const timer = window.setTimeout(() => setStep('stalled'), UPDATE_STALL_MS);
+    return () => window.clearTimeout(timer);
+  }, [step]);
+
   const update = () => {
     setStep('updating');
     void updateToNewVersion();
   };
-  const ask = () => (hasEditedForm() ? setStep('confirm') : update());
+  const ask = () => (hasUnsavedWork() ? setStep('confirm') : update());
   const isOpen = isWaiting && step !== 'later';
   const isConfirming = step === 'confirm';
+  const copy = COPY[step === 'confirm' || step === 'stalled' ? step : 'offer'];
 
   return (
     <div aria-live="polite">
@@ -56,7 +75,7 @@ export function UpdateNotice() {
                   className="size-4 shrink-0 text-flame-text"
                   strokeWidth={ICON_STROKE}
                 />
-                {isConfirming ? COPY.confirm : COPY.offer}
+                {copy.text}
               </p>
               <div className="flex shrink-0 items-center gap-2">
                 <Button
@@ -73,7 +92,7 @@ export function UpdateNotice() {
                   loadingLabel="Actualizando…"
                   onClick={isConfirming ? update : ask}
                 >
-                  {isConfirming ? 'Actualizar igual' : 'Actualizar'}
+                  {copy.action}
                 </Button>
               </div>
             </div>
