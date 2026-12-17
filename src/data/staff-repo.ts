@@ -44,13 +44,11 @@ import type { Member, MemberRole } from '../domain/tenancy/types';
 import {
   controlConverter,
   inviteConverter,
-  locationsKeyConverter,
   memberConverter,
   publicDistributorConverter,
   userProfileConverter,
 } from './converters';
 import { guarded, toDataError } from './errors';
-import { writeNewKey } from './tracking-keys-repo';
 import { db } from './firebase';
 import { paths } from './paths';
 
@@ -351,6 +349,8 @@ export function changeStaffMember({
 }: StaffChange): Promise<StaffChangeResult> {
   return guarded(async () => {
     const waiting = mayStopAnOwner(change) ? await pendingInviteCodesBy(d, uid) : [];
+    // Only switching someone off touches the key: loaded then, so the office does not carry it.
+    const keys = change.active === false ? await import('./tracking-keys-repo') : null;
     return runTransaction(db, async (tx) => {
       const controlRef = doc(db, paths.distributorControl(d)).withConverter(controlConverter);
       const control = (await tx.get(controlRef)).data();
@@ -362,13 +362,13 @@ export function changeStaffMember({
       const changed = memberChangeOf(target, change);
       if (Object.keys(changed).length === 0) throw new NothingChangedError();
       // Every read before the first write: the key, then the invitations.
-      const switching = switchesOff(target, changed);
-      const previousKey = switching ? await readLocationsKey(tx, d) : null;
+      const switching = keys !== null && switchesOff(target, changed);
+      const previousKey = switching ? await keys.readLocationsKey(tx, d) : null;
       if (stopsBeingActiveOwner(target, changed)) {
         await revokeWaitingInvites(tx, d, waiting, actorUid);
       }
       tx.update(memberRef(d, uid), { ...changed, updatedAt: serverTimestamp() });
-      if (switching) writeNewKey(tx, d, actorUid);
+      if (switching) keys.writeNewKey(tx, d, actorUid);
       return { previousLocationsKey: previousKey };
     });
   });
@@ -381,9 +381,4 @@ export interface StaffChangeResult {
    * when it renewed none, or there was none. Clean it afterwards (`leftUnderOldKey`).
    */
   previousLocationsKey: string | null;
-}
-
-async function readLocationsKey(tx: Transaction, d: string): Promise<string | null> {
-  const ref = doc(db, paths.trackingKey(d)).withConverter(locationsKeyConverter);
-  return (await tx.get(ref)).data()?.key ?? null;
 }

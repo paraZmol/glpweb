@@ -62,8 +62,8 @@ import {
   writeUnitsGivenBack,
 } from './order-promotions';
 import { paths } from './paths';
-import { newTrackingKey } from './tracking-keys-repo';
 import { shiftConverter } from './shift-converters';
+import { newTrackingKey } from './tracking-key';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 

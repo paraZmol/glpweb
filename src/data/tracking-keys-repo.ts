@@ -1,27 +1,13 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  runTransaction,
-  serverTimestamp,
-  type Transaction,
-} from 'firebase/firestore';
-import { locationsKeyConverter } from './converters';
+import { doc, getDoc, runTransaction, serverTimestamp, type Transaction } from 'firebase/firestore';
 import { guarded } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments } from './live';
 import { paths } from './paths';
+import { locationsKeyConverter } from './tracking-converters';
+import { newTrackingKey } from './tracking-key';
 
 // The keys of Realtime Database live in Firestore (PLAN 6.1, §11 2026-12-16): its rules decide
 // who reads them, and reading one is what lets someone reach the positions behind it.
-
-/**
- * A new key: 20 letters and digits at random, the same generator as an automatic id (about 119
- * bits). For `/locations/{d}/{key}` and for the tracking of an order. No network.
- */
-export function newTrackingKey(): string {
-  return doc(collection(db, 'keys')).id;
-}
 
 const keyRef = (d: string) => doc(db, paths.trackingKey(d)).withConverter(locationsKeyConverter);
 
@@ -46,6 +32,11 @@ export function ensureLocationsKey(d: string, uid: string): Promise<string> {
       return writeNewKey(tx, d, uid);
     }),
   );
+}
+
+/** The current key of `d` inside a transaction, before any write; null while there is none. */
+export async function readLocationsKey(tx: Transaction, d: string): Promise<string | null> {
+  return (await tx.get(keyRef(d))).data()?.key ?? null;
 }
 
 /** Writes a fresh key in a transaction that already read the current one. Returns it. */

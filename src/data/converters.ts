@@ -27,8 +27,6 @@ import { isOrderStatus, ORDER_STATUSES } from '../domain/orders/status';
 import { ORDER_ACTOR_ROLES } from '../domain/orders/transitions';
 import { INVITE_STATUSES, type Invite } from '../domain/staff/invite';
 import { type GeoPoint, isValidGeoPoint } from '../domain/geo/distance';
-import type { OrderTracking } from '../domain/tracking/order-tracking';
-import { isTrackingKey } from '../domain/tracking/position';
 import {
   ACCEPTED_TEXTS,
   type AcceptanceEntry,
@@ -585,34 +583,6 @@ export const parseOrderContact: Parser<OrderContact> = (id, path, data) => {
   };
 };
 
-/** `trackingKeys/current` (PLAN 6.1): the key of the live positions of a distributor. */
-export interface LocationsKey {
-  key: string;
-  rotatedAt: Date;
-  rotatedBy: string;
-}
-
-export const parseLocationsKey: Parser<LocationsKey> = (_id, path, data) => {
-  const read = new FieldReader(path, data);
-  const key = read.text('key');
-  if (!isTrackingKey(key)) read.fail('key', 'a key of 20 letters and digits');
-  return { key, rotatedAt: read.date('rotatedAt'), rotatedBy: read.text('rotatedBy') };
-};
-
-/** `orderTracking/{orderId}` (PLAN 6.1, §11 2026-12-16): the key of one order's tracking. */
-export const parseOrderTracking: Parser<OrderTracking> = (orderId, path, data) => {
-  const read = new FieldReader(path, data);
-  const key = read.text('key');
-  if (!isTrackingKey(key)) read.fail('key', 'a key of 20 letters and digits');
-  return {
-    orderId,
-    key,
-    driverUid: read.text('driverUid'),
-    customerUid: read.text('customerUid'),
-    startedAt: read.date('startedAt'),
-  };
-};
-
 export const parseOrderLogEntry: Parser<OrderLogEntry> = (_id, path, data) => {
   const read = new FieldReader(path, data);
   const from: unknown = data.from;
@@ -694,5 +664,3 @@ export const orderLogEntryConverter = readOnlyConverter(parseOrderLogEntry);
 export const orderContactConverter = readOnlyConverter(parseOrderContact);
 export const blockedCustomerConverter = readOnlyConverter(parseBlockedCustomer);
 export const deliveryRatingConverter = readOnlyConverter(parseDeliveryRating);
-export const locationsKeyConverter = readOnlyConverter(parseLocationsKey);
-export const orderTrackingConverter = readOnlyConverter(parseOrderTracking);

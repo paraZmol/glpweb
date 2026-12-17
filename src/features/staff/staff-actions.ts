@@ -1,6 +1,5 @@
 import * as helpersRepo from '../../data/helpers-repo';
 import * as staffRepo from '../../data/staff-repo';
-import { clearLeftUnderOldKey } from '../location/live-positions-cleanup';
 import { prepareHelperName } from '../../domain/staff/helper';
 import { type InviteRef, inviteLinkOf } from '../../domain/staff/invite';
 import { type InviteInput, prepareInvite } from '../../domain/staff/invite-input';
@@ -108,6 +107,7 @@ export async function changeStaffMember(
  */
 async function clearOldLocations(distributorId: string, oldKey: string): Promise<void> {
   try {
+    const { clearLeftUnderOldKey } = await import('../location/live-positions-cleanup');
     await clearLeftUnderOldKey(distributorId, oldKey);
   } catch {
     // Left for the drivers' next positions; nothing the person on screen can do about it.
