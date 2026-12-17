@@ -25,6 +25,9 @@ const COPY = {
   },
 } as const satisfies Record<Exclude<UpdateStep, 'later'>, unknown>;
 
+/** The driver ambient draws its secondary buttons with a 2 px ink contour (ui-system §13). */
+const DRIVER_CONTOUR = 'inset-ring-2 inset-ring-foreground';
+
 const STALLED_AGAIN = 'Si sigue igual, cierra y abre Hornilla.';
 
 const isAreaHome = (pathname: string) => Object.values(AREA_HOME).includes(pathname);
@@ -55,7 +58,9 @@ function useShownAtAreaHome(isOpen: boolean, pathname: string) {
  * was typed and not sent, "Actualizar" asks first. A strip in the flow, like the storage
  * notice: it pushes the screen down and covers nothing. "Después" hides it until the next visit.
  * If the new version does not take over in time, "Actualizando…" gives way to a new try. On the
- * driver's routes its buttons take the 56 px of that ambient (ui-system §13).
+ * driver's routes its buttons take the 56 px of that ambient (ui-system §13). While it asks, the
+ * safe answer ("Seguir editando") carries the weight and the one that loses the work is outlined;
+ * the order stays (back first) so the focus stays on the button that was pressed.
  */
 export function UpdateNotice() {
   const isWaiting = useSyncExternalStore(subscribeNewVersion, isNewVersionWaiting, () => false);
@@ -109,14 +114,19 @@ export function UpdateNotice() {
                 )}
               >
                 {step !== 'updating' && (
-                  <Button variant="quiet" size={size} className={fill} onClick={stepBack}>
+                  <Button
+                    variant={isConfirming ? 'ink' : 'quiet'}
+                    size={size}
+                    className={fill}
+                    onClick={stepBack}
+                  >
                     {isConfirming ? 'Seguir editando' : 'Después'}
                   </Button>
                 )}
                 <Button
-                  variant="ink"
+                  variant={isConfirming ? 'line' : 'ink'}
                   size={size}
-                  className={fill}
+                  className={cn(fill, isConfirming && isDriver && DRIVER_CONTOUR)}
                   loading={step === 'updating'}
                   loadingLabel="Actualizando…"
                   onClick={isConfirming ? update : ask}
