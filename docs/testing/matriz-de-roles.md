@@ -70,8 +70,9 @@ Solo una cuenta que la distribuidora desactivó sigue siendo redirigida, con su 
 Instalable (7.1–7.2), igual para todos los roles: en cualquier ruta, la franja «Hay una versión
 nueva de Hornilla.» aparece solo con una versión esperando («Actualizar», «Después»; si hay algo
 escrito sin enviar, pregunta antes: «Lo que escribiste y no enviaste se perderá si actualizas
-ahora.», con «Seguir editando» y «Actualizar igual», y el foco vuelve al campo que se editaba o
-al título de la pantalla). Mientras dice «Actualizando Hornilla…» no ofrece «Después»; si la
+ahora.», con «Seguir editando» y «Actualizar igual»; la pregunta lleva el foco a «Seguir
+editando», así un doble Enter no pierde lo escrito, y al tocarlo el foco vuelve al campo que se
+editaba o al título de la pantalla). Mientras dice «Actualizando Hornilla…» no ofrece «Después»; si la
 actualización se traba dos veces, añade «Si sigue igual, cierra y abre Hornilla.». Al volver al
 inicio de su área con una versión esperando, la franja se ve entera aunque antes se hubiera
 bajado. En las rutas `/reparto…` sus botones miden 56 px y quedan separados al menos 12 px. En

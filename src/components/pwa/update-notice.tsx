@@ -59,8 +59,8 @@ function useShownAtAreaHome(isOpen: boolean, pathname: string) {
  * notice: it pushes the screen down and covers nothing. "Después" hides it until the next visit.
  * If the new version does not take over in time, "Actualizando…" gives way to a new try. On the
  * driver's routes its buttons take the 56 px of that ambient (ui-system §13). While it asks, the
- * safe answer ("Seguir editando") carries the weight and the one that loses the work is outlined;
- * the order stays (back first) so the focus stays on the button that was pressed.
+ * safe answer ("Seguir editando") carries the weight and the one that loses the work is outlined,
+ * and the focus moves to the safe one: a second Enter keeps what was typed instead of losing it.
  */
 export function UpdateNotice() {
   const isWaiting = useSyncExternalStore(subscribeNewVersion, isNewVersionWaiting, () => false);
@@ -71,6 +71,10 @@ export function UpdateNotice() {
   const strip = useShownAtAreaHome(isOpen, pathname);
   const isDriver = isDriverPath(pathname);
   const isConfirming = step === 'confirm';
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isConfirming) keepEditing.current?.focus();
+  }, [isConfirming]);
   const copy = COPY[step === 'later' ? 'offer' : step];
   const size = isDriver ? 'lg' : 'sm';
   const fill = isDriver ? 'flex-auto px-5 sm:flex-none' : undefined;
@@ -115,6 +119,7 @@ export function UpdateNotice() {
               >
                 {step !== 'updating' && (
                   <Button
+                    ref={keepEditing}
                     variant={isConfirming ? 'ink' : 'quiet'}
                     size={size}
                     className={fill}

@@ -104,11 +104,15 @@ test.describe('a new version', () => {
     await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
     const field = page.getByLabel('Coordenadas del punto');
     await field.fill('-12.0464');
-    await notice.getByRole('button', { name: 'Actualizar' }).click();
+    // By keyboard: the question takes the focus to the safe answer, so a second Enter keeps
+    // what was typed instead of losing it.
+    await notice.getByRole('button', { name: 'Actualizar' }).focus();
+    await page.keyboard.press('Enter');
     await expect(notice).toContainText(UNSAVED);
-    await expect(field).toHaveValue('-12.0464');
-    await notice.getByRole('button', { name: 'Seguir editando' }).click();
+    await expect(notice.getByRole('button', { name: 'Seguir editando' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(notice).toContainText(NEW_VERSION);
+    await expect(field).toHaveValue('-12.0464');
     // The button that held the focus went: it is back on the field being edited.
     await expect(field).toBeFocused();
 

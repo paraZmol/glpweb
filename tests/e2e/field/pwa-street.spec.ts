@@ -463,6 +463,7 @@ test.describe('a new version in the street', () => {
       ? (forceBox?.x ?? 0) - ((keepBox?.x ?? 0) + (keepBox?.width ?? 0))
       : (forceBox?.y ?? 0) - ((keepBox?.y ?? 0) + (keepBox?.height ?? 0));
     expect(gap).toBeGreaterThanOrEqual(12);
+    await expect(keep).toBeFocused();
 
     await keep.click();
     await expect(field).toBeFocused();
