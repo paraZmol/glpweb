@@ -10,7 +10,7 @@ import {
 } from '../../data/reports-repo';
 import type { Order } from '../../domain/orders/order';
 import type { DeliveryRating } from '../../domain/orders/rating';
-import { isDayClosed } from '../../domain/reports/closure';
+import { isDayClosed, isWithinSummaryWindow } from '../../domain/reports/closure';
 import { MAX_ORDERS_PER_REPORT_DAY, MAX_REPORT_RATINGS } from '../../domain/reports/constants';
 import { ReportRangeError } from '../../domain/reports/errors';
 import {
@@ -29,12 +29,15 @@ import {
   type SalesReport,
   summarizeSales,
 } from '../../domain/reports/sales';
+import { isTrustedPair, type StoredSummary } from '../../domain/reports/trust';
 import { PermissionDeniedError } from '../../domain/tenancy/errors';
 import type { MemberRole } from '../../domain/tenancy/types';
 
 // The report of a range of days (PLAN 8.1, §11 2026-12-16). Stored summaries are read first (one
 // read per day); each day without them is computed from its orders, and stored when it is closed
-// (over in Peru, every order final, none left out by the cap), so it is paid for only once.
+// (over in Peru, every order final, none left out by the cap), so it is paid for only once. The
+// owner's app takes a stored day only when one account stored both its operation and its sales
+// (`isTrustedPair`); anything else it computes again and stores as a pair.
 
 export interface ReportRequest {
   distributorId: string;
@@ -63,8 +66,8 @@ export interface Report {
 
 /** The reads and writes the report needs; replaced in the unit tests. */
 export interface ReportSource {
-  listDayOperations: (d: string, range: ReportRange) => Promise<DayOperation[]>;
-  listDaySales: (d: string, range: ReportRange) => Promise<DaySales[]>;
+  listDayOperations: (d: string, range: ReportRange) => Promise<StoredSummary<DayOperation>[]>;
+  listDaySales: (d: string, range: ReportRange) => Promise<StoredSummary<DaySales>[]>;
   listOrdersMadeIn: (d: string, period: Period, cap: number) => Promise<CappedRead<Order>>;
   listRatingsGivenIn: (
     d: string,
@@ -110,20 +113,19 @@ async function computeDay(
 }
 
 /**
- * Stores what was missing of a closed day. A refusal (a read-only distributor, a dispatcher
- * racing the owner) only means the next opening computes it again: the report is still right.
+ * Stores a closed day within the window: the owner the operation and the sales together, in one
+ * batch under its uid (so its app can tell them from an operation stored by someone else:
+ * `isTrustedPair`); the dispatcher only the operation, and only when none is stored. A refusal (a
+ * read-only distributor, a summary stored within the hour, a dispatcher racing the owner) only
+ * means the next opening computes it again: the report is still right.
  */
-async function storeMissing(
+async function storeDay(
   request: ReportRequest,
   computed: ComputedDay,
-  stored: { operation: boolean; sales: boolean },
   source: ReportSource,
 ): Promise<void> {
-  const summaries: DaySummaries = {
-    operation: stored.operation ? null : computed.operation,
-    sales: stored.sales ? null : computed.sales,
-  };
-  if (!summaries.operation && !summaries.sales) return;
+  if (!computed.isClosed || !isWithinSummaryWindow(computed.operation.day, request.now)) return;
+  const summaries: DaySummaries = { operation: computed.operation, sales: computed.sales };
   await source.storeDaySummaries(request.distributorId, request.uid, summaries).catch(() => {});
 }
 
@@ -134,30 +136,53 @@ interface Gathered {
   truncatedDays: ReportDay[];
 }
 
-async function gatherDays(request: ReportRequest, source: ReportSource): Promise<Gathered> {
+interface StoredDays {
+  operations: Map<ReportDay, StoredSummary<DayOperation>>;
+  sales: Map<ReportDay, StoredSummary<DaySales>>;
+}
+
+async function readStoredDays(request: ReportRequest, source: ReportSource): Promise<StoredDays> {
   const d = request.distributorId;
-  const withSales = canReadSales(request.role);
-  const [storedOps, storedSales] = await Promise.all([
+  const [operations, sales] = await Promise.all([
     source.listDayOperations(d, request.range),
-    withSales ? source.listDaySales(d, request.range) : Promise.resolve([]),
+    canReadSales(request.role) ? source.listDaySales(d, request.range) : Promise.resolve([]),
   ]);
-  const opsByDay = new Map(storedOps.map((day) => [day.day, day]));
-  const salesByDay = new Map(storedSales.map((day) => [day.day, day]));
+  return {
+    operations: new Map(operations.map((day) => [day.day, day])),
+    sales: new Map(sales.map((day) => [day.day, day])),
+  };
+}
+
+/**
+ * The stored summaries of `day` this reader takes as they are, or null to compute the day again:
+ * the owner a pair stored by one account; the dispatcher any stored operation.
+ */
+function storedDay(
+  request: ReportRequest,
+  stored: StoredDays,
+  day: ReportDay,
+): { operation: DayOperation; sales: DaySales | null } | null {
+  const operation = stored.operations.get(day);
+  if (!canReadSales(request.role)) return operation ? { operation, sales: null } : null;
+  const sales = stored.sales.get(day);
+  return isTrustedPair(operation, sales) && operation && sales ? { operation, sales } : null;
+}
+
+async function gatherDays(request: ReportRequest, source: ReportSource): Promise<Gathered> {
+  const stored = await readStoredDays(request, source);
   const gathered: Gathered = { operations: [], sales: [], openDays: [], truncatedDays: [] };
   for (const day of daysOf(request.range.from, request.range.to)) {
-    const operation = opsByDay.get(day);
-    const sales = salesByDay.get(day);
-    if (operation && (!withSales || sales)) {
-      gathered.operations.push(operation);
-      if (sales) gathered.sales.push(sales);
-      continue;
-    }
-    const computed = await computeDay(request, day, source);
-    gathered.operations.push(computed.operation);
-    if (computed.sales) gathered.sales.push(computed.sales);
+    const kept = storedDay(request, stored, day);
+    const computed = kept ? null : await computeDay(request, day, source);
+    const summary = kept ?? computed;
+    if (!summary) continue;
+    gathered.operations.push(summary.operation);
+    if (summary.sales) gathered.sales.push(summary.sales);
+    if (!computed) continue;
     if (computed.isTruncated) gathered.truncatedDays.push(day);
     if (!computed.isClosed) gathered.openDays.push(day);
-    else await storeMissing(request, computed, { operation: !!operation, sales: !!sales }, source);
+    const isMissing = canReadSales(request.role) || !stored.operations.has(day);
+    if (isMissing) await storeDay(request, computed, source);
   }
   return gathered;
 }

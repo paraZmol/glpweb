@@ -1,6 +1,6 @@
 // PLAN §11 2026-12-16: a day is stored as a summary only once its numbers stop moving.
 import { describe, expect, it } from 'vitest';
-import { isDayClosed } from './closure';
+import { isDayClosed, isWithinSummaryWindow } from './closure';
 import { DAY } from './test-fixtures';
 
 const NEXT_MORNING = new Date('2026-12-11T15:00:00Z');
@@ -32,5 +32,12 @@ describe('isDayClosed', () => {
 
   it('is open when the cap left orders out', () => {
     expect(isDayClosed(DAY, [{ status: 'delivered' }], true, NEXT_MORNING)).toBe(false);
+  });
+});
+
+describe('isWithinSummaryWindow', () => {
+  it('takes a day until 400 days after its start in Peru', () => {
+    expect(isWithinSummaryWindow(DAY, new Date('2028-01-14T04:59:59Z'))).toBe(true);
+    expect(isWithinSummaryWindow(DAY, new Date('2028-01-14T05:00:00Z'))).toBe(false);
   });
 });

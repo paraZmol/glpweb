@@ -34,5 +34,22 @@ export const MAX_REPORT_RATINGS = 1000;
 export const MAX_SUMMARY_DRIVERS = 100;
 export const MAX_SUMMARY_PRODUCTS = 60;
 
-/** Shape of the stored day summaries. A summary of another version is computed again. */
-export const DAY_SUMMARY_VERSION = 1;
+/**
+ * Shape of the stored day summaries. A summary of another version is computed again. 2: the
+ * waits of each driver as a fixed-size text (security review, 2026-12-16).
+ */
+export const DAY_SUMMARY_VERSION = 2;
+
+/**
+ * Oldest day a summary may be stored for, counted from its start (security review, 2026-12-16):
+ * the rules refuse older days, and days before the distributor was founded. Older days are still
+ * reported, computed from their orders.
+ */
+export const MAX_SUMMARY_AGE_DAYS = 400;
+
+/**
+ * Minutes before the owner may store again a summary it stored itself (security review,
+ * 2026-12-16): a loop cannot rewrite it on every request. A summary stored by another account may
+ * be stored again at once: that is how the owner replaces one it does not trust.
+ */
+export const SUMMARY_REWRITE_MIN_MINUTES = 60;

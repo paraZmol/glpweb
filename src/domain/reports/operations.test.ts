@@ -2,6 +2,7 @@
 // cancellations by reason, cylinders delivered, delivery times and punctuality, by driver.
 import { describe, expect, it } from 'vitest';
 import { line } from '../orders/test-fixtures';
+import { WAIT_BANDS } from './delivery-stats';
 import { mergeOperation, summarizeOperation } from './operations';
 import { DAY, delivered, order } from './test-fixtures';
 
@@ -40,10 +41,12 @@ describe('summarizeOperation', () => {
     expect(day.fullUnits).toBe(1);
   });
 
-  it('keeps each driver its deliveries, units, punctuality and sorted waits', () => {
+  it('keeps each driver its deliveries, units, punctuality and waits in fixed-size bands', () => {
+    const bandsWith = (...bands: number[]) =>
+      Array.from({ length: WAIT_BANDS }, (_, band) => bands.filter((b) => b === band).length);
     expect(day.drivers).toEqual({
-      'driver-1': { delivered: 2, units: 4, onTime: 1, minutes: [20, 45] },
-      'driver-2': { delivered: 1, units: 1, onTime: 1, minutes: [30] },
+      'driver-1': { delivered: 2, units: 4, onTime: 1, totalMinutes: 65, bands: bandsWith(4, 9) },
+      'driver-2': { delivered: 1, units: 1, onTime: 1, totalMinutes: 30, bands: bandsWith(6) },
     });
   });
 
@@ -83,13 +86,13 @@ describe('mergeOperation', () => {
     expect(report.refillUnits).toBe(6);
   });
 
-  it('takes the exact median of every wait, not of the daily medians', () => {
-    // Waits: 10, 20, 30, 45, 50.
+  it('takes the median of every wait from the summed bands, not of the daily medians', () => {
+    // Waits: 10, 20, 30, 45, 50; the middle one is in the band 30–34.
     expect(report.delivery).toEqual({
       delivered: 5,
       onTime: 3,
       averageMinutes: 31,
-      medianMinutes: 30,
+      medianMinutes: 33,
     });
   });
 
@@ -98,7 +101,7 @@ describe('mergeOperation', () => {
       delivered: 2,
       onTime: 1,
       averageMinutes: 40,
-      medianMinutes: 40,
+      medianMinutes: 43,
       units: 2,
     });
   });

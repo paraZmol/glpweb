@@ -17,10 +17,13 @@ import { ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
 import type { Order } from '../domain/orders/order';
 import type { DeliveryRating } from '../domain/orders/rating';
 import { DAY_SUMMARY_VERSION, MAX_REPORT_RANGE_DAYS } from '../domain/reports/constants';
+import { encodeDrivers } from '../domain/reports/driver-codec';
 import type { DayOperation } from '../domain/reports/operations';
 import type { ReportRange } from '../domain/reports/range';
 import type { DaySales } from '../domain/reports/sales';
+import type { StoredSummary } from '../domain/reports/trust';
 import type { Shift } from '../domain/shifts/shift';
+import { InvalidInputError } from '../domain/tenancy/errors';
 import { deliveryRatingConverter, orderConverter } from './converters';
 import { guarded } from './errors';
 import { db } from './firebase';
@@ -140,11 +143,14 @@ const withinDays = (range: ReportRange) => [
 const present = <T>(values: (T | null)[]): T[] => values.filter((value) => value !== null);
 
 /**
- * The stored operation of the days of `range` (at most 31), oldest first; a day without one, or
- * with one of another version, is not in the list. The owner and the dispatcher. Cost: one read
- * per day stored (one when there is none) plus 1 by the rules.
+ * The stored operation of the days of `range` (at most 31), oldest first, with who stored each; a
+ * day without one, or with one of another version, is not in the list. The owner and the
+ * dispatcher. Cost: one read per day stored (one when there is none) plus 1 by the rules.
  */
-export function listDayOperations(d: string, range: ReportRange): Promise<DayOperation[]> {
+export function listDayOperations(
+  d: string,
+  range: ReportRange,
+): Promise<StoredSummary<DayOperation>[]> {
   return guarded(async () => {
     const found = await getDocs(
       query(
@@ -157,7 +163,7 @@ export function listDayOperations(d: string, range: ReportRange): Promise<DayOpe
 }
 
 /** The stored sales of the days of `range`, like `listDayOperations`. The owner only. */
-export function listDaySales(d: string, range: ReportRange): Promise<DaySales[]> {
+export function listDaySales(d: string, range: ReportRange): Promise<StoredSummary<DaySales>[]> {
   return guarded(async () => {
     const found = await getDocs(
       query(
@@ -175,11 +181,20 @@ export interface DaySummaries {
   sales: DaySales | null;
 }
 
+/** The operation as stored: its drivers as one checked text (`encodeDrivers`). */
+function storedOperation(operation: DayOperation) {
+  const drivers = encodeDrivers(operation.drivers);
+  if (drivers === null) throw new InvalidInputError([{ field: 'drivers', code: 'invalid' }]);
+  return { ...operation, drivers };
+}
+
 /**
  * Stores the summaries of a closed day in one batch, signed by `byUid` (PLAN §11, 2026-12-16).
- * The rules let the owner store both and compute them again, and the dispatcher store only an
- * operation not stored yet; the day must be over in Peru and the distributor writable. Cost: 1–2
- * writes; the rules add 2 lookups per document (member, control).
+ * The owner stores both together; the dispatcher only an operation not stored yet. The rules want
+ * the day over in Peru, within `MAX_SUMMARY_AGE_DAYS` and after the founding, the distributor
+ * writable, and let the owner store again what it stored itself only after
+ * `SUMMARY_REWRITE_MIN_MINUTES`. `InvalidInputError` when the drivers cannot be written. Cost:
+ * 1–2 writes; the rules add 2 lookups per document (member, control).
  */
 export function storeDaySummaries(
   d: string,
@@ -194,8 +209,10 @@ export function storeDaySummaries(
       computedAt: serverTimestamp(),
     };
     const { operation, sales } = summaries;
-    if (operation)
-      batch.set(doc(db, paths.dailyOp(d, operation.day)), { ...operation, ...signature });
+    if (operation) {
+      const stored = { ...storedOperation(operation), ...signature };
+      batch.set(doc(db, paths.dailyOp(d, operation.day)), stored);
+    }
     if (sales) batch.set(doc(db, paths.dailySale(d, sales.day)), { ...sales, ...signature });
     await batch.commit();
   });

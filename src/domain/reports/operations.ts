@@ -2,7 +2,14 @@ import type { Order } from '../orders/order';
 import { ORDER_ORIGINS, type OrderOrigin } from '../orders/order';
 import { CANCEL_REASONS, type CancelReason } from '../orders/reasons';
 import { ORDER_STATUSES, type OrderStatus } from '../orders/status';
-import { type DeliveryStats, deliveryStatsOf } from './delivery-stats';
+import {
+  addWait,
+  addWaits,
+  type DeliveryStats,
+  deliveryStatsOf,
+  emptyWaits,
+  type WaitTally,
+} from './delivery-stats';
 import type { ReportDay } from './report-day';
 
 // The operation of a day, without a single amount of money (PLAN §11, 2026-12-16): what the
@@ -23,15 +30,15 @@ export type OperationOrder = Pick<
   | 'cancellation'
 >;
 
-/** One driver's deliveries of a day. */
-export interface DriverOperation {
+/** One driver's deliveries of a day; the waits as fixed-size aggregates (`WaitTally`). */
+export interface DriverOperation extends WaitTally {
   delivered: number;
   /** Cylinders delivered, refill and full. */
   units: number;
   onTime: number;
-  /** Whole minutes each delivery took, ascending: merged across days for an exact median. */
-  minutes: number[];
 }
+
+const noDriver = (): DriverOperation => ({ delivered: 0, units: 0, onTime: 0, ...emptyWaits() });
 
 /** `dailyOps/{day}`: the orders made that day in Peru, whatever happened to them later. */
 export interface DayOperation {
@@ -63,10 +70,10 @@ function addDelivery(day: DayOperation, order: OperationOrder): void {
   }
   const { driverUid, deliveredAt } = order;
   if (driverUid === null || deliveredAt === null) return;
-  const driver = (day.drivers[driverUid] ??= { delivered: 0, units: 0, onTime: 0, minutes: [] });
+  const driver = (day.drivers[driverUid] ??= noDriver());
   driver.delivered += 1;
   driver.units += order.lines.reduce((sum, line) => sum + line.quantity, 0);
-  driver.minutes.push(minutesOf(order, deliveredAt));
+  addWait(driver, minutesOf(order, deliveredAt));
   if (keptPromise(order, deliveredAt)) driver.onTime += 1;
 }
 
@@ -93,7 +100,6 @@ export function summarizeOperation(
     }
     if (order.status === 'delivered') addDelivery(summary, order);
   }
-  for (const driver of Object.values(summary.drivers)) driver.minutes.sort((a, b) => a - b);
   return summary;
 }
 
@@ -123,11 +129,11 @@ function mergeDrivers(days: readonly DayOperation[]): Record<string, DriverOpera
   const merged: Record<string, DriverOperation> = {};
   for (const day of days) {
     for (const [uid, driver] of Object.entries(day.drivers)) {
-      const into = (merged[uid] ??= { delivered: 0, units: 0, onTime: 0, minutes: [] });
+      const into = (merged[uid] ??= noDriver());
       into.delivered += driver.delivered;
       into.units += driver.units;
       into.onTime += driver.onTime;
-      into.minutes.push(...driver.minutes);
+      addWaits(into, driver);
     }
   }
   return merged;
@@ -148,11 +154,17 @@ function countsOf(days: readonly DayOperation[]): DayOperation {
 }
 
 const statsOf = (driver: DriverOperation): DriverOperationStats => ({
-  ...deliveryStatsOf(driver.minutes, driver.onTime),
+  ...deliveryStatsOf(driver, driver.onTime),
   units: driver.units,
 });
 
-/** The days added up; delivery times are recomputed from every wait (exact median). */
+function allWaits(drivers: readonly DriverOperation[]): WaitTally {
+  const waits = emptyWaits();
+  for (const driver of drivers) addWaits(waits, driver);
+  return waits;
+}
+
+/** The days added up; delivery times come from the summed histograms. */
 export function mergeOperation(days: readonly DayOperation[]): OperationReport {
   const { orders, byStatus, byOrigin, cancelled, refillUnits, fullUnits } = countsOf(days);
   const drivers = mergeDrivers(days);
@@ -166,7 +178,7 @@ export function mergeOperation(days: readonly DayOperation[]): OperationReport {
     refillUnits,
     fullUnits,
     delivery: deliveryStatsOf(
-      all.flatMap((driver) => driver.minutes),
+      allWaits(all),
       all.reduce((sum, driver) => sum + driver.onTime, 0),
     ),
     drivers: Object.fromEntries(

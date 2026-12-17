@@ -10,6 +10,7 @@ import { type DayOperation, summarizeOperation } from '../../domain/reports/oper
 import { reportDayOf } from '../../domain/reports/report-day';
 import { type DaySales, summarizeSales } from '../../domain/reports/sales';
 import { delivered, order } from '../../domain/reports/test-fixtures';
+import type { StoredSummary } from '../../domain/reports/trust';
 import { PermissionDeniedError } from '../../domain/tenancy/errors';
 import { loadReport, type ReportRequest, type ReportSource } from './load-report';
 
@@ -18,8 +19,8 @@ const NOW = new Date('2026-12-12T15:00:00Z');
 const RANGE = { from: '2026-12-10', to: '2026-12-12' };
 
 interface Fake {
-  ops?: DayOperation[];
-  sales?: DaySales[];
+  ops?: StoredSummary<DayOperation>[];
+  sales?: StoredSummary<DaySales>[];
   ordersByDay?: Record<string, Order[]>;
   truncatedDays?: string[];
   ratings?: DeliveryRating[];
@@ -59,6 +60,15 @@ const request = (change: Partial<ReportRequest> = {}): ReportRequest => ({
   ...change,
 });
 
+const storedOps = (by: string, orders: Order[], day = '2026-12-10') => ({
+  ...summarizeOperation(day, orders),
+  computedBy: by,
+});
+const storedSales = (by: string, orders: Order[], day = '2026-12-10') => ({
+  ...summarizeSales(day, 'PEN', orders),
+  computedBy: by,
+});
+
 const DAY_10 = [
   delivered(20),
   order({ status: 'cancelled', cancellation: { reason: 'duplicate' } }),
@@ -67,8 +77,8 @@ const DAY_10 = [
 describe('loadReport', () => {
   it('reads stored days without reading their orders', async () => {
     const fake = fakeSource({
-      ops: [summarizeOperation('2026-12-10', DAY_10)],
-      sales: [summarizeSales('2026-12-10', 'PEN', DAY_10)],
+      ops: [storedOps('owner-a', DAY_10)],
+      sales: [storedSales('owner-a', DAY_10)],
     });
     const report = await loadReport(request(), fake.source);
     expect(fake.orderReads).toEqual(['2026-12-11', '2026-12-12']);
@@ -111,15 +121,51 @@ describe('loadReport', () => {
     expect(report.truncatedDays).toEqual(['2026-12-10']);
   });
 
-  it('stores only the sales the owner lacks when the dispatcher stored the operation', async () => {
-    const fake = fakeSource({
-      ops: [summarizeOperation('2026-12-10', DAY_10)],
-      ordersByDay: { '2026-12-10': DAY_10 },
-    });
-    await loadReport(request({ range: { from: '2026-12-10', to: '2026-12-10' } }), fake.source);
+  // Security review 2026-12-16: an operation the owner did not store with the sales is not
+  // believed by the owner's app; it computes the day again and stores operation and sales.
+  it.each([
+    ['without sales', [storedOps('dispatcher-a', [delivered(5)])], []],
+    [
+      'with sales of another account',
+      [storedOps('dispatcher-a', [delivered(5)])],
+      [storedSales('owner-a', DAY_10)],
+    ],
+  ])('computes again and stores as a pair an operation stored %s', async (_label, ops, sales) => {
+    const fake = fakeSource({ ops, sales, ordersByDay: { '2026-12-10': DAY_10 } });
+    const report = await loadReport(
+      request({ range: { from: '2026-12-10', to: '2026-12-10' } }),
+      fake.source,
+    );
+    expect(fake.orderReads).toEqual(['2026-12-10']);
+    expect(report.operation.orders).toBe(2);
     expect(fake.stored).toEqual([
-      { operation: null, sales: summarizeSales('2026-12-10', 'PEN', DAY_10) },
+      {
+        operation: summarizeOperation('2026-12-10', DAY_10),
+        sales: summarizeSales('2026-12-10', 'PEN', DAY_10),
+      },
     ]);
+  });
+
+  it('lets the dispatcher read a stored operation and store nothing over it', async () => {
+    const fake = fakeSource({ ops: [storedOps('owner-a', DAY_10)] });
+    const report = await loadReport(
+      request({
+        role: 'dispatcher',
+        uid: 'dispatcher-a',
+        range: { from: '2026-12-10', to: '2026-12-10' },
+      }),
+      fake.source,
+    );
+    expect(fake.orderReads).toEqual([]);
+    expect(fake.stored).toEqual([]);
+    expect(report.operation.orders).toBe(2);
+  });
+
+  it('does not store a closed day older than the window of the rules', async () => {
+    const fake = fakeSource({});
+    await loadReport(request({ range: { from: '2025-11-01', to: '2025-11-01' } }), fake.source);
+    expect(fake.orderReads).toEqual(['2025-11-01']);
+    expect(fake.stored).toEqual([]);
   });
 
   it('still answers when storing is refused', async () => {
