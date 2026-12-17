@@ -38,6 +38,7 @@ const render = (report: Report, isOwner: boolean) =>
         report={report}
         driverNames={NAMES}
         isToday={false}
+        range={RANGE}
         downloads={
           isOwner
             ? {
@@ -75,6 +76,13 @@ describe('ReportBody', () => {
     expect(text).not.toContain('S/');
     expect(text).not.toContain('Ventas');
     expect(text).not.toContain('CSV');
+  });
+
+  // PLAN §11 2026-12-16: both print their own view with the browser (also as PDF).
+  it.each([true, false])('offers the print of the report (owner: %s)', (isOwner) => {
+    const text = render(reportOf(ORDERS, isOwner), isOwner);
+
+    expect(text).toContain('Imprimir o guardar en PDF');
   });
 
   it('says how long the deliveries took and how many kept the promise', () => {

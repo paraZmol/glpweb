@@ -66,8 +66,14 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
   return (
     <Stagger
       as="ul"
-      className={cn('grid grid-cols-2 gap-3 lg:gap-4', sales ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}
-      itemClassName={cn('flex', sales && 'first:col-span-2 lg:first:col-span-1')}
+      className={cn(
+        'grid grid-cols-2 gap-3 lg:gap-4',
+        sales ? 'lg:grid-cols-5 print:grid-cols-3' : 'lg:grid-cols-4 print:grid-cols-4',
+      )}
+      itemClassName={cn(
+        'flex',
+        sales && 'first:col-span-2 lg:first:col-span-1 print:first:col-span-2',
+      )}
     >
       {figures.map((figure) => (
         <div

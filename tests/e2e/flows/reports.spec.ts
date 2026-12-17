@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { seedHistoryIdOf } from '../../seed/data';
-import { PHONE, runOncePerActorDevices, test } from '../support/actors';
+import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { signInAsSeedUser } from '../support/sign-in';
 
 test.skip(
@@ -121,6 +121,44 @@ test('the dispatcher sees the operation of the range on a phone without a single
   await expect(page.getByRole('button', { name: /CSV/ })).toHaveCount(0);
   expect(dispatcher.errors).toEqual([]);
 });
+
+// PLAN §11 2026-12-16 (user): the report prints, or saves as PDF, with the browser's own print.
+// On paper only the sheet stays: its head says whose, which days, when and by whom; light
+// tokens even from the dark theme; the dispatcher's paper has no amount either.
+for (const key of ['ownerA', 'dispatcherA'] as const) {
+  test(`the ${key} prints the report in light ink, without the frame or its buttons`, async ({
+    actors,
+  }) => {
+    const actor = await actors.open(Object.assign({}, DESKTOP, { colorScheme: 'dark' as const }));
+    const { page } = actor;
+    await signInAsSeedUser(page, key);
+    await page.goto(REPORTS);
+    await openSeedHistory(page);
+    await expect(figure(page, 'Pedidos')).toContainText('14');
+    const print = page.getByRole('button', { name: 'Imprimir o guardar en PDF' });
+    await expect(print).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(print).toBeHidden();
+    await expect(page.getByRole('radio', { name: 'Hoy' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Actualizar' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeHidden();
+    const head = page.locator('[data-print-sheet] > header');
+    await expect(head).toBeVisible();
+    await expect(head).toContainText('Gas Demo Norte');
+    await expect(head).toContainText(key === 'ownerA' ? 'Titular' : 'Central');
+    await expect(page.getByRole('table', { name: 'Entregas por repartidor' })).toBeVisible();
+    const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(paper).toBe('rgb(255, 255, 255)');
+    const main = page.getByRole('main');
+    if (key === 'dispatcherA') await expect(main).not.toContainText('S/');
+    else await expect(main).toContainText('S/ 1,098.00');
+    const pdf = await page.pdf({ format: 'A4' });
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(actor.errors).toEqual([]);
+  });
+}
 
 for (const key of ['driverA', 'customer'] as const) {
   test(`the ${key} never opens the reports by typing their address`, async ({ actors }) => {

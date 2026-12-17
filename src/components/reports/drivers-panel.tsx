@@ -27,8 +27,8 @@ export function DriversPanel({ rows, currency }: DriversPanelProps) {
           <p className="mt-4 text-muted-foreground">Nadie entregó pedidos en estos días.</p>
         ) : (
           <>
-            <DriverCards rows={rows} currency={currency} className="mt-4 lg:hidden" />
-            <div className="mt-2 hidden overflow-x-auto lg:block">
+            <DriverCards rows={rows} currency={currency} className="mt-4 lg:hidden print:hidden" />
+            <div className="mt-2 hidden overflow-x-auto lg:block print:block print:overflow-visible">
               <DriverTable rows={rows} currency={currency} />
             </div>
           </>

@@ -41,8 +41,13 @@ export function BarList({ label, rows, total, className }: BarListProps) {
               )}
             </span>
           </div>
-          <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+          <div
+            aria-hidden="true"
+            data-bar=""
+            className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"
+          >
             <div
+              data-bar=""
               className="h-full origin-left rounded-full bg-chart-1"
               style={{ transform: `scaleX(${shareOf(row.value, full)})` }}
             />

@@ -3,8 +3,10 @@ import type { DriverRow } from '@/features/reports/driver-rows';
 import { minutesLabel, percentLabel, scoreLabel } from '@/features/reports/report-copy';
 import { cn } from '@/lib/utils';
 
-const CELL = 'py-3 pl-4 text-right tabular-nums whitespace-nowrap first:pl-0 first:text-left';
-const HEAD = `${CELL} align-bottom text-sm font-semibold text-muted-foreground`;
+// On paper the nine columns of the owner fit an A4 page: a smaller letter, closer columns.
+const CELL =
+  'py-3 pl-4 print:pl-2.5 text-right tabular-nums whitespace-nowrap first:pl-0 first:text-left';
+const HEAD = `${CELL} align-bottom text-sm print:text-xs font-semibold text-muted-foreground`;
 
 export const NO_RATING = 'Sin calificar';
 
@@ -32,7 +34,7 @@ export function DriverTable({ rows, currency, className }: DriverTableProps) {
     ...(currency ? ['Ventas', 'Efectivo'] : []),
   ];
   return (
-    <table className={cn('w-full border-collapse', className)}>
+    <table className={cn('w-full border-collapse print:text-xs', className)}>
       <caption className="sr-only">Entregas por repartidor</caption>
       <thead>
         <tr className="border-b">

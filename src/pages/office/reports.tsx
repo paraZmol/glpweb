@@ -14,6 +14,7 @@ import { formatTime } from '@/lib/format-date';
 import { usePageTitle } from '@/lib/page-title';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { PrintHeader } from '@/components/reports/print-header';
 import { ReportBody, ReportSkeleton } from './report-body';
 import { ReportRangePicker } from './report-range-picker';
 
@@ -58,9 +59,16 @@ export function ReportsPage() {
       ? `No pudimos actualizar: mostrando el reporte de las ${formatTime(seen.seenAt, DEFAULT_TIMEZONE)}.`
       : null;
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader dense title="Reportes." lead={isOwner ? LEADS.owner : LEADS.dispatcher} />
-      <div className="flex flex-col gap-3">
+    <div data-print-sheet="" className="flex flex-col gap-6">
+      <PrintHeader
+        distributorName={ready.distributor.name}
+        range={range}
+        role={ready.membership.role}
+      />
+      <div className="print:hidden">
+        <PageHeader dense title="Reportes." lead={isOwner ? LEADS.owner : LEADS.dispatcher} />
+      </div>
+      <div className="flex flex-col gap-3 print:hidden">
         <ReportRangePicker
           choice={choice}
           range={range}
@@ -101,6 +109,7 @@ export function ReportsPage() {
           report={seen.data}
           driverNames={driverNames}
           isToday={choice === 'today'}
+          range={range}
           downloads={
             isOwner ? { distributorId, role: 'owner', currency, range, driverNames } : null
           }

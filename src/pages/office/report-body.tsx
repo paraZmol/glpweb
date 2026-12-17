@@ -7,11 +7,12 @@ import { CancellationsPanel, OrdersPanel } from '@/components/reports/operation-
 import { ReportFigures } from '@/components/reports/report-figures';
 import { PaymentsPanel, ProductsPanel } from '@/components/reports/sales-panels';
 import { driverRowsOf } from '@/features/reports/driver-rows';
+import type { ReportRange } from '@/domain/reports/range';
 import type { Report } from '@/features/reports/load-report';
 import { OPEN_DAYS_NOTICE, truncatedDaysNotice } from '@/features/reports/report-messages';
 import type { CsvDownloadParams } from '@/features/reports/use-csv-download';
 import { cn } from '@/lib/utils';
-import { ReportDownloads } from './report-downloads';
+import { ReportExport } from './report-downloads';
 
 const FIGURE_TILES = 4;
 
@@ -44,6 +45,8 @@ type ReportBodyProps = {
   driverNames: ReadonlyMap<string, string>;
   /** Present for the owner only: the CSV buttons. */
   downloads: CsvDownloadParams | null;
+  /** The days of the report: what the print and the files cover. */
+  range: ReportRange;
   isToday: boolean;
 };
 
@@ -52,9 +55,9 @@ type ReportBodyProps = {
  * orders by status, origin and cancellation reason. Nothing of money reaches a dispatcher: its
  * report has no sales at all (`loadReport`), so there is nothing here to hide.
  */
-export function ReportBody({ report, driverNames, downloads, isToday }: ReportBodyProps) {
+export function ReportBody({ report, driverNames, downloads, range, isToday }: ReportBodyProps) {
   const { operation, sales } = report;
-  const downloadPanel = downloads && <ReportDownloads {...downloads} />;
+  const downloadPanel = <ReportExport range={range} csv={downloads} />;
   if (operation.orders === 0) {
     return (
       <div className="flex flex-col gap-6">
@@ -82,7 +85,7 @@ export function ReportBody({ report, driverNames, downloads, isToday }: ReportBo
       )}
       <ReportFigures operation={operation} sales={sales} />
       {sales && (
-        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid items-start gap-6 lg:grid-cols-2 print:grid-cols-2">
           <PaymentsPanel sales={sales} />
           <ProductsPanel sales={sales} />
         </div>
@@ -91,7 +94,7 @@ export function ReportBody({ report, driverNames, downloads, isToday }: ReportBo
         rows={driverRowsOf(report, driverNames)}
         currency={sales ? sales.currency : null}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2 print:grid-cols-2">
         <OrdersPanel operation={operation} />
         <CancellationsPanel operation={operation} />
       </div>
