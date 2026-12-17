@@ -1,4 +1,5 @@
 import { OfflineError, ServiceBusyError } from '@/domain/tenancy/errors';
+import { activateWaitingWorker } from './pwa/waiting-worker';
 
 /**
  * What a failed screen means to the person (PLAN 4.7): each kind has its own screen.
@@ -44,11 +45,13 @@ export function updateAlreadyTried(now = Date.now()): boolean {
 }
 
 /** Reloads to fetch the new version, leaving a mark so a failing reload is not repeated forever. */
-export function reloadForUpdate(): void {
+export async function reloadForUpdate(): Promise<void> {
   try {
     sessionStorage.setItem(UPDATE_MARK, String(Date.now()));
   } catch {
     // Without storage there is no mark; the person still decides each time (it is a button).
   }
+  // A waiting service worker reloads the page itself once it takes over (PLAN 7.2).
+  if (await activateWaitingWorker()) return;
   window.location.reload();
 }

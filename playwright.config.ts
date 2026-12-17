@@ -40,6 +40,10 @@ export default defineConfig({
     timezoneId: 'America/Lima',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // The build carries a service worker (PLAN 7.2). Blocked everywhere but in the specs that
+    // test it (`test.use({ serviceWorkers: 'allow' })`): a request the worker answers from its
+    // cache never reaches `page.route`, and many flows cut or fake the network with it.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'movil', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
