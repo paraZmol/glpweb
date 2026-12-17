@@ -118,6 +118,16 @@ rules_version = '2';
 //   note: string 1..300 — what a platform admin asks the owner to correct
 //   writtenAt: timestamp = request.time, equal to the control's reviewNoteAt of that request
 //
+// /distributors/{d}/trackingKeys/current   the key of the live positions of its drivers in
+//                                  Realtime Database, /locations/{d}/{key} (PLAN 6.1, §11
+//                                  2026-12-16): those rules cannot read roles, so reading this
+//                                  document is what lets someone reach the positions. Read by its
+//                                  active staff only (never a platform admin). Created by any
+//                                  active member when missing; renewed only by an owner, also
+//                                  while read-only. Switching a member off must renew it in the
+//                                  same request (rule of members). Never deleted.
+//   key: 20 letters and digits · rotatedAt: request.time · rotatedBy: the writer's uid
+//
 // /distributors/{d}/members/{uid}
 //   uid (= document id) · distributorId (= d) · role: owner | dispatcher | driver
 //   active: bool · displayName: string 1..80, visible text when the member is created or the
@@ -289,6 +299,10 @@ rules_version = '2';
 //   customerUid: the order's (null for a phone order) · customerName: visible text 1..80
 //   customerPhone: '9' + 8 digits · createdAt: the order's (= request.time)
 //   address: { point: { lat, lng }, line: visible text 1..160, reference: null | visible 1..160 }
+//   trackingKey: optional, app orders only — 20 letters and digits chosen at random by the app:
+//     the key of /orderTracking/{trackingKey} in Realtime Database, where the driver carrying the
+//     order publishes its position (PLAN 6.1, §11 2026-12-16). Whoever reads this document can
+//     follow the order; nobody else learns the key. Never rewritten.
 //
 // /distributors/{d}/liveOrders/{uid}   the customer's latest app order there: { orderId,
 //                                  updatedAt }. Replaced only once that order is delivered or
@@ -439,6 +453,10 @@ service cloud.firestore {
 
     function settingsPath(d) {
       return /databases/$(database)/documents/distributors/$(d)/private/settings;
+    }
+
+    function trackingKeyPath(d) {
+      return /databases/$(database)/documents/distributors/$(d)/trackingKeys/current;
     }
 
     function reviewPath(d) {
@@ -915,6 +933,12 @@ service cloud.firestore {
     // Never below zero (applyStockChange in src/domain/stock/plant-stock.ts), up to the sanity cap.
     function isStockCount(value) {
       return value is int && value >= 0 && value <= 99999;
+    }
+
+    // A key of Realtime Database (isTrackingKey in src/domain/tracking/position.ts): 20 letters
+    // and digits at random, a secret like the code of an invitation.
+    function isTrackingKey(value) {
+      return value is string && value.matches('^[A-Za-z0-9]{20}$');
     }
 
     // The shape of an automatic id: the id of a movement of the plant stock.
@@ -1591,8 +1615,10 @@ service cloud.firestore {
 
         // An owner changes others, never itself, and never the founder: the acting owner and
         // the founder always stay, so a distributor cannot be left without an owner. Only the
-        // founder makes, unmakes or switches off another owner (PLAN 3.2).
-        // Reads added by rules: 2 (get member, get control).
+        // founder makes, unmakes or switches off another owner (PLAN 3.2). Switching someone off
+        // renews the key of the live positions in the same request (renewsTrackingKey).
+        // Reads added by rules: 2 (get member, get control); 3 when it switches someone off
+        // (getAfter the tracking key).
         //
         // Second kind of update: refreshing the copy of the distributor's name. Any member may
         // do it on its own document and an owner on anyone's (the rename batch), because the
@@ -1609,6 +1635,8 @@ service cloud.firestore {
                 || isVisibleText(request.resource.data.displayName, 1, 80))
               && hasRole(d, ['owner'])
               && managesMember(memberUid)
+              && (request.resource.data.active == true || resource.data.active == false
+                || renewsTrackingKey())
             )
             || (
               onlyChanges(['distributorName', 'updatedAt'])
@@ -1618,6 +1646,13 @@ service cloud.firestore {
           );
 
         // No delete: staff is deactivated (`active: false`), so history keeps its author.
+
+        // Switching someone off renews, in the same request, the key of the live positions
+        // (PLAN 6.1, §11 2026-12-16): Realtime Database cannot see that the member is off, so the
+        // only way to shut it out is a key it can no longer read. +1 read (getAfter the key).
+        function renewsTrackingKey() {
+          return getAfter(trackingKeyPath(d)).data.rotatedAt == request.time;
+        }
 
         // Same conditions as memberChangeRefusal in src/domain/staff/member-management.ts.
         function managesMember(uid) {
@@ -1671,6 +1706,37 @@ service cloud.firestore {
 
         function carriesPublicName() {
           return request.resource.data.distributorName == getAfter(distributorPath(d)).data.name;
+        }
+      }
+
+      // ------------------------------------------------------------------- tracking key ----
+      // The key of the live positions in Realtime Database (PLAN 6.1, §11 2026-12-16): reading
+      // this document is what lets someone reach /locations/{d}/{key}.
+      match /trackingKeys/{keyId} {
+        // Reads added by rules: 1 (get member).
+        allow get: if keyId == 'current' && isStaff(d);
+
+        // Any active member creates it when it is missing (the first map or shift), also while
+        // read-only: it holds no business data, it is the lock of the positions.
+        // Reads added by rules: 1 (get member).
+        allow create: if keyId == 'current'
+          && isNewTrackingKey(request.resource.data)
+          && isStaff(d);
+
+        // Only an owner renews it, always to another key, also while read-only (like revoking
+        // an invitation): it is how someone is shut out. Reads added by rules: 1 (get member).
+        allow update: if keyId == 'current'
+          && isNewTrackingKey(request.resource.data)
+          && request.resource.data.key != resource.data.key
+          && hasRole(d, ['owner']);
+
+        // No delete.
+
+        function isNewTrackingKey(data) {
+          return hasExactly(data, ['key', 'rotatedAt', 'rotatedBy'])
+            && isTrackingKey(data.key)
+            && data.rotatedAt == request.time
+            && data.rotatedBy == request.auth.uid;
         }
       }
 
@@ -2836,10 +2902,17 @@ service cloud.firestore {
             || (holdsRole(held, ['driver']) && carriesNow(get(orderPathOf()).data));
         }
 
+        // The tracking key (PLAN 6.1) only in an app order: a phone order has no customer to
+        // follow it.
         function isNewContact(data, order) {
-          return hasExactly(data, [
+          return data.keys().hasAll([
               'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt'
             ])
+            && data.keys().hasOnly([
+              'customerUid', 'customerName', 'customerPhone', 'address', 'createdAt', 'trackingKey'
+            ])
+            && (!('trackingKey' in data)
+              || (isTrackingKey(data.trackingKey) && data.customerUid != null))
             && order.createdAt == request.time
             && data.createdAt == request.time
             && data.customerUid == order.customerUid

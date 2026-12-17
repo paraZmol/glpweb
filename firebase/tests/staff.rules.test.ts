@@ -9,7 +9,17 @@ import {
 } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
-import { createEnv, type Db, memberDoc, seedDoc, seedWorld, verified, WORLD } from './helpers';
+import {
+  changeMember,
+  createEnv,
+  type Db,
+  memberDoc,
+  seedDoc,
+  seedWorld,
+  switchOff,
+  verified,
+  WORLD,
+} from './helpers';
 
 let env: RulesTestEnvironment;
 const A = WORLD.a.d;
@@ -46,7 +56,9 @@ describe('staff — the founder manages the owners', () => {
     ['demotes a co-owner', CO_OWNER, { role: 'dispatcher' }],
     ['switches a co-owner off', CO_OWNER, { active: false }],
   ])('lets the founder: %s', async (_case, uid, change) => {
-    await assertSucceeds(updateDoc(memberOf(verified(env, FOUNDER), uid), { ...change, ...stamp }));
+    await assertSucceeds(
+      changeMember(verified(env, FOUNDER), FOUNDER, `distributors/${A}/members/${uid}`, change),
+    );
   });
 });
 
@@ -58,7 +70,9 @@ describe('staff — a co-owner manages the dispatchers and the drivers only', ()
     ['switches a dispatcher off', 'dispatcher-a', { active: false }],
     ['switches a driver back on', 'driver-a', { active: true }],
   ])('lets a co-owner: %s', async (_case, uid, change) => {
-    await assertSucceeds(updateDoc(memberOf(coOwner(), uid), { ...change, ...stamp }));
+    await assertSucceeds(
+      changeMember(coOwner(), CO_OWNER, `distributors/${A}/members/${uid}`, change),
+    );
   });
 
   it.each([
@@ -74,7 +88,9 @@ describe('staff — a co-owner manages the dispatchers and the drivers only', ()
     ['demote the founder', FOUNDER, { role: 'driver' }],
     ['switch the founder off', FOUNDER, { active: false }],
   ])('blocks a co-owner from trying to %s', async (_case, uid, change) => {
-    await assertFails(updateDoc(memberOf(coOwner(), uid), { ...change, ...stamp }));
+    await assertFails(
+      changeMember(coOwner(), CO_OWNER, `distributors/${A}/members/${uid}`, change),
+    );
   });
 });
 
@@ -86,7 +102,7 @@ describe('staff — nobody leaves the distributor without an owner', () => {
   ])('blocks %s from demoting or switching off itself', async (_who, uid) => {
     const own = memberOf(verified(env, uid), uid);
     await assertFails(updateDoc(own, { role: 'dispatcher', ...stamp }));
-    await assertFails(updateDoc(own, { active: false, ...stamp }));
+    await assertFails(switchOff(verified(env, uid), uid, `distributors/${A}/members/${uid}`));
   });
 
   it.each([
@@ -101,7 +117,7 @@ describe('staff — nobody leaves the distributor without an owner', () => {
 
   it('blocks the founder from switching itself off even with a co-owner around', async () => {
     await assertFails(
-      updateDoc(memberOf(verified(env, FOUNDER), FOUNDER), { active: false, ...stamp }),
+      switchOff(verified(env, FOUNDER), FOUNDER, `distributors/${A}/members/${FOUNDER}`),
     );
   });
 });
@@ -109,10 +125,7 @@ describe('staff — nobody leaves the distributor without an owner', () => {
 describe('staff — read-only distributors', () => {
   it('blocks the owner of a suspended distributor from changing its staff', async () => {
     const d = WORLD.suspended.d;
-    const driver = doc(
-      verified(env, 'owner-suspended'),
-      `distributors/${d}/members/driver-suspended`,
-    );
-    await assertFails(updateDoc(driver, { active: false, ...stamp }));
+    const path = `distributors/${d}/members/driver-suspended`;
+    await assertFails(switchOff(verified(env, 'owner-suspended'), 'owner-suspended', path));
   });
 });

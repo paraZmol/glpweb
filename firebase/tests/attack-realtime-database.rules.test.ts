@@ -1,9 +1,8 @@
-// Realtime Database is closed until the tracking phase opens it. Nothing can be read or written,
-// by anyone, at any depth, whatever the token claims.
-import { readFileSync } from 'node:fs';
+// Realtime Database holds only live positions (PLAN 6.1, §11 2026-12-16). Everything outside the
+// three trees the rules open stays closed to everybody, at any depth, whatever the token claims;
+// no claim of the token opens a tree, and nobody lists one.
 import {
   assertFails,
-  initializeTestEnvironment,
   type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
@@ -20,26 +19,28 @@ import {
   update,
 } from 'firebase/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EMULATOR_HOST, emulatorPorts } from '../../scripts/lane-ports.mjs';
+import {
+  createRealtimeEnv,
+  DIST_A,
+  KEY_A,
+  locationPath,
+  ORDER_KEY,
+  oldPosition,
+  position,
+  seedRealtime,
+  tracked,
+  trackingPath,
+} from './realtime-helpers';
 
 let env: RulesTestEnvironment;
 
 beforeAll(async () => {
-  env = await initializeTestEnvironment({
-    projectId: 'demo-glpweb-attack-rtdb',
-    database: {
-      rules: readFileSync('firebase/database.rules.json', 'utf8'),
-      host: EMULATOR_HOST,
-      port: emulatorPorts().database,
-    },
-  });
-  // What the tracking phase will hold, so a read that slips through would return something.
-  await env.withSecurityRulesDisabled(async (context) => {
-    await set(ref(context.database(), '/'), {
-      locations: { 'dist-a': { 'driver-a': { lat: -12.05, lng: -77.04, ts: 1 } } },
-      orderTracking: { 'order-1': { customerUid: 'customer', lat: -12.05, lng: -77.04 } },
-      staff: { 'dist-a': { 'driver-a': 'driver', 'owner-a': 'owner' } },
-    });
+  env = await createRealtimeEnv('attack-rtdb');
+  // A staff mirror like the one the plan once had, so a read that slips through returns something.
+  await seedRealtime(env, '/', {
+    locations: { [DIST_A]: { [KEY_A]: { 'driver-a': oldPosition() } } },
+    orderTracking: { [ORDER_KEY]: tracked('driver-a', { ts: 1 }) },
+    staff: { [DIST_A]: { 'driver-a': 'driver', 'owner-a': 'owner' } },
   });
 });
 
@@ -47,12 +48,13 @@ afterAll(async () => {
   await env.cleanup();
 });
 
+const google = { email_verified: true, firebase: { sign_in_provider: 'google.com' } } as never;
+
 const ACTORS: [string, () => RulesTestContext][] = [
   ['an anonymous visitor', () => env.unauthenticatedContext()],
-  ['a customer', () => env.authenticatedContext('customer', { email_verified: true })],
-  ['the driver the position belongs to', () => env.authenticatedContext('driver-a')],
-  ['the owner of the distributor', () => env.authenticatedContext('owner-a')],
-  ['a driver of another distributor', () => env.authenticatedContext('driver-b')],
+  ['a customer', () => env.authenticatedContext('customer', google)],
+  ['the driver the position belongs to', () => env.authenticatedContext('driver-a', google)],
+  ['the owner of the distributor', () => env.authenticatedContext('owner-a', google)],
   [
     'someone whose token claims every role',
     () =>
@@ -60,63 +62,64 @@ const ACTORS: [string, () => RulesTestContext][] = [
         admin: true,
         platformAdmin: true,
         role: 'owner',
-        distributorId: 'dist-a',
+        distributorId: DIST_A,
         email_verified: true,
-      }),
+        firebase: { sign_in_provider: 'google.com' },
+      } as never),
   ],
 ];
 
-const PATHS = [
+const CLOSED_PATHS = [
   '/',
   'locations',
-  'locations/dist-a',
-  'locations/dist-a/driver-a',
-  'locations/dist-a/driver-a/lat',
+  `locations/${DIST_A}`,
   'orderTracking',
-  'orderTracking/order-1',
-  'orderTracking/order-1/customerUid',
-  'staff/dist-a/driver-a',
+  'publishers',
+  'staff',
+  `staff/${DIST_A}`,
+  `staff/${DIST_A}/driver-a`,
   'anything/else',
 ];
 
-describe.each(ACTORS)('Realtime Database closed — %s', (_who, connect) => {
-  it.each(PATHS)('cannot read %s', async (path) => {
-    const db = connect().database();
-    await assertFails(get(ref(db, path)));
+describe.each(ACTORS)('Realtime Database outside the open trees — %s', (_who, connect) => {
+  it.each(CLOSED_PATHS)('cannot read %s', async (path) => {
+    await assertFails(get(ref(connect().database(), path)));
   });
 
-  it('cannot read through a query', async () => {
+  it('cannot list a tree through a query', async () => {
     const db = connect().database();
-    await assertFails(get(query(ref(db, 'locations/dist-a'), orderByKey(), limitToFirst(1))));
+    await assertFails(get(query(ref(db, `locations/${DIST_A}`), orderByKey(), limitToFirst(1))));
     await assertFails(get(query(ref(db, 'orderTracking'), limitToFirst(1))));
+    await assertFails(get(query(ref(db, 'publishers'), limitToFirst(1))));
   });
 
-  it.each(PATHS)('cannot write %s', async (path) => {
+  it.each(CLOSED_PATHS)('cannot write %s', async (path) => {
     const db = connect().database();
-    const position = { lat: -12.05, lng: -77.04, ts: 1 };
-    await assertFails(set(ref(db, path), position));
+    await assertFails(set(ref(db, path), position()));
     await assertFails(update(ref(db, path), { lat: 0 }));
     await assertFails(remove(ref(db, path)));
   });
 
-  it('cannot push, run a transaction or write several paths at once', async () => {
+  it('cannot push, give itself a role or write a position of someone else', async () => {
     const db = connect().database();
-    await assertFails(set(push(ref(db, 'locations/dist-a')), { lat: 0, lng: 0 }));
-    await assertFails(runTransaction(ref(db, 'staff/dist-a/pretender'), () => 'owner'));
+    await assertFails(set(push(ref(db, `locations/${DIST_A}`)), position()));
+    await assertFails(runTransaction(ref(db, `staff/${DIST_A}/pretender`), () => 'owner'));
     await assertFails(
       update(ref(db), {
-        'staff/dist-a/pretender': 'owner',
-        'locations/dist-a/pretender': { lat: 999, lng: 999 },
+        [`staff/${DIST_A}/pretender`]: 'owner',
+        [locationPath(DIST_A, KEY_A, 'pretender')]: position(),
       }),
     );
+    await assertFails(set(ref(db, locationPath(DIST_A, KEY_A, 'driver-a')), position()));
+    await assertFails(set(ref(db, trackingPath(ORDER_KEY)), tracked('driver-a')));
   });
 });
 
-describe('Realtime Database closed — nothing changed', () => {
-  it('keeps the data exactly as it was seeded', async () => {
+describe('Realtime Database outside the open trees — nothing changed', () => {
+  it('keeps the old mirror exactly as it was seeded', async () => {
     let staff: unknown;
     await env.withSecurityRulesDisabled(async (context) => {
-      staff = (await get(ref(context.database(), 'staff/dist-a'))).val();
+      staff = (await get(ref(context.database(), `staff/${DIST_A}`))).val();
     });
     expect(staff).toEqual({ 'driver-a': 'driver', 'owner-a': 'owner' });
   });

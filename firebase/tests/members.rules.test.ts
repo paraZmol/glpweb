@@ -25,6 +25,8 @@ import { MEMBER_ROLES } from '../../src/domain/tenancy/types';
 import {
   ADMIN_UID,
   anonymous,
+  backToReview,
+  changeMember,
   createEnv,
   CUSTOMER_UID,
   type Db,
@@ -33,10 +35,10 @@ import {
   memberDoc,
   seedDoc,
   seedWorld,
+  switchOff,
   unverified,
   verified,
   WORLD,
-  backToReview,
 } from './helpers';
 
 let env: RulesTestEnvironment;
@@ -182,7 +184,7 @@ describe('members — nobody gives itself a role (PLAN fase 2 criterio)', () => 
     ['an owner deactivating itself', 'owner-a', { active: false }],
     ['a driver renaming itself', 'driver-a', { displayName: 'Otro Nombre' }],
   ])('blocks %s', async (_case, uid, change) => {
-    await assertFails(updateDoc(memberOf(verified(env, uid), A, uid), { ...change, ...stamp }));
+    await assertFails(changeMember(verified(env, uid), uid, memberPath(A, uid), change));
   });
 
   it('blocks a co-owner, who is not the founder, from changing its own membership', async () => {
@@ -224,7 +226,11 @@ describe('members — an owner manages the staff', () => {
   it('lets the owner change the role, the name and the active flag of a member', async () => {
     const driver = memberOf(verified(env, 'owner-a'), A, 'driver-a');
     await assertSucceeds(updateDoc(driver, { role: 'dispatcher', ...stamp }));
-    await assertSucceeds(updateDoc(driver, { active: false, displayName: 'D. Otro', ...stamp }));
+    await assertSucceeds(
+      switchOff(verified(env, 'owner-a'), 'owner-a', memberPath(A, 'driver-a'), {
+        displayName: 'D. Otro',
+      }),
+    );
   });
 
   it.each([
@@ -239,7 +245,7 @@ describe('members — an owner manages the staff', () => {
     const db = connect();
     await assertFails(setDoc(memberOf(db, A, NEWBIE), memberDoc(A, NEWBIE, 'driver')));
     await assertFails(updateDoc(memberOf(db, A, 'driver-a'), { role: 'owner', ...stamp }));
-    await assertFails(updateDoc(memberOf(db, A, 'driver-a'), { active: false, ...stamp }));
+    await assertFails(switchOff(db, 'driver-a', memberPath(A, 'driver-a')));
     await assertFails(deleteDoc(memberOf(db, A, 'driver-a')));
   });
 
@@ -271,7 +277,7 @@ describe('members — an owner manages the staff', () => {
     const db = verified(env, 'owner-a');
     await assertFails(setDoc(memberOf(db, B, 'owner-a'), memberDoc(B, 'owner-a', 'owner')));
     await assertFails(setDoc(memberOf(db, B, NEWBIE), memberDoc(B, NEWBIE, 'driver')));
-    await assertFails(updateDoc(memberOf(db, B, 'driver-b'), { active: false, ...stamp }));
+    await assertFails(switchOff(db, 'owner-a', memberPath(B, 'driver-b')));
     await assertFails(updateDoc(memberOf(db, B, 'owner-b'), { role: 'driver', ...stamp }));
   });
 
@@ -285,7 +291,7 @@ describe('members — an owner manages the staff', () => {
       await assertFails(
         setDoc(memberOf(db, seeded.d, NEWBIE), memberDoc(seeded.d, NEWBIE, 'driver')),
       );
-      await assertFails(updateDoc(memberOf(db, seeded.d, driver), { active: false, ...stamp }));
+      await assertFails(switchOff(db, owner, memberPath(seeded.d, driver)));
     },
   );
 
@@ -295,7 +301,7 @@ describe('members — an owner manages the staff', () => {
     const founder = memberOf(verified(env, 'co-owner'), A, 'owner-a');
 
     await assertFails(updateDoc(founder, { role: 'driver', ...stamp }));
-    await assertFails(updateDoc(founder, { active: false, ...stamp }));
+    await assertFails(switchOff(verified(env, 'co-owner'), 'co-owner', memberPath(A, 'owner-a')));
   });
 
   it('lets the founder demote a co-owner', async () => {
@@ -313,9 +319,7 @@ describe('members — an owner manages the staff', () => {
       updatedAt: PAST,
     });
     await seedDoc(env, memberPath(A, 'co-owner'), deactivated);
-    const driver = memberOf(verified(env, 'co-owner'), A, 'driver-a');
-
-    await assertFails(updateDoc(driver, { active: false, ...stamp }));
+    await assertFails(switchOff(verified(env, 'co-owner'), 'co-owner', memberPath(A, 'driver-a')));
   });
 });
 

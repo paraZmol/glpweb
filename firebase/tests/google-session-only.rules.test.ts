@@ -42,18 +42,19 @@ import {
   PENDING_LISTINGS_LIMIT,
 } from '../../src/domain/tenancy/constants';
 import {
-  ADMIN_UID,
   addressDoc,
   adjustStock,
+  ADMIN_UID,
   anonymous,
   createEnv,
-  daysFromNow,
   CUSTOMER_UID,
+  daysFromNow,
   type Db,
   DISTRIBUTOR_NAME,
   editIdentity,
   entryPath,
   foundDistributor,
+  freshTrackingKey,
   helperDoc,
   helperPath,
   INVITE_CODE,
@@ -73,6 +74,8 @@ import {
   seedInvite,
   seedWorld,
   signedInAnonymously,
+  switchOff,
+  trackingKeyPath,
   unverified,
   vehicleDoc,
   vehiclePath,
@@ -245,7 +248,18 @@ const DISTRIBUTOR: Case[] = [
   [
     'deactivate a driver',
     OWNER,
-    (db) => updateDoc(doc(db, `distributors/${A}/members/driver-a`), { active: false, ...stamp }),
+    // PLAN 6.1: the same request renews the key of the live positions.
+    (db) => switchOff(db, OWNER, `distributors/${A}/members/driver-a`),
+  ],
+  [
+    'create the key of the live positions (PLAN 6.1)',
+    'driver-a',
+    (db) =>
+      setDoc(doc(db, trackingKeyPath(A)), {
+        key: freshTrackingKey(),
+        rotatedAt: serverTimestamp(),
+        rotatedBy: 'driver-a',
+      }),
   ],
   [
     'list its whole catalogue (PLAN 3.1)',

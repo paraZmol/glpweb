@@ -927,3 +927,49 @@ export function seedProfile(env: RulesTestEnvironment, uid: string): Promise<voi
   const at = Timestamp.fromDate(new Date('2026-02-01T12:00:00Z'));
   return seedDoc(env, `users/${uid}`, userDoc({ createdAt: at, updatedAt: at }));
 }
+
+// ------------------------------------------------------------------------------ tracking key ----
+
+let renewals = 0;
+
+/** A key of the positions never used before in this run (PLAN 6.1): 20 letters and digits. */
+export const freshTrackingKey = () => `Renew${String((renewals += 1)).padStart(15, '0')}`;
+
+export const trackingKeyPath = (d: string) => `distributors/${d}/trackingKeys/current`;
+
+/**
+ * Switches a member off as the app does (PLAN 6.1, §11 2026-12-16): the same request renews the
+ * key of the live positions (the rules demand it). `actor` is the uid behind `db`.
+ */
+export function switchOff(
+  db: Db,
+  actor: string,
+  memberPath: string,
+  change: Record<string, unknown> = {},
+): Promise<void> {
+  const d = memberPath.split('/')[1] ?? '';
+  const batch = writeBatch(db);
+  batch.update(doc(db, memberPath), { active: false, updatedAt: serverTimestamp(), ...change });
+  batch.set(doc(db, trackingKeyPath(d)), {
+    key: freshTrackingKey(),
+    rotatedAt: serverTimestamp(),
+    rotatedBy: actor,
+  });
+  return batch.commit();
+}
+
+/**
+ * A change of a member as the app writes it: switching off goes with its renewed key
+ * (`switchOff`), anything else is a plain update. So a refusal of a switch-off can only come
+ * from who may switch whom off, never from the missing key.
+ */
+export function changeMember(
+  db: Db,
+  actor: string,
+  memberPath: string,
+  change: Record<string, unknown>,
+): Promise<void> {
+  const { active, ...rest } = change;
+  if (active === false) return switchOff(db, actor, memberPath, rest);
+  return updateDoc(doc(db, memberPath), { ...change, updatedAt: serverTimestamp() });
+}

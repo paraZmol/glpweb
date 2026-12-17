@@ -30,6 +30,7 @@ import { INVITE_TTL_DAYS } from '../../src/domain/staff/constants';
 import {
   ADMIN_UID,
   anonymous,
+  changeMember,
   createEnv,
   CUSTOMER_UID,
   type Db,
@@ -51,6 +52,7 @@ import {
   seedInvite,
   seedWorld as seedBase,
   signedInAnonymously,
+  switchOff,
   unverified,
   userDoc,
   verified,
@@ -575,7 +577,7 @@ describe('attack: staff — nobody gives itself a role', () => {
     ['the owner of B makes itself owner of A', 'owner-b', 'driver-a', { role: 'owner' }],
     ['a platform admin switches the driver of A off', ADMIN_UID, 'driver-a', { active: false }],
   ])('rejects the change where %s', async (_case, uid, target, change) => {
-    await assertFails(updateDoc(memberOf(as(uid), target), { ...change, ...stamp }));
+    await assertFails(changeMember(as(uid), uid, memberPath(A, target), change));
   });
 
   it.each([
@@ -603,10 +605,7 @@ describe('attack: staff — nobody gives itself a role', () => {
 
   it('rejects the founder of an expired trial changing its staff', async () => {
     await assertFails(
-      updateDoc(memberOf(as('owner-expired'), 'driver-expired', EXPIRED), {
-        active: false,
-        ...stamp,
-      }),
+      switchOff(as('owner-expired'), 'owner-expired', memberPath(EXPIRED, 'driver-expired')),
     );
   });
 
@@ -947,9 +946,7 @@ describe('names of the staff that nobody can read', () => {
     });
 
     it('can still be switched off and back on by the founder', async () => {
-      await assertSucceeds(
-        updateDoc(memberOf(as(FOUNDER), 'driver-a'), { active: false, ...stamp }),
-      );
+      await assertSucceeds(switchOff(as(FOUNDER), FOUNDER, memberPath(A, 'driver-a')));
       await assertSucceeds(
         updateDoc(memberOf(as(FOUNDER), 'driver-a'), { active: true, ...stamp }),
       );

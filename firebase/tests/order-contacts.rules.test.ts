@@ -357,7 +357,8 @@ describe('writing a contact', () => {
       customerName: 'Ñ'.repeat(80),
       address: { point: INSIDE, line: 'Á'.repeat(160), reference: 'É'.repeat(160) },
     };
-    await assertSucceeds(place(contact(longest)));
+    // PLAN 6.1: an app contact carries its tracking key too.
+    await assertSucceeds(place(contact({ ...longest, trackingKey: 'Track000000000000001' })));
     await assertSucceeds(
       placeOrder(as('dispatcher-a'), {
         id: orderId('longPhone'),

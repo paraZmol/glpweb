@@ -39,6 +39,7 @@ import {
   privacyDoc,
   seedDoc,
   seedWorld,
+  switchOff,
   termsDoc,
   userDoc,
   verified,
@@ -118,13 +119,13 @@ describe('members — giving itself a role through a batch', () => {
       updateDoc(own, { distributorName: DISTRIBUTOR_NAME, active: true, ...stamp }),
     );
     await assertFails(
-      updateDoc(memberOf(verified(env, 'co-owner'), A, 'driver-a'), { active: false, ...stamp }),
+      switchOff(verified(env, 'co-owner'), 'co-owner', `distributors/${A}/members/driver-a`),
     );
   });
 
   it('blocks an owner of A from managing a member of B, and a dispatcher from managing anyone', async () => {
     await assertFails(
-      updateDoc(memberOf(verified(env, 'owner-a'), B, 'driver-b'), { active: false, ...stamp }),
+      switchOff(verified(env, 'owner-a'), 'owner-a', `distributors/${B}/members/driver-b`),
     );
     await assertFails(
       updateDoc(memberOf(verified(env, 'dispatcher-a'), A, 'driver-a'), {
@@ -138,7 +139,7 @@ describe('members — giving itself a role through a batch', () => {
     const fake = env
       .authenticatedContext('pretender', { role: 'owner', distributorId: A, email_verified: true })
       .firestore();
-    await assertFails(updateDoc(memberOf(fake, A, 'driver-a'), { active: false, ...stamp }));
+    await assertFails(switchOff(fake, 'pretender', `distributors/${A}/members/driver-a`));
     await assertFails(getDoc(memberOf(fake, A, 'driver-a')));
     await assertFails(getDocs(query(collection(fake, `distributors/${A}/members`), limit(5))));
   });
@@ -278,7 +279,7 @@ describe('read-only distributors — every business write that exists today', ()
     'blocks the owner of one that is %s from managing its staff',
     async (_case, d, owner, driver) => {
       const target = memberOf(verified(env, owner), d, driver);
-      await assertFails(updateDoc(target, { active: false, ...stamp }));
+      await assertFails(switchOff(verified(env, owner), owner, target.path));
       await assertFails(updateDoc(target, { role: 'dispatcher', ...stamp }));
       await assertFails(updateDoc(target, { displayName: 'Otro', ...stamp }));
     },
@@ -320,7 +321,7 @@ describe('read-only distributors — every business write that exists today', ()
 
   it('blocks a platform admin from doing the business writes of a distributor', async () => {
     const db = verified(env, ADMIN_UID);
-    await assertFails(updateDoc(memberOf(db, A, 'driver-a'), { active: false, ...stamp }));
+    await assertFails(switchOff(db, ADMIN_UID, `distributors/${A}/members/driver-a`));
     await assertFails(
       updateDoc(doc(db, `distributors/${A}/private/settings`), { ownerName: 'X', ...stamp }),
     );
