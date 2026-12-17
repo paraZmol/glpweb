@@ -4,7 +4,7 @@ import { formatMoney } from '@/domain/money/format';
 import { onTimePercent } from '@/domain/reports/delivery-stats';
 import type { OperationReport } from '@/domain/reports/operations';
 import type { SalesReport } from '@/domain/reports/sales';
-import { countLabel, minutesLabel, percentLabel } from '@/features/reports/report-copy';
+import { countLabel, minutesLabel, NO_VALUE, percentLabel } from '@/features/reports/report-copy';
 import { cn } from '@/lib/utils';
 
 interface Figure {
@@ -27,7 +27,7 @@ function operationFigures(operation: OperationReport): Figure[] {
       key: 'units',
       label: 'Balones entregados',
       value: (refillUnits + fullUnits).toLocaleString('es-PE'),
-      detail: `${refillUnits.toLocaleString('es-PE')} recarga · ${fullUnits.toLocaleString('es-PE')} completo`,
+      detail: `${countLabel(refillUnits, 'recarga', 'recargas')} · ${countLabel(fullUnits, 'balón completo', 'balones completos')}`,
     },
     {
       key: 'time',
@@ -36,16 +36,26 @@ function operationFigures(operation: OperationReport): Figure[] {
       detail:
         delivery.medianMinutes === null
           ? 'Promedio, sin entregas aún'
-          : `Promedio · mediana ${minutesLabel(delivery.medianMinutes)}`,
+          : `Promedio · la mitad tardó menos de ${minutesLabel(delivery.medianMinutes)}`,
     },
     {
       key: 'onTime',
-      label: 'A tiempo',
+      label: 'Entregas a tiempo',
       value: percentLabel(onTimePercent(delivery)),
-      detail: `${delivery.onTime.toLocaleString('es-PE')} de ${countLabel(delivery.delivered, 'entrega', 'entregas')}`,
+      detail:
+        delivery.delivered === 0
+          ? 'Sin entregas aún'
+          : `${delivery.onTime.toLocaleString('es-PE')} de ${delivery.delivered.toLocaleString('es-PE')}, dentro del plazo prometido`,
     },
   ];
 }
+
+/** A short part of a detail never breaks; a phrase wraps inside a narrow tile. */
+const SHORT_PART = 20;
+
+/** What a screen reader says for a tile: one sentence, and "sin dato" for a dash. */
+const spokenFigure = ({ label, value, detail }: Figure) =>
+  `${label}: ${value === NO_VALUE ? 'sin dato' : value}. ${detail}.`;
 
 const salesFigure = (sales: SalesReport): Figure => ({
   key: 'sales',
@@ -89,7 +99,9 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
                 : 'bg-card',
             )}
           >
+            <p className="sr-only">{spokenFigure(figure)}</p>
             <p
+              aria-hidden="true"
               className={cn(
                 'text-sm font-semibold',
                 lead ? 'text-background/75 print:text-muted-foreground' : 'text-muted-foreground',
@@ -98,6 +110,7 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
               {figure.label}
             </p>
             <p
+              aria-hidden="true"
               className={cn(
                 'mt-1 font-heading text-2xl font-extrabold tabular-nums',
                 lead ? 'text-3xl lg:text-4xl' : 'lg:text-[1.75rem]',
@@ -106,6 +119,7 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
               {figure.value}
             </p>
             <p
+              aria-hidden="true"
               className={cn(
                 'mt-1 text-sm tabular-nums',
                 lead ? 'text-background/75 print:text-muted-foreground' : 'text-muted-foreground',
@@ -114,7 +128,9 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
               {figure.detail.split(' · ').map((part, partIndex) => (
                 <Fragment key={part}>
                   {partIndex > 0 && ' · '}
-                  <span className="whitespace-nowrap">{part}</span>
+                  <span className={cn(part.length <= SHORT_PART && 'whitespace-nowrap')}>
+                    {part}
+                  </span>
                 </Fragment>
               ))}
             </p>

@@ -33,7 +33,7 @@ async function openSeedHistory(page: Page) {
   await page.getByRole('radio', { name: 'Otras fechas' }).click();
   await page.getByLabel('Desde').fill(FROM);
   await page.getByLabel('Hasta').fill(TO);
-  await page.getByRole('button', { name: 'Ver estas fechas' }).click();
+  await page.getByRole('button', { name: 'Ver el reporte de estas fechas' }).click();
 }
 
 /** A headline tile of the report, by its label. */
@@ -62,11 +62,13 @@ test('the owner sees the money of the range and downloads its orders as CSV', as
 
   await expect(figure(page, 'Ventas')).toContainText('S/ 1,098.00');
   await expect(figure(page, 'Pedidos')).toContainText('14');
-  await expect(figure(page, 'Balones entregados')).toContainText('13 recarga · 2 completo');
+  await expect(figure(page, 'Balones entregados')).toContainText(
+    '13 recargas · 2 balones completos',
+  );
   await expect(figure(page, 'Tiempo de entrega')).toContainText('10 min');
   // The median comes from 5-minute bands (PLAN §11): only that it is said is checked here.
-  await expect(figure(page, 'Tiempo de entrega')).toContainText(/mediana \d+ min/);
-  await expect(figure(page, 'A tiempo')).toContainText('60 %');
+  await expect(figure(page, 'Tiempo de entrega')).toContainText(/la mitad tardó menos de \d+ min/);
+  await expect(figure(page, 'Entregas a tiempo')).toContainText('60 %');
   const PAYMENTS = 'Ventas por medio de pago';
   await expect(barRow(page, PAYMENTS, 'Efectivo')).toContainText('S/ 544.00');
   await expect(barRow(page, PAYMENTS, 'Yape')).toContainText('S/ 341.00');
@@ -106,12 +108,21 @@ test('the dispatcher sees the operation of the range on a phone without a single
   await signInAsSeedUser(page, 'dispatcherA');
   await page.goto(REPORTS);
   await expect(page.getByRole('heading', { level: 1, name: 'Reportes.' })).toBeVisible();
+  await expect(page.getByText('Los montos y la caja los ve solo el titular.')).toBeVisible();
+  // A reversed range is told on "Desde", the field to fix.
+  await page.getByRole('radio', { name: 'Otras fechas' }).click();
+  await page.getByLabel('Desde').fill(TO);
+  await page.getByLabel('Hasta').fill(FROM);
+  await page.getByRole('button', { name: 'Ver el reporte de estas fechas' }).click();
+  await expect(page.getByLabel('Desde')).toHaveAccessibleDescription(
+    'La fecha de inicio va antes que la de fin.',
+  );
 
   await openSeedHistory(page);
 
   await expect(figure(page, 'Pedidos')).toContainText('14');
-  await expect(figure(page, 'A tiempo')).toContainText('60 %');
-  const drivers = page.getByRole('list', { name: 'Entregas por repartidor' });
+  await expect(figure(page, 'Entregas a tiempo')).toContainText('60 %');
+  const drivers = page.getByRole('list', { name: 'Entregas por persona de reparto' });
   await expect(drivers).toContainText('C. Repartidor');
   await expect(drivers).toContainText('O. Repartidora');
   await expect(barRow(page, 'Cancelados por motivo', 'Sin balón vacío')).toContainText('1');
@@ -148,7 +159,9 @@ for (const key of ['ownerA', 'dispatcherA'] as const) {
     await expect(head).toBeVisible();
     await expect(head).toContainText('Gas Demo Norte');
     await expect(head).toContainText(key === 'ownerA' ? 'Titular' : 'Central');
-    await expect(page.getByRole('table', { name: 'Entregas por repartidor' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Entregas por persona de reparto' }),
+    ).toBeVisible();
     const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(paper).toBe('rgb(255, 255, 255)');
     const main = page.getByRole('main');

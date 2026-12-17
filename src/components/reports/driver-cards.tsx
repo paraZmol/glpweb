@@ -2,7 +2,8 @@ import { formatMoney } from '@/domain/money/format';
 import type { DriverRow } from '@/features/reports/driver-rows';
 import { countLabel, minutesLabel, percentLabel } from '@/features/reports/report-copy';
 import { cn } from '@/lib/utils';
-import { ratingText } from './driver-table';
+import { DRIVERS_CAPTION, ratingText } from './driver-table';
+import { ValueText } from './value-text';
 
 type DriverCardsProps = {
   rows: readonly DriverRow[];
@@ -14,7 +15,9 @@ function Datum({ term, value }: { term: string; value: string }) {
   return (
     <div className="rounded-lg bg-muted px-3 py-2">
       <dt className="text-sm text-muted-foreground">{term}</dt>
-      <dd className="font-heading font-bold tabular-nums">{value}</dd>
+      <dd className="font-heading font-bold tabular-nums">
+        <ValueText value={value} />
+      </dd>
     </div>
   );
 }
@@ -22,7 +25,7 @@ function Datum({ term, value }: { term: string; value: string }) {
 /** Phone: one block per driver, its figures in pairs (a nine-column table does not fit). */
 export function DriverCards({ rows, currency, className }: DriverCardsProps) {
   return (
-    <ul aria-label="Entregas por repartidor" className={cn('flex flex-col divide-y', className)}>
+    <ul aria-label={DRIVERS_CAPTION} className={cn('flex flex-col divide-y', className)}>
       {rows.map((row) => (
         <li key={row.uid} className="py-4 first:pt-0 last:pb-0">
           <p className="font-bold wrap-anywhere">{row.name}</p>
@@ -32,7 +35,7 @@ export function DriverCards({ rows, currency, className }: DriverCardsProps) {
           </p>
           <dl className="mt-3 grid grid-cols-2 gap-2">
             <Datum term="Promedio" value={minutesLabel(row.averageMinutes)} />
-            <Datum term="Mediana" value={minutesLabel(row.medianMinutes)} />
+            <Datum term="Típico" value={minutesLabel(row.medianMinutes)} />
             <Datum term="A tiempo" value={percentLabel(row.onTimePercent)} />
             <Datum term="Calificación" value={ratingText(row)} />
             {currency && (

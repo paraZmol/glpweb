@@ -12,6 +12,7 @@ import {
   useCsvDownload,
 } from '@/features/reports/use-csv-download';
 import { ICON_STROKE } from '@/lib/icons';
+import { useOnlineStatus } from '@/lib/use-online-status';
 
 const LABELS: Record<CsvKind, { idle: string; busy: string }> = {
   orders: { idle: 'Descargar pedidos (CSV)', busy: 'Preparando los pedidos…' },
@@ -19,6 +20,16 @@ const LABELS: Record<CsvKind, { idle: string; busy: string }> = {
 };
 
 export const PRINT_LABEL = 'Imprimir o guardar en PDF';
+
+const CSV_OFFLINE = 'Sin conexión: las descargas necesitan internet. Vuelve a intentar con señal.';
+
+/** What the paper carries and how to keep it as a PDF. */
+const PRINT_TEXT =
+  'Sale en papel lo que ves en la pantalla: las cifras, las tablas y los avisos, con la distribuidora, las fechas y la hora de impresión; sin menús ni botones. Para guardarlo en PDF, elige «Guardar como PDF» como impresora.';
+
+/** What the files carry and how to keep them (legal-compliance, 2026-12-16). */
+const CSV_TEXT =
+  'Los archivos CSV traen los pedidos y las jornadas, uno por fila, con el nombre de quien repartió y sin nombre, teléfono ni dirección de los clientes. Guárdalos en un lugar seguro y no los compartas sin necesidad.';
 
 function Outcome({ outcome }: { outcome: CsvOutcome }) {
   if (outcome.status === 'failed') {
@@ -35,6 +46,7 @@ function Outcome({ outcome }: { outcome: CsvOutcome }) {
 /** The owner's two CSV files (PLAN 8.2): read on the tap, saved on this device. */
 function CsvButtons(params: CsvDownloadParams) {
   const { busy, outcome, download } = useCsvDownload(params);
+  const isOnline = useOnlineStatus();
   return (
     <>
       {(['orders', 'shifts'] as const).map((kind) => (
@@ -43,13 +55,14 @@ function CsvButtons(params: CsvDownloadParams) {
           variant="line"
           loading={busy === kind}
           loadingLabel={LABELS[kind].busy}
-          disabled={busy !== null && busy !== kind}
+          disabled={!isOnline || (busy !== null && busy !== kind)}
           onClick={() => void download(kind)}
         >
           <Download aria-hidden="true" strokeWidth={ICON_STROKE} />
           {LABELS[kind].idle}
         </Button>
       ))}
+      {!isOnline && <p className="basis-full text-sm text-muted-foreground">{CSV_OFFLINE}</p>}
       {outcome && (
         <div className="basis-full">
           <Outcome outcome={outcome} />
@@ -80,11 +93,9 @@ export function ReportExport({ range, csv }: ReportExportProps) {
         <div>
           <PanelTitle id="llevar">{csv ? 'Imprimir o descargar' : 'Imprimir'}</PanelTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            El reporte {ofRange(range)} tal como lo ves, en papel o en PDF desde la ventana de
-            impresión.
-            {csv &&
-              ' Los archivos CSV llevan los pedidos y las jornadas uno por fila, sin nombre, teléfono ni dirección de los clientes. Solo tú puedes descargarlos.'}
+            El reporte {ofRange(range)}. {PRINT_TEXT}
           </p>
+          {csv && <p className="mt-2 text-sm text-muted-foreground">{CSV_TEXT}</p>}
         </div>
         <div className="flex flex-wrap gap-3">
           <Button variant="line" onClick={() => window.print()}>

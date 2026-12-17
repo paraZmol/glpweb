@@ -4,6 +4,14 @@ import { DriverCards } from './driver-cards';
 import { DriverTable } from './driver-table';
 import { PanelTitle } from './operation-panels';
 
+/** What each column means, in the words of the table (ux-reviewer, 2026-12-16). */
+const TERMS = [
+  ['Promedio', 'desde que entra el pedido hasta que se entrega.'],
+  ['Típico', 'la mitad de las entregas tardó menos que eso.'],
+  ['A tiempo', 'dentro de los minutos prometidos al cliente.'],
+  ['Calificación', 'lo que dieron los clientes, de 1 a 5.'],
+] as const;
+
 type DriversPanelProps = {
   rows: readonly DriverRow[];
   /** The distributor's currency when the money is shown (the owner); null otherwise. */
@@ -18,11 +26,14 @@ export function DriversPanel({ rows, currency }: DriversPanelProps) {
   return (
     <Panel dense>
       <section aria-labelledby="por-repartidor">
-        <PanelTitle id="por-repartidor">Por repartidor</PanelTitle>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Tiempo desde que entra el pedido hasta que se entrega. A tiempo: dentro de los minutos
-          prometidos al cliente. Nadie ve la calificación de sus propias entregas.
-        </p>
+        <PanelTitle id="por-repartidor">Por persona de reparto</PanelTitle>
+        <ul className="mt-2 flex list-disc flex-col gap-0.5 pl-5 text-sm text-muted-foreground">
+          {TERMS.map(([term, meaning]) => (
+            <li key={term}>
+              <span className="font-semibold text-foreground">{term}:</span> {meaning}
+            </li>
+          ))}
+        </ul>
         {rows.length === 0 ? (
           <p className="mt-4 text-muted-foreground">Nadie entregó pedidos en estos días.</p>
         ) : (

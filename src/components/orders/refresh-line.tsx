@@ -25,6 +25,10 @@ type RefreshLineProps = {
   seenLabel?: string;
   /** With a connection but a failed read: what to say instead of the offline words. */
   failure?: string | null;
+  /** A new read is on its way while the old copy stays: "Actualizando…" beside the hour. */
+  isBusy?: boolean;
+  /** Offline, after the old-copy words: what to do (for a screen read only when asked). */
+  offlineHint?: string;
 };
 
 /** "Actualizar" with the hour of the last read, and a plain word when it is an old copy. */
@@ -34,6 +38,8 @@ export function RefreshLine({
   onReload,
   seenLabel = 'Actualizado',
   failure = null,
+  isBusy = false,
+  offlineHint,
 }: RefreshLineProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -47,10 +53,16 @@ export function RefreshLine({
             {seenLabel} {formatTime(seenAt, DEFAULT_TIMEZONE)}
           </span>
         )}
+        {isBusy && <span>{seenAt && ' · '}Actualizando…</span>}
         {!isOffline && failure && (
           <span className="block font-semibold text-foreground">{failure}</span>
         )}
-        {isOffline && <span className="block font-semibold text-foreground">{OFFLINE_SEEN}</span>}
+        {isOffline && (
+          <span className="block font-semibold text-foreground">
+            {OFFLINE_SEEN}
+            {offlineHint && <span className="block font-normal">{offlineHint}</span>}
+          </span>
+        )}
       </p>
     </div>
   );

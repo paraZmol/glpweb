@@ -38,7 +38,6 @@ const render = (report: Report, isOwner: boolean) =>
         report={report}
         driverNames={NAMES}
         isToday={false}
-        range={RANGE}
         downloads={
           isOwner
             ? {
@@ -96,12 +95,33 @@ describe('ReportBody', () => {
     const text = render(reportOf([], false), false);
 
     expect(text).toContain('No hubo pedidos en estos días.');
-    expect(text).not.toContain('Por repartidor');
+    expect(text).not.toContain('Por persona de reparto');
   });
 
   it('warns when a day of the range is still open', () => {
     const text = render({ ...reportOf(ORDERS, false), openDays: [DAY] }, false);
 
-    expect(text).toContain('Incluye pedidos en curso');
+    expect(text).toContain('Hay pedidos que aún no terminan.');
+  });
+
+  it('names the day whose figures are incomplete', () => {
+    const text = render({ ...reportOf(ORDERS, false), truncatedDays: [DAY] }, false);
+
+    expect(text).toMatch(/Atención: el \d+ \w+\.? \d{4} tuvo más de/);
+  });
+
+  it("says how the files are kept, without promising they are only the owner's", () => {
+    const text = render(reportOf(ORDERS, true), true);
+
+    expect(text).toContain('con el nombre de quien repartió');
+    expect(text).toContain('Guárdalos en un lugar seguro');
+    expect(text).not.toContain('Solo tú');
+  });
+
+  it('reads each figure as one sentence and a dash as "sin dato"', () => {
+    const text = render(reportOf([order({ status: 'cancelled' })], false), false);
+
+    expect(text).toContain('Tiempo de entrega: sin dato.');
+    expect(text).toContain('Entregas a tiempo: sin dato. Sin entregas aún.');
   });
 });

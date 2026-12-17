@@ -14,14 +14,19 @@ import { formatTime } from '@/lib/format-date';
 import { usePageTitle } from '@/lib/page-title';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { cn } from '@/lib/utils';
 import { PrintHeader } from '@/components/reports/print-header';
 import { ReportBody, ReportSkeleton } from './report-body';
 import { ReportRangePicker } from './report-range-picker';
 
 const LEADS = {
   owner: 'Ventas, pedidos y tiempos de entrega de los días que elijas.',
-  dispatcher: 'Pedidos, tiempos de entrega y repartidores de los días que elijas.',
+  dispatcher: 'Pedidos, tiempos de entrega y reparto de los días que elijas.',
 } as const;
+
+/** Fixed and neutral, on screen only: why the money is not here. */
+const DISPATCHER_SCOPE =
+  'Aquí ves pedidos, tiempos y entregas. Los montos y la caja los ve solo el titular.';
 
 /**
  * `/central/reportes` (PLAN 8.1–8.2): the figures of a day or a range of up to 31 days. Read
@@ -43,6 +48,8 @@ export function ReportsPage() {
     distributorId && role ? { distributorId, role, uid: session.uid, currency, range } : null,
   );
   const seen = useLastSeen(report, `${distributorId}:${role}:${range.from}:${range.to}`);
+  // The last report of any range stays, dimmed, while the one of a new range is read.
+  const lastShown = useLastSeen(report, `${distributorId}:${role}`);
   const staff = useStaff(distributorId);
   const staffList = useLastSeen(staff, distributorId).data;
   const driverNames = useMemo(
@@ -54,6 +61,9 @@ export function ReportsPage() {
 
   const isOffline =
     !isOnline || (report.status === 'error' && report.error instanceof OfflineError);
+  const isLoading = report.status === 'loading';
+  const shown = seen.data ?? (isLoading ? lastShown.data : undefined);
+  const isUpdating = isLoading && shown !== undefined;
   const failure =
     report.status === 'error' && seen.seenAt
       ? `No pudimos actualizar: mostrando el reporte de las ${formatTime(seen.seenAt, DEFAULT_TIMEZONE)}.`
@@ -62,11 +72,12 @@ export function ReportsPage() {
     <div data-print-sheet="" className="flex flex-col gap-6">
       <PrintHeader
         distributorName={ready.distributor.name}
-        range={range}
+        range={shown?.range ?? range}
         role={ready.membership.role}
       />
       <div className="print:hidden">
         <PageHeader dense title="Reportes." lead={isOwner ? LEADS.owner : LEADS.dispatcher} />
+        {!isOwner && <p className="mt-2 text-sm text-muted-foreground">{DISPATCHER_SCOPE}</p>}
       </div>
       <div className="flex flex-col gap-3 print:hidden">
         <ReportRangePicker
@@ -87,10 +98,12 @@ export function ReportsPage() {
             failure={failure}
             onReload={report.reload}
             seenLabel="Leído"
+            isBusy={isUpdating}
+            offlineHint="Toca Actualizar cuando tengas señal."
           />
         </div>
       </div>
-      {report.status === 'error' && seen.data === undefined ? (
+      {report.status === 'error' && shown === undefined ? (
         <ErrorState
           title={isOffline ? 'Sin conexión.' : 'No pudimos cargar el reporte.'}
           description={
@@ -102,18 +115,24 @@ export function ReportsPage() {
           error={report.error}
           className="rounded-lg"
         />
-      ) : seen.data === undefined ? (
+      ) : shown === undefined ? (
         <ReportSkeleton isOwner={isOwner} />
       ) : (
-        <ReportBody
-          report={seen.data}
-          driverNames={driverNames}
-          isToday={choice === 'today'}
-          range={range}
-          downloads={
-            isOwner ? { distributorId, role: 'owner', currency, range, driverNames } : null
-          }
-        />
+        <div
+          aria-busy={isUpdating || undefined}
+          className={cn('transition-opacity motion-base', isUpdating && 'opacity-60')}
+        >
+          <ReportBody
+            report={shown}
+            driverNames={driverNames}
+            isToday={choice === 'today'}
+            downloads={
+              isOwner
+                ? { distributorId, role: 'owner', currency, range: shown.range, driverNames }
+                : null
+            }
+          />
+        </div>
       )}
     </div>
   );

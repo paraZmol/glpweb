@@ -45,11 +45,16 @@ export function rangeLabel(range: ReportRange): string {
   return `del ${dayParts(range.from, !sameYear)} al ${dayParts(range.to, true)}`;
 }
 
+/** The dash of a figure without data ("sin dato" to a screen reader), never a zero. */
+export const NO_VALUE = '—';
+
 /** "24 min", or a dash when there is no delivery to time. */
-export const minutesLabel = (minutes: number | null) => (minutes === null ? '—' : `${minutes} min`);
+export const minutesLabel = (minutes: number | null) =>
+  minutes === null ? NO_VALUE : `${minutes} min`;
 
 /** "83 %", or a dash with no delivery. */
-export const percentLabel = (percent: number | null) => (percent === null ? '—' : `${percent} %`);
+export const percentLabel = (percent: number | null) =>
+  percent === null ? NO_VALUE : `${percent} %`;
 
 /** "4,3" with a comma, as Peru writes decimals outside money. */
 export const scoreLabel = (score: number) => score.toFixed(1).replace('.', ',');
