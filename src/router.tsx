@@ -22,6 +22,7 @@ const areas = {
   officeTeam: () => import('./pages/office/team'),
   officeShifts: () => import('./pages/office/shifts-area'),
   officePromotions: () => import('./pages/office/promotions'),
+  officeReports: () => import('./pages/office/reports-area'),
   platform: () => import('./pages/platform'),
 };
 
@@ -142,6 +143,7 @@ const accountRoutes: RouteObject = {
         { path: ROUTES.officeStock, lazy: from('office', (m) => m.PlantStockPage) },
         { path: ROUTES.officeVehicles, lazy: from('office', (m) => m.VehiclesPage) },
         { path: ROUTES.officeStaff, lazy: from('officeTeam', (m) => m.StaffPage) },
+        { path: ROUTES.officeReports, lazy: from('officeReports', (m) => m.ReportsPage) },
       ],
     ),
     guarded(

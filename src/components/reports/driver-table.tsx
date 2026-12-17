@@ -1,0 +1,71 @@
+import { formatMoney } from '@/domain/money/format';
+import type { DriverRow } from '@/features/reports/driver-rows';
+import { minutesLabel, percentLabel, scoreLabel } from '@/features/reports/report-copy';
+import { cn } from '@/lib/utils';
+
+const CELL = 'py-3 pl-4 text-right tabular-nums whitespace-nowrap first:pl-0 first:text-left';
+const HEAD = `${CELL} align-bottom text-sm font-semibold text-muted-foreground`;
+
+export const NO_RATING = 'Sin calificar';
+
+/** "4,3 (12)", or "Sin calificar". */
+export const ratingText = (row: DriverRow) =>
+  row.rating ? `${scoreLabel(row.rating.averageScore)} (${row.rating.count})` : NO_RATING;
+
+type DriverTableProps = {
+  rows: readonly DriverRow[];
+  /** The owner's columns of money. */
+  currency: string | null;
+  className?: string;
+};
+
+/** Desktop: one line per driver, every figure in its column. */
+export function DriverTable({ rows, currency, className }: DriverTableProps) {
+  const heads = [
+    'Repartidor',
+    'Entregas',
+    'Balones',
+    'Promedio',
+    'Mediana',
+    'A tiempo',
+    'Calificación',
+    ...(currency ? ['Ventas', 'Efectivo'] : []),
+  ];
+  return (
+    <table className={cn('w-full border-collapse', className)}>
+      <caption className="sr-only">Entregas por repartidor</caption>
+      <thead>
+        <tr className="border-b">
+          {heads.map((head) => (
+            <th key={head} scope="col" className={HEAD}>
+              {head}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y">
+        {rows.map((row) => (
+          <tr key={row.uid}>
+            <th scope="row" className={cn(CELL, 'font-semibold whitespace-normal wrap-anywhere')}>
+              {row.name}
+            </th>
+            <td className={cn(CELL, 'font-heading font-bold')}>{row.delivered}</td>
+            <td className={CELL}>{row.units}</td>
+            <td className={CELL}>{minutesLabel(row.averageMinutes)}</td>
+            <td className={CELL}>{minutesLabel(row.medianMinutes)}</td>
+            <td className={CELL}>{percentLabel(row.onTimePercent)}</td>
+            <td className={cn(CELL, !row.rating && 'text-muted-foreground')}>{ratingText(row)}</td>
+            {currency && (
+              <>
+                <td className={cn(CELL, 'font-heading font-bold')}>
+                  {formatMoney(row.sales?.totalCents ?? 0, currency)}
+                </td>
+                <td className={CELL}>{formatMoney(row.sales?.cashCents ?? 0, currency)}</td>
+              </>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
