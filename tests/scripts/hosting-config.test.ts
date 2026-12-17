@@ -35,13 +35,18 @@ describe('firebase.json — hosting', () => {
     expect(headerOf('Content-Security-Policy-Report-Only')).toBeDefined();
   });
 
+  // PLAN §11 2026-12-16: only the project's Realtime Database, never every Firebase database.
+  it('names the exact Realtime Database host, no wildcard', () => {
+    expect(headerOf('Content-Security-Policy-Report-Only')).not.toContain('*.firebaseio.com');
+  });
+
   it.each([
     "default-src 'none'",
     "script-src 'self' https://apis.google.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://tile.openstreetmap.org",
     "font-src 'self'",
-    "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://nominatim.openstreetmap.org",
+    "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://glpweb-app-default-rtdb.firebaseio.com wss://glpweb-app-default-rtdb.firebaseio.com https://nominatim.openstreetmap.org",
     'frame-src https://glpweb-app.firebaseapp.com',
     "manifest-src 'self'",
     "worker-src 'self'",
