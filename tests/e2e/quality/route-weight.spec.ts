@@ -63,6 +63,8 @@ const ROUTES_OF_THE_PLANT = [
   // Phase 4: the live board and shifts of the central, the map stays out of both.
   { path: '/central/pedidos', ready: 'Pedidos' },
   { path: '/central/jornadas', ready: 'Jornadas' },
+  // Phase 8: the reports, in a chunk of their own.
+  { path: '/central/reportes', ready: 'Reportes' },
 ] as const;
 
 const ROUTES_OF_THE_STREET = [

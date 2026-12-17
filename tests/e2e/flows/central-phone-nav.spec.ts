@@ -27,7 +27,9 @@ test('the central on a phone has one bar and reaches every destination from it',
   await expect(bar.getByRole('link', { name: 'Pedidos' })).toHaveAttribute('aria-current', 'page');
 
   await bar.getByRole('button', { name: 'Más' }).click();
-  for (const name of ['Catálogo', 'Promociones', 'Stock', 'Vehículos', 'Personal']) {
+  // PLAN 8.1: the reports joined them (matrix §4, `/central/reportes`: owner and central).
+  const destinations = ['Catálogo', 'Promociones', 'Stock', 'Vehículos', 'Reportes', 'Personal'];
+  for (const name of destinations) {
     await expect(bar.getByRole('link', { name })).toBeVisible();
   }
   // Each destination says what it is for.
@@ -48,8 +50,8 @@ test('the central on a phone has one bar and reaches every destination from it',
     'page',
   );
   // Tabbing out of the panel closes it.
-  // Five destinations in the panel: the sixth Tab leaves it.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  // One Tab per destination of the panel, and the last one leaves it.
+  for (let i = 0; i < destinations.length; i++) await page.keyboard.press('Tab');
   await expect(bar.getByRole('link', { name: /Stock/ })).toHaveCount(0);
 
   await bar.getByRole('button', { name: /^Más/ }).click();

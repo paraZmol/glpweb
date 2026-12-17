@@ -2,6 +2,23 @@ const LOCALE = 'es-PE';
 const NBSP = '\u00a0';
 const HOUR_PERIOD = /(\d)\s([ap]\.)\s(m\.)/g;
 
+// Building an Intl formatter costs far more than using one (tens of ms on a modest phone, and a
+// list formats many dates): one per kind and time zone, kept for the life of the page.
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function cachedFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions & { timeZone: string },
+): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    formats.set(key, format);
+  }
+  return format;
+}
+
 /** "10:00 a. m." never breaks across two lines: whatever spaces Intl gave, they become no-break. */
 function keepHourTogether(text: string): string {
   return text.replace(HOUR_PERIOD, `$1${NBSP}$2${NBSP}$3`);
@@ -9,7 +26,7 @@ function keepHourTogether(text: string): string {
 
 /** "11 oct 2026, 3:30 p. m.", in the time zone of the reader's business. */
 export function formatDateTime(date: Date, timeZone: string): string {
-  const text = new Intl.DateTimeFormat(LOCALE, {
+  const text = cachedFormat(LOCALE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -23,7 +40,7 @@ export function formatDateTime(date: Date, timeZone: string): string {
 
 /** "11 oct 2026". */
 export function formatDate(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  return cachedFormat(LOCALE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -35,7 +52,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** "6:29 p. m.". */
 export function formatTime(date: Date, timeZone: string): string {
-  const text = new Intl.DateTimeFormat(LOCALE, {
+  const text = cachedFormat(LOCALE, {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
@@ -46,7 +63,7 @@ export function formatTime(date: Date, timeZone: string): string {
 
 /** The calendar day of `date` where the business is, as `YYYY-MM-DD`. */
 function dayKeyOf(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(date);
+  return cachedFormat('en-CA', { timeZone }).format(date);
 }
 
 /** "hoy" or "ayer" when `date` falls on that day of the business on `now`; null before. */

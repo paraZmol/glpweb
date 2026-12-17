@@ -1,5 +1,6 @@
 import {
   BadgePercent,
+  ChartColumn,
   ClipboardCheck,
   ClipboardList,
   type LucideIcon,
@@ -56,6 +57,14 @@ export const MORE: Record<WorkArea, { label: string; icon: LucideIcon; items: Na
       items: [
         navItem(ROUTES.officeStock, 'Stock', Warehouse, 'Balones en planta'),
         VEHICLES(ROUTES.officeVehicles),
+      ],
+    },
+    // PLAN 8.1–8.2: the figures of a day or a range (the money only for the owner, inside).
+    {
+      label: 'Reportes',
+      icon: ChartColumn,
+      items: [
+        navItem(ROUTES.officeReports, 'Reportes', ChartColumn, 'Cifras del día y por fechas'),
       ],
     },
   ],

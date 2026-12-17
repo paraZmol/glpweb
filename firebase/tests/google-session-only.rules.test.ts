@@ -34,6 +34,10 @@ import { RATINGS_QUERY_LIMIT } from '../../src/domain/orders/rating';
 import { PROMOTIONS_QUERY_LIMIT } from '../../src/domain/pricing/constants';
 import { HELPERS_QUERY_LIMIT, INVITES_QUERY_LIMIT } from '../../src/domain/staff/constants';
 import { MOVEMENTS_QUERY_LIMIT } from '../../src/domain/stock/constants';
+import { DAY_SUMMARY_VERSION, MAX_REPORT_RANGE_DAYS } from '../../src/domain/reports/constants';
+import { summarizeOperation } from '../../src/domain/reports/operations';
+import { addDays, reportDayOf } from '../../src/domain/reports/report-day';
+import { summarizeSales } from '../../src/domain/reports/sales';
 import { MAX_ACCEPTANCE_ENTRIES, TERMS_VERSION } from '../../src/domain/legal/versions';
 import {
   MAX_ADDRESSES_PER_USER,
@@ -812,7 +816,57 @@ const RATINGS: Case[] = [
   ],
 ];
 
-const CASES = [...OWN, ...DISTRIBUTOR, ...PLATFORM, ...ORDERS, ...SHIFTS, ...BLOCKS, ...RATINGS];
+/** PLAN 8.1 (§11 2026-12-16): the summaries of a closed day of the reports. */
+const SUMMARY_DAY = addDays(reportDayOf(new Date()), -30);
+const signed = (by: string) => ({
+  version: DAY_SUMMARY_VERSION,
+  computedBy: by,
+  computedAt: serverTimestamp(),
+});
+const SUMMARIES: Case[] = [
+  [
+    'store the operation of a day (the dispatcher)',
+    'dispatcher-a',
+    (db) =>
+      setDoc(doc(db, `distributors/${A}/dailyOps/${SUMMARY_DAY}`), {
+        ...summarizeOperation(SUMMARY_DAY, []),
+        drivers: '',
+        ...signed('dispatcher-a'),
+      }),
+  ],
+  [
+    'store the sales of a day (the owner)',
+    OWNER,
+    (db) =>
+      setDoc(doc(db, `distributors/${A}/dailySales/${SUMMARY_DAY}`), {
+        ...summarizeSales(SUMMARY_DAY, 'PEN', []),
+        ...signed(OWNER),
+      }),
+  ],
+  [
+    'list the operation of a range (the dispatcher)',
+    'dispatcher-a',
+    (db) =>
+      getDocs(query(collection(db, `distributors/${A}/dailyOps`), limit(MAX_REPORT_RANGE_DAYS))),
+  ],
+  [
+    'list the sales of a range (the owner)',
+    OWNER,
+    (db) =>
+      getDocs(query(collection(db, `distributors/${A}/dailySales`), limit(MAX_REPORT_RANGE_DAYS))),
+  ],
+];
+
+const CASES = [
+  ...OWN,
+  ...DISTRIBUTOR,
+  ...PLATFORM,
+  ...ORDERS,
+  ...SHIFTS,
+  ...BLOCKS,
+  ...RATINGS,
+  ...SUMMARIES,
+];
 
 /** Every way to hold a session on that account that is not Google with a verified e-mail. */
 const OTHER_SESSIONS: [string, (uid: string) => Db][] = [

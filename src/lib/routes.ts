@@ -53,6 +53,8 @@ export const ROUTES = {
   officeStock: '/central/stock',
   /** Vehicles and their capacity: the owner and the dispatcher edit them (PLAN 3.3). */
   officeVehicles: '/central/vehiculos',
+  /** Figures of a day or a range: the owner with money, the dispatcher without (PLAN 8.1–8.2). */
+  officeReports: '/central/reportes',
   /** The staff, the invitations and the helpers: owners only (PLAN 3.2). */
   officeStaff: '/central/personal',
   /** Receives an invitation link; the invitation travels in the fragment (`#d=…&c=…`). */
@@ -211,6 +213,7 @@ const TAB_SCREENS: readonly string[] = [
   ROUTES.officeShifts,
   ROUTES.officeCatalog,
   ROUTES.officeStaff,
+  ROUTES.officeReports,
   ROUTES.driverCatalog,
   ROUTES.driverShift,
 ];

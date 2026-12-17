@@ -78,6 +78,15 @@ export const paths = {
   /** The owner's settlement of a shift, by the id of the shift (PLAN 5.5). */
   shiftSettlements: (d: string) => `distributors/${d}/shiftSettlements`,
   shiftSettlement: (d: string, shiftId: string) => `distributors/${d}/shiftSettlements/${shiftId}`,
+  /**
+   * The operation of a closed day of the reports, without money (PLAN 8.1, §11 2026-12-16).
+   * `day` is `AAAA-MM-DD` in Peru. The owner and the dispatcher read it.
+   */
+  dailyOps: (d: string) => `distributors/${d}/dailyOps`,
+  dailyOp: (d: string, day: string) => `distributors/${d}/dailyOps/${day}`,
+  /** The money of that day: the owner only (glp-domain §6.14). */
+  dailySales: (d: string) => `distributors/${d}/dailySales`,
+  dailySale: (d: string, day: string) => `distributors/${d}/dailySales/${day}`,
 } as const;
 
 /** Collection ids for collection-group queries. */

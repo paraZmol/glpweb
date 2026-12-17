@@ -69,6 +69,7 @@ describe('navItemsFor', () => {
         'Promociones',
         'Stock',
         'Vehículos',
+        'Reportes',
         'Personal',
         'Cuenta',
       ],
@@ -119,6 +120,7 @@ describe('the office on a phone', () => {
       'Promociones',
       'Stock',
       'Vehículos',
+      'Reportes',
       'Personal',
     ]);
     expect(more({ role: 'dispatcher', isPlatformAdmin: false }).map((i) => i.label)).not.toContain(
@@ -144,6 +146,23 @@ describe('sectionTabsFor', () => {
   it('gives a screen of its own no tabs', () => {
     expect(sectionTabsFor('driver', ROUTES.driverVehicles)).toBeNull();
     expect(sectionTabsFor('office', ROUTES.officeStaff)).toBeNull();
+  });
+});
+
+// PLAN 8.1: the owner and the dispatcher read the reports; the driver never gets the link.
+describe('reports destination', () => {
+  it.each([
+    ['owner', true],
+    ['dispatcher', true],
+  ] as const)('a %s of the office sees "Reportes": %s', (role, isShown) => {
+    expect(labels('office', { role, isPlatformAdmin: false }).includes('Reportes')).toBe(isShown);
+  });
+
+  it('never takes the driver to the reports', () => {
+    for (const layout of ['phone', 'desktop'] as const) {
+      const items = navItemsFor('driver', { role: 'driver', isPlatformAdmin: false }, layout);
+      expect(items.map((item) => item.to)).not.toContain(ROUTES.officeReports);
+    }
   });
 });
 
