@@ -324,7 +324,7 @@ describe('1b. raw commits with several writes of one document', () => {
       },
       log({ from: 'pending', to: 'cancelled', reason: 'customerRequest' }),
     ];
-    const back = (soldUnits: unknown) => promo({ soldUnits, lastCancelledOrderId: RAW });
+    const back = (units: unknown) => promo({ soldUnits: units, lastCancelledOrderId: RAW });
 
     beforeEach(async () => {
       await seedPromotion('o00', { soldUnits: 5, totalUnits: 5 });
@@ -362,7 +362,7 @@ describe('1b. raw commits with several writes of one document', () => {
       log({}),
       { path: livePath(A, CUSTOMER_UID), fields: { orderId: RAW, updatedAt: NOW } },
     ];
-    const take = (soldUnits: unknown) => promo({ soldUnits, lastOrderId: RAW });
+    const take = (units: unknown) => promo({ soldUnits: units, lastOrderId: RAW });
 
     beforeEach(() => seedPromotion('o00', { totalUnits: 10 }));
 
