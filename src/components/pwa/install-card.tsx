@@ -15,24 +15,30 @@ import { useInstallHintDismissed, useInstallKind } from '@/lib/pwa/use-install-p
 
 const GLYPH = 'inline size-[1.1em] align-[-0.2em]';
 
-/** iPhone and iPad have no install button for a page: the person adds it from Share by hand. */
+/**
+ * iPhone and iPad have no install button for a page: the person adds it from Share by hand.
+ * One short line per step; where newer Safari hides Share goes below, apart.
+ */
 function IosSteps() {
   return (
-    <ol className="mt-4 flex list-decimal flex-col gap-2 pl-6 marker:font-heading marker:font-bold">
-      <li>
-        Toca <strong>Compartir</strong>{' '}
-        <Share aria-hidden="true" className={GLYPH} strokeWidth={ICON_STROKE} /> en la barra del
-        navegador. Si no lo ves, toca{' '}
+    <>
+      <ol className="mt-4 flex list-decimal flex-col gap-2 pl-6 marker:font-heading marker:font-bold">
+        <li>
+          Toca <strong>Compartir</strong>{' '}
+          <Share aria-hidden="true" className={GLYPH} strokeWidth={ICON_STROKE} />.
+        </li>
+        <li>
+          Elige <strong>Agregar a inicio</strong>{' '}
+          <SquarePlus aria-hidden="true" className={GLYPH} strokeWidth={ICON_STROKE} />.
+        </li>
+      </ol>
+      <p className="mt-2 text-muted-foreground">
+        ¿No ves Compartir? Está en{' '}
         <span className="whitespace-nowrap">
-          antes <Ellipsis aria-hidden="true" className={GLYPH} strokeWidth={ICON_STROKE} />
-          <span className="sr-only">(Más)</span>.
+          <Ellipsis aria-hidden="true" className={GLYPH} strokeWidth={ICON_STROKE} /> Más.
         </span>
-      </li>
-      <li>
-        Elige <strong>Agregar a inicio</strong>{' '}
-        <SquarePlus aria-hidden="true" className={GLYPH} strokeWidth={ICON_STROKE} /> y confirma.
-      </li>
-    </ol>
+      </p>
+    </>
   );
 }
 
@@ -65,11 +71,11 @@ function InstallButton({ isDriver }: { isDriver: boolean }) {
 const COPY = {
   driver: {
     title: 'Instala Hornilla en tu celular.',
-    text: 'La abres desde tu pantalla de inicio, a pantalla completa, y abre aunque la señal esté mala.',
+    text: 'La abres desde tu pantalla de inicio, a pantalla completa. Si falla la señal, ves lo último que se guardó.',
   },
   account: {
     title: 'Instala Hornilla',
-    text: 'Ábrela desde tu pantalla de inicio, como una aplicación, sin buscarla en el navegador.',
+    text: 'Ábrela desde tu pantalla de inicio, a pantalla completa. Si falla la señal, ves lo último que se guardó.',
   },
 } as const;
 
@@ -109,7 +115,8 @@ function CardBody({ kind, isDriver }: { kind: InstallKind; isDriver: boolean }) 
  * Offers to install Hornilla (PLAN 7.1) where the device can: the browser's own dialog on
  * Android and desktop, the Share steps on iPhone and iPad, nothing elsewhere or once installed.
  * `driver`: on the driver's home, where it matters most; "Ahora no" closes it for good on this
- * device. `account`: a quiet panel in "Tu cuenta" for everybody else, never on its own.
+ * device. `account`: a quiet panel in "Tu cuenta" for every role, never on its own and never
+ * closed for good: the driver's way back to installing after "Ahora no".
  */
 export function InstallCard({ place }: { place: 'driver' | 'account' }) {
   const kind = useInstallKind();

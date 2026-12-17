@@ -439,6 +439,10 @@ details[open] > .faq-answer {
   :root:has([data-bottom-nav]) {
     --bottom-nav-height: calc(4rem + env(safe-area-inset-bottom));
   }
+  /* The driver's bar: 56 px destinations and the 6 px above and below them. */
+  :root:has([data-bottom-nav][data-roomy]) {
+    --bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* Transitions by token ("transition-colors motion-fast"). Never a duration written by hand. */
