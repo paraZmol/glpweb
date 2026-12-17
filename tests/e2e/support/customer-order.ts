@@ -14,9 +14,32 @@ export const orderIdOf = (page: Page) => new URL(page.url()).pathname.split('/')
 /** The customer signed in on each page by `signInNewCustomer`. */
 const customerOfPage = new WeakMap<Page, SeedUser>();
 
+/** The Firestore requests of each page that the server refused, for `whyNoConfirmation`. */
+const refusalsOfPage = new WeakMap<Page, string[]>();
+
+/**
+ * Keeps what the emulator answered to every refused commit or read of a transaction on `page`:
+ * its status and message name the rule that refused (the emulator says which line), never data.
+ */
+function keepFirestoreRefusals(page: Page): void {
+  const refusals: string[] = [];
+  refusalsOfPage.set(page, refusals);
+  page.on('response', (response) => {
+    const url = response.url();
+    if (response.status() < 400 || !/documents:(commit|batchGet|runQuery)/.test(url)) return;
+    // The path after `/documents`, without the query (it carries the public API key).
+    const what = `${response.status()} ${url.split('/documents')[1]?.split('?')[0] ?? url}`;
+    void response.text().then(
+      (body) => refusals.push(`${what}: ${body.slice(0, 1500)}`),
+      () => refusals.push(`${what}: (no body)`),
+    );
+  });
+}
+
 /** A new customer with an address near the plant, signed in on `page`. */
 export async function signInNewCustomer(page: Page, testInfo: TestInfo): Promise<SeedUser> {
   await stubMapServices(page);
+  keepFirestoreRefusals(page);
   const account = await createTestAccount(uniqueTag(testInfo));
   await saveAddress(account);
   await signInAs(page, account, '/inicio');
@@ -56,9 +79,11 @@ async function whyNoConfirmation(page: Page): Promise<string> {
   const live = customer
     ? await readDocument(`distributors/${NORTE.id}/liveOrders/${customer.uid}`)
     : 'unknown customer';
+  const refusals = refusalsOfPage.get(page) ?? [];
   return [
     `Button: ${buttonText}`,
     `Notices: ${notices.length > 0 ? notices.join(' | ') : 'none'}`,
     `Live order in the database: ${JSON.stringify(live)}`,
+    `Refused by Firestore: ${refusals.length > 0 ? refusals.join('\n  ') : 'nothing seen'}`,
   ].join('\n');
 }

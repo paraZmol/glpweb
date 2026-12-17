@@ -1,4 +1,4 @@
-import { doc } from 'firebase/firestore';
+import { doc, increment } from 'firebase/firestore';
 import type { Product } from '../domain/catalog/product';
 import { PricesChangedError } from '../domain/orders/errors';
 import type { LineRequest, OrderLine } from '../domain/orders/lines';
@@ -21,6 +21,11 @@ import type { Transaction } from './orders-repo';
 // The promotions an order takes (PLAN 4.2, user 2026-12-13), inside the transaction that creates
 // it: priced with the promotions the person saw, each promotion it takes read again, and its
 // `soldUnits` raised in the same request (the rules demand it: takenByOrder, promotionsTaken).
+// `soldUnits` moves by increment(), never as the number read plus the units (PLAN §11,
+// 2026-12-17): the rules judge the count against the one stored when the write arrives, so with a
+// number read a moment before, everyone taking the same promotion at the same moment but the
+// first was refused (permission-denied, never retried). With increment() the rules see the stored
+// count plus these units, and a reading that went stale only makes the transaction run again.
 
 export interface PricingRequest {
   lines: readonly LineRequest[];
@@ -89,7 +94,10 @@ export async function priceWithPromotions(
   return { lines, taken };
 }
 
-/** What the rules expect of each promotion the order takes: its units added, and the order named. */
+/**
+ * What the rules expect of each promotion the order takes: its units added to the count stored
+ * when the write arrives (increment, see above), and the order named.
+ */
 export function writeTakenPromotions(
   tx: Transaction,
   d: string,
@@ -98,7 +106,7 @@ export function writeTakenPromotions(
 ): void {
   for (const { promotion, units } of taken) {
     tx.update(doc(db, paths.promotion(d, promotion.id)), {
-      soldUnits: promotion.soldUnits + units,
+      soldUnits: increment(units),
       lastOrderId: orderId,
     });
   }
@@ -119,7 +127,10 @@ export async function readUnitsToGiveBack(
   return unitsToGiveBack(order, await readPromotions(tx, d, ids));
 }
 
-/** What the rules expect of each promotion of a cancelled order: its units back, the order named. */
+/**
+ * What the rules expect of each promotion of a cancelled order: its units back from the count
+ * stored when the write arrives (increment, see above), the order named.
+ */
 export function writeUnitsGivenBack(
   tx: Transaction,
   d: string,
@@ -128,7 +139,7 @@ export function writeUnitsGivenBack(
 ): void {
   for (const { promotion, units } of back) {
     tx.update(doc(db, paths.promotion(d, promotion.id)), {
-      soldUnits: promotion.soldUnits - units,
+      soldUnits: increment(-units),
       lastCancelledOrderId: orderId,
     });
   }

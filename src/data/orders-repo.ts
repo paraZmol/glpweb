@@ -25,6 +25,7 @@ import { isDeliveryTooSoon } from '../domain/orders/delivery-wait';
 import {
   OrderChangedError,
   OrderNotCreatedError,
+  OrderRushError,
   OrderTransitionError,
 } from '../domain/orders/errors';
 import { deliveryOverload, soldLoadAfter } from '../domain/shifts/sold-load';
@@ -341,7 +342,9 @@ export interface AppOrderRequest extends ContactDetails, OrderPricingRequest {
  * without the others). Returns the id. Throws `OrderNotCreatedError` with the domain's reason
  * (the distributor does not take orders, another order is alive, outside the circle, the lines),
  * `PricesChangedError` (the total is no longer the one shown), `PermissionDeniedError` (a product
- * left the sale or a promotion ended meanwhile, no profile) or `OfflineError`. Cost: 3 reads +
+ * left the sale or a promotion ended meanwhile, no profile), `OrderRushError` (too many orders at
+ * that moment over the same promotion: send it again) or `OfflineError` (see `runCreation`).
+ * Cost: 3 reads +
  * one per product and per promotion taken (+1 with a previous order) and 4 writes + one per
  * promotion; the rules add 6 + 2 + 3 + one per promotion + one per product, and 1 + one per
  * product for each promotion.
@@ -349,31 +352,30 @@ export interface AppOrderRequest extends ContactDetails, OrderPricingRequest {
 export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
   const { distributorId: d, customerUid } = request;
   const orderRef = doc(collection(db, paths.orders(d)));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const profile = await readProfile(tx, d);
-      if (!profile?.acceptingOrders) throw new OrderNotCreatedError('notAcceptingOrders');
-      const liveRef = doc(db, paths.liveOrder(d, customerUid));
-      const hasAliveOrder = await hasAliveOrderAt(tx, d, liveRef);
-      const products = await readProducts(tx, d, request.lines);
-      const refusal = creationRefusal({
-        role: 'customer',
-        writable: profile.acceptingOrders,
-        acceptingOrders: profile.acceptingOrders,
-        maxCylindersPerOrder: profile.maxCylindersPerOrder,
-        lines: request.lines,
-        products,
-        hasAliveOrder,
-        plant: profile.plant,
-        coverageRadiusKm: profile.coverageRadiusKm,
-        destination: request.address.point,
-      });
-      if (refusal) throw new OrderNotCreatedError(refusal);
-      const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
-      writeNewOrder(tx, orderRef, { request, profile, priced, customerUid, byRole: 'customer' });
-      tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
-    }),
-  );
+  await runCreation(async (tx) => {
+    const profile = await readProfile(tx, d);
+    if (!profile?.acceptingOrders) throw new OrderNotCreatedError('notAcceptingOrders');
+    const liveRef = doc(db, paths.liveOrder(d, customerUid));
+    const hasAliveOrder = await hasAliveOrderAt(tx, d, liveRef);
+    const products = await readProducts(tx, d, request.lines);
+    const refusal = creationRefusal({
+      role: 'customer',
+      writable: profile.acceptingOrders,
+      acceptingOrders: profile.acceptingOrders,
+      maxCylindersPerOrder: profile.maxCylindersPerOrder,
+      lines: request.lines,
+      products,
+      hasAliveOrder,
+      plant: profile.plant,
+      coverageRadiusKm: profile.coverageRadiusKm,
+      destination: request.address.point,
+    });
+    if (refusal) throw new OrderNotCreatedError(refusal);
+    const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
+    writeNewOrder(tx, orderRef, { request, profile, priced, customerUid, byRole: 'customer' });
+    tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
+    return { takesPromotions: priced.taken.length > 0 };
+  });
   return orderRef.id;
 }
 
@@ -394,7 +396,7 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
  * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). The promotions in force
  * apply on their own, as in the app (marketing D14). Same transaction as `placeAppOrder`, without
  * a live order. Throws `OrderNotCreatedError` (`notAllowed` for a driver, `readOnly`, the lines),
- * `PricesChangedError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one per
+ * `PricesChangedError`, `PermissionDeniedError`, `OrderRushError` or `OfflineError`. Cost: 3 reads + one per
  * product and per promotion taken (+1 with a reserved id), and 3 writes + one per promotion; the rules add 4 + 4 + one
  * per product + one per promotion, and 1 + one per product for each promotion.
  */
@@ -403,45 +405,92 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
   const orderRef = request.orderId
     ? doc(db, paths.orders(d), request.orderId)
     : doc(collection(db, paths.orders(d)));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      if (request.orderId && (await tx.get(orderRef)).exists()) return;
-      const author = await tx.get(
-        doc(db, paths.member(d, authorUid)).withConverter(memberConverter),
-      );
-      if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
-      const control = await tx.get(
-        doc(db, paths.distributorControl(d)).withConverter(controlConverter),
-      );
-      const profile = await readProfile(tx, d);
-      if (!control.exists() || !profile) throw new PermissionDeniedError();
-      const products = await readProducts(tx, d, request.lines);
-      const refusal = creationRefusal({
-        role: author.data().role,
-        writable: isWritable(control.data(), new Date()),
-        acceptingOrders: profile.acceptingOrders,
-        maxCylindersPerOrder: profile.maxCylindersPerOrder,
-        lines: request.lines,
-        products,
-        hasAliveOrder: false,
-        plant: profile.plant,
-        coverageRadiusKm: profile.coverageRadiusKm,
-        destination: request.address.point,
-      });
-      if (refusal) throw new OrderNotCreatedError(refusal);
-      const byRole = author.data().role;
-      const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
-      writeNewOrder(tx, orderRef, {
-        request,
-        profile,
-        priced,
-        customerUid: null,
-        byRole,
-        authorUid,
-      });
-    }),
-  );
+  await runCreation(async (tx) => {
+    if (request.orderId && (await tx.get(orderRef)).exists()) return { takesPromotions: false };
+    const author = await tx.get(doc(db, paths.member(d, authorUid)).withConverter(memberConverter));
+    if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
+    const control = await tx.get(
+      doc(db, paths.distributorControl(d)).withConverter(controlConverter),
+    );
+    const profile = await readProfile(tx, d);
+    if (!control.exists() || !profile) throw new PermissionDeniedError();
+    const products = await readProducts(tx, d, request.lines);
+    const refusal = creationRefusal({
+      role: author.data().role,
+      writable: isWritable(control.data(), new Date()),
+      acceptingOrders: profile.acceptingOrders,
+      maxCylindersPerOrder: profile.maxCylindersPerOrder,
+      lines: request.lines,
+      products,
+      hasAliveOrder: false,
+      plant: profile.plant,
+      coverageRadiusKm: profile.coverageRadiusKm,
+      destination: request.address.point,
+    });
+    if (refusal) throw new OrderNotCreatedError(refusal);
+    const byRole = author.data().role;
+    const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
+    writeNewOrder(tx, orderRef, {
+      request,
+      profile,
+      priced,
+      customerUid: null,
+      byRole,
+      authorUid,
+    });
+    return { takesPromotions: priced.taken.length > 0 };
+  });
   return orderRef.id;
+}
+
+/** What one run of a creation transaction wrote: whether it took promotions. */
+interface CreationRun {
+  takesPromotions: boolean;
+}
+
+/**
+ * Runs of a creation transaction before it gives up because others keep writing the same
+ * documents (a promotion many take at once). The SDK's default is 5; 25 orders taking the same
+ * promotion at the same moment needed 80 runs between them (measured 2026-12-17).
+ */
+const CREATION_ATTEMPTS = 10;
+
+/** What the server answers when a transaction kept finding its reads changed by others. */
+const CROWDED_CODES = ['aborted', 'failed-precondition'];
+
+/**
+ * Runs the transaction that creates an order (PLAN §11, 2026-12-17). Two answers of a crowded
+ * moment are told apart from a real refusal:
+ * - Others kept changing what it read (a promotion many take at once) and the runs ran out:
+ *   `OrderRushError`, "try again in a few seconds".
+ * - It took a promotion and the rules refused it: they judge the promotion as it is when the
+ *   write arrives, before a stale reading can make it run again, so a promotion whose last units
+ *   others took at that moment is refused as permission-denied. It runs once more, reading
+ *   again: then it says `PricesChangedError` (the total without those units), succeeds, or the
+ *   refusal stands (it was not the promotion).
+ */
+async function runCreation(write: (tx: Transaction) => Promise<CreationRun>): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    let run: CreationRun = { takesPromotions: false };
+    try {
+      await guarded(() =>
+        runTransaction(
+          db,
+          async (tx) => {
+            run = await write(tx);
+          },
+          { maxAttempts: CREATION_ATTEMPTS },
+        ),
+      );
+      return;
+    } catch (error) {
+      if (CROWDED_CODES.includes(firebaseCodeOf(error) ?? '')) {
+        throw new OrderRushError({ cause: error });
+      }
+      const mayBeTheLastUnits = error instanceof PermissionDeniedError && run.takesPromotions;
+      if (!mayBeTheLastUnits || attempt > 1) throw error;
+    }
+  }
 }
 
 /** A fresh order id for a form to keep across retries (see `PhoneOrderRequest.orderId`). */

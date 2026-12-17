@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OrderNotCreatedError } from '../../domain/orders/errors';
+import { OrderNotCreatedError, OrderRushError } from '../../domain/orders/errors';
 import { OfflineError, PermissionDeniedError } from '../../domain/tenancy/errors';
 import { describeOrderRefusal, isAliveOrderRefusal, isNotSentRefusal } from './order-refusal';
 
@@ -36,6 +36,7 @@ describe('describeOrderRefusal', () => {
   it('offers the phone only when the rules refused without a reason to tell', () => {
     expect(isNotSentRefusal(new PermissionDeniedError())).toBe(true);
     expect(isNotSentRefusal(new OfflineError())).toBe(false);
+    expect(isNotSentRefusal(new OrderRushError())).toBe(false);
   });
 
   it('knows the refusal that means an order is already in progress', () => {

@@ -66,3 +66,14 @@ export class PricesChangedError extends DomainError {
     super(`The total changed from ${shownTotalCents} to ${totalCents}`);
   }
 }
+
+/**
+ * Too many orders were being written at the same moment over the same document (a promotion that
+ * many take at once): the order kept being run again and gave up (PLAN §11, 2026-12-17). Nothing
+ * was written and nothing is wrong with it: sending it again in a few seconds works.
+ */
+export class OrderRushError extends DomainError {
+  constructor(options?: ErrorOptions) {
+    super('Too many orders at the same moment: nothing was written', options);
+  }
+}

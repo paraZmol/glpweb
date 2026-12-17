@@ -5,6 +5,7 @@ import {
   OrderChangedError,
   OrderNotCreatedError,
   OrderNotRatedError,
+  OrderRushError,
   OrderTransitionError,
   PricesChangedError,
 } from '../../domain/orders/errors';
@@ -88,6 +89,9 @@ export function describeOrderError(error: unknown): string {
   }
   if (error instanceof OrderChangedError) {
     return 'El pedido cambió mientras lo mirabas. Vuelve a cargarlo y revisa.';
+  }
+  if (error instanceof OrderRushError) {
+    return 'Llegaron muchos pedidos en el mismo momento y este no se registró. Vuelve a intentarlo en unos segundos.';
   }
   if (error instanceof PricesChangedError) {
     return 'El total cambió: una oferta terminó o se agotó, o cambió un precio. Revisa el total nuevo antes de registrar.';

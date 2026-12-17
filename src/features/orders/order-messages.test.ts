@@ -4,6 +4,7 @@ import {
   OrderChangedError,
   OrderNotCreatedError,
   OrderNotRatedError,
+  OrderRushError,
   OrderTransitionError,
 } from '../../domain/orders/errors';
 import { CANCEL_REASONS } from '../../domain/orders/reasons';
@@ -30,6 +31,13 @@ describe('describeOrderError', () => {
   it('tells a race apart from a refusal', () => {
     expect(describeOrderError(new OrderAlreadyTakenError())).toMatch(/antes/);
     expect(describeOrderError(new OrderChangedError())).toMatch(/cambió/);
+  });
+
+  // PLAN §11, 2026-12-17: too many orders at once over the same promotion is not a refusal.
+  it('says to send again in a moment when too many orders came at once', () => {
+    const said = describeOrderError(new OrderRushError());
+    expect(said).toMatch(/Vuelve a intentarlo en unos segundos/);
+    expect(said).not.toMatch(/permiso|teléfono/i);
   });
 
   it('says why a rating was refused, and falls back to the general messages', () => {
