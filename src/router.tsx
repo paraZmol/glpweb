@@ -18,6 +18,8 @@ const areas = {
   customer: () => import('./pages/customer'),
   driver: () => import('./pages/driver'),
   office: () => import('./pages/office'),
+  // The guard and frame of the office alone: no screen pays for the others' code.
+  officeFrame: () => import('./pages/office/frame'),
   // Screens of the office opened now and then: they stay out of the chunk of every other one.
   officeTeam: () => import('./pages/office/team'),
   officeShifts: () => import('./pages/office/shifts'),
@@ -131,7 +133,7 @@ const accountRoutes: RouteObject = {
       ],
     ),
     guarded(
-      'office',
+      'officeFrame',
       (m) => m.OfficeGate,
       (m) => m.OfficeShell,
       [
