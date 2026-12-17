@@ -276,9 +276,28 @@ test.describe('a new version in the street', () => {
   test.afterAll(() => {
     writeFileSync(workerFile, original);
   });
-  const publish = async (page: Page) => {
+  const publishQuietly = () =>
     appendFileSync(workerFile, `\n// e2e: a new version ${Date.now()}\n`);
+  const publish = async (page: Page) => {
+    publishQuietly();
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+  };
+  /** Publishes, presses "Actualizar" on the notice and returns the notice. */
+  const pressUpdate = async (page: Page) => {
+    await publish(page);
+    const notice = page.getByRole('region', { name: 'Versión nueva' });
+    await expect(notice).toContainText(NEW_VERSION);
+    await notice.getByRole('button', { name: 'Actualizar' }).click();
+    return notice;
+  };
+  /** The notice went away and the new worker controls the page: it updated without asking. */
+  const expectUpdatedWithoutAsking = async (page: Page) => {
+    await expect(page.getByRole('region', { name: 'Versión nueva' })).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting),
+      )
+      .toBeFalsy();
   };
 
   // A half-written field must not be lost because a form was sent and refused: the text is still
@@ -287,7 +306,6 @@ test.describe('a new version in the street', () => {
     page,
     context,
   }) => {
-    test.fail(true, 'FINDING: submit clears the edit mark even when the form refused the text');
     needsEmulators();
     await dismissStorageNotice(context);
     await page.goto('/');
@@ -302,6 +320,94 @@ test.describe('a new version in the street', () => {
     await expect(notice).toContainText(NEW_VERSION);
     await notice.getByRole('button', { name: 'Actualizar' }).click();
     await expect(notice).toContainText(UNSAVED);
+  });
+
+  test('a text typed, then the screen left and opened again empty: no false question', async ({
+    page,
+    context,
+  }) => {
+    needsEmulators();
+    await dismissStorageNotice(context);
+    await page.goto('/');
+    await waitForWorker(page);
+    await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
+    await page.getByLabel('Coordenadas del punto').fill('-12.0464');
+    await page
+      .getByRole('link', { name: /cookies/i })
+      .first()
+      .click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Cookies');
+    await page.goBack();
+    await expect(page.getByRole('button', { name: 'Escribir las coordenadas' })).toBeVisible();
+    await pressUpdate(page);
+    await expectUpdatedWithoutAsking(page);
+  });
+
+  test('a half phone order made only with buttons still asks before updating', async ({
+    page,
+    context,
+  }) => {
+    needsEmulators();
+    test.skip(process.env.E2E_ORDERS === 'closed', 'Needs ordering open');
+    await dismissStorageNotice(context);
+    await signInAsSeedUser(page, 'dispatcherA');
+    await waitForWorker(page);
+    await page.goto('/central/pedidos');
+    await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
+    // No field typed: one cylinder added with its button.
+    await page
+      .getByRole('button', { name: /^Agregar Balón/ })
+      .first()
+      .click();
+    const notice = await pressUpdate(page);
+    await expect(notice).toContainText(UNSAVED);
+  });
+
+  test('coming back to a tab hidden for long asks for the new version at once', async ({
+    page,
+    context,
+  }) => {
+    needsEmulators();
+    await dismissStorageNotice(context);
+    await makeLookable(page);
+    await page.clock.install();
+    await page.goto('/');
+    await waitForWorker(page);
+    publishQuietly();
+    await lookAway(page, 'hidden');
+    // The hourly check skipped the hidden tab; eleven minutes later it is seen again.
+    await page.clock.fastForward('11:00');
+    await lookAway(page, 'visible');
+    await expect(page.getByRole('region', { name: 'Versión nueva' })).toContainText(NEW_VERSION);
+  });
+
+  test('if the new version never takes over, "Actualizando…" gives a way to try again', async ({
+    page,
+    context,
+  }) => {
+    needsEmulators();
+    test.setTimeout(60_000);
+    await dismissStorageNotice(context);
+    await page.goto('/');
+    await waitForWorker(page);
+    // The message that lets the new worker take over gets lost on the way.
+    await page.evaluate(() => {
+      Object.assign(window, { hornillaPostMessage: ServiceWorker.prototype.postMessage });
+      ServiceWorker.prototype.postMessage = () => undefined;
+    });
+    const notice = await pressUpdate(page);
+    await expect(notice.getByRole('button', { name: 'Actualizando…' })).toBeVisible();
+    await expect(notice).toContainText('La actualización está tardando más de lo normal.', {
+      timeout: 20_000,
+    });
+    await expect(notice.getByRole('button', { name: 'Después' })).toBeEnabled();
+    await page.evaluate(() => {
+      const saved = (window as unknown as { hornillaPostMessage: ServiceWorker['postMessage'] })
+        .hornillaPostMessage;
+      ServiceWorker.prototype.postMessage = saved;
+    });
+    await notice.getByRole('button', { name: 'Intentar de nuevo' }).click();
+    await expectUpdatedWithoutAsking(page);
   });
 
   test('"Después" keeps the person where they are; no signal does not break the check', async ({
