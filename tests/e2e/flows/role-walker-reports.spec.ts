@@ -10,6 +10,7 @@ import { deleteDocument, patchDocument, uniqueTag } from '../support/emulator-ad
 import { ownDistributor } from '../support/own-distributor';
 import { ownShop } from '../support/own-shop-orders';
 import { directPatch, directRead, DENIED, tokenOf } from '../support/plant-walk';
+import { peruDay, seedHistoryRange } from '../support/report-range';
 import { signInAs, signInAsSeedUser, signOutHere } from '../support/sign-in';
 
 test.skip(
@@ -20,10 +21,13 @@ runOncePerActorDevices();
 test.slow();
 
 const REPORTS = '/central/reportes';
-const MS_PER_DAY = 86_400_000;
-const peruDay = (daysAgo: number) =>
-  new Date(Date.now() - 5 * 3_600_000 - daysAgo * MS_PER_DAY).toISOString().slice(0, 10);
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
+
+/** The seeded history (`seedHistoryRange`): its days come from the database, not the clock. */
+async function seedRange(page: Page) {
+  const { from, to } = await seedHistoryRange();
+  await range(page, from, to);
+}
 
 async function range(page: Page, from: string, to: string) {
   await page.getByRole('radio', { name: 'Otras fechas' }).click();
@@ -132,6 +136,10 @@ test('a range that is empty, reversed, in the future or too long tells why on it
   const { page } = owner;
   await page.getByRole('link', { name: 'Reportes' }).first().click();
   await expect(h1(page)).toHaveText('Reportes.');
+  // A range that cannot be read leaves the report on screen as it was (today's) and only marks
+  // the field to fix: nothing is read, nothing is dimmed.
+  const shown = page.getByText(/^Hoy, /);
+  await expect(shown).toBeVisible();
   await page.getByRole('radio', { name: 'Otras fechas' }).click();
   const go = page.getByRole('button', { name: 'Ver el reporte de estas fechas' });
   // Emptied by hand.
@@ -148,15 +156,21 @@ test('a range that is empty, reversed, in the future or too long tells why on it
   // Far too long (a year).
   await range(page, peruDay(400), peruDay(1));
   await expect(page.locator('body')).not.toContainText(/NaN|undefined|\[object/);
-  await expect(page.getByText('Ventas', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Hasta')).toHaveAccessibleDescription(
+    'El rango es de 31 días como máximo.',
+  );
+  await expect(shown).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await page.screenshot({ path: '.private/capturas-reportes/rango-largo-1440.png' });
   // Year 0001 and year 9999 typed in the date field.
   await range(page, '0001-01-01', '9999-12-31');
   await expect(page.locator('body')).not.toContainText(/NaN|undefined|\[object/);
-  await expect(page.getByText('Ventas', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Hasta')).toHaveAccessibleDescription(/\S/);
+  await expect(shown).toBeVisible();
   // A good range still works afterwards, and a double click does not break it.
-  await page.getByLabel('Desde').fill(peruDay(6));
-  await page.getByLabel('Hasta').fill(peruDay(1));
+  const seeded = await seedHistoryRange();
+  await page.getByLabel('Desde').fill(seeded.from);
+  await page.getByLabel('Hasta').fill(seeded.to);
   await go.dblclick();
   await expect(page.getByRole('main')).toContainText('S/ 1,098.00');
   expect(owner.errors).toEqual([]);
@@ -168,7 +182,7 @@ test('the CSV of the owner has no contact data, no address and no formula a spre
   const owner = await actors.openSeed('ownerA');
   const { page } = owner;
   await page.goto(REPORTS);
-  await range(page, peruDay(6), peruDay(1));
+  await seedRange(page);
   await expect(page.getByRole('main')).toContainText('S/ 1,098.00');
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar pedidos (CSV)' }).click();
@@ -196,7 +210,7 @@ test('the dispatcher on a phone never sees an S/ nor a CSV button, with any rang
     await expect(page.getByText('Leído')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('S/');
   }
-  await range(page, peruDay(6), peruDay(1));
+  await seedRange(page);
   await expect(page.getByRole('main')).toContainText('14');
   await expect(page.locator('body')).not.toContainText('S/');
   await page.emulateMedia({ media: 'print' });
@@ -267,7 +281,7 @@ test('changing account in the same browser leaves no money of the owner for the 
   const owner = await actors.openSeed('ownerA');
   const { page } = owner;
   await page.goto(REPORTS);
-  await range(page, peruDay(6), peruDay(1));
+  await seedRange(page);
   await expect(page.getByRole('main')).toContainText('S/ 1,098.00');
   await page.goto('/cuenta');
   await signOutHere(page);
@@ -279,7 +293,7 @@ test('changing account in the same browser leaves no money of the owner for the 
   await page.goBack();
   await expect(page.locator('body')).not.toContainText('S/ 1,098.00');
   await page.goto(REPORTS);
-  await range(page, peruDay(6), peruDay(1));
+  await seedRange(page);
   await expect(page.locator('body')).not.toContainText('S/');
   await expect(page.getByRole('button', { name: /CSV/ })).toHaveCount(0);
 });

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { seedHistoryIdOf } from '../../seed/data';
 import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
+import { type SeedRange, seedHistoryRange } from '../support/report-range';
 import { signInAsSeedUser } from '../support/sign-in';
 
 test.skip(
@@ -12,28 +13,22 @@ runOncePerActorDevices();
 test.slow();
 
 // PLAN 8.1–8.2, §11 2026-12-16 (invariant 14): the reports of the office. The seed left six
-// earlier days of finished orders in A (`SEED_HISTORY_A`); the range from six days ago to
-// yesterday holds exactly those, whatever other specs do today. The owner sees the money and
+// earlier days of finished orders in A (`SEED_HISTORY_A`); the range of the days it wrote them
+// in, read from the database (`seedHistoryRange`), holds exactly those, whatever the clock and
+// other specs do. The owner sees the money and
 // downloads the CSV; the dispatcher sees the operation without a single amount; a driver never
 // gets in.
 
 const REPORTS = '/central/reportes';
 const FORBIDDEN = 'Esta parte no es para tu cuenta.';
-const MS_PER_DAY = 86_400_000;
-const PERU_OFFSET_MS = -5 * 3_600_000;
-
-/** The day `daysAgo` days before today in Peru, `AAAA-MM-DD`. */
-const peruDay = (daysAgo: number) =>
-  new Date(Date.now() + PERU_OFFSET_MS - daysAgo * MS_PER_DAY).toISOString().slice(0, 10);
-
-const FROM = peruDay(6);
-const TO = peruDay(1);
-
-async function openSeedHistory(page: Page) {
+/** Picks the days the seed wrote its history in (`seedHistoryRange`), and gives them back. */
+async function openSeedHistory(page: Page): Promise<SeedRange> {
+  const seeded = await seedHistoryRange();
   await page.getByRole('radio', { name: 'Otras fechas' }).click();
-  await page.getByLabel('Desde').fill(FROM);
-  await page.getByLabel('Hasta').fill(TO);
+  await page.getByLabel('Desde').fill(seeded.from);
+  await page.getByLabel('Hasta').fill(seeded.to);
   await page.getByRole('button', { name: 'Ver el reporte de estas fechas' }).click();
+  return seeded;
 }
 
 /** A headline tile of the report, by its label. */
@@ -58,7 +53,7 @@ test('the owner sees the money of the range and downloads its orders as CSV', as
   await expect(page.getByRole('heading', { level: 1, name: 'Reportes.' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Hoy' })).toHaveAttribute('aria-checked', 'true');
 
-  await openSeedHistory(page);
+  const { from: FROM, to: TO } = await openSeedHistory(page);
 
   await expect(figure(page, 'Ventas')).toContainText('S/ 1,098.00');
   await expect(figure(page, 'Pedidos')).toContainText('14');
@@ -103,6 +98,7 @@ test('the owner sees the money of the range and downloads its orders as CSV', as
 test('the dispatcher sees the operation of the range on a phone without a single amount', async ({
   actors,
 }) => {
+  const { from: FROM, to: TO } = await seedHistoryRange();
   const dispatcher = await actors.open(PHONE);
   const { page } = dispatcher;
   await signInAsSeedUser(page, 'dispatcherA');
