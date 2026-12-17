@@ -46,12 +46,21 @@ export function encodeDrivers(drivers: Readonly<Record<string, DriverOperation>>
   return text.length <= MAX_DRIVERS_TEXT_LENGTH ? text : null;
 }
 
-/** The drivers of a stored text; a text that does not match the pattern reads as none. */
+/**
+ * The drivers of a stored text; a text that does not match the pattern reads as none. The rules
+ * check the characters, not the meaning (rules-breaker, phase 8): at most `MAX_SUMMARY_DRIVERS`
+ * are read, a repeated uid keeps its first entry, and a uid every object already has
+ * (`constructor`, `__proto__`…) is skipped, so merging the days never lands on an inherited one.
+ */
 export function decodeDrivers(text: unknown): Record<string, DriverOperation> {
   if (typeof text !== 'string' || !DRIVERS_TEXT_PATTERN.test(text)) return {};
   const drivers: Record<string, DriverOperation> = {};
-  for (const entry of text.split(';').filter(Boolean)) {
+  let read = 0;
+  for (const entry of text.split(';')) {
+    if (read === MAX_SUMMARY_DRIVERS) break;
     const [uid = '', list = ''] = entry.split(':');
+    if (uid === '' || uid in drivers) continue;
+    read += 1;
     const figures = list.split(',').map(Number);
     const [delivered = 0, units = 0, onTime = 0, totalMinutes = 0] = figures;
     drivers[uid] = {
