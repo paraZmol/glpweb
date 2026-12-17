@@ -22,6 +22,12 @@ export const WITH_DRIVER = [
   'arrived',
 ] as const satisfies readonly OrderStatus[];
 
+/**
+ * On the road to the customer, who then follows the driver on its map (PLAN 6.1, §11
+ * 2026-12-16): not before it sets out, never once delivered.
+ */
+export const ON_THE_ROAD = ['onTheWay', 'arrived'] as const satisfies readonly OrderStatus[];
+
 /** Still in progress: a customer keeps at most one of these per distributor. */
 export const ALIVE = ['pending', ...WITH_DRIVER] as const satisfies readonly OrderStatus[];
 
@@ -34,6 +40,10 @@ export function isOrderStatus(value: unknown): value is OrderStatus {
 
 export function isWithDriver(status: OrderStatus): boolean {
   return (WITH_DRIVER as readonly OrderStatus[]).includes(status);
+}
+
+export function isOnTheRoad(status: OrderStatus): boolean {
+  return (ON_THE_ROAD as readonly OrderStatus[]).includes(status);
 }
 
 export function isAlive(status: OrderStatus): boolean {

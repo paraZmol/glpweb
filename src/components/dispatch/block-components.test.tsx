@@ -14,7 +14,6 @@ const CONTACT: OrderContact = {
   customerPhone: '900000052',
   address: { point: { lat: -12.05, lng: -77.04 }, line: 'Jr. Ficticio 45', reference: null },
   createdAt: new Date('2026-12-05T15:00:00Z'),
-  trackingKey: null,
 };
 const account = (change: Partial<BlockedAccount> = {}): BlockedAccount => ({
   block: {

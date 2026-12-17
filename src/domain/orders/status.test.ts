@@ -4,8 +4,10 @@ import {
   FINAL,
   isAlive,
   isFinal,
+  isOnTheRoad,
   isOrderStatus,
   isWithDriver,
+  ON_THE_ROAD,
   ORDER_STATUSES,
   STATUS_TIMESTAMP,
   WITH_DRIVER,
@@ -25,6 +27,11 @@ describe('order statuses', () => {
 
   it('counts arrived as with a driver (§6.7: a driver at the door is not free)', () => {
     expect(WITH_DRIVER).toEqual(['assigned', 'onTheWay', 'arrived']);
+  });
+
+  it('puts on the road only the statuses after setting out, before delivering (PLAN 6.1)', () => {
+    expect(ON_THE_ROAD).toEqual(['onTheWay', 'arrived']);
+    expect(ORDER_STATUSES.filter(isOnTheRoad)).toEqual(['onTheWay', 'arrived']);
   });
 
   it('makes alive the pending order plus those with a driver', () => {

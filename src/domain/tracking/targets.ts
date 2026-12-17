@@ -1,6 +1,7 @@
 import type { Order } from '../orders/order';
-import { isWithDriver } from '../orders/status';
+import { isOnTheRoad, isWithDriver } from '../orders/status';
 import type { ShiftStatus } from '../shifts/status';
+import type { OrderTracking } from './order-tracking';
 import type { DriverLocation, LocationState, TrackedPosition } from './position';
 
 type CarriedOrder = Pick<Order, 'driverUid' | 'status'>;
@@ -24,30 +25,33 @@ export function locationStateOf(
 }
 
 /**
- * The tracking key the driver publishes to: the one of the order it carries, read from its
- * contact (only readable while the order is with it). Null without such an order, and for an
- * order with no key (phone orders, orders older than the tracking).
+ * The tracking key the driver publishes to (PLAN 6.1, §11 2026-12-16): the one it created when
+ * it set out with the order (`OrderTracking`), only while the order is on the road (`onTheWay`,
+ * `arrived`) and the shift is not paused. Null before it sets out, on pause, for an order of
+ * another driver and for an order without tracking (phone orders, orders older than it).
  */
 export function trackingKeyToPublish(
+  shiftStatus: ShiftStatus | null,
   order: CarriedOrder | null,
-  contact: { trackingKey: string | null } | null,
+  tracking: Pick<OrderTracking, 'key' | 'driverUid'> | null,
   uid: string,
 ): string | null {
-  if (!carries(order, uid) || contact === null) return null;
-  return contact.trackingKey;
+  if (shiftStatus !== 'approved') return null;
+  if (order === null || order.driverUid !== uid || !isOnTheRoad(order.status)) return null;
+  return tracking !== null && tracking.driverUid === uid ? tracking.key : null;
 }
 
 /**
- * The position the customer may see for its order: only the one of the driver the order names,
- * and only while the order is with that driver. Anything else under the key (a driver the order
- * left, a position someone else wrote) is never shown.
+ * The position the customer may see for its order: read from the entry of the driver the order
+ * names, and shown only while the order is on the road with that driver. Anything else (a driver
+ * the order left, an order not yet out) is never shown.
  */
 export function shownTracking(
   position: TrackedPosition | null,
   order: CarriedOrder,
 ): TrackedPosition | null {
   if (position === null || order.driverUid === null) return null;
-  return carries(order, position.driverUid) ? position : null;
+  return position.driverUid === order.driverUid && isOnTheRoad(order.status) ? position : null;
 }
 
 /**

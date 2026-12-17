@@ -31,7 +31,7 @@ export interface DriverLocation extends GpsFix {
   at: Date;
 }
 
-/** `/orderTracking/{trackingKey}`: the position of the driver carrying one order. */
+/** `/orderTracking/{key}/{driverUid}`: the position of the driver carrying one order. */
 export type TrackedPosition = Omit<DriverLocation, 'state'>;
 
 // The same shape the rules accept for keys: 20 letters and digits, like an automatic id of

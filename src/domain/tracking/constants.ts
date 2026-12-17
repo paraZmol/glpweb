@@ -31,3 +31,9 @@ export const FULL_TURN_DEGREES = 360;
  * entries of accounts that are not its drivers are dropped by whoever reads (`visibleLocations`).
  */
 export const MAX_LISTENED_LOCATIONS = 100;
+
+/**
+ * A position older than this is orphaned (an app that never closed its shift): whoever holds the
+ * key may remove it, and the office's map does when it opens (rules: ts older than 43200000 ms).
+ */
+export const ORPHAN_AFTER_SECONDS = 12 * 60 * 60;

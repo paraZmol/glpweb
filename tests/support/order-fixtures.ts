@@ -60,5 +60,4 @@ export const CONTACT: OrderContact = {
     reference: 'Portón verde',
   },
   createdAt: ORDER_AT,
-  trackingKey: null,
 };
