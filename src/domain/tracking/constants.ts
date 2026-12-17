@@ -37,3 +37,10 @@ export const MAX_LISTENED_LOCATIONS = 100;
  * key may remove it, and the office's map does when it opens (rules: ts older than 43200000 ms).
  */
 export const ORPHAN_AFTER_SECONDS = 12 * 60 * 60;
+
+/**
+ * A disconnected position becomes removable by whoever holds the key only after this long (rules:
+ * online false and ts older than 120000 ms), so a removal armed with onDisconnect never catches a
+ * driver on a short cut (§11 2026-12-16).
+ */
+export const OFFLINE_REMOVABLE_AFTER_SECONDS = 2 * 60;

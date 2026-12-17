@@ -303,7 +303,7 @@ export function watchServerTimeOffset(onChange: (offsetMs: number) => void): Uns
 
 /**
  * Removes these entries of `d` under `key`, one by one; returns how many went. The rules let
- * anyone holding the key remove only an entry that is disconnected or orphaned (§11
+ * anyone holding the key remove only an entry disconnected for more than 2 min or orphaned (§11
  * 2026-12-16), so pick them with `orphanedLocations` (a map of the office when it opens) or
  * `leftUnderOldKey` (right after renewing the key). Best effort: an entry that came back to life
  * meanwhile is refused and stays.
@@ -324,6 +324,44 @@ export async function removeLocations(
       ),
     );
     return results.filter((result) => result.status === 'fulfilled').length;
+  } finally {
+    release();
+  }
+}
+
+/**
+ * The entry of the driver under the key of an order's tracking, once (null when there is none):
+ * to clean a tracking left behind (`isTrackingLeftBehind`).
+ */
+export async function readOrderTracking(where: {
+  trackingKey: string;
+  driverUid: string;
+}): Promise<TrackedPosition | null> {
+  const release = holdRealtime();
+  try {
+    const snapshot = await guardedRealtime(() =>
+      get(ref(heldDatabase(), realtimePaths.orderTracking(where.trackingKey, where.driverUid))),
+    );
+    return parseTrackedPosition(where.driverUid, snapshot.val());
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Removes the entry of the driver under the key of an order's tracking. The rules let anyone
+ * holding the key remove it only once orphaned (§11 2026-12-16): check it with
+ * `isTrackingLeftBehind` first. Throws `PermissionDeniedError` if it is not.
+ */
+export async function removeOrderTracking(where: {
+  trackingKey: string;
+  driverUid: string;
+}): Promise<void> {
+  const release = holdRealtime();
+  try {
+    await guardedRealtime(() =>
+      remove(ref(heldDatabase(), realtimePaths.orderTracking(where.trackingKey, where.driverUid))),
+    );
   } finally {
     release();
   }

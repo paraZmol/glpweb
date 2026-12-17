@@ -59,16 +59,19 @@ Sus reglas no leen Firestore y no hay servidor: **no hay espejo del rol**. El ac
 - `/locations/{d}/{llave}/{uid}`: lo escribe solo esa cuenta y solo donde dice su puntero
   `/publishers/{uid}/location`; se lee bajo una llave con forma válida, nunca se lista
   `/locations/{d}`. Nadie borra el nodo entero de una llave; otra cuenta con la llave solo puede
-  quitar una entrada desconectada o huérfana (más de 12 h): el mapa de la oficina limpia las
-  huérfanas al abrir y el titular, tras renovar, las desconectadas de la vieja
-  (`src/features/location/live-positions-cleanup.ts`).
+  quitar una entrada desconectada hace más de 2 min (`online: false` y `ts` de más de 120000 ms;
+  así un borrado armado con `onDisconnect` no alcanza un corte breve) o huérfana (más de 12 h):
+  el mapa de la oficina limpia las huérfanas al abrir y el titular, tras renovar, las que puede
+  de la vieja (`isRemovableByOthers`, `src/features/location/live-positions-cleanup.ts`).
 - Seguimiento de un pedido: la llave la crea el repartidor en
   `/distributors/{d}/orderTracking/{id}` = `{ key, driverUid, customerUid, startedAt }`, solo en
-  la misma petición que pasa el pedido a `onTheWay` (pedidos de la app); la leen su cliente y ese
+  la misma petición que pasa el pedido a `onTheWay` (pedidos de la app); se crea una sola vez y
+  nadie la reescribe (un pedido en camino no se reasigna); la leen su cliente y ese
   repartidor, nunca la oficina. En Realtime Database, `/orderTracking/{llave}/{uid}`: cada cuenta
   escribe solo su entrada (con su puntero `/publishers/{uid}/tracking`) y el cliente lee solo la
   del repartidor del pedido (`shownTracking`). Se publica solo en `onTheWay`/`arrived`, nunca en
-  pausa, y se borra al entregar.
+  pausa, y se borra al entregar; si quedó, la pantalla del cliente la quita con el pedido fuera
+  de camino y la entrada de más de 12 h (`clearOrphanedTracking`).
 - Forma validada: lat/lng en rango, precisión ≤ 50 m, rumbo y velocidad opcionales acotados,
   estado `free|busy|paused`, `online`, `ts == now` (hora del servidor) y ≥ 2 s entre escrituras;
   ningún otro campo ni prioridad. `onDisconnect()` solo puede poner `online: false`.

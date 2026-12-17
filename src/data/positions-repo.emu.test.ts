@@ -1,13 +1,19 @@
 // PLAN 6.1 (§11 2026-12-16): live positions against the emulators, through the repositories the
 // screens will use. The key of the positions comes from Firestore; the publisher writes to
 // Realtime Database; switching a driver off renews the key and shuts it out.
-import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import {
+  initializeTestEnvironment,
+  type RulesTestContext,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { get, ref, set } from 'firebase/database';
 import { doc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
 import { SEED_DISTRIBUTORS, SEED_ORDER_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
 import { signInAs } from '../../tests/support/emulated-session';
+import { clearOrphanedTracking } from '../features/location/live-positions-cleanup';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
 import { isTrackingKey } from '../domain/tracking/position';
 import type { DriverLocation, GpsFix, TrackedPosition } from '../domain/tracking/position';
@@ -297,5 +303,62 @@ describe('the tracking of an order — PLAN 6 criterion', () => {
     // A key it made up finds nothing.
     expect(await locationsOf('Made0up0Key000000000')).toEqual([]);
     expect(key).not.toBe('Made0up0Key000000000');
+  });
+});
+
+describe('a tracking left behind (§9, point c)', () => {
+  const KEY = 'Left0Behind000000001';
+  const where = { key: KEY, driverUid: driverA.uid };
+  const entryPath = `orderTracking/${KEY}/${driverA.uid}`;
+  const HOUR_MS = 60 * 60 * 1000;
+  /** The Realtime Database the app uses (`{project}-default-rtdb`), not the test env's own. */
+  const appDatabase = (context: RulesTestContext) =>
+    context.database(
+      `http://${EMULATOR_HOST}:${emulatorPorts().database}?ns=${EMULATOR_PROJECT_ID}-default-rtdb`,
+    );
+
+  /** An entry the driver's app never removed, written `hoursAgo` ago. */
+  async function leaveEntry(hoursAgo: number): Promise<void> {
+    await env.withSecurityRulesDisabled((context) =>
+      set(ref(appDatabase(context), entryPath), {
+        lat: FIX.point.lat,
+        lng: FIX.point.lng,
+        accuracy: FIX.accuracyMeters,
+        online: false,
+        ts: Date.now() - hoursAgo * HOUR_MS,
+      }),
+    );
+  }
+
+  const entryExists = async () => {
+    let exists = false;
+    await env.withSecurityRulesDisabled(async (context) => {
+      exists = (await get(ref(appDatabase(context), entryPath))).exists();
+    });
+    return exists;
+  };
+
+  it('the customer removes it once the order is off the road and it is orphaned', async () => {
+    await leaveEntry(13);
+    await signInAs(customer);
+    expect(await clearOrphanedTracking({ status: 'delivered' }, where, new Date())).toBe(true);
+    expect(await entryExists()).toBe(false);
+  });
+
+  it('keeps it while the order is on the road, or while it is not orphaned', async () => {
+    await leaveEntry(13);
+    await signInAs(customer);
+    expect(await clearOrphanedTracking({ status: 'arrived' }, where, new Date())).toBe(false);
+    await leaveEntry(1);
+    expect(await clearOrphanedTracking({ status: 'cancelled' }, where, new Date())).toBe(false);
+    expect(await entryExists()).toBe(true);
+  });
+
+  it('finds nothing to remove when the driver removed it', async () => {
+    await env.withSecurityRulesDisabled((context) =>
+      set(ref(appDatabase(context), entryPath), null),
+    );
+    await signInAs(customer);
+    expect(await clearOrphanedTracking({ status: 'delivered' }, where, new Date())).toBe(false);
   });
 });
