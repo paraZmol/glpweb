@@ -414,6 +414,6 @@ correos.
   guarda operación y ventas en un lote y su app solo cree una operación firmada por la misma
   cuenta que las ventas; si no, recalcula y la reemplaza (permitido enseguida si la firmó otro; si
   la firmó él, una hora después de `computedAt`). Consulta de rango por `day` con `limit <= 31`.
-  Mutantes `DS01`–`DS48`.
+  Mutantes `DS01`–`DS50`.
 - **Cobertura en reglas**: sin trigonometría; distancia equirectangular con el coseno por serie
   y 0,1 % de margen (`coverageHolds`), igual que `haversineKm` dentro de 50 km.
