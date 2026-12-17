@@ -49,7 +49,9 @@ export function PhoneOrderSide({ products, ...props }: PhoneOrderSideProps) {
       products={products}
       promotions={hasFailed || !known ? NO_PROMOTIONS : known}
       onPricesChanged={promotions.reload}
-      onRetryPromotions={hasFailed ? promotions.reload : undefined}
+      onRetryPromotions={
+        hasFailed ? { retry: promotions.reload, busy: promotions.status === 'loading' } : undefined
+      }
     />
   );
 }

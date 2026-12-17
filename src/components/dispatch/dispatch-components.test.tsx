@@ -390,7 +390,7 @@ describe('the promotions of an order', () => {
 // PLAN 4.2 (user 2026-12-13): without the promotions the call is taken at list price, saying so.
 describe('the phone order without promotions', () => {
   it('says the order goes at list price, that the total shown is the one saved, and offers a retry', () => {
-    const markup = renderStatic(<PhoneOrderNoPromotions onRetry={() => undefined} />, {
+    const markup = renderStatic(<PhoneOrderNoPromotions retry={() => undefined} busy={false} />, {
       path: '/',
     });
     const text = textOf(markup);
@@ -399,6 +399,15 @@ describe('the phone order without promotions', () => {
     expect(text).toContain('a precio de lista: el total que ves es el que se guarda.');
     expect(text).toContain('Volver a cargar las promociones');
     expect(markup).toContain('role="status"');
+  });
+
+  it('keeps the retry busy while it reads, so it is not pressed twice', () => {
+    const markup = renderStatic(<PhoneOrderNoPromotions retry={() => undefined} busy />, {
+      path: '/',
+    });
+
+    expect(markup).toContain('aria-busy="true"');
+    expect(textOf(markup)).toContain('Cargando las promociones…');
   });
 });
 
