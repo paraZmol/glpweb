@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReportRange } from '../../domain/reports/range';
 import type { MemberRole } from '../../domain/tenancy/types';
 import { saveTextFile } from '../../lib/save-text-file';
-import { type CsvFile, exportOrdersCsv, exportShiftsCsv } from './export-csv';
+import type { CsvFile } from './export-csv';
 import { describeReportError, truncatedCsvNotice } from './report-messages';
 
 // The two CSV buttons of the owner (PLAN 8.2): read on the tap, saved on the device.
@@ -41,6 +41,8 @@ export function useCsvDownload(params: CsvDownloadParams) {
     setOutcome(null);
     const request = { ...params, now: new Date() };
     try {
+      // The exports and what they read stay out of the screen's chunk until a file is asked for.
+      const { exportOrdersCsv, exportShiftsCsv } = await import('./export-csv');
       const file =
         kind === 'orders'
           ? await exportOrdersCsv(request, params.driverNames)

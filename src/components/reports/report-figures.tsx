@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Stagger } from '@/components/motion/stagger';
 import { formatMoney } from '@/domain/money/format';
 import { onTimePercent } from '@/domain/reports/delivery-stats';
@@ -79,10 +80,10 @@ export function ReportFigures({ operation, sales }: ReportFiguresProps) {
           </p>
           <p className="mt-1 text-sm text-muted-foreground tabular-nums">
             {figure.detail.split(' · ').map((part, index) => (
-              <span key={part} className="whitespace-nowrap">
+              <Fragment key={part}>
                 {index > 0 && ' · '}
-                {part}
-              </span>
+                <span className="whitespace-nowrap">{part}</span>
+              </Fragment>
             ))}
           </p>
         </div>
