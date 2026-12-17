@@ -8,6 +8,12 @@ import { dismissStorageNotice } from '../support/storage-notice';
 import { publishWorkerVersion } from '../support/worker-version';
 
 test.use({ serviceWorkers: 'allow' });
+// The worker, the manifest and the install offer do not depend on the size of the screen (the
+// role walker and pwa-street look at both sizes): once is enough.
+test.skip(
+  ({ isMobile }) => !isMobile,
+  'Not about the screen size: runs once, under the phone project',
+);
 
 const OFFLINE_BANNER = 'Sin conexión. Mostrando lo último que se guardó.';
 const NEW_VERSION = 'Hay una versión nueva de Hornilla.';
@@ -152,9 +158,14 @@ test.describe('a new version', () => {
   });
 });
 
-/** A driver who never opened a shift, on `/reparto`, in a browser of `userAgent`. */
-async function idleDriver(browser: Browser, tag: string, userAgent?: string) {
-  const context = await browser.newContext(userAgent ? { userAgent } : {});
+type DriverBrowser = { userAgent?: string; serviceWorkers?: 'allow' | 'block' };
+
+/**
+ * A driver who never opened a shift, on `/reparto`. The worker is blocked unless asked for: the
+ * install offer needs none, and installing it downloads the whole app again.
+ */
+async function idleDriver(browser: Browser, tag: string, options: DriverBrowser = {}) {
+  const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   await dismissStorageNotice(context);
   const page = await context.newPage();
   await signInStaff(page, await createDriverWithoutShift(tag));
@@ -209,7 +220,9 @@ test('on an iPhone the driver reads the Share steps and can close them', async (
   browser,
 }, testInfo) => {
   needsEmulators();
-  const { context, page } = await idleDriver(browser, uniqueTag(testInfo), IPHONE_SAFARI);
+  const { context, page } = await idleDriver(browser, uniqueTag(testInfo), {
+    userAgent: IPHONE_SAFARI,
+  });
   const card = page.getByRole('region', { name: 'Instalar Hornilla' });
 
   await expect(card).toContainText('Compartir');
@@ -226,7 +239,9 @@ test('the worker keeps only files of the app, nothing of the signed-in person', 
   browser,
 }, testInfo) => {
   needsEmulators();
-  const { context, page } = await idleDriver(browser, uniqueTag(testInfo));
+  const { context, page } = await idleDriver(browser, uniqueTag(testInfo), {
+    serviceWorkers: 'allow',
+  });
   await waitForWorker(page);
   await page.getByRole('link', { name: 'Abrir jornada' }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu jornada.');

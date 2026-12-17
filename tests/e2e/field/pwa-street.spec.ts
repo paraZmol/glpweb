@@ -12,12 +12,18 @@ import { publishWorkerVersion } from '../support/worker-version';
 import { slowThreeG } from './street';
 
 test.use({ serviceWorkers: 'allow' });
+// Nothing here depends on the size of the screen, and the cases that look at the layout set
+// their own (360, 390 and 1440 px): once is enough. Each case installs the worker, which
+// downloads the whole app from the one preview server every worker of the run shares.
+test.skip(({ isMobile }) => !isMobile, 'Sets its own sizes: runs once, under the phone project');
 
 const OFFLINE_BANNER = 'Sin conexión. Mostrando lo último que se guardó.';
 const NEW_VERSION = 'Hay una versión nueva de Hornilla.';
 const UNSAVED = 'Lo que escribiste y no enviaste se perderá si actualizas ahora.';
 const STALLED = 'La actualización está tardando más de lo normal.';
 const STALLED_AGAIN = 'Si sigue igual, cierra y abre Hornilla.';
+/** How long "Actualizando…" waits before it gives up (UPDATE_STALL_MS), and a little more. */
+const STALL_MS = '00:11';
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -33,6 +39,10 @@ async function waitForWorker(page: Page) {
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
 }
+
+/** Waits until no transition or animation is running (a theme change fades its colours). */
+const animationsDone = (page: Page) =>
+  page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
 
 /** Every URL the worker keeps, across all its caches. */
 const cachedUrls = (page: Page) =>
@@ -56,8 +66,13 @@ async function offerInstall(page: Page) {
   });
 }
 
-async function idleDriver(browser: Browser, tag: string) {
-  const context = await browser.newContext({ serviceWorkers: 'allow' });
+/** `serviceWorkers: 'block'` for the cases about the install offer, which needs no worker. */
+async function idleDriver(
+  browser: Browser,
+  tag: string,
+  serviceWorkers: 'allow' | 'block' = 'allow',
+) {
+  const context = await browser.newContext({ serviceWorkers });
   await dismissStorageNotice(context);
   const page = await context.newPage();
   const account = await createDriverWithoutShift(tag);
@@ -128,7 +143,7 @@ test('an app already open as an installed app offers no installation', async ({
   browser,
 }, testInfo) => {
   needsEmulators();
-  const context = await browser.newContext({ serviceWorkers: 'allow' });
+  const context = await browser.newContext({ serviceWorkers: 'block' });
   await dismissStorageNotice(context);
   const page = await context.newPage();
   // What an installed app answers (Playwright cannot set this media feature).
@@ -178,7 +193,7 @@ test('the install card reads well and does not overflow at 390 and 1440, light a
   browser,
 }, testInfo) => {
   needsEmulators();
-  const { context, page } = await idleDriver(browser, uniqueTag(testInfo));
+  const { context, page } = await idleDriver(browser, uniqueTag(testInfo), 'block');
   await offerInstall(page);
   const card = page.getByRole('region', { name: 'Instalar Hornilla' });
   await expect(card).toBeVisible();
@@ -187,7 +202,7 @@ test('the install card reads well and does not overflow at 390 and 1440, light a
     for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize(size);
       await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(600);
+      await animationsDone(page);
       const noOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       );
@@ -208,8 +223,9 @@ test('the install card reads well and does not overflow at 390 and 1440, light a
 
 /** Bottom edge of `locator` and top edge of the bottom bar, after scrolling to the very end. */
 async function edgesAtTheEnd(page: Page, buttonName: string) {
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(300);
+  await page.evaluate(() =>
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+  );
   const button = await page.getByRole('button', { name: buttonName }).boundingBox();
   const bar = await page.getByRole('navigation', { name: 'Principal' }).boundingBox();
   return { buttonBottom: (button?.y ?? 0) + (button?.height ?? 0), barTop: bar?.y ?? 0 };
@@ -223,7 +239,7 @@ test('at 360 px, scrolled to the end, the card buttons stay above the bottom bar
   const tag = uniqueTag(testInfo);
   for (const userAgent of [undefined, IPHONE_SAFARI]) {
     const context = await browser.newContext({
-      serviceWorkers: 'allow',
+      serviceWorkers: 'block',
       viewport: { width: 360, height: 740 },
       ...(userAgent ? { userAgent } : {}),
     });
@@ -411,8 +427,9 @@ test.describe('a new version in the street', () => {
     context,
   }) => {
     needsEmulators();
-    test.setTimeout(90_000);
     await dismissStorageNotice(context);
+    // The 10 s the strip waits before calling it stalled pass on the page's clock, not the test's.
+    await page.clock.install();
     await page.goto('/');
     await waitForWorker(page);
     // The message that lets the new worker take over gets lost on the way.
@@ -424,13 +441,15 @@ test.describe('a new version in the street', () => {
     await expect(notice.getByRole('button', { name: 'Actualizando…' })).toBeVisible();
     // While it updates there is nothing to put off.
     await expect(notice.getByRole('button', { name: 'Después' })).toHaveCount(0);
-    await expect(notice).toContainText(STALLED, { timeout: 20_000 });
+    await page.clock.fastForward(STALL_MS);
+    await expect(notice).toContainText(STALLED);
     await expect(notice).not.toContainText(STALLED_AGAIN);
     await expect(notice.getByRole('button', { name: 'Después' })).toBeEnabled();
     // A second try that fails too says what is left to do.
     await notice.getByRole('button', { name: 'Intentar de nuevo' }).click();
     await expect(notice.getByRole('button', { name: 'Actualizando…' })).toBeVisible();
-    await expect(notice).toContainText(STALLED_AGAIN, { timeout: 20_000 });
+    await page.clock.fastForward(STALL_MS);
+    await expect(notice).toContainText(STALLED_AGAIN);
     await page.evaluate(() => {
       const saved = (window as unknown as { hornillaPostMessage: ServiceWorker['postMessage'] })
         .hornillaPostMessage;
