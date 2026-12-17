@@ -20,7 +20,9 @@ const areas = {
   office: () => import('./pages/office'),
   // Screens of the office opened now and then: they stay out of the chunk of every other one.
   officeTeam: () => import('./pages/office/team'),
-  officeShifts: () => import('./pages/office/shifts-area'),
+  officeShifts: () => import('./pages/office/shifts'),
+  // The settlement of one shift, opened from the list: apart, so the list paints with less code.
+  officeShift: () => import('./pages/office/shift-detail'),
   officePromotions: () => import('./pages/office/promotions'),
   officeReports: () => import('./pages/office/reports-area'),
   platform: () => import('./pages/platform'),
@@ -136,7 +138,7 @@ const accountRoutes: RouteObject = {
         { path: ROUTES.officeHome, lazy: from('office', (m) => m.OfficeHomePage) },
         { path: ROUTES.officeOrders, lazy: from('office', (m) => m.OrdersPage) },
         { path: ROUTES.officeShifts, lazy: from('officeShifts', (m) => m.ShiftsPage) },
-        { path: ROUTES.officeShift, lazy: from('officeShifts', (m) => m.ShiftPage) },
+        { path: ROUTES.officeShift, lazy: from('officeShift', (m) => m.ShiftPage) },
         { path: ROUTES.officeProfile, lazy: from('officeTeam', (m) => m.EditProfilePage) },
         { path: ROUTES.officeCatalog, lazy: from('office', (m) => m.CatalogPage) },
         { path: ROUTES.officePromotions, lazy: from('officePromotions', (m) => m.PromotionsPage) },
