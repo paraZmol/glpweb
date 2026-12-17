@@ -355,6 +355,10 @@ describe('the tracking key of an order', () => {
     await assertFails(place(newContact(CUSTOMER_UID, { trackingKey })));
   });
 
+  it('refuses a field more beside the key', async () => {
+    await assertFails(place(newContact(CUSTOMER_UID, { trackingKey: ORDER_KEY, note: 'x' })));
+  });
+
   it('never in a phone order: it has no customer to follow it', async () => {
     const phone = (contact: Record<string, unknown>) =>
       placeOrder(as('dispatcher-a'), {
