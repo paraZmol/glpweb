@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { SEED_USERS } from '../../seed/data';
 import { DESKTOP, runOncePerActorDevices, test } from '../support/actors';
 import { expectNoViolationsEverywhere as noViolations } from '../support/axe-looks';
-import { openSeedRange, SEED_FROM, SEED_TO } from '../support/report-range';
+import { openSeedRange, seedHistoryRange } from '../support/report-range';
 import { signInAs } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 import { tabTo } from '../support/tab-to';
@@ -38,10 +38,10 @@ test.describe('axe at 390 and 1440 px, light and dark', () => {
     await expect(heading(page)).toBeVisible();
     await expect(page.getByText(/^Leído/)).toBeVisible();
     await noViolations(page, 'reports, today');
-    await openSeedRange(page);
+    const seeded = await openSeedRange(page);
     await noViolations(page, 'reports, range with figures, owner');
-    await page.getByLabel('Desde').fill(SEED_TO);
-    await page.getByLabel('Hasta').fill(SEED_FROM);
+    await page.getByLabel('Desde').fill(seeded.to);
+    await page.getByLabel('Hasta').fill(seeded.from);
     await page.getByRole('button', { name: 'Ver el reporte de estas fechas' }).click();
     await expect(page.getByLabel('Desde')).toHaveAccessibleDescription(
       'La fecha de inicio va antes que la de fin.',
@@ -63,6 +63,7 @@ test.describe('axe at 390 and 1440 px, light and dark', () => {
 test('the owner reaches the range, the dates, print and CSV with the keyboard, and the focus never falls to the page', async ({
   actors,
 }) => {
+  const seeded = await seedHistoryRange();
   const owner = await actors.openSeed('ownerA');
   const { page } = owner;
   await page.goto(REPORTS);
@@ -89,9 +90,9 @@ test('the owner reaches the range, the dates, print and CSV with the keyboard, a
   await expect(from).toBeVisible();
   expect(await focusOn(page)).toContain('Otras fechas');
   await tabTo(page, from);
-  await from.fill(SEED_TO);
+  await from.fill(seeded.to);
   await tabTo(page, to);
-  await to.fill(SEED_FROM);
+  await to.fill(seeded.from);
   await tabTo(page, submit);
 
   // A mistake: the message is on "Desde" and the focus stays on a control, never on the page.
@@ -101,11 +102,13 @@ test('the owner reaches the range, the dates, print and CSV with the keyboard, a
   expect(await focusOn(page), 'after an error the focus stays on a control').not.toBe('nowhere');
 
   // Fixed: the report of those dates, and the focus is still on the button that asked for it.
-  await from.fill(SEED_FROM);
-  await to.fill(SEED_TO);
+  await from.fill(seeded.from);
+  await to.fill(seeded.to);
   await tabTo(page, submit);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Ver estas fechas' })).toBeFocused();
+  // Until the new report arrives the old one stays, dimmed and inert: wait for it to go.
+  await expect(page.getByText('Actualizando…')).toHaveCount(0);
   await expect(page.getByRole('main')).toContainText('S/ 1,098.00');
   await expect(from).not.toHaveAccessibleDescription(/\S/);
 

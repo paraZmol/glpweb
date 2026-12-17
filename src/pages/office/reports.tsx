@@ -120,9 +120,14 @@ export function ReportsPage() {
       ) : (
         <div
           aria-busy={isUpdating || undefined}
+          // The old report, dimmed while the new one is read, is not one to act on.
+          inert={isUpdating || undefined}
           className={cn('transition-opacity motion-base', isUpdating && 'opacity-60')}
         >
+          {/* A report of other days is another report: it replaces the old one instead of
+              pushing its figures around (no layout shift when a notice comes or goes). */}
           <ReportBody
+            key={`${shown.range.from}:${shown.range.to}`}
             report={shown}
             driverNames={driverNames}
             isToday={choice === 'today'}
