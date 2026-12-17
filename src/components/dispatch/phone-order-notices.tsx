@@ -80,13 +80,22 @@ export function PhoneOrderOutside() {
 
 /**
  * The promotions did not load (user 2026-12-13): the order can still be registered, at list
- * price, and the total on screen is the one written. The button reads them again.
+ * price, and the total on screen is the one written. The button reads them again, busy meanwhile.
  */
-export function PhoneOrderNoPromotions({ onRetry }: { onRetry: () => void }) {
+export type PromotionsRetry = { retry: () => void; busy: boolean };
+
+export function PhoneOrderNoPromotions({ retry, busy }: PromotionsRetry) {
   return (
     <InlineAlert tone="info" className={COMPACT}>
       <p>{PHONE_NO_PROMOTIONS_NOTICE}</p>
-      <Button variant="line" size="sm" className="mt-2 max-lg:mt-1.5" onClick={onRetry}>
+      <Button
+        variant="line"
+        size="sm"
+        className="mt-2 max-lg:mt-1.5"
+        loading={busy}
+        loadingLabel="Cargando las promociones…"
+        onClick={retry}
+      >
         {PHONE_NO_PROMOTIONS_RETRY}
       </Button>
     </InlineAlert>

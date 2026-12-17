@@ -9,7 +9,7 @@ import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { PhoneOrderFields } from './phone-order-fields';
 import { PhoneOrderCart } from './phone-order-cart';
-import { PhoneOrderIntro } from './phone-order-notices';
+import { PhoneOrderIntro, type PromotionsRetry } from './phone-order-notices';
 import { PhoneOrderPin } from './phone-order-pin';
 import { PhoneOrderSummary } from './phone-order-summary';
 
@@ -32,7 +32,7 @@ type PhoneOrderPanelProps = {
    * The promotions could not be read (user 2026-12-13): the form prices at list price, says so
    * and offers to read them again.
    */
-  onRetryPromotions?: (() => void) | undefined;
+  onRetryPromotions?: PromotionsRetry | undefined;
   /** What was typed: it lives in the page, so it survives opening another order. */
   draft: PhoneDraft;
   /** Asks to throw the order away (the page asks first if something was typed). */
