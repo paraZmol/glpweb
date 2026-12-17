@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { writeDocument } from '../support/emulator-admin';
 import {
@@ -23,7 +23,8 @@ test.slow();
 // User 2026-12-06: the driver who waits for the office and the customer who follows an order
 // learn of each step by themselves, with nothing tapped, and only while their tab is visible.
 
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const button = (within: Page | Locator, name: string | RegExp) =>
+  within.getByRole('button', { name });
 
 /** A shift of driver `key` that waits for the office (declared load, nothing approved). */
 async function requestShiftOf(shop: OwnDistributor, key: string): Promise<void> {
@@ -83,11 +84,14 @@ test('the central rejects a waiting shift: the driver, who taps nothing, is told
   await lookAway(two.page, 'hidden');
   for (const key of ['uno', 'dos']) {
     const name = shop.person(key).displayName;
-    await cardOf(name).getByRole('button', { name: 'Rechazar' }).click();
-    await button(central.page, 'Rechazar jornada').click();
-    await central.page.getByLabel('Por qué no sale').fill(`Sin balones para ${name}`);
-    await button(central.page, 'Rechazar jornada').click();
+    const card = cardOf(name);
+    await card.getByRole('button', { name: 'Rechazar' }).click();
+    await button(card, 'Rechazar jornada').click();
+    await card.getByLabel('Por qué no sale').fill(`Sin balones para ${name}`);
+    await button(card, 'Rechazar jornada').click();
     await expect(central.page.getByText(`Rechazaste la salida de ${name}.`)).toBeVisible();
+    // The card keeps its form until the list is read again: the next one starts once it left.
+    await expect(card).toHaveCount(0);
   }
 
   await expect(one.page.getByText('La central no aprobó tu salida. Motivo:')).toBeVisible();
