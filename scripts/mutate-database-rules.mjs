@@ -23,7 +23,7 @@ const GOOGLE =
   "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'";
 // Each tree validates the same fields at its own depth: the indentation tells them apart.
 const AT_LOCATION = '\n              ';
-const AT_TRACKING = '\n          ';
+const AT_TRACKING = '\n            ';
 
 /** [id, what the broken rule would allow, text to find (exactly once), replacement]. */
 const MUTANTS = [
@@ -37,8 +37,8 @@ const MUTANTS = [
   [
     'R02',
     'positions read under a key of any shape',
-    ' && $key.matches(/^[A-Za-z0-9]{20}$/)",\n          ".write"',
-    '",\n          ".write"',
+    ' && $key.matches(/^[A-Za-z0-9]{20}$/)",\n          "$uid"',
+    '",\n          "$uid"',
   ],
   [
     'R03',
@@ -46,37 +46,61 @@ const MUTANTS = [
     '"$d": {\n',
     '"$d": {\n        ".read": "auth != null",\n',
   ],
-  // /locations/{d}/{key}: clearing a key
+  // /locations/{d}/{key}: nobody clears a whole key (§11 2026-12-16)
   [
     'R04',
-    'a key cleared with any session',
-    `"${GOOGLE} && !newData.exists()"`,
-    '"!newData.exists()"',
-  ],
-  [
-    'R05',
-    'anything written under a key by whoever holds it',
-    ' && !newData.exists()",\n          "$uid"',
-    '",\n          "$uid"',
+    'a whole key cleared by whoever holds it',
+    '"$key": {\n          ".read"',
+    `"$key": {\n          ".write": "${GOOGLE} && !newData.exists()",\n          ".read"`,
   ],
   // /locations/{d}/{key}/{uid}: write
   [
+    'R05',
+    'an entry written with any session',
+    `".write": "${GOOGLE} && $d.matches`,
+    '".write": "auth != null && $d.matches',
+  ],
+  [
     'R06',
     'an entry written by another account',
-    ' && auth.uid === $uid && $d.matches',
-    ' && $d.matches',
+    '((auth.uid === $uid && (!newData.exists() || newData.parent().parent().parent().parent()',
+    '((true && (!newData.exists() || newData.parent().parent().parent().parent()',
   ],
   [
     'R07',
     'an entry written without its pointer',
-    " && (!newData.exists() || newData.parent().parent().parent().parent().child('publishers').child($uid).child('location').val() === $d + '/' + $key)",
-    '',
+    " && (!newData.exists() || newData.parent().parent().parent().parent().child('publishers').child($uid).child('location').val() === $d + '/' + $key))",
+    ')',
   ],
   [
     'R08',
     'an entry under another key than the pointer names',
     "child('location').val() === $d + '/' + $key)",
     "child('location').val().beginsWith($d + '/'))",
+  ],
+  [
+    'R09',
+    'a live entry of another account removed',
+    "|| (!newData.exists() && (data.child('online').val() === false || data.child('ts').val() < now - 43200000)))",
+    '|| !newData.exists())',
+  ],
+  [
+    'R27',
+    'a connected entry of another account removed before it is orphaned',
+    "(data.child('online').val() === false || data.child('ts').val() < now - 43200000)",
+    "(data.child('online').val() === false || data.child('ts').val() < now)",
+  ],
+  [
+    'R28',
+    'an entry of another account removed while online and fresh',
+    "(data.child('online').val() === false || data.child('ts')",
+    "(data.child('online').val() !== null || data.child('ts')",
+  ],
+  [
+    'R29',
+    'an entry of another account written, not removed',
+    "|| (!newData.exists() && (data.child('online')",
+    "|| ((data.child('online')",
   ],
   // /locations/{d}/{key}/{uid}: shape
   [
@@ -100,8 +124,8 @@ const MUTANTS = [
   [
     'R13',
     'a position said online without a new time',
-    "(data.exists() && newData.child('online').val() === false && newData.child('ts')",
-    "(data.exists() && newData.child('ts')",
+    "'state', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('ts')",
+    "'state', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('ts')",
   ],
   [
     'R14',
@@ -172,8 +196,8 @@ const MUTANTS = [
   [
     'R25',
     'a priority on a position (junk stored and sent beside it)',
-    " && newData.getPriority() === null && newData.child('lat')",
-    " && newData.child('lat')",
+    "data.child('state').val())) && newData.getPriority() === null && newData.child('lat')",
+    "data.child('state').val())) && newData.child('lat')",
   ],
   [
     'R26',
@@ -181,18 +205,18 @@ const MUTANTS = [
     "newData.child('state').getPriority() === null && ",
     '',
   ],
-  // /orderTracking/{key}
+  // /orderTracking/{key}/{uid}
   [
     'R30',
     'a tracking read with any session',
-    `".read": "${GOOGLE} && $key.matches(/^[A-Za-z0-9]{20}$/)",\n        ".write"`,
-    '".read": "auth != null && $key.matches(/^[A-Za-z0-9]{20}$/)",\n        ".write"',
+    `".read": "${GOOGLE} && $key.matches(/^[A-Za-z0-9]{20}$/)",\n          ".write"`,
+    '".read": "auth != null && $key.matches(/^[A-Za-z0-9]{20}$/)",\n          ".write"',
   ],
   [
     'R31',
     'a tracking read under a key of any shape',
-    `".read": "${GOOGLE} && $key.matches(/^[A-Za-z0-9]{20}$/)",\n        ".write"`,
-    `".read": "${GOOGLE}",\n        ".write"`,
+    `".read": "${GOOGLE} && $key.matches(/^[A-Za-z0-9]{20}$/)",\n          ".write"`,
+    `".read": "${GOOGLE}",\n          ".write"`,
   ],
   [
     'R32',
@@ -202,27 +226,27 @@ const MUTANTS = [
   ],
   [
     'R33',
-    'a tracking that names another driver',
-    "(newData.child('driverUid').val() === auth.uid && ",
-    '(',
+    'every entry of a key read at once',
+    '"orderTracking": {\n      "$key": {\n',
+    '"orderTracking": {\n      "$key": {\n        ".read": "auth != null",\n',
   ],
   [
     'R34',
     'a tracking written without its pointer',
-    " && newData.parent().parent().child('publishers').child(auth.uid).child('tracking').val() === $key))",
-    '))',
+    " && (!newData.exists() || newData.parent().parent().parent().child('publishers').child($uid).child('tracking').val() === $key))",
+    ')',
   ],
   [
     'R35',
-    'a tracking removed with any session',
-    `".write": "${GOOGLE} && $key.matches(/^[A-Za-z0-9]{20}$/) && (`,
-    '".write": "$key.matches(/^[A-Za-z0-9]{20}$/) && (',
+    'a tracking written with any session',
+    `".write": "${GOOGLE} && $key.matches(/^[A-Za-z0-9]{20}$/) && ((`,
+    '".write": "$key.matches(/^[A-Za-z0-9]{20}$/) && ((',
   ],
   [
     'R36',
-    'a tracking taken over without a new time',
-    "newData.child('driverUid').val() === data.child('driverUid').val() && ",
-    '',
+    'the tracking entry of another driver written (taken over)',
+    "&& ((auth.uid === $uid && (!newData.exists() || newData.parent().parent().parent().child('publishers')",
+    "&& ((true && (!newData.exists() || newData.parent().parent().parent().child('publishers')",
   ],
   [
     'R37',
@@ -250,9 +274,9 @@ const MUTANTS = [
   ],
   [
     'R41',
-    'a field more in a tracking (a state, a phone)',
-    `"$other": {${AT_TRACKING}".validate": false\n        }\n      }\n    },\n    "publishers"`,
-    `"$other": {${AT_TRACKING}".validate": true\n        }\n      }\n    },\n    "publishers"`,
+    'a field more in a tracking (a state, a driver, a phone)',
+    `"$other": {${AT_TRACKING}".validate": false\n          }\n        }\n      }\n    },\n    "publishers"`,
+    `"$other": {${AT_TRACKING}".validate": true\n          }\n        }\n      }\n    },\n    "publishers"`,
   ],
   [
     'R42',
@@ -263,14 +287,32 @@ const MUTANTS = [
   [
     'R43',
     'a priority on a tracking',
-    " && newData.getPriority() === null && newData.child('driverUid')",
-    " && newData.child('driverUid')",
+    "data.child('speed').val())) && newData.getPriority() === null && newData.child('lat')",
+    "data.child('speed').val())) && newData.child('lat')",
   ],
   [
     'R44',
     'a priority on a field of a tracking',
-    "newData.child('driverUid').getPriority() === null && ",
-    '',
+    `newData.child('speed').getPriority() === null && newData.child('online').getPriority() === null && newData.child('ts').getPriority() === null",\n          "lat"`,
+    `newData.child('online').getPriority() === null && newData.child('ts').getPriority() === null",\n          "lat"`,
+  ],
+  [
+    'R47',
+    'a tracking said online without a new time',
+    "'accuracy', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('ts')",
+    "'accuracy', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('ts')",
+  ],
+  [
+    'R45',
+    'a live tracking of another driver removed',
+    "|| (!newData.exists() && data.child('ts').val() < now - 43200000))",
+    '|| !newData.exists())',
+  ],
+  [
+    'R46',
+    'a tracking of another driver removed before it is orphaned',
+    "!newData.exists() && data.child('ts').val() < now - 43200000))\"",
+    "!newData.exists() && data.child('ts').val() < now))\"",
   ],
   // /publishers/{uid}
   [
@@ -288,13 +330,13 @@ const MUTANTS = [
   [
     'R52',
     'the position pointer of another account',
-    "'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || !newData",
-    "'google.com' && (!data.exists() || newData.val() === data.val() || !newData",
+    "'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().parent().child('locations')",
+    "'google.com' && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().parent().child('locations')",
   ],
   [
     'R53',
     'a second live tracking: the pointer moves while its own tracking stands',
-    "|| newData.parent().parent().parent().child('orderTracking').child(data.val()).child('driverUid').val() !== $uid)",
+    "|| !newData.parent().parent().parent().child('orderTracking').child(data.val()).child($uid).exists())",
     '|| true)',
   ],
   [
@@ -312,8 +354,8 @@ const MUTANTS = [
   [
     'R56',
     'the tracking pointer of another account',
-    "'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || newData",
-    "'google.com' && (!data.exists() || newData.val() === data.val() || newData",
+    "'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().parent().child('orderTracking')",
+    "'google.com' && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().parent().child('orderTracking')",
   ],
   [
     'R57',

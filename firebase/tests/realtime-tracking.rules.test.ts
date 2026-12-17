@@ -190,6 +190,11 @@ describe('a tracking has the shape the rules accept', () => {
     await assertSucceeds(onDisconnect(ref(as(DRIVER), node)).update({ online: false }));
     await assertSucceeds(update(ref(as(DRIVER), node), { online: false }));
   });
+
+  it('refuses saying it is online again without a new server time', async () => {
+    await seedTracking(DRIVER, ORDER_KEY, { online: false });
+    await assertFails(update(ref(as(DRIVER), node), { online: true }));
+  });
 });
 
 describe('who reads a tracking', () => {
