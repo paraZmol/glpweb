@@ -13,7 +13,7 @@ test.use({ serviceWorkers: 'allow' });
 
 const OFFLINE_BANNER = 'Sin conexión. Mostrando lo último que se guardó.';
 const NEW_VERSION = 'Hay una versión nueva de Hornilla.';
-const UNSAVED = 'Tienes algo sin guardar en esta pantalla. Si actualizas ahora, se pierde.';
+const UNSAVED = 'Lo que escribiste y no enviaste se perderá si actualizas ahora.';
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -122,6 +122,8 @@ test.describe('a new version', () => {
     await expect(field).toHaveValue('-12.0464');
     await notice.getByRole('button', { name: 'Seguir editando' }).click();
     await expect(notice).toContainText(NEW_VERSION);
+    // The button that held the focus went: it is back on the field being edited.
+    await expect(field).toBeFocused();
 
     await notice.getByRole('button', { name: 'Actualizar' }).click();
     await notice.getByRole('button', { name: 'Actualizar igual' }).click();
@@ -179,6 +181,13 @@ test('the driver is offered to install, can do it and can close it for good', as
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
   await offerInstall(page);
   await expect(card).toHaveCount(0);
+
+  // Closed on the home, it still has a way: the quiet panel of their account.
+  await page.getByRole('link', { name: 'Cuenta' }).first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu cuenta.');
+  await offerInstall(page);
+  await page.getByRole('button', { name: 'Instalar' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-install-asked', 'yes');
   await context.close();
 });
 

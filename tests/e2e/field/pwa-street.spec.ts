@@ -17,7 +17,11 @@ test.use({ serviceWorkers: 'allow' });
 
 const OFFLINE_BANNER = 'Sin conexión. Mostrando lo último que se guardó.';
 const NEW_VERSION = 'Hay una versión nueva de Hornilla.';
-const UNSAVED = 'Tienes algo sin guardar en esta pantalla. Si actualizas ahora, se pierde.';
+const UNSAVED = 'Lo que escribiste y no enviaste se perderá si actualizas ahora.';
+const STALLED = 'La actualización está tardando más de lo normal.';
+const STALLED_AGAIN = 'Si sigue igual, cierra y abre Hornilla.';
+const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 const needsEmulators = () =>
   test.skip(
@@ -204,6 +208,40 @@ test('the install card reads well and does not overflow at 390 and 1440, light a
   await context.close();
 });
 
+/** Bottom edge of `locator` and top edge of the bottom bar, after scrolling to the very end. */
+async function edgesAtTheEnd(page: Page, buttonName: string) {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const button = await page.getByRole('button', { name: buttonName }).boundingBox();
+  const bar = await page.getByRole('navigation', { name: 'Principal' }).boundingBox();
+  return { buttonBottom: (button?.y ?? 0) + (button?.height ?? 0), barTop: bar?.y ?? 0 };
+}
+
+// Found by the ux reviewer: at 360 px the last buttons of the card must not end under the bar.
+test('at 360 px, scrolled to the end, the card buttons stay above the bottom bar', async ({
+  browser,
+}, testInfo) => {
+  needsEmulators();
+  const tag = uniqueTag(testInfo);
+  for (const userAgent of [undefined, IPHONE_SAFARI]) {
+    const context = await browser.newContext({
+      serviceWorkers: 'allow',
+      viewport: { width: 360, height: 740 },
+      ...(userAgent ? { userAgent } : {}),
+    });
+    await dismissStorageNotice(context);
+    const page = await context.newPage();
+    await signInStaff(page, await createDriverWithoutShift(`${tag}${userAgent ? 'i' : 'a'}`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+    if (!userAgent) await offerInstall(page);
+    for (const name of userAgent ? ['Entendido'] : ['Instalar', 'Ahora no']) {
+      const { buttonBottom, barTop } = await edgesAtTheEnd(page, name);
+      expect(buttonBottom, `"${name}" under the bar`).toBeLessThanOrEqual(barTop);
+    }
+    await context.close();
+  }
+});
+
 test('on a slow 3G road the first visit shows the app and the worker finishes in the background', async ({
   browser,
 }) => {
@@ -386,7 +424,7 @@ test.describe('a new version in the street', () => {
     context,
   }) => {
     needsEmulators();
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     await dismissStorageNotice(context);
     await page.goto('/');
     await waitForWorker(page);
@@ -397,10 +435,15 @@ test.describe('a new version in the street', () => {
     });
     const notice = await pressUpdate(page);
     await expect(notice.getByRole('button', { name: 'Actualizando…' })).toBeVisible();
-    await expect(notice).toContainText('La actualización está tardando más de lo normal.', {
-      timeout: 20_000,
-    });
+    // While it updates there is nothing to put off.
+    await expect(notice.getByRole('button', { name: 'Después' })).toHaveCount(0);
+    await expect(notice).toContainText(STALLED, { timeout: 20_000 });
+    await expect(notice).not.toContainText(STALLED_AGAIN);
     await expect(notice.getByRole('button', { name: 'Después' })).toBeEnabled();
+    // A second try that fails too says what is left to do.
+    await notice.getByRole('button', { name: 'Intentar de nuevo' }).click();
+    await expect(notice.getByRole('button', { name: 'Actualizando…' })).toBeVisible();
+    await expect(notice).toContainText(STALLED_AGAIN, { timeout: 20_000 });
     await page.evaluate(() => {
       const saved = (window as unknown as { hornillaPostMessage: ServiceWorker['postMessage'] })
         .hornillaPostMessage;
@@ -408,6 +451,63 @@ test.describe('a new version in the street', () => {
     });
     await notice.getByRole('button', { name: 'Intentar de nuevo' }).click();
     await expectUpdatedWithoutAsking(page);
+  });
+
+  // ux reviewer: the driver's buttons are 56 px, apart, and the focus never gets lost.
+  test('on the driver routes the strip has 56 px buttons and gives the focus back', async ({
+    browser,
+  }, testInfo) => {
+    needsEmulators();
+    const { context, page } = await idleDriver(browser, uniqueTag(testInfo));
+    await page.setViewportSize({ width: 360, height: 740 });
+    await waitForWorker(page);
+    await page.getByRole('link', { name: 'Abrir jornada' }).first().click();
+    const field = page.getByLabel('Kilometraje al salir');
+    await field.fill('12345');
+    const notice = await pressUpdate(page);
+    await expect(notice).toContainText(UNSAVED);
+    const keep = notice.getByRole('button', { name: 'Seguir editando' });
+    const force = notice.getByRole('button', { name: 'Actualizar igual' });
+    const [keepBox, forceBox] = [await keep.boundingBox(), await force.boundingBox()];
+    expect(keepBox?.height).toBe(56);
+    expect(forceBox?.height).toBe(56);
+    const sameRow = Math.abs((keepBox?.y ?? 0) - (forceBox?.y ?? 0)) < 1;
+    const gap = sameRow
+      ? (forceBox?.x ?? 0) - ((keepBox?.x ?? 0) + (keepBox?.width ?? 0))
+      : (forceBox?.y ?? 0) - ((keepBox?.y ?? 0) + (keepBox?.height ?? 0));
+    expect(gap).toBeGreaterThanOrEqual(12);
+
+    await keep.click();
+    await expect(field).toBeFocused();
+    // Nothing typed left on screen: "Después" gives the focus to the heading of the screen.
+    await field.fill('');
+    await notice.getByRole('button', { name: 'Después' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await context.close();
+  });
+
+  test('scrolled down, coming back to the home of the area shows the strip again', async ({
+    browser,
+  }, testInfo) => {
+    needsEmulators();
+    const { context, page } = await idleDriver(browser, uniqueTag(testInfo));
+    await page.setViewportSize({ width: 360, height: 640 });
+    await waitForWorker(page);
+    await offerInstall(page);
+    await publish(page);
+    const notice = page.getByRole('region', { name: 'Versión nueva' });
+    await expect(notice).toContainText(NEW_VERSION);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(notice).not.toBeInViewport();
+    await page.getByRole('link', { name: 'Jornada', exact: true }).first().click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu jornada.');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+    // Whole, not cut by the scroll kept from before.
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await context.close();
   });
 
   test('"Después" keeps the person where they are; no signal does not break the check', async ({

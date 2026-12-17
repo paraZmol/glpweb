@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { declareUnsavedWork, hasUnsavedWork, watchEditedForms } from './edited-forms';
+import {
+  declareUnsavedWork,
+  hasUnsavedWork,
+  lastEditedField,
+  watchEditedForms,
+} from './edited-forms';
 
 /** Just enough of an element: `matches` by tag, and a place in a form. */
 class FakeElement extends EventTarget {
@@ -148,5 +153,18 @@ describe('unsaved work', () => {
     expect(hasUnsavedWork()).toBe(true);
     withdraw();
     expect(hasUnsavedWork()).toBe(false);
+  });
+
+  it('gives back the field edited last that still holds unsent work', () => {
+    const first = new FakeElement('input');
+    const second = new FakeElement('input');
+    typeInto(first, 'Ana');
+    typeInto(second, 'Calle 5');
+    typeInto(first, 'Ana María');
+    expect(lastEditedField()).toBe(first);
+    first.isConnected = false;
+    expect(lastEditedField()).toBe(second);
+    second.isConnected = false;
+    expect(lastEditedField()).toBeNull();
   });
 });

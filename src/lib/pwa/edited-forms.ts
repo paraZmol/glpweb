@@ -35,7 +35,10 @@ function onFocus(event: Event) {
 
 function onEdit(event: Event) {
   const field = fieldOf(event);
-  if (field) editedFields.add(field);
+  if (!field) return;
+  // Kept in the order of the last edit: the newest is where the person was working.
+  editedFields.delete(field);
+  editedFields.add(field);
 }
 
 function onSubmit(event: Event) {
@@ -85,4 +88,10 @@ export function declareUnsavedWork(): () => void {
 /** Something on screen was typed or chosen and not sent yet. */
 export function hasUnsavedWork(): boolean {
   return declaredWork.size > 0 || [...editedFields].some(holdsUnsentWork);
+}
+
+/** The field the person edited last that still holds unsent work, to give the focus back to. */
+export function lastEditedField(): HTMLElement | null {
+  const pending = [...editedFields].filter(holdsUnsentWork);
+  return (pending.at(-1) as HTMLElement | undefined) ?? null;
 }
