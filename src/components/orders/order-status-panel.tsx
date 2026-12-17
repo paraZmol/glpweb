@@ -2,6 +2,7 @@ import type { Order } from '@/domain/orders/order';
 import type { PublicDistributor } from '@/domain/tenancy/types';
 import { CancelOrder } from './cancel-order';
 import { DistributorContact } from './distributor-card';
+import { OrderPaid } from './order-paid';
 import { RefreshLine } from './refresh-line';
 import { SafetyNotice } from './complaints-notice';
 import { RateOrder } from './rate-order';
@@ -38,6 +39,9 @@ export function OrderStatusPanel({
       {!isFinal && <RefreshLine seenAt={seenAt} isOffline={isOffline} onReload={onReload} />}
       <DistributorContact distributor={distributor} isListed={isListed} />
       <CancelOrder distributor={distributor} order={order} uid={uid} onDone={onReload} />
+      {order.status === 'delivered' && order.payment && (
+        <OrderPaid payment={order.payment} currency={order.currency} name={distributor.name} />
+      )}
       {/* Nobody rates its own delivery (rules, 2026-12-13): a driver who ordered for itself is not asked. */}
       {order.status === 'delivered' && order.driverUid !== uid && (
         <RateOrder

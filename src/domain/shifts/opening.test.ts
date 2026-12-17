@@ -85,7 +85,7 @@ describe('openingRefusal (one open shift per driver)', () => {
     expect(openingRefusal({ ...ok, previous: { status: 'closed' } })).toBeNull();
   });
 
-  it.each(['requested', 'approved', 'paused'] as const)(
+  it.each(['requested', 'approved', 'paused', 'closing'] as const)(
     'refuses a second shift while the last one is %s',
     (status) => {
       expect(openingRefusal({ ...ok, previous: { status } })).toBe('shiftOpen');
@@ -96,5 +96,48 @@ describe('openingRefusal (one open shift per driver)', () => {
     expect(openingRefusal({ ...ok, role: 'owner' })).toBe('notDriver');
     expect(openingRefusal({ ...ok, role: 'dispatcher' })).toBe('notDriver');
     expect(openingRefusal({ ...ok, writable: false })).toBe('readOnly');
+  });
+});
+
+// PLAN 5.1 (user 2026-12-15): a helper is never in two open shifts at once.
+describe('openingRefusal (a helper in one open shift)', () => {
+  const ok = { role: 'driver', writable: true, previous: null } as const;
+
+  it.each(['requested', 'approved', 'paused', 'closing'] as const)(
+    'refuses a helper whose other shift is %s',
+    (status) => {
+      expect(openingRefusal({ ...ok, helperShift: { status } })).toBe('helperBusy');
+    },
+  );
+
+  it('takes a helper whose last shift is over, or who never went out', () => {
+    expect(openingRefusal({ ...ok, helperShift: { status: 'closed' } })).toBeNull();
+    expect(openingRefusal({ ...ok, helperShift: { status: 'rejected' } })).toBeNull();
+    expect(openingRefusal({ ...ok, helperShift: null })).toBeNull();
+  });
+
+  it("reports the driver's own open shift first", () => {
+    expect(
+      openingRefusal({
+        ...ok,
+        previous: { status: 'approved' },
+        helperShift: { status: 'paused' },
+      }),
+    ).toBe('shiftOpen');
+  });
+});
+
+// PLAN 5.1 (user 2026-12-15): the odometer of a vehicle never goes back.
+describe('prepareShiftOpening (the odometer of the vehicle)', () => {
+  it('takes the arrival of the last settled shift of the vehicle, or more', () => {
+    expect(prepareShiftOpening(input(), { ...FLEET, lastOdometerKm: 1200 }).ok).toBe(true);
+    expect(prepareShiftOpening(input(), { ...FLEET, lastOdometerKm: null }).ok).toBe(true);
+  });
+
+  it('refuses less than the arrival of the last settled shift of the vehicle', () => {
+    expect(prepareShiftOpening(input(), { ...FLEET, lastOdometerKm: 1201 })).toEqual({
+      ok: false,
+      issues: [{ field: 'startOdometerKm', code: 'notAbove' }],
+    });
   });
 });

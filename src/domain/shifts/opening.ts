@@ -4,6 +4,7 @@ import type { MemberRole } from '../tenancy/types';
 import type { Vehicle } from '../vehicles/vehicle';
 import { type VehicleSnapshot, vehicleSnapshotOf } from '../vehicles/load';
 import { MAX_ODOMETER_KM } from './constants';
+import { startOdometerIssue } from './lifecycle';
 import { type LoadIssue, loadIssue, tidyLoad } from './load';
 import type { HelperSnapshot, Load, Shift } from './shift';
 import { isShiftOpen } from './status';
@@ -40,19 +41,32 @@ function checkHelper(helper: Helper | undefined, vehicle: Vehicle | undefined): 
   return vehicle && vehicle.kind !== 'truck' ? 'invalid' : null;
 }
 
-function checkOdometer(km: number): Check {
+function checkOdometer(km: number, lastKm: number | null): Check {
   if (!Number.isInteger(km)) return 'invalid';
-  return km >= 0 && km <= MAX_ODOMETER_KM ? null : 'outOfRange';
+  if (km < 0 || km > MAX_ODOMETER_KM) return 'outOfRange';
+  return startOdometerIssue(km, lastKm) ? 'notAbove' : null;
+}
+
+/** The vehicles and helpers of the distributor, and what the chosen vehicle last came back with. */
+export interface Fleet {
+  vehicles: readonly Vehicle[];
+  helpers: readonly Helper[];
+  /**
+   * Arrival odometer of the last settled shift of the chosen vehicle (`vehicleOdometers`, PLAN
+   * 5.1); null or absent when none was settled.
+   */
+  lastOdometerKm?: number | null;
 }
 
 /**
  * Validates the opening of a shift against the vehicles and helpers of the distributor as read
  * now: an active vehicle, a helper only with a truck and only an active one, a load that fits
- * the vehicle (`loadIssue`) and a whole odometer. The rules hold the same checks.
+ * the vehicle (`loadIssue`) and a whole odometer, not below the arrival of the last settled shift
+ * of that vehicle (`notAbove`). The rules hold the same checks.
  */
 export function prepareShiftOpening(
   input: ShiftOpeningInput,
-  fleet: { vehicles: readonly Vehicle[]; helpers: readonly Helper[] },
+  fleet: Fleet,
 ): Validated<ShiftOpening> {
   const vehicle = fleet.vehicles.find((candidate) => candidate.id === input.vehicleId);
   const helper =
@@ -66,7 +80,7 @@ export function prepareShiftOpening(
     ['vehicleId', vehicleCheck],
     ['helperId', helper === null ? null : checkHelper(helper, vehicle)],
     ['load', badLoad ? LOAD_CHECK[badLoad] : null],
-    ['startOdometerKm', checkOdometer(input.startOdometerKm)],
+    ['startOdometerKm', checkOdometer(input.startOdometerKm, fleet.lastOdometerKm ?? null)],
   ]);
   if (issues.length > 0 || !vehicle) return { ok: false, issues };
   return {
@@ -85,19 +99,28 @@ export type OpeningRefusal =
   | 'notDriver'
   /** The distributor is read-only (suspended, past due, trial over). */
   | 'readOnly'
-  /** Its previous shift is still requested, approved or paused: one open shift per driver. */
-  | 'shiftOpen';
+  /** Its previous shift is still open (requested, out or closing): one open shift per driver. */
+  | 'shiftOpen'
+  /**
+   * The helper it names is in another shift that is still open (PLAN 5.1, user 2026-12-15: not
+   * in two open shifts at once).
+   */
+  | 'helperBusy';
 
 /**
- * Whether this member may open a shift now, given the shift its pointer names (null for none).
- * The rules hold the same: the pointer is only replaced once that shift is over.
+ * Whether this member may open a shift now, given the shift its pointer names (null for none)
+ * and the shift the pointer of the helper names (null for none or no helper; a driver may not be
+ * able to read another driver's shift, and then the rules decide). The rules hold the same: each
+ * pointer is only replaced once the shift it names is over.
  */
 export function openingRefusal(input: {
   role: MemberRole;
   writable: boolean;
   previous: Pick<Shift, 'status'> | null;
+  helperShift?: Pick<Shift, 'status'> | null;
 }): OpeningRefusal | null {
   if (input.role !== 'driver') return 'notDriver';
   if (!input.writable) return 'readOnly';
-  return input.previous && isShiftOpen(input.previous.status) ? 'shiftOpen' : null;
+  if (input.previous && isShiftOpen(input.previous.status)) return 'shiftOpen';
+  return input.helperShift && isShiftOpen(input.helperShift.status) ? 'helperBusy' : null;
 }

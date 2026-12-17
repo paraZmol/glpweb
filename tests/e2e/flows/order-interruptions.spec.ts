@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { placePin } from '../support/central-pin';
-import { readDocument } from '../support/emulator-admin';
+import { findDocumentId, readDocument } from '../support/emulator-admin';
 import { stubMapServices } from '../support/order-fixtures';
 import {
   approveShiftOf,
@@ -239,6 +240,9 @@ test('a phone order warned and pinned by the central is taken from the list by a
   await expect(carrying(driver.page, 'En camino')).toBeVisible();
   await button(driver.page, 'Llegué').click();
   await expect(carrying(driver.page, 'Llegaste')).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  const phoneOrderId = await findDocumentId(`distributors/${shop.id}/orders`, 'status', 'arrived');
+  await backdateArrivalAsAdmin(shop.id, phoneOrderId ?? '');
   await driver.page.getByRole('radio', { name: 'Efectivo' }).click();
   await driver.page.getByRole('button', { name: 'Justo' }).click();
   await button(driver.page, `Entregado · ${TOTAL}`).click();

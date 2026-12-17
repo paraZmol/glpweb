@@ -1,6 +1,7 @@
 import type { StatusChange } from '../../data/orders-repo';
 import type { OrderHandover } from '../../data/order-handover-repo';
 import type { ShiftApproval, ShiftRejection } from '../../data/shifts-repo';
+import type { ShiftSettling } from '../../data/shift-settlement-repo';
 
 // TEST ONLY, like e2e-entry.ts (PLAN 4.4, 4.5): the screens of the office and of the driver do
 // not exist yet, so a browser test acts for them through this one function on `window`, with the
@@ -22,6 +23,8 @@ export interface StaffActions {
   /** The office lets a shift out (PLAN 5.2): the screen of the office is another branch. */
   approveShift: (approval: ShiftApproval) => Promise<StaffAnswer>;
   rejectShift: (rejection: ShiftRejection) => Promise<StaffAnswer>;
+  /** The owner settles a shift (PLAN 5.5): the owner's screen is another branch. */
+  settleShift: (settling: ShiftSettling) => Promise<StaffAnswer>;
 }
 
 declare global {
@@ -50,6 +53,8 @@ export function installE2eStaff(): void {
       answer(async () => (await import('../../data/shifts-repo')).approveShift(approval)),
     rejectShift: (rejection) =>
       answer(async () => (await import('../../data/shifts-repo')).rejectShift(rejection)),
+    settleShift: (settling) =>
+      answer(async () => (await import('../../data/shift-settlement-repo')).settleShift(settling)),
   };
 }
 

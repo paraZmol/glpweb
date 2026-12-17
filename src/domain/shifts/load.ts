@@ -53,11 +53,18 @@ export function remainingLoad(
   approved: Load,
   delivered: readonly Pick<OrderLine, 'productId' | 'quantity'>[],
 ): Record<string, number> {
-  const sold = cylindersByProduct(delivered);
+  return loadLeft(approved, Object.fromEntries(cylindersByProduct(delivered)));
+}
+
+/**
+ * Full cylinders left of the approved load, by product, after `delivered` (a shift's counter,
+ * `soldLoad`). Never below zero.
+ */
+export function loadLeft(approved: Load, delivered: Load): Record<string, number> {
   return Object.fromEntries(
     Object.entries(approved).map(([productId, quantity]) => [
       productId,
-      Math.max(0, quantity - (sold.get(productId) ?? 0)),
+      Math.max(0, quantity - (delivered[productId] ?? 0)),
     ]),
   );
 }

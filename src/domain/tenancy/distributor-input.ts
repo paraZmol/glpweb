@@ -75,6 +75,7 @@ export const EDITABLE_PROFILE_FIELDS = [
   'priceFromCents',
   'priceFromWeightKg',
   'complaintsBookUrl',
+  'yapePlinPhone',
 ] as const satisfies readonly (keyof PublicDistributor)[];
 
 export type DistributorProfilePatch = Partial<
@@ -129,6 +130,7 @@ const PROFILE_CHECKS: {
   priceFromCents: (v) => checkPrice(v),
   priceFromWeightKg: (v) => (v === null ? null : checkInteger(v, MIN_WEIGHT_KG, MAX_WEIGHT_KG)),
   complaintsBookUrl: (v) => checkComplaintsBookUrl(v),
+  yapePlinPhone: (v) => (v === null ? null : checkPhone(v)),
 };
 
 function normalizePatch(patch: DistributorProfilePatch): DistributorProfilePatch {
@@ -143,6 +145,11 @@ function normalizePatch(patch: DistributorProfilePatch): DistributorProfilePatch
   if (patch.brands !== undefined) normalized.brands = patch.brands.map((brand) => brand.trim());
   if (typeof patch.complaintsBookUrl === 'string') {
     normalized.complaintsBookUrl = normalizeComplaintsBookUrl(patch.complaintsBookUrl);
+  }
+  if (typeof patch.yapePlinPhone === 'string') {
+    // An emptied field removes the number.
+    const phone = normalizePeruvianMobile(patch.yapePlinPhone);
+    normalized.yapePlinPhone = phone === '' ? null : phone;
   }
   return normalized;
 }

@@ -59,6 +59,7 @@ export function distributorOf(id: string, patch: Partial<Distributor> = {}): Dis
     priceFromCents: null,
     priceFromWeightKg: null,
     complaintsBookUrl: null,
+    yapePlinPhone: null,
     currency: 'PEN',
     createdAt: NOW,
     updatedAt: NOW,

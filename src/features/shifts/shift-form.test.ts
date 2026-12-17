@@ -89,6 +89,19 @@ describe('readShiftForm', () => {
     expect(read.ok === false && read.errors.startOdometerKm).toMatch(/kilometraje/);
   });
 
+  // PLAN 5.1, avisos-pedidos §9.6: the vehicle's last settled arrival, named with its km.
+  it("refuses a departure below the vehicle's last arrival, saying which km", () => {
+    const form = { vehicleId: 'v00', helperId: null, load: { p00: '1' }, odometer: '1499' };
+
+    const below = readShiftForm(form, FLEET, 1500);
+
+    expect(below.ok === false && below.errors.startOdometerKm).toBe(
+      'El kilometraje de salida no puede ser menor que el de llegada de la última jornada de este vehículo (1,500 km).',
+    );
+    expect(readShiftForm({ ...form, odometer: '1500' }, FLEET, 1500).ok).toBe(true);
+    expect(readShiftForm(form, FLEET, null).ok).toBe(true);
+  });
+
   it('refuses a load of more than six products', () => {
     const load = Object.fromEntries(
       ['p00', 'p01', 'p02', 'p03', 'p04', 'p05', 'p06'].map((id) => [id, '1']),
@@ -105,6 +118,13 @@ describe('what a rejected write says', () => {
       vehicleId: 'Ese vehículo no está en uso. Elige otro.',
     });
     expect(shiftFormErrorsOf(new PermissionDeniedError()).form).toBeTruthy();
+  });
+
+  it("names the vehicle's last km when the repository finds the departure below it", () => {
+    const error = new InvalidInputError([{ field: 'startOdometerKm', code: 'notAbove' }]);
+
+    expect(shiftFormErrorsOf(error, 12_345).startOdometerKm).toMatch(/\(12,345 km\)\.$/);
+    expect(shiftFormErrorsOf(error).startOdometerKm).toMatch(/de este vehículo\.$/);
   });
 });
 

@@ -142,13 +142,26 @@ describe('what the driver reads of the order it carries', () => {
   });
 });
 
+const YAPE: { phone: string | null; distributorName: string } = {
+  phone: '900000019',
+  distributorName: 'Gas Demo Norte',
+};
+const NO_YAPE = { phone: null, distributorName: 'Gas Demo Norte' };
+
 describe('DeliveryAction', () => {
-  const action = (status: 'assigned' | 'onTheWay' | 'arrived', blockedBy: string | null = null) =>
+  const action = (
+    status: 'assigned' | 'onTheWay' | 'arrived',
+    blockedBy: string | null = null,
+    arrivedAt: Date | null = null,
+    { refusedAt = null, yapePlin = YAPE }: { refusedAt?: Date | null; yapePlin?: typeof YAPE } = {},
+  ) =>
     html(
       <DeliveryAction
-        order={orderOf({ status, driverUid: 'd1' })}
+        order={orderOf({ status, driverUid: 'd1', arrivedAt })}
+        yapePlin={yapePlin}
         move={status === 'assigned' ? 'onTheWay' : status === 'onTheWay' ? 'arrived' : 'delivered'}
         blockedBy={blockedBy}
+        refusedAt={refusedAt}
         isRunning={false}
         error={null}
         onAdvance={() => {}}
@@ -168,7 +181,21 @@ describe('DeliveryAction', () => {
     const markup = action('arrived');
     expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');
     expect(count(markup, /role="radio"/)).toBe(3);
+    expect(markup).not.toContain('aria-checked="true"');
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
+  });
+
+  // PLAN §11 (2026-12-16): without the distributor's number only cash closes a delivery.
+  it('offers only cash, already chosen, at a distributor with no Yape/Plin number', () => {
+    const markup = action('arrived', null, null, { yapePlin: NO_YAPE });
+    expect(count(markup, /role="radio"/)).toBe(1);
+    expect(markup).toMatch(/role="radio" aria-checked="true"[^>]*>[^]*?Efectivo/);
+    expect(markup).not.toMatch(/>(Yape|Plin)</);
+    expect(textOf(markup)).toContain(
+      'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
+    );
+    expect(textOf(markup)).toContain('¿Con cuánto pagó?');
+    expect(textOf(markup)).toContain('Escribe con cuánto pagó para entregar');
   });
 
   it('keeps the button, disabled, with the reason next to it and described by it', () => {
@@ -193,15 +220,52 @@ describe('DeliveryAction', () => {
   it('writes no hint on the steps that need no payment', () => {
     expect(textOf(action('assigned'))).not.toContain('Elige cómo pagó');
   });
+
+  // PLAN 5.4: 30 s between "Ya llegué" and "Entregado", counted from the stored arrival.
+  it('waits with a countdown right after arriving, the button disabled and described', () => {
+    const markup = action('arrived', null, new Date(Date.now() - 10_000));
+    const text = textOf(markup);
+    expect(text).toMatch(
+      /Marca la entrega cuando el cliente ya tenga su balón\. Se activa en (19|20) s\./,
+    );
+    expect(markup).toContain('role="timer"');
+    // Focusable while it waits (a11y), yet not pressable: aria-disabled, not the native attribute.
+    expect(markup).toMatch(
+      /<button(?![^>]* disabled="")[^>]*aria-disabled="true"[^>]*aria-describedby="[^"]+"[^>]*>[^]*Entregado en (19|20) s/,
+    );
+    // The end is said once, politely: the live line starts empty.
+    expect(markup).toMatch(/<p aria-live="polite" class="sr-only"><\/p>/);
+  });
+
+  // field-tester (2026-12-16): a phone with the wrong time never waits more than the 30 s.
+  it('waits no more than 30 s when the phone clock runs behind the stored arrival', () => {
+    const text = textOf(action('arrived', null, new Date(Date.now() + 180_000)));
+    expect(text).toMatch(/Entregado en (29|30) s/);
+  });
+
+  it('waits again from a "too soon" refusal (a phone clock ahead of the server)', () => {
+    const refusedAt = new Date(Date.now() - 5_000);
+    const text = textOf(action('arrived', null, new Date(Date.now() - 60_000), { refusedAt }));
+    expect(text).toMatch(/Entregado en (24|25) s/);
+  });
+
+  it('shows no countdown once the wait is over, and the button says the total again', () => {
+    const markup = action('arrived', null, new Date(Date.now() - 60_000));
+    const text = textOf(markup);
+    expect(text).not.toContain('Se activa en');
+    expect(text).toContain('Elige cómo pagó para entregar');
+    expect(text).toContain('Entregado · S/ 96.00');
+  });
 });
 
 describe('PaymentPanel', () => {
-  const panel = (method: 'cash' | 'yape' | null, paidWith = '') =>
+  const panel = (method: 'cash' | 'yape' | null, paidWith = '', yapePlin = YAPE) =>
     textOf(
       html(
         <PaymentPanel
           totalCents={4800}
           currency="PEN"
+          yapePlin={yapePlin}
           method={method}
           paidWith={paidWith}
           onMethod={() => {}}
@@ -222,6 +286,7 @@ describe('PaymentPanel', () => {
       <PaymentPanel
         totalCents={4800}
         currency="PEN"
+        yapePlin={YAPE}
         method="cash"
         paidWith=""
         onMethod={() => {}}
@@ -232,10 +297,35 @@ describe('PaymentPanel', () => {
     expect(textOf(markup).trimEnd().endsWith('S/')).toBe(true);
   });
 
-  it('asks to check the customer screen for Yape and shows no cash fields', () => {
+  // avisos-pedidos §9.2 (PLAN 5.4).
+  it('shows the Yape/Plin number of the distributor for Yape, and no cash fields', () => {
     const text = panel('yape');
-    expect(text).toContain('Mira en la pantalla del cliente');
+    expect(text).toContain('Yape o Plin al 900 000 019 (de Gas Demo Norte).');
+    expect(text).toContain(
+      'Confirma en tu celular que el pago llegó antes de marcarlo como pagado.',
+    );
     expect(text).not.toContain('¿Con cuánto pagó?');
+  });
+
+  it('says the distributor gave no number when it has none, and offers only cash', () => {
+    const text = panel('cash', '', NO_YAPE);
+    expect(text).toContain(
+      'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
+    );
+    expect(text).not.toContain('Yape o Plin al');
+    expect(text).not.toMatch(/Yape(?! o Plin)|(?<!Yape o )Plin/);
+    expect(text).toContain('¿Con cuánto pagó?');
+  });
+
+  it('says how much is missing, or that the change is too much, instead of a change', () => {
+    expect(panel('cash', '40')).toContain('Con S/ 40.00 no alcanza: faltan S/ 8.00.');
+    const absurd = panel('cash', '9999');
+    expect(absurd).toContain('Revisa el monto: con S/ 9,999.00 el vuelto pasa de S/ 200.00.');
+    expect(absurd).not.toContain('Vuelto:');
+  });
+
+  it('shows no Yape/Plin line while paying in cash', () => {
+    expect(panel('cash', '50')).not.toContain('Yape o Plin al');
   });
 });
 

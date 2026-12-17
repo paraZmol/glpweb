@@ -14,6 +14,7 @@ import { AREA_HOME, ROUTES } from '../../lib/routes';
 import { EditProfilePage } from './edit-profile';
 import { OfficeHomePage } from './home';
 import { ListingStatus } from './listing-status';
+import { YAPE_PLIN_HINT } from './profile-contact-fields';
 import { BACK_TO_REVIEW } from './profile-edit-form';
 
 const hrefs = (html: string) => tags(html, 'a').map((tag) => /href="([^"]+)"/.exec(tag)?.[1]);
@@ -199,6 +200,7 @@ describe('edit the public profile (PLAN 2.11)', () => {
       'name',
       'contactPhone',
       'whatsapp',
+      'yapePlinPhone',
       'complaintsBookUrl',
       'addressLine',
       'opensAt',
@@ -214,6 +216,10 @@ describe('edit the public profile (PLAN 2.11)', () => {
     expect(text).toContain('Libro de Reclamaciones virtual (opcional)');
     expect(text).toContain('Radio de cobertura');
     expect(text).toContain('5 km');
+    // PLAN 5.4, docs/legal/avisos-pedidos.md §9.1: optional, with its notice under it.
+    expect(named('yapePlinPhone')).toContain('inputMode="numeric"');
+    expect(text).toContain('Número de Yape o Plin (opcional)');
+    expect(text).toContain(YAPE_PLIN_HINT);
   });
 
   it('offers the seven days as buttons, pressed for the days it attends', () => {

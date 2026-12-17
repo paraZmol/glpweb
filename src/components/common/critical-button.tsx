@@ -19,6 +19,7 @@ export function CriticalButton({
   loading = false,
   loadingLabel = 'Procesando…',
   disabled,
+  focusableWhenDisabled = false,
   className,
   children,
   ...props
@@ -27,7 +28,7 @@ export function CriticalButton({
     <UiButton
       {...props}
       disabled={disabled || loading}
-      focusableWhenDisabled={loading}
+      focusableWhenDisabled={loading || focusableWhenDisabled}
       aria-busy={loading || undefined}
       className={cn(
         'press h-18 w-full justify-between rounded-xl border-0 bg-foreground pr-2.5 pl-7 text-left',

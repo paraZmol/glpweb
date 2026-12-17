@@ -1,6 +1,8 @@
 import { DomainError } from '../tenancy/errors';
 import type { ApprovalRefusal, DecisionRefusal } from './decision';
+import type { ClosingRefusal, PauseRefusal } from './lifecycle';
 import type { OpeningRefusal } from './opening';
+import type { SettlementRefusal } from './settlement';
 
 /** The shift cannot be opened; `reason` says why (the rules refuse it the same way). */
 export class ShiftNotOpenedError extends DomainError {
@@ -26,5 +28,22 @@ export class ShiftDecisionError extends DomainError {
 export class ShiftNotFoundError extends DomainError {
   constructor() {
     super('No such shift');
+  }
+}
+
+/** The shift cannot be paused, resumed or brought back to be settled (PLAN 5.3, 5.5). */
+export class ShiftChangeError extends DomainError {
+  constructor(readonly reason: PauseRefusal | ClosingRefusal) {
+    super(`The shift cannot change: ${reason}`);
+  }
+}
+
+/**
+ * The shift cannot be settled (PLAN 5.5). With `ordersChanged`, the delivered orders read do not
+ * add up to the shift's counter (one was delivered while they were read): read them again.
+ */
+export class ShiftSettlementError extends DomainError {
+  constructor(readonly reason: SettlementRefusal | 'ordersChanged') {
+    super(`The shift cannot be settled: ${reason}`);
   }
 }

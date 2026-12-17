@@ -21,7 +21,13 @@ import {
   originFor,
   promisedMinutesFor,
 } from '../domain/orders/creation';
-import { OrderChangedError, OrderNotCreatedError } from '../domain/orders/errors';
+import { isDeliveryTooSoon } from '../domain/orders/delivery-wait';
+import {
+  OrderChangedError,
+  OrderNotCreatedError,
+  OrderTransitionError,
+} from '../domain/orders/errors';
+import { deliveryOverload, soldLoadAfter } from '../domain/shifts/sold-load';
 import { applyTransition, creationEntry, type OrderLogEntry } from '../domain/orders/history';
 import type { LineRequest } from '../domain/orders/lines';
 import { type ContactDetails, type OrderContact, zoneOf } from '../domain/orders/contact';
@@ -55,6 +61,7 @@ import {
   writeUnitsGivenBack,
 } from './order-promotions';
 import { paths } from './paths';
+import { shiftConverter } from './shift-converters';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 
@@ -567,34 +574,118 @@ export interface StatusChange {
  * Moves an order to another status (glp-domain §1) and writes its log entry, in one
  * transaction that reads the order first, so the change is judged against the status it writes
  * over. Cancelling also gives each promotion the order took its units back (user 2026-12-13).
+ * Delivering also adds the order's units to its shift's counter (`soldLoad`, PLAN 5.4) and is
+ * refused before 30 s after "Ya llegué" (`tooSoon`, also when the rules refuse a device whose
+ * clock runs ahead: one more read, only then) or past the approved load (`overLoad`).
  * Not to give it to a driver: that is `giveOrderToDriver`. Throws `OrderChangedError` (it
- * moved meanwhile), `OrderTransitionError` with the domain's reason, `PermissionDeniedError` or
- * `OfflineError`. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
+ * moved meanwhile), `OrderTransitionError` with the domain's reason (`noYapePlin`: Yape or Plin
+ * at a distributor with no Yape/Plin number), `PermissionDeniedError` or `OfflineError`.
+ * Delivering costs one more read and one more write (the shift), and the rules 1 more; with
+ * Yape or Plin, one more read (the public profile) and the rules 1 more. Cost: 1 read (2 for the staff: the control document) and 2 writes; the rules
  * add up to 4 + 3. Cancelling adds one read and one write per promotion of the lines, and the
  * rules 1 per promotion (2 for the order, 1 for the promotion).
  */
 export async function changeOrderStatus(change: StatusChange): Promise<void> {
   const { distributorId: d, orderId, actor } = change;
   const orderRef = doc(db, paths.order(d, orderId));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const stored = await tx.get(orderRef.withConverter(orderConverter));
-      if (!stored.exists()) throw new PermissionDeniedError();
-      const order = stored.data();
-      if (order.status !== change.from) throw new OrderChangedError();
-      const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
-      const unitsBack = change.to === 'cancelled' ? await readUnitsToGiveBack(tx, d, order) : [];
-      const { patch, entry } = applyTransition({ ...change, order, writable }, new Date());
-      const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
-      tx.update(orderRef, {
-        ...withServerTime(patch),
-        updatedAt: serverTimestamp(),
-        lastEntryId: entryRef.id,
-      });
-      tx.set(entryRef, { ...entry, at: serverTimestamp() });
-      writeUnitsGivenBack(tx, d, orderId, unitsBack);
-    }),
+  // Every check this side can make passed: a refusal now is the server's own judgement.
+  let isCheckedHere = false;
+  try {
+    await guarded(() =>
+      runTransaction(db, async (tx) => {
+        const stored = await tx.get(orderRef.withConverter(orderConverter));
+        if (!stored.exists()) throw new PermissionDeniedError();
+        const order = stored.data();
+        if (order.status !== change.from) throw new OrderChangedError();
+        const writable = actor.role === 'customer' ? true : await isWritableNow(tx, d);
+        const yapePlinPhone = paysByYapePlin(change) ? await readYapePlinPhone(tx, d) : null;
+        const unitsBack = change.to === 'cancelled' ? await readUnitsToGiveBack(tx, d, order) : [];
+        const counted = change.to === 'delivered' ? await readDeliveryCount(tx, d, order) : null;
+        const now = new Date();
+        const { patch, entry } = applyTransition(
+          { ...change, order, writable, yapePlinPhone },
+          now,
+        );
+        if (counted && isDeliveryTooSoon(order.arrivedAt, now)) {
+          throw new OrderTransitionError('tooSoon');
+        }
+        isCheckedHere = true;
+        const entryRef = doc(collection(db, paths.orderHistory(d, orderId)));
+        tx.update(orderRef, {
+          ...withServerTime(patch),
+          updatedAt: serverTimestamp(),
+          lastEntryId: entryRef.id,
+        });
+        tx.set(entryRef, { ...entry, at: serverTimestamp() });
+        writeUnitsGivenBack(tx, d, orderId, unitsBack);
+        if (counted) writeDeliveryCount(tx, d, orderId, counted);
+      }),
+    );
+  } catch (error) {
+    if (isCheckedHere && change.to === 'delivered' && error instanceof PermissionDeniedError) {
+      if (await isStillAt(orderRef, change.from)) throw new OrderTransitionError('tooSoon');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Whether a refused "Entregado" was the 30 s wait (field-tester, 2026-12-16): the rules judge it
+ * with the server's clock, so a device whose clock runs ahead passes every check here and is
+ * refused anyway. The order still in the status it was (`arrived`) after the refusal says it was the
+ * wait. One read, only after a refusal; a failed read answers no (the original refusal stands).
+ */
+async function isStillAt(orderRef: DocumentReference, status: OrderStatus): Promise<boolean> {
+  try {
+    const snapshot = await getDoc(orderRef.withConverter(orderConverter));
+    return snapshot.exists() && snapshot.data().status === status;
+  } catch {
+    return false;
+  }
+}
+
+const paysByYapePlin = (change: StatusChange) =>
+  change.to === 'delivered' && change.payment !== undefined && change.payment.method !== 'cash';
+
+/**
+ * The distributor's Yape/Plin number, read in the transaction only for a Yape or Plin delivery
+ * (PLAN §11, 2026-12-16): without it the delivery is refused with `noYapePlin`, as the rules do.
+ */
+async function readYapePlinPhone(tx: Transaction, d: string): Promise<string | null> {
+  const profile = await tx.get(
+    doc(db, paths.distributor(d)).withConverter(publicDistributorConverter),
   );
+  return profile.exists() ? profile.data().yapePlinPhone : null;
+}
+
+interface DeliveryCount {
+  shiftId: string;
+  soldLoad: Record<string, number>;
+}
+
+/**
+ * The shift's delivery counter after this order (PLAN 5.4): read in the transaction, after the
+ * order. Throws `OrderTransitionError('overLoad')` when the order takes it past the approved load,
+ * and `PermissionDeniedError` for an order with no shift (the rules refuse it too).
+ */
+async function readDeliveryCount(tx: Transaction, d: string, order: Order): Promise<DeliveryCount> {
+  if (order.shiftId === null) throw new PermissionDeniedError();
+  const stored = await tx.get(doc(db, paths.shift(d, order.shiftId)).withConverter(shiftConverter));
+  if (!stored.exists()) throw new PermissionDeniedError();
+  const shift = stored.data();
+  const sold = shift.soldLoad ?? {};
+  if (deliveryOverload(shift.approvedLoad ?? {}, sold, order.lines).length > 0) {
+    throw new OrderTransitionError('overLoad');
+  }
+  return { shiftId: shift.id, soldLoad: soldLoadAfter(sold, order.lines) };
+}
+
+function writeDeliveryCount(tx: Transaction, d: string, orderId: string, count: DeliveryCount) {
+  tx.update(doc(db, paths.shift(d, count.shiftId)), {
+    soldLoad: count.soldLoad,
+    lastDeliveredOrderId: orderId,
+    updatedAt: serverTimestamp(),
+  });
 }
 
 /**

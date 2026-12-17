@@ -4,6 +4,7 @@
 // person fills it in, always shows a ring, and the last Enter finishes the work. The map is
 // stubbed; its pin is given by the typed coordinates, the way a keyboard does it.
 import { expect, type Locator } from '@playwright/test';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { readDocument, findDocumentId } from '../support/emulator-admin';
 import { driverWorld } from '../support/driver-world';
@@ -93,6 +94,8 @@ test('the driver collects in cash and delivers with the keyboard alone', async (
   expect(await actions.start(orderId)).toMatchObject({ ok: true });
   expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
   await expect(page.getByText('Pedido · Llegaste', { exact: true })).toBeVisible();
+  // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
+  await backdateArrivalAsAdmin(NORTE.id, orderId);
 
   const deliver = page.getByRole('button', { name: 'Entregado · S/ 48.00' });
   await expect(deliver).toBeDisabled();

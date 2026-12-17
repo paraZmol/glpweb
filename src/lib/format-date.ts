@@ -1,8 +1,15 @@
 const LOCALE = 'es-PE';
+const NBSP = '\u00a0';
+const HOUR_PERIOD = /(\d)\s([ap]\.)\s(m\.)/g;
+
+/** "10:00 a. m." never breaks across two lines: whatever spaces Intl gave, they become no-break. */
+function keepHourTogether(text: string): string {
+  return text.replace(HOUR_PERIOD, `$1${NBSP}$2${NBSP}$3`);
+}
 
 /** "11 oct 2026, 3:30 p. m.", in the time zone of the reader's business. */
 export function formatDateTime(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  const text = new Intl.DateTimeFormat(LOCALE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -11,6 +18,7 @@ export function formatDateTime(date: Date, timeZone: string): string {
     hour12: true,
     timeZone,
   }).format(date);
+  return keepHourTogether(text);
 }
 
 /** "11 oct 2026". */
@@ -27,12 +35,13 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** "6:29 p. m.". */
 export function formatTime(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  const text = new Intl.DateTimeFormat(LOCALE, {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
     timeZone,
   }).format(date);
+  return keepHourTogether(text);
 }
 
 /** The calendar day of `date` where the business is, as `YYYY-MM-DD`. */

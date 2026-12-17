@@ -40,6 +40,7 @@ import {
   DEFAULT_SCHEDULE,
 } from '../domain/tenancy/constants';
 import { isComplaintsBookUrl } from '../domain/tenancy/complaints-book';
+import { isValidPeruvianMobile } from '../domain/tenancy/contact';
 import { CorruptDocumentError } from '../domain/tenancy/errors';
 import {
   type Address,
@@ -164,6 +165,9 @@ export type Parser<T> = (id: string, path: string, data: DocumentData) => T;
 const complaintsBookUrlOrNull = (url: string | null): string | null =>
   url !== null && isComplaintsBookUrl(url) ? url : null;
 
+const yapePlinPhoneOrNull = (phone: string | null): string | null =>
+  phone !== null && isValidPeruvianMobile(phone) ? phone : null;
+
 export const parseUserProfile: Parser<UserProfile> = (id, path, data) => {
   const read = new FieldReader(path, data);
   const createdAt = read.date('createdAt');
@@ -228,6 +232,9 @@ export const parsePublicDistributor: Parser<PublicDistributor> = (id, path, data
     priceFromWeightKg: read.integerOrNull('priceFromWeightKg'),
     // A link is only ever built from a validated address (tracking-pwa §4).
     complaintsBookUrl: complaintsBookUrlOrNull(read.textOrNull('complaintsBookUrl')),
+    // Added on 2026-12-15 (PLAN 5.4): absent in profiles written before. A number that is not a
+    // Peruvian mobile is never shown as one to pay to.
+    yapePlinPhone: yapePlinPhoneOrNull(read.textOrNull('yapePlinPhone')),
     currency: read.text('currency', DEFAULT_CURRENCY),
     createdAt,
     updatedAt: read.date('updatedAt', createdAt),

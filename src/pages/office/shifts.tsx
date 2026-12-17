@@ -8,6 +8,7 @@ import { useCatalog } from '@/features/catalog/use-catalog';
 import { RefreshLine } from '@/components/orders/refresh-line';
 import { useLiveAliveOrders } from '@/features/orders/use-live-orders';
 import { useLiveOpenShifts } from '@/features/shifts/use-live-shifts';
+import { useSettledShifts } from '@/features/shifts/use-shifts';
 import { usePlantStock } from '@/features/stock/use-plant-stock';
 import { usePageTitle } from '@/lib/page-title';
 import { useLastReady } from '@/lib/use-last-ready';
@@ -16,6 +17,7 @@ import { useNow } from '@/lib/use-now';
 import { useSyncedAt } from '@/lib/use-synced-at';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
+import { SettledShifts } from './settled-shifts';
 import { ShiftsBoard, ShiftsSkeleton } from './shifts-board';
 
 const PLAN_READ_ONLY =
@@ -40,6 +42,8 @@ export function ShiftsPage() {
   const orders = useLiveAliveOrders(distributorId);
   const catalog = useCatalog(distributorId);
   const stock = usePlantStock(distributorId);
+  const settled = useSettledShifts(distributorId);
+  const settledList = useLastSeen(settled, distributorId).data ?? null;
   const list = useLastSeen(shifts, distributorId).data ?? null;
   const alive = useLastSeen(orders, distributorId).data ?? null;
   const now = useNow();
@@ -53,11 +57,16 @@ export function ShiftsPage() {
       .join(',') ?? null;
   const lastApproved = useRef<string | null>(null);
   const reloadStock = stock.reload;
+  const reloadSettled = settled.reload;
   useEffect(() => {
-    // Somebody (this person or another) let a shift out or closed one: the plant holds other numbers.
-    if (lastApproved.current !== null && lastApproved.current !== approvedKey) reloadStock();
+    // Somebody (this person or another) let a shift out or closed one: the plant holds other
+    // numbers, and a shift that left the open ones may be settled.
+    if (lastApproved.current !== null && lastApproved.current !== approvedKey) {
+      reloadStock();
+      reloadSettled();
+    }
     lastApproved.current = approvedKey;
-  }, [approvedKey, reloadStock]);
+  }, [approvedKey, reloadStock, reloadSettled]);
   const products = useLastReady(catalog, distributorId).data;
   const plant = useLastReady(stock, distributorId).data;
   if (current.status !== 'ready') return <ShiftsSkeleton />;
@@ -69,6 +78,7 @@ export function ShiftsPage() {
     orders.reload();
     stock.reload();
     catalog.reload();
+    settled.reload();
   };
 
   return (
@@ -114,6 +124,11 @@ export function ShiftsPage() {
       ) : (
         <ShiftsSkeleton />
       )}
+      <SettledShifts
+        resource={settled}
+        shifts={settledList}
+        isOwner={membership.role === 'owner'}
+      />
     </div>
   );
 }

@@ -217,7 +217,8 @@ describe('managing the staff', () => {
 
     const staff = await listStaff(A.id);
 
-    expect(staff.map((member) => member.role)).toEqual(['owner', 'dispatcher', 'driver']);
+    // Two drivers since PLAN 5.5: the seed has one back from a shift to settle.
+    expect(staff.map((member) => member.role)).toEqual(['owner', 'dispatcher', 'driver', 'driver']);
   });
 
   it('lets the owner switch the driver off and on, and make it a dispatcher', async () => {
@@ -231,7 +232,9 @@ describe('managing the staff', () => {
       });
 
     await change(false);
-    expect((await listStaff(A.id)).at(-1)).toMatchObject({ role: 'driver', active: false });
+    const driverA = async () =>
+      (await listStaff(A.id)).find((member) => member.uid === SEED_USERS.driverA.uid);
+    expect(await driverA()).toMatchObject({ role: 'driver', active: false });
     await change(true);
     await changeStaffMember({
       distributorId: A.id,
@@ -240,8 +243,7 @@ describe('managing the staff', () => {
       change: { role: 'dispatcher' },
     });
 
-    const roles = (await listStaff(A.id)).map((member) => member.role);
-    expect(roles).toEqual(['owner', 'dispatcher', 'dispatcher']);
+    expect(await driverA()).toMatchObject({ role: 'dispatcher', active: true });
   });
 
   it('refuses a change of itself and a change that changes nothing', async () => {

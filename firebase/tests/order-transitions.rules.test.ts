@@ -20,7 +20,15 @@ import type { Payment } from '../../src/domain/orders/payment';
 import { ORDER_STATUSES, type OrderStatus, STATUS_TIMESTAMP } from '../../src/domain/orders/status';
 import type { OrderActor } from '../../src/domain/orders/transitions';
 import { line as domainLine } from '../../src/domain/orders/test-fixtures';
-import { createEnv, CUSTOMER_UID, seedProfile, seedWorld, verified, WORLD } from './helpers';
+import {
+  createEnv,
+  CUSTOMER_UID,
+  SEEDED_YAPE_PLIN_PHONE,
+  seedProfile,
+  seedWorld,
+  verified,
+  WORLD,
+} from './helpers';
 import {
   entryId,
   entryPath,
@@ -130,6 +138,7 @@ function attemptOf(from: OrderStatus, to: OrderStatus, actor: OrderActor): Attem
     ...(note ? { note } : {}),
     cancellation,
     payment,
+    yapePlinPhone: SEEDED_YAPE_PLIN_PHONE,
   });
   const shift = to === 'assigned' ? { shift: shiftOf(assignee) } : {};
   return { patch, entry, ...shift, allowed: refusal === null };
@@ -389,8 +398,11 @@ describe('assigning and reassigning (owner or dispatcher)', () => {
 });
 
 describe('delivering needs the payment (glp-domain §6.3)', () => {
-  const deliver = (payment: unknown) =>
-    tryMove(DRIVER, 'arrived', 'delivered', { patch: { payment } });
+  // Each delivery is counted in the driver's shift (PLAN 5.4): from what it had sold before.
+  const deliver = async (payment: unknown) => {
+    await seedShiftOf(env, 'driver-a');
+    return tryMove(DRIVER, 'arrived', 'delivered', { patch: { payment } });
+  };
 
   it('takes Yape, Plin and cash with its change', async () => {
     await assertSucceeds(deliver({ method: 'plin', amountCents: TOTAL }));

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { SEED_CUSTOMER_LOCATION, SEED_DISTRIBUTORS, SEED_USERS } from '../../seed/data';
 import { deviceStorageDump, expectDeviceCleared } from '../support/device-storage';
-import { signInAsSeedUser } from '../support/sign-in';
+import { signInAsSeedUser, signOutHere } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 
 test.skip(
@@ -36,10 +36,14 @@ async function screenText(page: Page, path: string): Promise<string> {
   return page.locator('body').innerText();
 }
 
+/**
+ * Signs out from the account screen. The app moves to the home first and reloads it once the
+ * session is closed: the home and its "Ingresar" show before that reload, and a sign-in started
+ * then was cut off by it (CI, 2026-12-16). `signOutHere` waits for the reload.
+ */
 async function signOutFromAccount(page: Page) {
   await page.goto('/cuenta');
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await signOutHere(page);
   await expect(page.getByRole('banner').getByRole('link', { name: 'Ingresar' })).toBeVisible();
   await expectDeviceCleared(page);
 }

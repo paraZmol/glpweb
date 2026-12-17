@@ -14,6 +14,7 @@ import type { DeliveryRating } from '../../domain/orders/rating';
 import { unlistedDistributor } from '../../domain/tenancy/unlisted';
 import { OrderComplaints, DistributorContact } from './distributor-card';
 import { CancelOrder } from './cancel-order';
+import { OrderPaid } from './order-paid';
 import { OrderReceipt } from './order-receipt';
 import { OrderSummary } from './order-summary';
 import { lineText, OrderRow } from './order-row';
@@ -92,7 +93,7 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     expect(text).toContain('2 × Balón 10 kg · Marca Uno');
     expect(text).toContain('Recarga · 10 kg · S/ 48.00 cada uno');
     expect(text).toContain('S/ 96.00');
-    expect(text).toContain('Pago: al recibir, directamente a Gas Demo Norte');
+    expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
     expect(text).toContain('Tiempo estimado: unos 25 minutos (referencia, no garantía)');
     expect(text).toContain('Z. Prueba · 900 000 001');
     expect(text).toContain('Calle Uno 123');
@@ -195,6 +196,73 @@ describe('the receipt of an order (docs/legal/avisos-pedidos.md §2)', () => {
     expect(
       textOf(html(<OrderReceipt order={order} contact={null} distributor={LIMA} />)),
     ).not.toContain('Tiempo estimado');
+  });
+});
+
+// PLAN 5.4, docs/legal/avisos-pedidos.md §9.3 and §9.4.
+describe('how the customer pays, in the receipt', () => {
+  const WITH_YAPE = { name: 'Gas Demo Norte', yapePlinPhone: '900000019' };
+  const receipt = (order: Order, distributor: typeof LIMA | typeof WITH_YAPE = WITH_YAPE) =>
+    textOf(html(<OrderReceipt order={order} contact={null} distributor={distributor} />));
+
+  it('with an order on its way and a number, says where to pay with Yape or Plin', () => {
+    const out = html(
+      <OrderReceipt
+        order={orderOf({ status: 'onTheWay', onTheWayAt: AT })}
+        contact={null}
+        distributor={WITH_YAPE}
+      />,
+    );
+    const text = textOf(out);
+
+    expect(text).toContain('Pagas al recibir, directo a Gas Demo Norte.');
+    expect(text).toMatch(/Paga con Yape o Plin:\s*900 000 019/);
+    expect(text).toContain(
+      'El pago va directo a Gas Demo Norte, no a Hornilla. Confirma el número con el repartidor antes de pagar.',
+    );
+    expect(out).toMatch(/<button[^>]*class="[^"]*h-12[^"]*"[^>]*>[^]*Copiar número/);
+  });
+
+  it('without a number says nothing of Yape nor Plin', () => {
+    expect(receipt(orderOf(), LIMA)).not.toMatch(/Yape|Plin/);
+  });
+
+  it('a cancelled order offers no number to pay to', () => {
+    expect(receipt(orderOf({ status: 'cancelled', cancelledAt: AT }))).not.toMatch(/Yape/);
+  });
+
+  it('delivered and paid, the receipt leaves how it was paid to the status (above the rating)', () => {
+    const payment = { method: 'yape', amountCents: 9600 } as const;
+    const text = receipt(orderOf({ status: 'delivered', deliveredAt: AT, payment }));
+
+    expect(text).not.toContain('Pagaste con');
+    expect(text).not.toContain('Paga con Yape');
+  });
+
+  it('delivered in cash, says the total, what was handed over, the change and who gives the receipt', () => {
+    const payment = {
+      method: 'cash',
+      amountCents: 9600,
+      paidWithCents: 10_000,
+      changeCents: 400,
+    } as const;
+    const text = textOf(html(<OrderPaid payment={payment} currency="PEN" name="Gas Demo Norte" />));
+
+    expect(text).toMatch(/Total\s*S\/ 96\.00\s*Pagaste con\s*S\/ 100\.00\s*Vuelto\s*S\/ 4\.00/);
+    expect(text).toContain(
+      'Pide tu comprobante a Gas Demo Norte. Hornilla no emite boleta ni factura.',
+    );
+  });
+
+  it.each([
+    ['yape', 'Yape'],
+    ['plin', 'Plin'],
+  ] as const)('delivered with %s, says so', (method, said) => {
+    const payment = { method, amountCents: 9600 };
+    const text = textOf(html(<OrderPaid payment={payment} currency="PEN" name="Gas Demo Norte" />));
+
+    expect(text).toMatch(new RegExp(`Total\\s*S/ 96\\.00\\s*Pagaste con\\s*${said}`));
+    expect(text).not.toContain('Vuelto');
   });
 });
 

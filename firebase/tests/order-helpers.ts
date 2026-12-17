@@ -243,6 +243,19 @@ export interface Placing {
   promotions?: Record<string, Record<string, unknown>>;
   /** The distributor whose promotions the batch writes; the order's by default. */
   promotionsIn?: string;
+  /**
+   * The count of a delivery in its shift (PLAN 5.4): when the patch delivers, the shift's
+   * soldLoad and lastDeliveredOrderId are written in the same batch. Defaults to `driver-a`'s
+   * shift going from nothing sold to the 2 units of p00 of `REFILL_LINE`; `null` writes none.
+   */
+  count?: Count | null;
+}
+
+export interface Count {
+  shiftId?: string;
+  soldLoad?: Record<string, number>;
+  /** Fields of the shift's update to change or add. */
+  patch?: Record<string, unknown>;
 }
 
 /**
@@ -348,6 +361,19 @@ export interface Move {
   promotions?: Record<string, Record<string, unknown>>;
   /** The distributor whose promotions the batch writes; the order's by default. */
   promotionsIn?: string;
+  /**
+   * The count of a delivery in its shift (PLAN 5.4): when the patch delivers, the shift's
+   * soldLoad and lastDeliveredOrderId are written in the same batch. Defaults to `driver-a`'s
+   * shift going from nothing sold to the 2 units of p00 of `REFILL_LINE`; `null` writes none.
+   */
+  count?: Count | null;
+}
+
+export interface Count {
+  shiftId?: string;
+  soldLoad?: Record<string, number>;
+  /** Fields of the shift's update to change or add. */
+  patch?: Record<string, unknown>;
 }
 
 /** One change of status: the order's patch and its log entry, in one batch. */
@@ -361,6 +387,15 @@ export function moveOrder(db: Db, move: Move): Promise<void> {
     ...move.patch,
   });
   if (move.entry) batch.set(doc(db, entryPath(d, move.id, entry)), move.entry);
+  if (move.patch.status === 'delivered' && move.count !== null) {
+    const count = move.count ?? {};
+    batch.update(doc(db, shiftPath(d, count.shiftId ?? shiftOf('driver-a'))), {
+      soldLoad: count.soldLoad ?? { p00: 2 },
+      lastDeliveredOrderId: move.id,
+      updatedAt: serverTimestamp(),
+      ...count.patch,
+    });
+  }
   if (move.shift) {
     batch.update(doc(db, shiftPath(d, move.shift)), {
       currentOrderId: move.id,

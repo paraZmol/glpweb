@@ -131,6 +131,23 @@ describe('prepareProfilePatch', () => {
     });
   });
 
+  // PLAN 5.4 (user 2026-12-15): optional, a Peruvian mobile, null removes it.
+  it.each([
+    ['900 000 023', { ok: true, value: { yapePlinPhone: '900000023' } }],
+    ['+51 900000023', { ok: true, value: { yapePlinPhone: '900000023' } }],
+    ['', { ok: true, value: { yapePlinPhone: null } }],
+    [null, { ok: true, value: { yapePlinPhone: null } }],
+  ])('takes the Yape or Plin number %j', (typed, expected) => {
+    expect(prepareProfilePatch({ yapePlinPhone: typed })).toEqual(expected);
+  });
+
+  it.each(['12345', '800000023', '9000000231', 'nueve'])(
+    'refuses %j as the Yape or Plin number',
+    (typed) => {
+      expect(patchIssues({ yapePlinPhone: typed })).toEqual(['yapePlinPhone:invalid']);
+    },
+  );
+
   it('drops fields an owner may not edit', () => {
     const hostile = { name: 'Gas Demo', status: 'active', slug: 'otro', ownerUid: 'x' };
     const result = prepareProfilePatch(hostile as DistributorProfilePatch);

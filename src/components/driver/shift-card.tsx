@@ -9,11 +9,12 @@ import { DriverPanel } from './driver-panel';
 import { InkTag } from './ink-tag';
 import { LoadList } from './load-list';
 
-const HEADLINES: Record<'requested' | 'approved' | 'rejected' | 'paused' | 'closed', string> = {
+const HEADLINES: Record<Shift['status'], string> = {
   requested: 'Esperando que la central apruebe tu salida.',
   approved: 'Tu jornada está aprobada. Ya puedes tomar pedidos.',
   rejected: 'La central no aprobó tu salida.',
   paused: 'Tu jornada está en pausa.',
+  closing: 'Tu jornada espera la liquidación del titular.',
   closed: 'Tu jornada terminó.',
 };
 
@@ -22,6 +23,7 @@ const ICONS = {
   approved: CircleCheck,
   rejected: XCircle,
   paused: Pause,
+  closing: Clock,
   closed: CircleCheck,
 } as const;
 
@@ -43,7 +45,8 @@ export function ShiftCard({
   action?: ReactNode;
 }) {
   const Icon = ICONS[shift.status];
-  const isApproved = shift.status === 'approved' && shift.approvedLoad !== null;
+  // Out, paused, back or settled: the load is the one the office counted.
+  const isApproved = shift.approvedLoad !== null;
   const load = isApproved && shift.approvedLoad ? shift.approvedLoad : shift.declaredLoad;
   const changed =
     isApproved && shift.approvedLoad && !sameLoad(shift.approvedLoad, shift.declaredLoad);
@@ -67,6 +70,12 @@ export function ShiftCard({
         <span className="block text-muted-foreground">
           Salida con{' '}
           <span className="tabular-nums">{shift.startOdometerKm.toLocaleString('es-PE')}</span> km
+          {shift.endOdometerKm !== null && (
+            <>
+              {' · llegada con '}
+              <span className="tabular-nums">{shift.endOdometerKm.toLocaleString('es-PE')}</span> km
+            </>
+          )}
         </span>
       </p>
       <div>

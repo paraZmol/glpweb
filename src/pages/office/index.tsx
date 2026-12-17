@@ -5,7 +5,6 @@ import { useLiveDistributor } from '@/features/tenancy/live-distributor';
 export { CatalogPage } from './catalog';
 export { OfficeHomePage } from './home';
 export { OrdersPage } from './orders';
-export { ShiftsPage } from './shifts';
 export { PlantStockPage } from './stock';
 export { VehiclesPage } from './vehicles';
 

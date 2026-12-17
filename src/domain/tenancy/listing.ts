@@ -90,8 +90,8 @@ export function platformListOf(control: ListedControl): PlatformListFilter {
 }
 
 /**
- * What a customer uses to recognise, reach and place the business: its name, its phones, its
- * address and where its plant is. Changing any of them after the approval sends the listing back
+ * What a customer uses to recognise, reach, place and pay the business: its name, its phones, its
+ * address, where its plant is and its Yape/Plin number. Changing any of them after the approval sends the listing back
  * to review: otherwise an approved distributor could turn into somebody else overnight, write
  * another phone in its address line or move to a city nobody reviewed it for. The delivery
  * radius and the schedule are routine adjustments and do not (PLAN §9). The rules hold the same
@@ -103,6 +103,9 @@ export const IDENTITY_FIELDS = [
   'whatsapp',
   'addressLine',
   'plant',
+  // The number customers pay to (PLAN 5.4, legal review of 2026-12-15): a swapped number could
+  // divert payments, so it is reviewed like the phones.
+  'yapePlinPhone',
 ] as const;
 
 export function touchesIdentity(patch: object): boolean {

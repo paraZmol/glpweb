@@ -18,6 +18,7 @@ export const ADJUSTMENT_REASON_LABELS: Record<MovementReason, string> = {
   damaged: 'Balón dañado o con fuga',
   other: 'Otro motivo',
   departure: 'Salida de jornada',
+  settlement: 'Devolución de jornada',
 };
 
 const CHANGE_RANGE = `Escribe un número entero de balones, hasta ${MAX_ADJUSTMENT_UNITS} de una vez.`;

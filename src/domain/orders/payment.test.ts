@@ -2,7 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CASH_OVERPAY_CENTS } from './constants';
 import type { Payment } from './payment';
-import { cashPayment, isPaymentMethod, paymentIssue, PAYMENT_METHODS } from './payment';
+import {
+  allowedPaymentMethods,
+  cashPayment,
+  hasYapePlin,
+  isPaymentMethod,
+  paymentIssue,
+  paymentMethodAllowed,
+  PAYMENT_METHODS,
+} from './payment';
 
 const TOTAL = 10_400;
 
@@ -68,5 +76,40 @@ describe('paymentIssue', () => {
     ],
   ])('refuses %s', (_case, payment, expected) => {
     expect(paymentIssue(payment as Payment | null, TOTAL)).toBe(expected);
+  });
+});
+
+// PLAN §11 2026-12-16 (anti-theft): Yape and Plin only to the distributor's own number.
+describe('allowedPaymentMethods', () => {
+  const NUMBER = '900000002';
+
+  it('offers cash, Yape and Plin when the distributor has a Yape/Plin number', () => {
+    expect(allowedPaymentMethods(NUMBER)).toEqual(['cash', 'yape', 'plin']);
+  });
+
+  it.each([
+    ['no field', undefined],
+    ['null', null],
+    ['empty', ''],
+    ['blank', '   '],
+    ['a landline', '012345678'],
+  ])('offers only cash with %s as the number', (_case, phone) => {
+    expect(allowedPaymentMethods(phone)).toEqual(['cash']);
+    expect(hasYapePlin(phone)).toBe(false);
+  });
+});
+
+describe('paymentMethodAllowed', () => {
+  it.each([['cash'], ['yape'], ['plin']] as const)('allows %s with a number', (method) => {
+    expect(paymentMethodAllowed(method, '900000002')).toBe(true);
+  });
+
+  it('always allows cash, also with no number', () => {
+    expect(paymentMethodAllowed('cash', null)).toBe(true);
+  });
+
+  it.each([['yape'], ['plin']] as const)('refuses %s with no number', (method) => {
+    expect(paymentMethodAllowed(method, null)).toBe(false);
+    expect(paymentMethodAllowed(method, '')).toBe(false);
   });
 });

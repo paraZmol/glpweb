@@ -91,6 +91,7 @@ function publicDocument(distributor: SeedDistributor) {
     priceFromCents: distributor.priceFromCents,
     priceFromWeightKg: distributor.priceFromWeightKg,
     ...(distributor.complaintsBookUrl ? { complaintsBookUrl: distributor.complaintsBookUrl } : {}),
+    ...(distributor.yapePlinPhone ? { yapePlinPhone: distributor.yapePlinPhone } : {}),
     currency: 'PEN',
     ...stamps,
   };
@@ -412,12 +413,24 @@ function writeShifts(batch: Batch, db: Db, distributor: SeedDistributor) {
       decidedAt: shift.decidedBy ? createdAt : null,
       rejectionNote: null,
       currentOrderId: shift.currentOrderId,
+      soldLoad: shift.soldLoad ?? {},
+      lastDeliveredOrderId: shift.lastDeliveredOrderId ?? null,
+      endOdometerKm: shift.end?.odometerKm ?? null,
+      endedBy: shift.end?.by.uid ?? null,
+      endedAt: shift.end ? createdAt : null,
       ...stamps,
     });
     batch.set(doc(db, `distributors/${d}/driverShifts/${shift.driver.uid}`), {
       shiftId: shift.id,
       updatedAt: createdAt,
     });
+    // One open shift per helper (PLAN 5.1): its pointer names the shift, like the driver's.
+    if (helper) {
+      batch.set(doc(db, `distributors/${d}/helperShifts/${helper.id}`), {
+        shiftId: shift.id,
+        updatedAt: createdAt,
+      });
+    }
   }
 }
 

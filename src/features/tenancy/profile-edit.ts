@@ -22,6 +22,8 @@ export interface ProfileEditForm {
   closesAt: string;
   /** Link to its virtual complaints book; empty when it gives none (PLAN §11, 2026-10-15). */
   complaintsBookUrl: string;
+  /** The number to pay with Yape or Plin; empty when it gives none (PLAN 5.4, 2026-12-15). */
+  yapePlinPhone: string;
 }
 
 export type ProfileEditField =
@@ -32,7 +34,8 @@ export type ProfileEditField =
   | 'coverageRadiusKm'
   | 'brandColor'
   | 'schedule'
-  | 'complaintsBookUrl';
+  | 'complaintsBookUrl'
+  | 'yapePlinPhone';
 export type ProfileEditErrors = Partial<Record<ProfileEditField | 'form', string>>;
 
 const OWN_MESSAGES: Partial<Record<ProfileEditField, string>> = {
@@ -52,6 +55,7 @@ export function profileEditFormOf(distributor: PublicDistributor): ProfileEditFo
     opensAt: distributor.schedule.opensAt,
     closesAt: distributor.schedule.closesAt,
     complaintsBookUrl: distributor.complaintsBookUrl ?? '',
+    yapePlinPhone: distributor.yapePlinPhone ?? '',
   };
 }
 
@@ -103,11 +107,23 @@ export function profilePatchOf(
   if (normalizeComplaintsBookUrl(form.complaintsBookUrl) !== stored.complaintsBookUrl) {
     patch.complaintsBookUrl = form.complaintsBookUrl;
   }
+  // The number to pay to sends the listing back to review like a phone (legal review,
+  // 2026-12-15): an emptied field removes it.
+  const yapePlinPhone = normalizePeruvianMobile(form.yapePlinPhone);
+  if ((yapePlinPhone === '' ? null : yapePlinPhone) !== stored.yapePlinPhone) {
+    patch.yapePlinPhone = form.yapePlinPhone;
+  }
   return patch;
 }
 
 /** The fields of the form whose change sends an approved listing back to review. */
-export const IDENTITY_INPUTS = ['name', 'contactPhone', 'whatsapp', 'addressLine'] as const;
+export const IDENTITY_INPUTS = [
+  'name',
+  'contactPhone',
+  'whatsapp',
+  'addressLine',
+  'yapePlinPhone',
+] as const;
 export type IdentityInput = (typeof IDENTITY_INPUTS)[number];
 
 export function isIdentityInput(field: string): field is IdentityInput {

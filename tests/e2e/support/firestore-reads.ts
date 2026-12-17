@@ -13,6 +13,13 @@ import type { Page } from '@playwright/test';
  * the server acknowledges each query (`ADD`), says when it has sent all its documents
  * (`CURRENT`) and, for a one-time read (`getDocs`), when it is done with it (`REMOVE`). That is
  * how a test knows a load has finished without waiting a fixed time.
+ *
+ * A copy of a document that one query already received, unchanged (same `updateTime`), is not
+ * counted again. Firestore sends a query only what changed, but the emulator starts a query over
+ * (`RESET`) and sends all its documents again when other documents of the same collection are
+ * written, anywhere: with other tests writing at the same time, a one-time read the slow page
+ * had not closed yet got the same member document five times (CI, 2026-12-16). An answer it
+ * cannot read makes `total()` fail instead of counting less.
  */
 export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
   await page.addInitScript(() => {
@@ -22,23 +29,52 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       finished: 0,
       open: new Set<number>(),
       names: [] as string[],
+      unreadable: 0,
+      /** `target|name|updateTime` of every copy counted. */
+      seen: new Set<string>(),
     };
     (window as unknown as { hornillaReads: typeof counter }).hornillaReads = counter;
-    // One message may arrive split between two chunks: what follows the last complete match
-    // is kept (up to a bound) and read again with the next chunk.
-    const TOKEN =
-      /"documentChange"\s*:\s*\{\s*"document"\s*:\s*\{\s*"name"\s*:\s*"[^"]*"|"documentChange"|"targetChange"\s*:\s*\{[^{}]*\}/g;
-    const KEPT_TAIL = 2_000;
-    const onTarget = (message: string) => {
-      const type = /"targetChangeType"\s*:\s*"(\w+)"/.exec(message)?.[1];
-      const ids = (/"targetIds"\s*:\s*\[([^\]]*)\]/.exec(message)?.[1] ?? '')
-        .split(',')
-        .filter((id) => id.trim() !== '')
-        .map(Number);
-      for (const id of ids) {
+    interface ListenMessage {
+      documentChange?: { document?: { name?: string; updateTime?: string }; targetIds?: number[] };
+      targetChange?: { targetChangeType?: string; targetIds?: number[] };
+    }
+    const onDocument = ({
+      document,
+      targetIds = [],
+    }: NonNullable<ListenMessage['documentChange']>) => {
+      const copies = targetIds.map((id) => `${id}|${document?.name}|${document?.updateTime}`);
+      if (copies.length > 0 && copies.every((copy) => counter.seen.has(copy))) return;
+      for (const copy of copies) counter.seen.add(copy);
+      counter.documents += 1;
+      // The path inside the database, which says what was read when a budget fails.
+      counter.names.push(document?.name?.replace(/^.*?\/documents\//, '') ?? '?');
+    };
+    const onTarget = ({
+      targetChangeType: type,
+      targetIds = [],
+    }: NonNullable<ListenMessage['targetChange']>) => {
+      for (const id of targetIds) {
         if (type === 'ADD') counter.open.add(id);
         if (type === 'CURRENT' || type === 'REMOVE') counter.open.delete(id);
         if (type === 'REMOVE') counter.finished += 1;
+      }
+    };
+    // An answer is a run of frames, each its length in characters, a line break and a JSON array
+    // of `[number, [message]]`; one frame may arrive split between two chunks.
+    const readFrames = (text: string): string => {
+      let rest = text;
+      for (;;) {
+        const lineEnd = rest.indexOf('\n');
+        const size = Number(rest.slice(0, lineEnd));
+        if (lineEnd < 0 || rest.length < lineEnd + 1 + size) return rest;
+        const frame: unknown = JSON.parse(rest.slice(lineEnd + 1, lineEnd + 1 + size));
+        rest = rest.slice(lineEnd + 1 + size);
+        for (const entry of Array.isArray(frame) ? frame : []) {
+          const message = (Array.isArray(entry) && Array.isArray(entry[1]) && entry[1][0]) as
+            ListenMessage | undefined;
+          if (message?.documentChange) onDocument(message.documentChange);
+          if (message?.targetChange) onTarget(message.targetChange);
+        }
       }
     };
     const originalFetch = window.fetch.bind(window);
@@ -56,20 +92,12 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
           for (;;) {
             const { done, value } = await reader.read();
             if (done) break;
-            text += decoder.decode(value, { stream: true });
-            let end = 0;
-            for (const match of text.matchAll(TOKEN)) {
-              if (match[0].startsWith('"documentChange"')) {
-                counter.documents += 1;
-                const name = /"name"\s*:\s*"([^"]*)"/.exec(match[0])?.[1];
-                // The path inside the database, which says what was read when a budget fails.
-                counter.names.push(name ? name.replace(/^.*?\/documents\//, '') : '?');
-              } else onTarget(match[0]);
-              end = (match.index ?? 0) + match[0].length;
-            }
-            text = text.slice(Math.max(end, text.length - KEPT_TAIL));
+            text = readFrames(text + decoder.decode(value, { stream: true }));
           }
-        })().catch(() => undefined);
+        })().catch((error: unknown) => {
+          // A request the SDK closes (or a page that leaves) ends its stream: nothing to count.
+          if (error instanceof SyntaxError) counter.unreadable += 1;
+        });
       }
       return response;
     };
@@ -80,6 +108,7 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     finished: number;
     open: Set<number>;
     names: string[];
+    unreadable: number;
   };
   const counterOf = () =>
     page.evaluate(() => {
@@ -90,10 +119,15 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
         unanswered: counter?.open.size ?? 0,
         requests: counter?.requests ?? 0,
         names: counter?.names ?? [],
+        unreadable: counter?.unreadable ?? 0,
       };
     });
   return {
-    total: async () => (await counterOf()).documents,
+    total: async () => {
+      const { documents, unreadable } = await counterOf();
+      if (unreadable > 0) throw new Error(`${unreadable} answers of Firestore could not be read`);
+      return documents;
+    },
     finishedReads: async () => (await counterOf()).finished,
     unansweredQueries: async () => (await counterOf()).unanswered,
     listenRequests: async () => (await counterOf()).requests,

@@ -36,6 +36,13 @@ export const ORDER_NOTE_MAX_LENGTH = 200;
  */
 export const MAX_CASH_OVERPAY_CENTS = 20_000;
 
+/**
+ * Seconds that must pass between "Ya llegué" (`arrived`) and "Entregado" (PLAN 5.4, user
+ * 2026-12-15): the rules compare `request.time` with `arrivedAt`, so a delivery cannot be faked in
+ * a few seconds. `deliveryWaitSecondsLeft` gives the screen its countdown.
+ */
+export const MIN_SECONDS_BEFORE_DELIVERED = 30;
+
 export const RATING_MIN = 1;
 export const RATING_MAX = 5;
 

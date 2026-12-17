@@ -4,6 +4,7 @@
 import type { BrowserContext, Page, TestInfo } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { Actor, Actors } from '../support/actors';
+import { patchDocument } from '../support/emulator-admin';
 import { stubMapServices } from '../support/order-fixtures';
 import type { OwnDistributor } from '../support/own-distributor';
 import {
@@ -28,9 +29,18 @@ export interface StreetScene {
   customer: Actor;
 }
 
-/** A pending order and a driver on `/reparto` with his shift approved: nothing taken yet. */
-export async function streetScene(actors: Actors, testInfo: TestInfo): Promise<StreetScene> {
+/**
+ * A pending order and a driver on `/reparto` with his shift approved: nothing taken yet. A
+ * `yapePlinPhone` goes in the profile before anyone opens it: without one the delivery takes
+ * only cash (PLAN §11, 2026-12-16).
+ */
+export async function streetScene(
+  actors: Actors,
+  testInfo: TestInfo,
+  { yapePlinPhone }: { yapePlinPhone?: string } = {},
+): Promise<StreetScene> {
   const shop = await ownShop(testInfo);
+  if (yapePlinPhone) await patchDocument(`distributors/${shop.id}`, { yapePlinPhone });
   await approveShiftOf(shop, 'uno');
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   const orderId = await sendOrderTo(customer.page, shop);

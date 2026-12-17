@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
-import { readDocument } from '../support/emulator-admin';
+import { patchDocument, readDocument } from '../support/emulator-admin';
 import {
   approveShiftOf,
   boardRow,
@@ -31,12 +32,16 @@ test.slow();
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const deliverButton = (page: Page) => button(page, `Entregado · ${TOTAL}`);
 
-/** The driver has reached the customer: "Pedido · Llegaste", the payment form is waiting. */
-async function driveToArrival(page: Page) {
+/**
+ * The driver has reached the customer: "Pedido · Llegaste", the payment form is waiting, and the
+ * arrival is moved back past the 30 s "Entregado" waits (PLAN 5.4; the countdown has its own test).
+ */
+async function driveToArrival(page: Page, shopId: string, orderId: string) {
   await button(page, 'Voy en camino').click();
   await expect(carrying(page, 'En camino')).toBeVisible();
   await button(page, 'Llegué').click();
   await expect(carrying(page, 'Llegaste')).toBeVisible();
+  await backdateArrivalAsAdmin(shopId, orderId);
 }
 
 test('the customer orders, the central sees it arrive and assigns it, the driver delivers with a bill and the customer rates', async ({
@@ -86,6 +91,7 @@ test('the customer orders, the central sees it arrive and assigns it, the driver
   await expect(h1(customer.page, 'Tu pedido va en camino')).toBeVisible();
   await button(one.page, 'Llegué').click();
   await expect(carrying(one.page, 'Llegaste')).toBeVisible();
+  await backdateArrivalAsAdmin(shop.id, orderId);
   await expect(central.page.getByRole('heading', { level: 2, name: 'Llegó 1' })).toBeVisible();
   await expect(h1(customer.page, 'Tu repartidor llegó')).toBeVisible();
 
@@ -127,6 +133,8 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
   actors,
 }, testInfo) => {
   const shop = await ownShop(testInfo);
+  // Yape needs the distributor's own number (PLAN §11, 2026-12-16): set before anyone opens it.
+  await patchDocument(`distributors/${shop.id}`, { yapePlinPhone: '900000096' });
   await approveShiftOf(shop, 'uno');
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   const central = await staffOf(actors, shop, 'central', '/central');
@@ -134,7 +142,7 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
   await central.page.goto('/central/pedidos');
   await expect(central.page.getByText(/^Actualizado /)).toBeVisible();
 
-  // Yape: the driver is told to look at the customer's screen; nothing asks for an amount.
+  // Yape: the driver reads the distributor's number; nothing asks an amount.
   const first = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await pendingCards(driver.page)
@@ -142,9 +150,10 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
     .getByRole('button', { name: /^Aceptar/ })
     .click();
   await expect(carrying(driver.page, 'Por salir')).toBeVisible();
-  await driveToArrival(driver.page);
+  await driveToArrival(driver.page, shop.id, first);
   await driver.page.getByRole('radio', { name: 'Yape' }).click();
-  await expect(driver.page.getByText(/Mira en la pantalla del cliente/)).toBeVisible();
+  // avisos-pedidos §9.2: the number to check the payment arrived.
+  await expect(driver.page.getByText(/Yape o Plin al 900 000 096/)).toBeVisible();
   await expect(driver.page.getByLabel('¿Con cuánto pagó?')).toHaveCount(0);
   await deliverButton(driver.page).click();
   await expect(carrying(driver.page, 'Llegaste')).toHaveCount(0);
@@ -162,7 +171,7 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
     .first()
     .getByRole('button', { name: /^Aceptar/ })
     .click();
-  await driveToArrival(driver.page);
+  await driveToArrival(driver.page, shop.id, second);
   await driver.page.getByRole('radio', { name: 'Efectivo' }).click();
   await driver.page.getByRole('button', { name: 'Justo' }).click();
   await expect(driver.page.getByText('Vuelto: S/ 0.00')).toBeVisible();

@@ -42,6 +42,8 @@ const MOVEMENT_OF_OWNER_B = `distributors/${SEED_DISTRIBUTORS.b.id}/stockMovemen
 const ORDER_DELIVERED_A = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.deliveredA}`;
 const ORDER_PENDING_B = `distributors/${SEED_DISTRIBUTORS.b.id}/orders/${SEED_ORDER_IDS.pendingB}`;
 const ORDER_PHONE_A = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.pendingPhoneA}`;
+const ORDER_CLOSING_A = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.deliveredClosingA}`;
+const ORDER_CLOSING_A2 = `distributors/${SEED_DISTRIBUTORS.a.id}/orders/${SEED_ORDER_IDS.deliveredClosingA2}`;
 const LIVE_ORDER_B = `distributors/${SEED_DISTRIBUTORS.b.id}/liveOrders/${SEED_USERS.customer.uid}`;
 /** User 2026-11-22: who an order is for lives apart, by the id of the order. */
 const contactOf = (orderPath: string) => orderPath.replace('/orders/', '/orderContacts/');
@@ -51,6 +53,9 @@ const SHIFT_B = `distributors/${SEED_DISTRIBUTORS.b.id}/shifts/${SEED_SHIFT_IDS.
 const POINTER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/driverShifts/${SEED_USERS.driverA.uid}`;
 const POINTER_B = `distributors/${SEED_DISTRIBUTORS.b.id}/driverShifts/${SEED_USERS.driverB.uid}`;
 const HELPER_A = `distributors/${SEED_DISTRIBUTORS.a.id}/helpers/h00`;
+/** PLAN 5.5: the settlement of an earlier shift of the driver of A, with the owner's note. */
+const SETTLEMENT_A = `distributors/${SEED_DISTRIBUTORS.a.id}/shiftSettlements/SettledShiftOfDrvA0`;
+const SETTLEMENT_NOTE = 'Faltó un balón de 10 kg';
 /** `zoneOf` of the domain: the centre of the hundredth-of-a-degree cell. */
 const zoneOf = (point: { lat: number; lng: number }) => ({
   lat: (Math.floor(point.lat * 100) + 0.5) / 100,
@@ -175,6 +180,29 @@ beforeAll(async () => {
       acceptedAt: AT,
     });
     await setDoc(doc(context.firestore(), REVIEW_OF_A), { note: 'Revisa el RUC.', writtenAt: AT });
+    await setDoc(doc(context.firestore(), SETTLEMENT_A), {
+      driverUid: SEED_USERS.driverA.uid,
+      lines: {
+        p00: {
+          returnedFull: 1,
+          expectedFull: 2,
+          fullMismatch: -1,
+          emptiesReceived: 4,
+          expectedEmpties: 4,
+          emptiesMismatch: 0,
+        },
+      },
+      cashReceivedCents: 20800,
+      expectedCashCents: 20800,
+      cashMismatchCents: 0,
+      note: SETTLEMENT_NOTE,
+      declaredStartOdometerKm: 12000,
+      startOdometerKm: 12000,
+      declaredEndOdometerKm: 12067,
+      endOdometerKm: 12067,
+      settledBy: SEED_USERS.ownerA.uid,
+      settledAt: AT,
+    });
     await setDoc(doc(context.firestore(), MOVEMENT_OF_DISPATCHER_A), {
       kind: 'adjustment',
       productId: 'p00',
@@ -398,8 +426,11 @@ describe('export-account.mjs', () => {
     };
     expect(exported.orders).toEqual([]);
     expect(exported.liveOrders).toEqual([]);
+    // PLAN 5.5: it also took the two phone orders of the closing shift of the seed.
     expect(exported.orderLogEntriesAsStaff.map((entry) => entry.path)).toEqual([
       firstEntryOf(ORDER_PHONE_A),
+      firstEntryOf(ORDER_CLOSING_A),
+      firstEntryOf(ORDER_CLOSING_A2),
     ]);
     expect(exported.orderLogEntriesAsStaff[0]).toMatchObject({
       byUid: dispatcherA.uid,
@@ -408,7 +439,11 @@ describe('export-account.mjs', () => {
     expect(result.stdout).not.toContain('R. Vecina');
     expect(result.stdout).not.toContain('900000052');
     // It approved the shift of the driver of A: that shift is the driver's, not its own.
-    expect(JSON.parse(result.stdout)).toMatchObject({ shifts: [], driverShiftPointers: [] });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      shifts: [],
+      driverShiftPointers: [],
+      shiftSettlements: [],
+    });
   });
 
   // PLAN 5.1–5.2: a driver gets its shifts, with the copy of its name, and its pointer.
@@ -420,6 +455,7 @@ describe('export-account.mjs', () => {
     const exported = JSON.parse(result.stdout) as {
       shifts: { path: string }[];
       driverShiftPointers: { path: string }[];
+      shiftSettlements: { path: string }[];
     };
     expect(exported.shifts).toEqual([
       expect.objectContaining({
@@ -432,6 +468,15 @@ describe('export-account.mjs', () => {
     ]);
     expect(exported.driverShiftPointers).toEqual([
       expect.objectContaining({ path: POINTER_A, shiftId: SEED_SHIFT_IDS.approvedA }),
+    ]);
+    // PLAN 5.5: the settlements of its shifts, the owner's note included (legal review).
+    expect(exported.shiftSettlements).toEqual([
+      expect.objectContaining({
+        path: SETTLEMENT_A,
+        driverUid: driverA.uid,
+        note: SETTLEMENT_NOTE,
+        settledBy: SEED_USERS.ownerA.uid,
+      }),
     ]);
     expect(result.stdout).not.toContain(SEED_USERS.customer.phone);
     // The driver never reads a rating about it, nor who gave it (user, 2026-12-13).
@@ -455,6 +500,7 @@ describe('export-account.mjs', () => {
       orderLogEntriesAsStaff: [],
       shifts: [],
       driverShiftPointers: [],
+      shiftSettlements: [],
       foundedDistributors: [],
     });
   });
@@ -606,7 +652,7 @@ describe('delete-account.mjs', () => {
 
     const result = await run('delete-account.mjs', forUid(ownerA.uid));
 
-    expect(result.stdout).toContain(`${a.id} (2 other active member(s)`);
+    expect(result.stdout).toContain(`${a.id} (3 other active member(s)`);
     expect(await stored(`distributors/${a.id}/private/control`)).toMatchObject({
       status: 'suspended',
       ownerUid: ownerA.uid,
@@ -688,6 +734,7 @@ describe('delete-account.mjs', () => {
 
   it('deleting a member of staff leaves the orders and their log as they were', async () => {
     const before = await stored(ORDER_DELIVERED_A);
+    const settlement = await stored(SETTLEMENT_A);
 
     const result = await run('delete-account.mjs', forUid(SEED_USERS.driverA.uid));
 
@@ -697,6 +744,12 @@ describe('delete-account.mjs', () => {
     );
     expect(result.stdout).toContain('shifts it drove, its name replaced: 1');
     expect(result.stdout).toContain('shift pointers deleted: 1');
+    expect(result.stdout).toContain(
+      'settlements of its shifts, kept as they are (no name in them): 1',
+    );
+    // PLAN 5.5, legal review 2026-12-15: the settlement stays, uid and note untouched.
+    expect(await stored(SETTLEMENT_A)).toEqual(settlement);
+    expect(settlement).toMatchObject({ driverUid: SEED_USERS.driverA.uid, note: SETTLEMENT_NOTE });
     expect(await stored(ORDER_DELIVERED_A)).toEqual(before);
     expect(before).toMatchObject({ driverUid: SEED_USERS.driverA.uid });
     expect(await stored(SHIFT_A)).toMatchObject({

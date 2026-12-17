@@ -25,6 +25,7 @@ function distributor(id: string, change: Partial<PublicDistributor> = {}): Publi
     priceFromCents: null,
     priceFromWeightKg: null,
     complaintsBookUrl: null,
+    yapePlinPhone: null,
     currency: 'PEN',
     createdAt: NOW,
     updatedAt: NOW,

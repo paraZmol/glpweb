@@ -83,3 +83,56 @@ export async function renameProfileAsAdmin(uid: string, displayName: string): Pr
     fields: { displayName: { stringValue: displayName } },
   });
 }
+
+/**
+ * Moves the arrival of an order back by `seconds` (PLAN 5.4, user 2026-12-15: the rules want
+ * 30 s between arrived and delivered). Rules bypassed: a repository test does not wait out the
+ * real 30 s; the refusal itself has its own test.
+ */
+export async function backdateArrivalAsAdmin(
+  distributorId: string,
+  orderId: string,
+  seconds = 60,
+): Promise<void> {
+  const at = new Date(Date.now() - seconds * 1000).toISOString();
+  await firestoreAdmin(
+    'PATCH',
+    `distributors/${distributorId}/orders/${orderId}?updateMask.fieldPaths=arrivedAt`,
+    { fields: { arrivedAt: { timestampValue: at } } },
+  );
+}
+
+/**
+ * Moves the last change of a shift back by `seconds` (security review, 2026-12-15: the rules
+ * want PAUSE_TOGGLE_MIN_SECONDS between a change and a pause or resume). Rules bypassed, as above.
+ */
+export async function backdateShiftAsAdmin(
+  distributorId: string,
+  shiftId: string,
+  seconds = 60,
+): Promise<void> {
+  const at = new Date(Date.now() - seconds * 1000).toISOString();
+  await firestoreAdmin(
+    'PATCH',
+    `distributors/${distributorId}/shifts/${shiftId}?updateMask.fieldPaths=updatedAt`,
+    { fields: { updatedAt: { timestampValue: at } } },
+  );
+}
+
+/**
+ * Writes the arrival of the last settled shift of a vehicle (`vehicleOdometers/{v}`), as a
+ * settlement of `shiftId` would have left it. Rules bypassed: only a settlement writes it.
+ */
+export async function setVehicleOdometerAsAdmin(
+  distributorId: string,
+  vehicleId: string,
+  odometer: { km: number; shiftId: string },
+): Promise<void> {
+  await firestoreAdmin('PATCH', `distributors/${distributorId}/vehicleOdometers/${vehicleId}`, {
+    fields: {
+      km: { integerValue: String(odometer.km) },
+      shiftId: { stringValue: odometer.shiftId },
+      updatedAt: { timestampValue: new Date().toISOString() },
+    },
+  });
+}

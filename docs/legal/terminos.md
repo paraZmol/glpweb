@@ -1,6 +1,6 @@
 # Términos y condiciones de Hornilla
 
-> **BORRADOR v0.8 (2026-12-13) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.9 (2026-12-16) — pendiente de revisión por un profesional antes del lanzamiento.**
 > Los datos entre corchetes se completan cuando exista la razón social. Este texto se muestra en
 > la aplicación marcado como borrador en revisión (paso 2.7 del plan) y su número de versión queda
 > registrado con cada aceptación. Mientras queden corchetes en la sección 1 no debe registrarse a
@@ -191,6 +191,14 @@ Nada de lo anterior limita los derechos que la ley reconoce a los consumidores.
    pedir una copia, con su motivo si se anotó (Política de privacidad, sección 7), o pedir a la
    distribuidora que lo revise o lo quite. Nada de esto te quita los derechos que la ley te
    reconoce como consumidor ni el de reclamar ante el Indecopi.
+10. **Yape, Plin y comprobante.** La distribuidora puede poner en su ficha un número de Yape o
+    Plin; si lo hace, tú lo ves en tu pedido y su repartidor lo ve al cobrar. Es un dato que la
+    distribuidora escribe: Hornilla no comprueba que sea suyo ni que el pago llegue. Si pagas por
+    esos medios, pagas directamente a la distribuidora, nunca a Hornilla, y conviene que confirmes
+    el número con el repartidor antes de pagar. Hornilla no emite boleta ni factura de tu compra
+    porque no vende el gas: pide tu comprobante de pago a la distribuidora. Si no te lo entrega,
+    puedes reclamar por el canal de la sección 8. Nada de esto te quita los derechos que la ley te
+    reconoce como consumidor.
 
 ## 6. Ubicación
 Para mostrar qué distribuidoras llegan hasta ti, la aplicación usa el punto que le des: la
@@ -261,6 +269,16 @@ stock queda anotado con el nombre de quien lo hizo, su motivo y la hora, y no se
 borrar desde la aplicación. Si la distribuidora queda en solo lectura, se pueden ver pero no
 cambiar.
 
+La jornada de cada repartidor (con su pausa, el kilometraje de salida y de llegada, la carga y lo
+entregado) y la liquidación con la que el titular la cierra (balones llenos devueltos, vacíos y
+efectivo recibidos, diferencias y su nota) son registros internos de la distribuidora, no se
+muestran al público y Hornilla no comprueba que sean ciertos. La jornada la ven su titular, su
+central y su repartidor; la liquidación, solo el titular y el repartidor de esa jornada. Lo que la
+distribuidora haga con esos registros respecto de su personal (por ejemplo, una diferencia de caja
+o de balones) lo decide y responde ella, con sus propias obligaciones de empleadora o contratante;
+Hornilla no revisa ni valida esas decisiones. El titular puede corregir al liquidar el kilometraje de salida y el de llegada que declaró el repartidor; la liquidación guarda los dos, el declarado y el final, y el repartidor los puede ver. Esto no limita los derechos que la ley reconoce a
+su personal.
+
 ## 11. Cambios
 Hornilla puede actualizar estos términos. Los cambios importantes se avisan en la aplicación y
 requieren aceptación para seguir usándola.
@@ -269,6 +287,7 @@ requieren aceptación para seguir usándola.
 Estos términos se rigen por las leyes de la República del Perú.
 
 ## Historial de cambios
+- 0.9 (2026-12-16): fase 5 del plan (jornada, cobro y liquidación; sustituye a la 0.8, que deja de poder aceptarse; antes estos cambios figuraban dentro de la 0.8). Sección 5, punto 10: el número de Yape o Plin de la distribuidora, que Hornilla no comprueba, el pago directo a ella y que Hornilla no emite comprobante (se pide a la distribuidora). Sección 10: la jornada y la liquidación son registros internos, quién los ve, que el titular puede corregir los kilometrajes al liquidar (se guardan el declarado y el final) y que lo que la distribuidora haga con ellos respecto de su personal lo decide y responde ella.
 - 0.8 (2026-12-13): decisiones del usuario del 2026-12-13 (pasos 4.2, 4.4 y 4.6 del plan). La nota
   inicial dice qué funciona hoy: direcciones, promociones, pedidos por teléfono, salida de los
   repartidores y seguimiento de cada pedido por la distribuidora; los clientes todavía no piden

@@ -52,6 +52,8 @@ const TRANSITION_MESSAGES: Record<OrderRefusal, string> = {
   notATransition: 'El pedido ya no está en un estado que permita ese cambio.',
   notAllowed: 'No puedes hacer ese cambio en este pedido.',
   noteRequired: `Cuenta por qué. ${NOTE_RULE}`,
+  tooSoon: 'Espera unos segundos después de «Ya llegué» para marcar «Entregado».',
+  overLoad: 'Ese pedido lleva más balones de los que quedan de la carga aprobada de la jornada.',
   driverRequired: 'Elige a quién se lo das.',
   sameDriver: 'El pedido ya lo tiene esa persona.',
   driverNotOnShift: 'Esa persona no tiene una jornada aprobada.',
@@ -64,6 +66,8 @@ const TRANSITION_MESSAGES: Record<OrderRefusal, string> = {
   amountMismatch: 'El cobro debe ser el total del pedido.',
   invalidCash:
     'Revisa con cuánto pagó: no puede ser menos que el total ni más de S/ 200 por encima.',
+  // avisos-pedidos §9.2: the same line the payment panel shows when there is no number.
+  noYapePlin: 'Esta distribuidora no puso un número de Yape o Plin. Cobra en efectivo.',
 };
 
 const RATING_MESSAGES: Record<RatingRefusal, string> = {

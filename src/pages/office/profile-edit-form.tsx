@@ -25,7 +25,7 @@ const OFFLINE_TEXT = 'Sin conexión: para guardar los cambios necesitas internet
 // PLAN 2.11: said BEFORE saving, as soon as the name, a phone or the address differs from what
 // is stored (`IDENTITY_FIELDS`).
 export const BACK_TO_REVIEW =
-  'Cambiar el nombre, el teléfono, el WhatsApp o la dirección devuelve tu ficha a revisión: dejará de verse en el buscador y en tu enlace hasta que Hornilla la apruebe de nuevo.';
+  'Cambiar el nombre, el teléfono, el WhatsApp, el número de Yape o Plin o la dirección devuelve tu ficha a revisión: dejará de verse en el buscador y en tu enlace hasta que Hornilla la apruebe de nuevo.';
 const STILL_IN_REVIEW = 'Tu ficha todavía está en revisión: Hornilla verá los datos nuevos.';
 const NOTHING_CHANGED = 'No cambiaste nada todavía.';
 const TURNED_READ_ONLY = 'Tu distribuidora pasó a solo lectura: ya no se pueden guardar cambios.';

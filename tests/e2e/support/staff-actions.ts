@@ -4,7 +4,8 @@
 // (`src/features/auth/e2e-staff-entry.ts`). EVERYTHING HERE IS INVENTED.
 import { expect, type Page } from '@playwright/test';
 import type { SeedUser } from '../../seed/data';
-import { createTestAccount, uniqueAutoId, writeDocument } from './emulator-admin';
+import { backdateArrivalAsAdmin } from '../../support/emulator';
+import { createTestAccount, readDocument, uniqueAutoId, writeDocument } from './emulator-admin';
 import { NORTE } from './order-fixtures';
 import { signInAs } from './sign-in';
 
@@ -14,6 +15,14 @@ type Role = 'owner' | 'dispatcher' | 'driver' | 'customer';
 interface Who {
   uid: string;
   role: Role;
+}
+
+/** What the owner counts when a driver comes back (as `SettlementCount` of the domain). */
+export interface SettlementCount {
+  returnedFull: Record<string, number>;
+  emptiesReceived: Record<string, number>;
+  cashReceivedCents: number;
+  note: string;
 }
 
 /** What a staff action answered: errors arrive as data, never as exceptions. */
@@ -72,7 +81,25 @@ export function staffActions(page: Page, who: Who, distributorId: string = NORTE
       }),
     start: (orderId: string) => move(orderId, 'assigned', 'onTheWay'),
     arrive: (orderId: string) => move(orderId, 'onTheWay', 'arrived'),
-    deliver: (orderId: string, totalCents: number) =>
+    /**
+     * Delivers, paid in exact cash, as if the driver had waited the 30 s after arriving that the
+     * rules ask (PLAN 5.4): the arrival of an arrived order is moved back first (anything else is
+     * left alone, so a refusal stays the one under test). The wait has its own test.
+     */
+    deliver: async (orderId: string, totalCents: number) => {
+      const stored = await readDocument(`distributors/${distributorId}/orders/${orderId}`);
+      if (stored?.status === 'arrived') await backdateArrivalAsAdmin(distributorId, orderId);
+      return move(orderId, 'arrived', 'delivered', {
+        payment: {
+          method: 'cash',
+          amountCents: totalCents,
+          paidWithCents: totalCents,
+          changeCents: 0,
+        },
+      });
+    },
+    /** Delivers exactly as the arrival is: no help with the 30 s the rules ask (PLAN 5.4). */
+    deliverAsIs: (orderId: string, totalCents: number) =>
       move(orderId, 'arrived', 'delivered', {
         payment: {
           method: 'cash',
@@ -92,6 +119,9 @@ export function staffActions(page: Page, who: Who, distributorId: string = NORTE
       run('approveShift', { distributorId, shiftId, actor: who, approvedLoad }),
     rejectShift: (shiftId: string, note: string) =>
       run('rejectShift', { distributorId, shiftId, actor: who, note }),
+    /** The owner settles a shift back at the plant with what it counted (PLAN 5.5). */
+    settleShift: (shiftId: string, count: SettlementCount) =>
+      run('settleShift', { distributorId, shiftId, actor: who, count }),
   };
 }
 

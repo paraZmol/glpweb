@@ -4,15 +4,22 @@
 // What counts as the person's data:
 //   - A driver: its shifts (`shifts`, `driverUid`), which carry a copy of its name
 //     (`driverName`), the vehicle, the helper, the loads, the odometer and the decision; and its
-//     pointer `driverShifts/{uid}` in each distributor (`{ shiftId, updatedAt }`).
+//     pointer `driverShifts/{uid}` in each distributor (`{ shiftId, updatedAt }`); and the
+//     settlements of its shifts (`shiftSettlements`, PLAN 5.5: `driverUid`, the counts, the
+//     cash, the differences and the owner's note; uids only, no names).
 //   - A helper (PLAN 3.2): no account, only a name the owner typed in `helpers/{hNN}`, copied into
 //     every shift it went out on (`helper.name`).
 // A shift is kept when its driver or helper goes, as the record of the plant stock that left with
 // it (privacy policy §6), the same as an adjustment of the stock: only the copies of the name
 // become "Cuenta eliminada", and the uid or the slot stays (a code that no longer names anybody).
+// So do the uids of who decided, paused, resumed or brought back a shift (`decidedBy`, `pausedBy`,
+// `resumedBy`, `endedBy`, security review 2026-12-16): codes, never names, left as they are.
+// A settlement is kept as it is, uid and note included: it carries no name, and it is the record
+// of the stock and the cash the shift brought back (legal review, 2026-12-15). The pointers
+// `helperShifts/{hNN}` and `vehicleOdometers/{vNN}` hold no personal data.
 //
-// Queries: shifts.driverUid == uid (collection group: field override in
-// firebase/firestore.indexes.json); shifts of one distributor with helper.helperId == hNN
+// Queries: shifts.driverUid == uid and shiftSettlements.driverUid == uid (collection group: field
+// overrides in firebase/firestore.indexes.json); shifts of one distributor with helper.helperId == hNN
 // (single field, automatic).
 import { allDocuments } from './admin-common.mjs';
 import { DELETED_ACCOUNT_NAME } from './account-orders.mjs';
@@ -25,6 +32,15 @@ export async function shiftsOfDriver(db, uid) {
   const shifts = await allDocuments(db.collectionGroup('shifts').where('driverUid', '==', uid));
   const timeOf = (shift) => shift.data().createdAt?.toMillis?.() ?? 0;
   return shifts.sort((left, right) => timeOf(left) - timeOf(right));
+}
+
+/** The settlements of the shifts a driver opened, in any distributor, oldest first. */
+export async function settlementsOfDriver(db, uid) {
+  const settlements = await allDocuments(
+    db.collectionGroup('shiftSettlements').where('driverUid', '==', uid),
+  );
+  const timeOf = (settlement) => settlement.data().settledAt?.toMillis?.() ?? 0;
+  return settlements.sort((left, right) => timeOf(left) - timeOf(right));
 }
 
 /** The `driverShifts/{uid}` pointers of the account, one per distributor it is a member of. */
