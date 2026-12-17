@@ -169,6 +169,18 @@ const MUTANTS = [
     `"$other": {${AT_LOCATION}".validate": false`,
     `"$other": {${AT_LOCATION}".validate": true`,
   ],
+  [
+    'R25',
+    'a priority on a position (junk stored and sent beside it)',
+    " && newData.getPriority() === null && newData.child('lat')",
+    " && newData.child('lat')",
+  ],
+  [
+    'R26',
+    'a priority on a field of a position',
+    "newData.child('state').getPriority() === null && ",
+    '',
+  ],
   // /orderTracking/{key}
   [
     'R30',
@@ -248,6 +260,18 @@ const MUTANTS = [
     `"accuracy": {${AT_TRACKING}".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50"`,
     `"accuracy": {${AT_TRACKING}".validate": "newData.isNumber()"`,
   ],
+  [
+    'R43',
+    'a priority on a tracking',
+    " && newData.getPriority() === null && newData.child('driverUid')",
+    " && newData.child('driverUid')",
+  ],
+  [
+    'R44',
+    'a priority on a field of a tracking',
+    "newData.child('driverUid').getPriority() === null && ",
+    '',
+  ],
   // /publishers/{uid}
   [
     'R50',
@@ -282,14 +306,26 @@ const MUTANTS = [
   [
     'R55',
     'a tracking pointer of any shape',
-    '"newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/)"',
-    '"newData.isString()"',
+    '"newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/) && newData.getPriority() === null"',
+    '"newData.isString() && newData.getPriority() === null"',
   ],
   [
     'R56',
     'the tracking pointer of another account',
     "'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || newData",
     "'google.com' && (!data.exists() || newData.val() === data.val() || newData",
+  ],
+  [
+    'R57',
+    'a priority on the position pointer',
+    '{1,64}\\\\/[A-Za-z0-9]{20}$/) && newData.getPriority() === null"',
+    '{1,64}\\\\/[A-Za-z0-9]{20}$/)"',
+  ],
+  [
+    'R58',
+    'a priority on the tracking pointer',
+    '"newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/) && newData.getPriority() === null"',
+    '"newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/)"',
   ],
 ];
 

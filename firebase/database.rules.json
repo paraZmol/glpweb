@@ -19,7 +19,9 @@
 //   lat: -90..90 · lng: -180..180 · accuracy: 0..50 (metres) · heading: optional 0..<360
 //   speed: optional 0..100 (m/s) · state: free | busy | paused · online: bool
 //   ts: the server's time of the write (ServerValue.TIMESTAMP), at least 2 s after the previous
-//   No other field. The only write that keeps ts is the one that sets online to false and
+//   No other field, and no priority on the entry nor on a field (stored and sent to every
+//   listener beside the value, up to 768 bytes, and no field rule sees it; also on the tracking
+//   and the pointers). The only write that keeps ts is the one that sets online to false and
 //   changes nothing else (onDisconnect). Deleting the whole {key} node is open to whoever holds
 //   the key: the owner's app clears the old key after renewing it.
 // /orderTracking/{trackingKey}   the position of the driver carrying the order
@@ -43,7 +45,7 @@
           ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && !newData.exists()",
           "$uid": {
             ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid && $d.matches(/^[A-Za-z0-9_-]{1,64}$/) && $key.matches(/^[A-Za-z0-9]{20}$/) && (!newData.exists() || newData.parent().parent().parent().parent().child('publishers').child($uid).child('location').val() === $d + '/' + $key)",
-            ".validate": "newData.hasChildren(['lat', 'lng', 'accuracy', 'state', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('ts').val() === data.child('ts').val() && newData.child('lat').val() === data.child('lat').val() && newData.child('lng').val() === data.child('lng').val() && newData.child('accuracy').val() === data.child('accuracy').val() && newData.child('heading').val() === data.child('heading').val() && newData.child('speed').val() === data.child('speed').val() && newData.child('state').val() === data.child('state').val()))",
+            ".validate": "newData.hasChildren(['lat', 'lng', 'accuracy', 'state', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('ts').val() === data.child('ts').val() && newData.child('lat').val() === data.child('lat').val() && newData.child('lng').val() === data.child('lng').val() && newData.child('accuracy').val() === data.child('accuracy').val() && newData.child('heading').val() === data.child('heading').val() && newData.child('speed').val() === data.child('speed').val() && newData.child('state').val() === data.child('state').val())) && newData.getPriority() === null && newData.child('lat').getPriority() === null && newData.child('lng').getPriority() === null && newData.child('accuracy').getPriority() === null && newData.child('heading').getPriority() === null && newData.child('speed').getPriority() === null && newData.child('state').getPriority() === null && newData.child('online').getPriority() === null && newData.child('ts').getPriority() === null",
             "lat": {
               ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
             },
@@ -79,7 +81,7 @@
       "$key": {
         ".read": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && $key.matches(/^[A-Za-z0-9]{20}$/)",
         ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && $key.matches(/^[A-Za-z0-9]{20}$/) && (!newData.exists() || (newData.child('driverUid').val() === auth.uid && newData.parent().parent().child('publishers').child(auth.uid).child('tracking').val() === $key))",
-        ".validate": "newData.hasChildren(['driverUid', 'lat', 'lng', 'accuracy', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('driverUid').val() === data.child('driverUid').val() && newData.child('ts').val() === data.child('ts').val() && newData.child('lat').val() === data.child('lat').val() && newData.child('lng').val() === data.child('lng').val() && newData.child('accuracy').val() === data.child('accuracy').val() && newData.child('heading').val() === data.child('heading').val() && newData.child('speed').val() === data.child('speed').val()))",
+        ".validate": "newData.hasChildren(['driverUid', 'lat', 'lng', 'accuracy', 'online', 'ts']) && (newData.child('ts').val() === now || (data.exists() && newData.child('online').val() === false && newData.child('driverUid').val() === data.child('driverUid').val() && newData.child('ts').val() === data.child('ts').val() && newData.child('lat').val() === data.child('lat').val() && newData.child('lng').val() === data.child('lng').val() && newData.child('accuracy').val() === data.child('accuracy').val() && newData.child('heading').val() === data.child('heading').val() && newData.child('speed').val() === data.child('speed').val())) && newData.getPriority() === null && newData.child('driverUid').getPriority() === null && newData.child('lat').getPriority() === null && newData.child('lng').getPriority() === null && newData.child('accuracy').getPriority() === null && newData.child('heading').getPriority() === null && newData.child('speed').getPriority() === null && newData.child('online').getPriority() === null && newData.child('ts').getPriority() === null",
         "driverUid": {
           ".validate": "newData.isString()"
         },
@@ -114,11 +116,11 @@
         ".read": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
         "location": {
           ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().parent().child('locations').child(data.val()).child($uid).exists())",
-          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,64}\\/[A-Za-z0-9]{20}$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,64}\\/[A-Za-z0-9]{20}$/) && newData.getPriority() === null"
         },
         "tracking": {
           ".write": "auth != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid && (!data.exists() || newData.val() === data.val() || newData.parent().parent().parent().child('orderTracking').child(data.val()).child('driverUid').val() !== $uid)",
-          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20}$/) && newData.getPriority() === null"
         },
         "$other": {
           ".validate": false
