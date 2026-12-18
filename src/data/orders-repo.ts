@@ -25,7 +25,6 @@ import { isDeliveryTooSoon } from '../domain/orders/delivery-wait';
 import {
   OrderChangedError,
   OrderNotCreatedError,
-  OrderRushError,
   OrderTransitionError,
 } from '../domain/orders/errors';
 import { deliveryOverload, soldLoadAfter } from '../domain/shifts/sold-load';
@@ -53,6 +52,7 @@ import {
 } from './converters';
 import { firebaseCodeOf, guarded, toDataError } from './errors';
 import { db } from './firebase';
+import { runCreation, type TransactionRunner } from './order-creation';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
 import {
   type PricedOrder,
@@ -65,6 +65,8 @@ import { paths } from './paths';
 import { shiftConverter } from './shift-converters';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
+
+const createWith: TransactionRunner = (update, options) => runTransaction(db, update, options);
 
 // ------------------------------------------------------------------------------------ reads ----
 
@@ -352,7 +354,7 @@ export interface AppOrderRequest extends ContactDetails, OrderPricingRequest {
 export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
   const { distributorId: d, customerUid } = request;
   const orderRef = doc(collection(db, paths.orders(d)));
-  await runCreation(async (tx) => {
+  await runCreation(createWith, async (tx) => {
     const profile = await readProfile(tx, d);
     if (!profile?.acceptingOrders) throw new OrderNotCreatedError('notAcceptingOrders');
     const liveRef = doc(db, paths.liveOrder(d, customerUid));
@@ -405,7 +407,7 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
   const orderRef = request.orderId
     ? doc(db, paths.orders(d), request.orderId)
     : doc(collection(db, paths.orders(d)));
-  await runCreation(async (tx) => {
+  await runCreation(createWith, async (tx) => {
     if (request.orderId && (await tx.get(orderRef)).exists()) return { takesPromotions: false };
     const author = await tx.get(doc(db, paths.member(d, authorUid)).withConverter(memberConverter));
     if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
@@ -441,56 +443,6 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
     return { takesPromotions: priced.taken.length > 0 };
   });
   return orderRef.id;
-}
-
-/** What one run of a creation transaction wrote: whether it took promotions. */
-interface CreationRun {
-  takesPromotions: boolean;
-}
-
-/**
- * Runs of a creation transaction before it gives up because others keep writing the same
- * documents (a promotion many take at once). The SDK's default is 5; 25 orders taking the same
- * promotion at the same moment needed 80 runs between them (measured 2026-12-17).
- */
-const CREATION_ATTEMPTS = 10;
-
-/** What the server answers when a transaction kept finding its reads changed by others. */
-const CROWDED_CODES = ['aborted', 'failed-precondition'];
-
-/**
- * Runs the transaction that creates an order (PLAN §11, 2026-12-17). Two answers of a crowded
- * moment are told apart from a real refusal:
- * - Others kept changing what it read (a promotion many take at once) and the runs ran out:
- *   `OrderRushError`, "try again in a few seconds".
- * - It took a promotion and the rules refused it: they judge the promotion as it is when the
- *   write arrives, before a stale reading can make it run again, so a promotion whose last units
- *   others took at that moment is refused as permission-denied. It runs once more, reading
- *   again: then it says `PricesChangedError` (the total without those units), succeeds, or the
- *   refusal stands (it was not the promotion).
- */
-async function runCreation(write: (tx: Transaction) => Promise<CreationRun>): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    let run: CreationRun = { takesPromotions: false };
-    try {
-      await guarded(() =>
-        runTransaction(
-          db,
-          async (tx) => {
-            run = await write(tx);
-          },
-          { maxAttempts: CREATION_ATTEMPTS },
-        ),
-      );
-      return;
-    } catch (error) {
-      if (CROWDED_CODES.includes(firebaseCodeOf(error) ?? '')) {
-        throw new OrderRushError({ cause: error });
-      }
-      const mayBeTheLastUnits = error instanceof PermissionDeniedError && run.takesPromotions;
-      if (!mayBeTheLastUnits || attempt > 1) throw error;
-    }
-  }
 }
 
 /** A fresh order id for a form to keep across retries (see `PhoneOrderRequest.orderId`). */

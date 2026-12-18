@@ -42,6 +42,11 @@ export function toAuthError(error: unknown): Error {
 
 const OFFLINE_CODES = ['unavailable', 'deadline-exceeded'];
 
+/** A Firestore failure that means the server could not be reached, not that it refused. */
+export function isOfflineFailure(error: unknown): boolean {
+  return OFFLINE_CODES.includes(firebaseCodeOf(error) ?? '');
+}
+
 /**
  * Translates the Firestore failures a screen can explain; anything else is returned untouched
  * so that bugs stay visible.
@@ -50,7 +55,7 @@ export function toDataError(error: unknown): unknown {
   const code = firebaseCodeOf(error);
   if (code === 'permission-denied') return new PermissionDeniedError({ cause: error });
   if (code === 'resource-exhausted') return new ServiceBusyError({ cause: error });
-  if (code && OFFLINE_CODES.includes(code)) return new OfflineError({ cause: error });
+  if (isOfflineFailure(error)) return new OfflineError({ cause: error });
   return error;
 }
 
