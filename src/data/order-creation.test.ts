@@ -2,12 +2,7 @@ import type { Transaction } from 'firebase/firestore';
 import { describe, expect, it } from 'vitest';
 import { OrderNotCreatedError, OrderRushError } from '../domain/orders/errors';
 import { OfflineError, PermissionDeniedError } from '../domain/tenancy/errors';
-import {
-  CREATION_ATTEMPTS,
-  type CreationRun,
-  runCreation,
-  type TransactionRunner,
-} from './order-creation';
+import { CREATION_ATTEMPTS, runCreation, type TransactionRunner } from './order-creation';
 
 const firebaseError = (code: string) =>
   Object.assign(new Error(code), { name: 'FirebaseError', code });
@@ -45,13 +40,13 @@ function sdkLikeRunner(): TransactionRunner & { runs: number } {
 
 const online = () => true;
 const offline = () => false;
-const runs = (outcomes: (CreationRun | Error)[]) => {
+const runs = (outcomes: (Error | null)[]) => {
   let i = 0;
   return async () => {
     const outcome = outcomes[Math.min(i, outcomes.length - 1)];
     i += 1;
-    if (outcome === undefined || outcome instanceof Error) throw outcome ?? new Error('no run');
-    return outcome;
+    if (outcome === undefined) throw new Error('no run');
+    if (outcome) throw outcome;
   };
 };
 
@@ -82,7 +77,6 @@ describe('runCreation', () => {
         runner,
         async () => {
           reads += 1;
-          return { takesPromotions: false };
         },
         offline,
       ),
@@ -109,7 +103,6 @@ describe('runCreation', () => {
     const write = async () => {
       reads += 1;
       if (reads > 1) throw firebaseError('unavailable');
-      return { takesPromotions: false };
     };
 
     await expect(runCreation(runner, write, online)).rejects.toBeInstanceOf(OfflineError);
@@ -127,22 +120,17 @@ describe('runCreation', () => {
 
   it('contention that clears goes through', async () => {
     const runner = sdkLikeRunner();
-    const write = runs([firebaseError('aborted'), { takesPromotions: true }]);
+    const write = runs([firebaseError('aborted'), null]);
 
     await expect(runCreation(runner, write, online)).resolves.toBeUndefined();
     expect(runner.runs).toBe(2);
   });
 
-  it('a refusal of an order that took promotions is read once more', async () => {
+  it('a refusal is read once more: the last units of a promotion, or a read that failed', async () => {
     const runner = sdkLikeRunner();
     let calls = 0;
     const write = async () => {
       calls += 1;
-      if (calls === 1) {
-        // The rules refused the commit after a run that took a promotion.
-        return { takesPromotions: true };
-      }
-      return { takesPromotions: false };
     };
     let commits = 0;
     const refusingOnce: TransactionRunner = async (update, options) => {
@@ -152,6 +140,22 @@ describe('runCreation', () => {
     };
 
     await expect(runCreation(refusingOnce, write, online)).resolves.toBeUndefined();
+    expect(calls).toBe(2);
+  });
+
+  it('a refusal that holds on the second reading stands', async () => {
+    let calls = 0;
+    const refusing: TransactionRunner = async (update) => {
+      await update({} as Transaction);
+      throw firebaseError('permission-denied');
+    };
+    const write = async () => {
+      calls += 1;
+    };
+
+    await expect(runCreation(refusing, write, online)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
     expect(calls).toBe(2);
   });
 
@@ -165,7 +169,6 @@ describe('runCreation', () => {
     };
     const write = async () => {
       calls += 1;
-      return { takesPromotions: true };
     };
 
     await expect(runCreation(refusing, write, () => device)).rejects.toBeInstanceOf(

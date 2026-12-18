@@ -3,11 +3,6 @@ import { OrderRushError } from '../domain/orders/errors';
 import { OfflineError, PermissionDeniedError } from '../domain/tenancy/errors';
 import { firebaseCodeOf, guarded, isOfflineFailure } from './errors';
 
-/** What one run of a creation transaction wrote: whether it took promotions. */
-export interface CreationRun {
-  takesPromotions: boolean;
-}
-
 /** `runTransaction` bound to the app's Firestore (a stand-in in the unit tests). */
 export type TransactionRunner = (
   update: (tx: Transaction) => Promise<void>,
@@ -29,11 +24,12 @@ const CROWDED_CODES = ['aborted', 'failed-precondition'];
  * moment are told apart from a real refusal:
  * - Others kept changing what it read (a promotion many take at once) and the runs ran out:
  *   `OrderRushError`, "try again in a few seconds".
- * - It took a promotion and the rules refused it: they judge the promotion as it is when the
- *   write arrives, before a stale reading can make it run again, so a promotion whose last units
- *   others took at that moment is refused as permission-denied. It runs once more, reading
- *   again: then it says `PricesChangedError` (the total without those units), succeeds, or the
- *   refusal stands (it was not the promotion).
+ * - The rules refused it. They judge what is stored when the write arrives, before a stale
+ *   reading can make it run again: a promotion whose last units others took at that moment is
+ *   refused as permission-denied. A read the rules make can also fail under load and refuse the
+ *   same way (the emulator's "Service call error" on `get`, seen when the flows ran ten times
+ *   over, 2026-12-18). So a refusal runs once more, reading again: then it says
+ *   `PricesChangedError` (the total without those units), succeeds, or the refusal stands.
  *
  * The extra runs are for contention only. The SDK also runs a transaction again, with a growing
  * wait (1 s, 1.5 s, 2.25 s…), when a read fails for lack of connection; over 10 runs that added up
@@ -44,18 +40,17 @@ const CROWDED_CODES = ['aborted', 'failed-precondition'];
  */
 export async function runCreation(
   runner: TransactionRunner,
-  write: (tx: Transaction) => Promise<CreationRun>,
+  write: (tx: Transaction) => Promise<void>,
   isOnline: () => boolean = deviceIsOnline,
 ): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
-    let run: CreationRun = { takesPromotions: false };
     try {
       await guarded(() =>
         runner(
           async (tx) => {
             if (!isOnline()) throw new OfflineError();
             try {
-              run = await write(tx);
+              await write(tx);
             } catch (error) {
               if (isOfflineFailure(error)) throw new OfflineError({ cause: error });
               throw error;
@@ -69,8 +64,8 @@ export async function runCreation(
       if (CROWDED_CODES.includes(firebaseCodeOf(error) ?? '')) {
         throw new OrderRushError({ cause: error });
       }
-      const mayBeTheLastUnits = error instanceof PermissionDeniedError && run.takesPromotions;
-      if (!mayBeTheLastUnits || attempt > 1 || !isOnline()) throw error;
+      const refused = error instanceof PermissionDeniedError;
+      if (!refused || attempt > 1 || !isOnline()) throw error;
     }
   }
 }

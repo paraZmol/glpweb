@@ -376,7 +376,6 @@ export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
     const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
     writeNewOrder(tx, orderRef, { request, profile, priced, customerUid, byRole: 'customer' });
     tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
-    return { takesPromotions: priced.taken.length > 0 };
   });
   return orderRef.id;
 }
@@ -408,7 +407,7 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
     ? doc(db, paths.orders(d), request.orderId)
     : doc(collection(db, paths.orders(d)));
   await runCreation(createWith, async (tx) => {
-    if (request.orderId && (await tx.get(orderRef)).exists()) return { takesPromotions: false };
+    if (request.orderId && (await tx.get(orderRef)).exists()) return;
     const author = await tx.get(doc(db, paths.member(d, authorUid)).withConverter(memberConverter));
     if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
     const control = await tx.get(
@@ -440,7 +439,6 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
       byRole,
       authorUid,
     });
-    return { takesPromotions: priced.taken.length > 0 };
   });
   return orderRef.id;
 }
