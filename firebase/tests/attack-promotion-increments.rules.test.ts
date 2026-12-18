@@ -319,26 +319,23 @@ describe('2. an increment that is not the units of the order', () => {
     expect(await soldUnits()).toBe(status === 200 ? 4 : 3);
   });
 
-  // HOLE (medium): a whole number sent as a double. The rules compare `after.soldUnits ==
-  // before.soldUnits + units` and 4.0 == 4 is true, so soldUnits is stored as a double; from then
-  // every later increment keeps it a double, and isValidPromotion (`soldUnits is int`) refuses
-  // every edit of the staff: the owner can no longer switch the promotion off, rename or extend
-  // it until it ends. The SDK never sends this; a modified client does. Fix in takenByOrder (and
-  // returnedByCancel): `after.soldUnits is int`. `it.fails` while the hole is open: when the rule
-  // is fixed this test fails and must become `it`.
-  it.fails('HOLE: refuses increment(1.0) sent as a double, which locks the staff out', async () => {
+  // Closed hole (medium, found 2026-12-17): a whole number sent as a double. `4.0 == 4` is true in
+  // the rules, so before the fix soldUnits could be stored as a double; every later increment kept
+  // it a double and isValidPromotion (`soldUnits is int`) refused every edit of the staff (the
+  // owner could not switch the promotion off until it ended). takenByOrder and returnedByCancel
+  // now demand `after.soldUnits is int`. The SDK never sends this; a modified client could.
+  it('refuses increment(1.0) sent as a double', async () => {
     expect(await commit(CUSTOMER_UID, [...order(), take(ID, new Add(new Double(1)))])).toBe(403);
+    expect(await soldUnits()).toBe(3);
   });
 
-  it.fails('HOLE: refuses a direct count of 4.0 sent as a double', async () => {
+  it('refuses a direct count of 4.0 sent as a double', async () => {
     expect(await commit(CUSTOMER_UID, [...order(), take(ID, new Double(4))])).toBe(403);
   });
 
-  it('the consequence, as it is today: after a double the owner cannot switch it off', async () => {
-    const status = await commit(CUSTOMER_UID, [...order(), take(ID, new Add(new Double(1)))]);
-    if (status !== 200) return; // the hole is closed: nothing to show
-    expect(await soldUnits()).toBe(4);
-    await assertFails(
+  it('after a refused double the owner can still switch the promotion off', async () => {
+    await commit(CUSTOMER_UID, [...order(), take(ID, new Add(new Double(1)))]);
+    await assertSucceeds(
       updateDoc(doc(as('owner-a'), promotionPath(A, 'o00')), {
         active: false,
         switchedOffBy: 'owner-a',
@@ -346,7 +343,7 @@ describe('2. an increment that is not the units of the order', () => {
         updatedAt: serverTimestamp(),
       }),
     );
-    expect((await promotion())?.active).toBe(true);
+    expect((await promotion())?.active).toBe(false);
   });
 });
 

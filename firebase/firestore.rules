@@ -1886,6 +1886,7 @@ service cloud.firestore {
             && order.cancelledAt == request.time
             && before.createdAt < order.createdAt
             && after.soldUnits == before.soldUnits - units
+            && after.soldUnits is int
             // What is written is what stays: one return per request, however many writes it has.
             && after.soldUnits >= 0
             && getAfter(
@@ -1917,6 +1918,7 @@ service cloud.firestore {
             && units >= 1
             && units <= before.maxUnitsPerOrder
             && after.soldUnits == before.soldUnits + units
+            && after.soldUnits is int
             && (before.totalUnits == null || after.soldUnits <= before.totalUnits)
             && (before.type == 'buyXPayY'
               ? groupsHold(lines, n, before, units)
