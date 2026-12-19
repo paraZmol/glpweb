@@ -14,38 +14,10 @@ import type { Shift } from '../../domain/shifts/shift';
 import type { ShiftTally } from '../../domain/shifts/tally';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
 import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
-import { type DecisionNotice, isAwaitingDecision } from './shift-decision';
-import { useFollowedLatestShift } from './use-followed-shift';
 
-// Shifts (PLAN 5.1–5.5). Not live (but for the driver's own shift while it waits; the live ones
-// are in use-live-shifts.ts): read when the screen opens and each time the person comes back to
-// it; call `reload()` after a write. Pass null while the distributor or the account is not
+// Shifts (PLAN 5.1–5.5). Not live (the live ones are in use-live-shifts.ts): read when the
+// screen opens and each time the person comes back to it; call `reload()` after a write. Pass null while the distributor or the account is not
 // known. `PermissionDeniedError` for an account that may not read them.
-
-/**
- * The driver's latest shift there (open or over), or null when it never opened one: the driver
- * itself, or the office looking at a driver. While it waits for approval (`requested`) and the
- * tab is visible, its document is listened to, so the answer of the office arrives by itself
- * (user 2026-12-06); the listener stops when the shift changes state, when the tab hides and
- * when the screen leaves, and starts again (one read) on return. Any other state is read once,
- * with a read again on each return. `onDecision` runs when a shift seen waiting turns out
- * approved or rejected, however the answer arrived (the listener or "Actualizar").
- * Cost: 2 reads (+1 by the rules for the office); a driver waiting adds 1 per start of the
- * listener and 1 per change: about 4-5 reads per wait.
- */
-export function useLatestShift(
-  d: string | null,
-  driverUid: string | null,
-  onDecision?: (notice: DecisionNotice) => void,
-): ReloadableResource<Shift | null> {
-  return useFollowedLatestShift({
-    d,
-    driverUid,
-    isFollowed: isAwaitingDecision,
-    label: 'latestShift',
-    onDecision,
-  });
-}
 
 /**
  * The shifts still open (waiting for approval, out, paused), newest first: the office's list.
