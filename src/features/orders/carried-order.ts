@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import type { Order } from '../../domain/orders/order';
+import { PermissionDeniedError } from '../../domain/tenancy/errors';
+import type { AsyncResource } from '../../lib/use-async-resource';
 
 export interface CarriedState {
   /** The order the driver had in hand at the last answer, or null. */
@@ -12,6 +15,17 @@ export function trackCarried(state: CarriedState, ids: readonly string[]): Carri
   const [first] = ids;
   if (first !== undefined) return { seen: first, vanished: null };
   return state.seen === null ? state : { seen: null, vanished: state.seen };
+}
+
+/**
+ * Whether the read of a vanished order says the central changed it: cancelled, or no longer of
+ * `uid` (the rules answer that as "denied"). Delivered by the driver itself is not lost, and
+ * while the read is on its way, or fails for another reason, nobody knows yet.
+ */
+export function isLostOrder(read: AsyncResource<Order | null>, uid: string): boolean {
+  if (read.status === 'error') return read.error instanceof PermissionDeniedError;
+  if (read.status !== 'ready') return false;
+  return !(read.data?.status === 'delivered' && read.data.driverUid === uid);
 }
 
 /**

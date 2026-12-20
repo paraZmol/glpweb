@@ -5,6 +5,7 @@ import type { Shift } from '../../domain/shifts/shift';
 import {
   arrivedOrdersText,
   arrivedShiftsText,
+  isAssignedNews,
   isOrderNews,
   isShiftNews,
   isStatusNews,
@@ -128,6 +129,30 @@ describe('isStatusNews', () => {
   it('is not an order of somebody else (the office opening the link of a customer)', () => {
     const others = { customerUid: 'customer' };
     expect(isStatusNews(order(others), order({ ...others, status: 'assigned' }), ME)).toBe(false);
+  });
+});
+
+describe('isAssignedNews', () => {
+  const nothing = { orderId: null };
+  const holding = (orderId: string) => ({ orderId });
+
+  it('is an order that comes to a free driver, or instead of the one in hand', () => {
+    expect(isAssignedNews(nothing, holding('o1'), null)).toBe(true);
+    expect(isAssignedNews(holding('o1'), holding('o2'), null)).toBe(true);
+  });
+
+  it('is not the order the driver accepted itself', () => {
+    expect(isAssignedNews(nothing, holding('o1'), 'o1')).toBe(false);
+  });
+
+  it('is an order of the office that comes while the driver was accepting another', () => {
+    expect(isAssignedNews(nothing, holding('o2'), 'o1')).toBe(true);
+  });
+
+  it('is not what was there in the first answer, the same order again, nor having nothing', () => {
+    expect(isAssignedNews(null, holding('o1'), null)).toBe(false);
+    expect(isAssignedNews(holding('o1'), holding('o1'), null)).toBe(false);
+    expect(isAssignedNews(holding('o1'), nothing, null)).toBe(false);
   });
 });
 

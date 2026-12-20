@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import type { Order } from '../../domain/orders/order';
 import type { Load, Shift } from '../../domain/shifts/shift';
@@ -6,8 +6,11 @@ import { armSound, signalAttention } from '../../lib/attention';
 import type { AsyncResource } from '../../lib/use-async-resource';
 import { acceptShortage } from '../orders/accept-shortage';
 import {
+  ASSIGNED_TEXT,
   arrivedOrdersText,
   arrivedShiftsText,
+  type InHand,
+  isAssignedNews,
   isOrderNews,
   isShiftNews,
   isStatusNews,
@@ -80,6 +83,41 @@ export function usePendingOrderNotice(options: {
       acceptShortage(order.lines, approvedLoad).length === 0,
     text: arrivedOrdersText,
   });
+}
+
+/**
+ * The driver out on a shift: an order the office put in its hands. The order does not say who
+ * gave it, so the screen tells with the returned function which one the driver is accepting
+ * itself (before the write: the list may answer first), or null when it turned out taken.
+ */
+export function useAssignedOrderNotice(
+  carried: AsyncResource<Order[]>,
+  distributorId: string,
+): (orderId: string | null) => void {
+  const acceptedId = useRef<string | null>(null);
+  useConfirmedAnswers<Order[], InHand>(carried, distributorId, (before, [order]) => {
+    const now = { orderId: order?.id ?? null };
+    if (isAssignedNews(before, now, acceptedId.current)) {
+      signalAttention();
+      toast(ASSIGNED_TEXT);
+    }
+    // Once in hand it is settled: if it leaves and the office gives it back, that is news.
+    if (order) acceptedId.current = null;
+    return now;
+  });
+  return useCallback((orderId) => {
+    acceptedId.current = orderId;
+  }, []);
+}
+
+/** The order the office took from the driver: its screen already says it, so no toast. */
+export function useLostOrderNotice(lostOrderId: string | null): void {
+  const told = useRef<string | null>(null);
+  useEffect(() => {
+    if (lostOrderId === null || told.current === lostOrderId) return;
+    told.current = lostOrderId;
+    signalAttention();
+  }, [lostOrderId]);
 }
 
 /** The owner and the dispatcher: an order nobody has, and a departure to approve. */

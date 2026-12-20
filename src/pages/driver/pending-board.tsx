@@ -27,6 +27,8 @@ type PendingBoardProps = {
   canAccept: boolean;
   /** The load the central approved for this shift: what the cards are checked against. */
   approvedLoad: Load | null;
+  /** The order the driver is accepting now; null when somebody else had it already. */
+  onAccepting: (orderId: string | null) => void;
 };
 
 /**
@@ -34,7 +36,8 @@ type PendingBoardProps = {
  * orders, newest first, one filtered and limited query followed live while the tab is visible
  * ("Actualizar" starts it again). The loser of a race is told and the list is read again.
  */
-export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: PendingBoardProps) {
+export function PendingBoard(props: PendingBoardProps) {
+  const { distributor, actor, canAccept, approvedLoad, onAccepting } = props;
   const orders = useLivePendingOrders(distributor.id);
   usePendingOrderNotice({
     distributorId: distributor.id,
@@ -57,6 +60,7 @@ export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: Pe
   const accept = (order: Order) => {
     setProblem(null);
     setAcceptingId(order.id);
+    onAccepting(order.id);
     void run(async () => {
       try {
         await acceptOrder(distributor.id, order, actor);
@@ -64,6 +68,7 @@ export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: Pe
       } catch (error) {
         setProblem(describeDriverOrderError(error));
         if (isStalePendingError(error)) {
+          onAccepting(null);
           setGoneIds((current) => new Set([...current, order.id]));
           orders.reload();
         }

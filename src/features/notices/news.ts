@@ -36,6 +36,26 @@ export function isStatusNews(before: Order | null, after: Order | null, uid: str
   return before.status !== after.status;
 }
 
+/** What a driver had in hand at the last answer; `orderId` is null with nothing. */
+export interface InHand {
+  orderId: string | null;
+}
+
+/**
+ * Whether the order now in hand was given by the office: it was not there before and it is not
+ * the one the driver accepted itself (`acceptedId`). The first answer (`before` null) is never news.
+ */
+export function isAssignedNews(
+  before: InHand | null,
+  now: InHand,
+  acceptedId: string | null,
+): boolean {
+  if (before === null || now.orderId === null) return false;
+  return now.orderId !== before.orderId && now.orderId !== acceptedId;
+}
+
+export const ASSIGNED_TEXT = 'La central te asignó un pedido.';
+
 // Other words than the notice of the orders held back ("Hay 1 pedido nuevo."): never both at once.
 export const arrivedOrdersText = (count: number) =>
   count === 1 ? 'Entró un pedido nuevo.' : `Entraron ${count} pedidos nuevos.`;

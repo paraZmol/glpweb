@@ -3,6 +3,8 @@ import { runOncePerActorDevices, test } from '../support/actors';
 import { type Noticed, noticedBy, spyNotices, touchScreen } from '../support/notice-spy';
 import {
   approveShiftOf,
+  boardRow,
+  carrying,
   customerOf,
   h1,
   ownShop,
@@ -24,6 +26,7 @@ test.slow();
 
 const once = (...toasts: string[]): Noticed => ({ vibrations: 1, notes: 2, toasts });
 const nothing: Noticed = { vibrations: 0, notes: 0, toasts: [] };
+const ASSIGNED = 'La central te asignó un pedido.';
 const NEW_ORDER = 'Entró un pedido nuevo.';
 
 test('a new order tells the free driver once; reloading tells nothing, also of an order that came meanwhile', async ({
@@ -75,6 +78,9 @@ test('the central hears the new order and the customer hears that a driver took 
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   await spyNotices(central.page);
   await spyNotices(customer.page);
+  await spyNotices(driver.page);
+  await driver.page.goto('/reparto');
+  await expect(driver.page.getByText('No hay pedidos por tomar.')).toBeVisible();
   await central.page.goto('/central/pedidos');
   await expect(central.page.getByText(/^Actualizado /)).toBeVisible();
   await touchScreen(central.page);
@@ -91,8 +97,57 @@ test('the central hears the new order and the customer hears that a driver took 
     .click();
   await expect(h1(customer.page, 'Un repartidor tiene tu pedido')).toBeVisible();
   await expect.poll(() => noticedBy(customer.page)).toEqual(once());
+  // The driver took it by its own hand: the central assigned nothing.
+  const ownHand = 'Es tuyo. Ya ves la dirección y el contacto.';
+  await expect(driver.page.getByText(ownHand)).toBeVisible();
+  expect((await noticedBy(driver.page)).toasts).toEqual([NEW_ORDER, ownHand]);
   expect(await noticedBy(central.page)).toEqual(once(NEW_ORDER));
   expect([central, customer, driver].flatMap((person) => person.errors)).toEqual([]);
+});
+
+test('the driver hears the order the central gives it, not again on reload, and that it was taken away', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  const { actor: customer, account } = await customerOf(actors, shop, testInfo);
+  const central = await staffOf(actors, shop, 'central', '/central');
+  await central.page.goto('/central/pedidos');
+  await sendOrderTo(customer.page, shop);
+  // The driver opens its list with the order already there: only the assignment is news.
+  const { page, errors } = await staffOf(actors, shop, 'uno', '/reparto');
+  await spyNotices(page);
+  await page.goto('/reparto');
+  await expect(pendingCards(page)).toHaveCount(1);
+  await touchScreen(page);
+
+  const inOffice = (name: string) => central.page.getByRole('button', { name, exact: true });
+  await boardRow(central.page, account.displayName).click();
+  await inOffice('Asignar repartidor').click();
+  await central.page
+    .getByRole('radio', { name: new RegExp(shop.person('uno').displayName) })
+    .click();
+  await inOffice('Asignar pedido').click();
+  await expect(page.getByText(ASSIGNED)).toBeVisible();
+  await expect(carrying(page, 'Por salir')).toBeVisible();
+  expect(await noticedBy(page)).toEqual(once(ASSIGNED));
+
+  await page.reload();
+  await expect(page.getByText('Calle Casa 123')).toBeVisible();
+  await touchScreen(page);
+  expect(await noticedBy(page)).toEqual(nothing);
+
+  await inOffice('Cancelar pedido').click();
+  await central.page.getByRole('radio', { name: 'Sin stock' }).click();
+  await inOffice('Cancelar pedido').click();
+  await central.page
+    .getByRole('group', { name: /¿Cancelar este pedido\?/ })
+    .getByRole('button', { name: 'Cancelar pedido' })
+    .click();
+  await expect(page.getByText('Este pedido ya no es tuyo: la central lo cambió.')).toBeVisible();
+  // The screen says it itself: sound and vibration, no toast.
+  await expect.poll(() => noticedBy(page)).toEqual(once());
+  expect([central, customer].flatMap((person) => person.errors).concat(errors)).toEqual([]);
 });
 
 test('the central hears a departure to approve, and the driver hears the answer', async ({
