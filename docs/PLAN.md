@@ -368,7 +368,7 @@ Estimación: una persona con Claude, ~25 h/semana.
 - [ ] 7.1 Manifest, iconos, pantalla de instalación (Android/iOS/escritorio) — construido (2026-12-17, rama `fase-7/instalable`; §11): falta la prueba en un celular real (`cookies.md` 0.8 hecho)
 - [ ] 7.2 Caché de la app y avisos de "sin conexión" — construido (2026-12-17, rama `fase-7/instalable`; §11): falta la prueba en un celular real
 - [ ] 7.3 Worker de Cloudflare + FCM: pedido nuevo (repartidores), cambios de estado (cliente), salida por aprobar (dueño)
-- [ ] 7.4 Sonido/vibración en primer plano
+- [ ] 7.4 Sonido/vibración en primer plano — construido (2026-12-20, rama `fase-7/aviso-sonoro`; §11): falta la prueba en un celular real. Pendiente: ajuste para silenciar
 
 ### Fase 8 — Reportes
 - [x] 8.1 Resumen del día y por rango; tiempos de entrega; por repartidor — (2026-12-17) revisiones hechas (2026-12-17): `security-auditor` (ALTO corregido), `rules-breaker` (2 BAJOS corregidos), `legal-compliance` (privacidad 0.11), `visual-designer`, `ux-reviewer` (15 mejoras aplicadas), `perf-a11y-auditor` (axe 0, lecturas y peso dentro, CLS corregido; `tests/e2e/quality/reports-*.spec.ts`) y `role-walker` USABLE para los seis roles (`tests/e2e/flows/role-walker-reports.spec.ts`)
