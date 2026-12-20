@@ -149,6 +149,9 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
 
   // The dispatcher resumes (the rules ask 10 s since the pause): the driver is offered the
   // order by itself; Ann cancels it and the list empties.
+  // Backdated like the pause: the browser and the rules read the clock of the same laptop, and
+  // when Windows set it back 4 s during a run (2026-12-20) the rules refused the resume.
+  await backdateShiftAsAdmin(shop.id, shiftId);
   await central.page.goto('/central/jornadas');
   await button(central.page, `Reanudar a ${name}`).click();
   await expect(button(central.page, `Pausar a ${name}`)).toBeVisible();

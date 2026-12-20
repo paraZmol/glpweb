@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   query,
   serverTimestamp,
@@ -135,6 +136,29 @@ describe('the delivery counter', () => {
       updatedAt: serverTimestamp(),
     });
     await assertFails(batch.commit());
+  });
+
+  it.each([
+    ['two writes of the total', [{ soldLoad: { p00: 2 } }, { soldLoad: { p00: 4 } }]],
+    ['two increments', [{ 'soldLoad.p00': increment(2) }, { 'soldLoad.p00': increment(2) }]],
+  ])('one delivery counted twice in one request is refused: %s', async (_name, counts) => {
+    // Room for both counts: only the rule of one count per delivery can refuse the second.
+    await seedShiftOf(env, 'driver-a', { approvedLoad: { p00: 9 }, soldLoad: {} });
+    const db = as('driver-a');
+    const deliverCounting = (patches: Record<string, unknown>[]) => {
+      const batch = writeBatch(db);
+      deliverInto(db, batch, FIRST);
+      for (const patch of patches) {
+        batch.update(doc(db, shiftPath(A, SHIFT)), {
+          ...patch,
+          lastDeliveredOrderId: FIRST,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return batch.commit();
+    };
+    await assertFails(deliverCounting(counts));
+    await assertSucceeds(deliverCounting(counts.slice(0, 1)));
   });
 
   it('a delivery and the shift brought back in one request: refused while the order is in hand', async () => {

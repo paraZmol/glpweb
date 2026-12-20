@@ -63,8 +63,9 @@ test('the driver asks to leave, two people of the office approve at once: one wi
   await Promise.all([approve(central.page).click(), approve(owner.page).click()]);
   const won = (page: Page) => page.getByText(/^Aprobaste la salida de /);
   const told = (page: Page) => page.getByText('Esta jornada ya la resolvió otra persona.');
-  await expect(won(central.page).or(told(central.page))).toBeVisible();
-  await expect(won(owner.page).or(told(owner.page))).toBeVisible();
+  // The loser can read it twice for a moment: on the card and in the notice of the list.
+  await expect(won(central.page).or(told(central.page)).first()).toBeVisible();
+  await expect(won(owner.page).or(told(owner.page)).first()).toBeVisible();
   const winners = (await won(central.page).count()) + (await won(owner.page).count());
   expect(winners).toBe(1);
   testInfo.annotations.push({
