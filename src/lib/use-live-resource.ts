@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AsyncResource, ReloadableResource } from './use-async-resource';
+import type { AnswerOrigin, AsyncResource, ReloadableResource } from './use-async-resource';
 
 /**
  * Starts listening and returns how to stop. `emit` may run any number of times; after `fail`
  * nothing else is expected (the source stopped by itself).
  */
-export type Subscribe<T> = (emit: (data: T) => void, fail: (error: unknown) => void) => () => void;
+export type Subscribe<T> = (
+  emit: (data: T, origin?: AnswerOrigin) => void,
+  fail: (error: unknown) => void,
+) => () => void;
 
 interface Settled<T> {
   key: string;
@@ -34,7 +37,7 @@ export function useLiveResource<T>(
       if (isCurrent) setSettled({ key, attempt, resource });
     };
     const stop = subscribe(
-      (data) => settle({ status: 'ready', data }),
+      (data, origin) => settle({ status: 'ready', data, ...origin }),
       (error) => settle({ status: 'error', error }),
     );
     return () => {

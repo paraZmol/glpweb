@@ -4,7 +4,9 @@ import {
   onSnapshot,
   type Query,
 } from 'firebase/firestore';
+import type { AnswerOrigin } from '../lib/use-async-resource';
 import { toDataError } from './errors';
+import { answerReader, type OnAnswer } from './live-answers';
 
 export type Unsubscribe = () => void;
 
@@ -40,7 +42,7 @@ function isProvisional(snapshot: DocumentSnapshot<unknown>, { serverOnly }: Watc
  */
 export function watchDocuments<T extends readonly unknown[]>(
   refs: Refs<T>,
-  onChange: (snapshots: Snapshots<T>) => void,
+  onChange: (snapshots: Snapshots<T>, origin: AnswerOrigin) => void,
   onError: (error: unknown) => void,
   options: WatchOptions = {},
 ): Unsubscribe {
@@ -61,7 +63,8 @@ export function watchDocuments<T extends readonly unknown[]>(
     latest[index] = snapshot;
     if (latest.includes(null)) return;
     try {
-      onChange(latest as unknown as Snapshots<T>);
+      const isFromCache = latest.some((each) => each?.metadata.fromCache);
+      onChange(latest as unknown as Snapshots<T>, { isFromCache });
     } catch (error) {
       fail(error);
     }
@@ -82,7 +85,8 @@ export function watchDocuments<T extends readonly unknown[]>(
 /**
  * Listens to ONE filtered, limited query (never a whole collection) and reports its documents
  * each time they change, from the local cache first (the screen paints at once and, offline,
- * keeps what it last had) and from the server as soon as it answers. A failure stops the
+ * keeps what it last had) and from the server as soon as it answers; each answer says which of
+ * the two it is. A failure stops the
  * listener and is reported once, translated.
  * Cost: one billed read per document the query returns when it starts (a listener that comes
  * back within 30 minutes of its last one is billed only for what changed meanwhile), then one
@@ -91,7 +95,7 @@ export function watchDocuments<T extends readonly unknown[]>(
  */
 export function watchQuery<T>(
   query: Query<T>,
-  onChange: (items: T[]) => void,
+  onChange: OnAnswer<T>,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   let hasStopped = false;
@@ -102,12 +106,14 @@ export function watchQuery<T>(
     stop();
     onError(toDataError(error));
   };
+  const read = answerReader(onChange);
   stop = onSnapshot(
     query,
+    { includeMetadataChanges: true },
     (snapshot) => {
       if (hasStopped) return;
       try {
-        onChange(snapshot.docs.map((found) => found.data()));
+        read(snapshot);
       } catch (error) {
         fail(error);
       }

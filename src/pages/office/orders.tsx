@@ -13,11 +13,12 @@ import { useAccount } from '@/features/account/account-context';
 import { ICON_STROKE } from '@/lib/icons';
 import { usePageTitle } from '@/lib/page-title';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { useOfficeNotices } from '@/features/notices/use-notices';
 import { usePhoneDraft } from '@/features/orders/use-phone-order';
 import { DiscardPhoneOrder } from './discard-phone-order';
 import { OrdersBody } from './orders-body';
 import { OrdersTabs, type OrdersTab } from './orders-tabs';
-import type { SideView } from './orders-side';
+import { type SideView, viewOf } from './side-view';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
 import { useFormEntry } from './use-form-entry';
 import { useHeldOrders } from './use-held-orders';
@@ -34,14 +35,6 @@ function OrdersPageSkeleton() {
       <Bone className="h-96 rounded-lg" />
     </LoadingRegion>
   );
-}
-
-/** What the open step of the history says is on the right, distrusting what it holds. */
-function viewOf(value: unknown): SideView {
-  if (typeof value !== 'object' || value === null) return null;
-  const { kind, id } = value as { kind?: unknown; id?: unknown };
-  if (kind === 'phone') return { kind };
-  return kind === 'order' && typeof id === 'string' ? { kind, id } : null;
 }
 
 /**
@@ -68,6 +61,13 @@ export function OrdersPage() {
   const draft = usePhoneDraft();
   const guard = usePhoneGuard(draft.isStarted);
   const held = useHeldOrders(board.orders, view?.kind === 'order');
+  useOfficeNotices({
+    distributorId,
+    uid: session.uid,
+    orders: board.alive,
+    shifts: board.liveShifts,
+    isOrderTextShown: view?.kind === 'order' && tab === 'orders',
+  });
   if (current.status !== 'ready') return <OrdersPageSkeleton />;
 
   const { distributor, membership, isWritable } = current;

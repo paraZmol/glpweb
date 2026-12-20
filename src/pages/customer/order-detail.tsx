@@ -9,6 +9,7 @@ import {
   recallOrderDistributor,
   rememberOrderDistributor,
 } from '@/features/orders/last-distributor';
+import { useOrderStatusNotice } from '@/features/notices/use-notices';
 import { useFollowedOrder, useOrderContact, useOrderHistory } from '@/features/orders/use-orders';
 import { distributorOfLink, useDistributorLink } from '@/features/tenancy/use-distributor-link';
 import { usePageTitle } from '@/lib/page-title';
@@ -70,6 +71,7 @@ export function OrderDetailPage() {
   const order = useFollowedOrder(distributor?.id ?? null, orderId);
   const contact = useOrderContact(distributor?.id ?? null, orderId);
   const key = distributor ? `${distributor.id}:${orderId}` : null;
+  useOrderStatusNotice(order, key, session.uid);
   const seen = useLastSeen(order, key);
   const seenContact = useLastSeen(contact, key);
   const status = seen.data?.status;

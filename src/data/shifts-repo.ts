@@ -46,6 +46,7 @@ import {
 import { guarded } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
+import type { OnAnswer } from './live-answers';
 import { paths } from './paths';
 import {
   shiftConverter,
@@ -120,7 +121,7 @@ function openShiftsQuery(d: string) {
  */
 export function watchOpenShifts(
   d: string,
-  onChange: (shifts: Shift[]) => void,
+  onChange: OnAnswer<Shift>,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   return watchQuery(openShiftsQuery(d), onChange, onError);

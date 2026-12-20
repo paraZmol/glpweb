@@ -1,17 +1,16 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { runOncePerActorDevices, test } from '../support/actors';
-import { writeDocument } from '../support/emulator-admin';
 import {
   approveShiftOf,
   carrying,
   customerOf,
   h1,
   ownShop,
+  requestShiftOf,
   sendOrderTo,
   staffOf,
 } from '../support/own-shop-orders';
 import { lookAway, makeLookable } from '../support/tab-visibility';
-import type { OwnDistributor } from '../support/own-distributor';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -25,39 +24,6 @@ test.slow();
 
 const button = (within: Page | Locator, name: string | RegExp) =>
   within.getByRole('button', { name });
-
-/** A shift of driver `key` that waits for the office (declared load, nothing approved). */
-async function requestShiftOf(shop: OwnDistributor, key: string): Promise<void> {
-  const driver = shop.person(key);
-  const now = new Date();
-  const shiftId = `E2eWait${shop.id.replaceAll('-', '')}${key}`.slice(-20);
-  await writeDocument(`distributors/${shop.id}/shifts/${shiftId}`, {
-    driverUid: driver.uid,
-    driverName: driver.displayName,
-    status: 'requested',
-    vehicle: {
-      vehicleId: 'v00',
-      kind: 'motorcycle',
-      name: 'Moto roja',
-      plate: 'FLU-001',
-      capacityCylinders: 6,
-    },
-    helper: null,
-    declaredLoad: { p00: 2 },
-    approvedLoad: null,
-    startOdometerKm: 1000,
-    decidedBy: null,
-    decidedAt: null,
-    rejectionNote: null,
-    currentOrderId: null,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await writeDocument(`distributors/${shop.id}/driverShifts/${driver.uid}`, {
-    shiftId,
-    updatedAt: now,
-  });
-}
 
 test('the central rejects a waiting shift: the driver, who taps nothing, is told with the reason; a hidden tab learns it on return', async ({
   actors,

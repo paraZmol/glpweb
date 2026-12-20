@@ -14,6 +14,7 @@ import { describeDriverOrderError, isStalePendingError } from '@/features/orders
 import { acceptShortage, shortageMessage } from '@/features/orders/accept-shortage';
 import { acceptOrder } from '@/features/orders/order-actions';
 import { useLivePendingOrders } from '@/features/orders/use-orders';
+import { usePendingOrderNotice } from '@/features/notices/use-notices';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useLastSeen } from '@/lib/use-last-seen';
 import { useNow } from '@/lib/use-now';
@@ -35,6 +36,13 @@ type PendingBoardProps = {
  */
 export function PendingBoard({ distributor, actor, canAccept, approvedLoad }: PendingBoardProps) {
   const orders = useLivePendingOrders(distributor.id);
+  usePendingOrderNotice({
+    distributorId: distributor.id,
+    uid: actor.uid,
+    orders,
+    canAccept,
+    approvedLoad,
+  });
   const { data: listed, seenAt } = useLastSeen(orders, distributor.id);
   // Orders the driver was told are gone: hidden at once, before the list says so (the listener
   // may take a while to drop an order this driver may no longer read).
