@@ -98,7 +98,8 @@ async function rowOf(page: Page, id: string) {
   const row = page.getByRole('link', { name: new RegExp(id) });
   const more = page.getByRole('button', { name: 'Cargar más' });
   await expect(async () => {
-    await expect(row.or(more)).toBeVisible();
+    // Both show at once when the row is on a page that is not the last.
+    await expect(row.or(more).first()).toBeVisible();
     if (!(await row.isVisible())) await more.click();
     await expect(row).toBeVisible({ timeout: 2_000 });
   }).toPass();
