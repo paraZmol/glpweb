@@ -3305,8 +3305,9 @@ service cloud.firestore {
         // An order has 1 to 6 lines, and two lines may name the same product: each product of
         // the order goes up by the units of all its lines, and nothing else changes. A product
         // that is not in the approved load has no cap to read, which denies. The lines past the
-        // last repeat the first product with 0 units, so every sum has six terms and no guard
-        // (each line costs a handful of expressions: 6 lines must fit the limit of 1 000).
+        // last repeat the first product with 0 units, so there are always six. Each product is
+        // counted at its first line (countsLine), which keeps 6 lines well within the limit of
+        // 1 000 expressions (expression-budget.rules.test.ts).
         function addsTheOrder(lines, sold, now, approved) {
           let n = lines.size();
           let p0 = lines[0].productId;
@@ -3327,20 +3328,33 @@ service cloud.firestore {
             n < 6 ? 0 : lines[5].quantity
           ];
           return now.diff(sold).affectedKeys().hasOnly(ps)
-            && countsProduct(ps[0], ps, qs, sold, now, approved)
-            && (n < 2 || countsProduct(ps[1], ps, qs, sold, now, approved))
-            && (n < 3 || countsProduct(ps[2], ps, qs, sold, now, approved))
-            && (n < 4 || countsProduct(ps[3], ps, qs, sold, now, approved))
-            && (n < 5 || countsProduct(ps[4], ps, qs, sold, now, approved))
-            && (n < 6 || countsProduct(ps[5], ps, qs, sold, now, approved));
+            && countsProduct(p0, ps[1:6].hasAny([p0]) ? unitsOf(p0, ps, qs) : qs[0], sold, now, approved)
+            && (n < 2 || countsLine(1, ps, qs, sold, now, approved))
+            && (n < 3 || countsLine(2, ps, qs, sold, now, approved))
+            && (n < 4 || countsLine(3, ps, qs, sold, now, approved))
+            && (n < 5 || countsLine(4, ps, qs, sold, now, approved))
+            && (n < 6 || countsLine(5, ps, qs, sold, now, approved));
         }
 
-        function countsProduct(productId, ps, qs, sold, now, approved) {
-          return now[productId] == sold.get(productId, 0)
-              + (ps[0] == productId ? qs[0] : 0) + (ps[1] == productId ? qs[1] : 0)
-              + (ps[2] == productId ? qs[2] : 0) + (ps[3] == productId ? qs[3] : 0)
-              + (ps[4] == productId ? qs[4] : 0) + (ps[5] == productId ? qs[5] : 0)
-            && now[productId] <= approved[productId];
+        // A product already counted at an earlier line is done; one that no later line repeats
+        // goes up by the units of this line alone.
+        function countsLine(i, ps, qs, sold, now, approved) {
+          let productId = ps[i];
+          return ps[0:i].hasAny([productId])
+            || countsProduct(productId,
+              i < 5 && ps[i + 1:6].hasAny([productId]) ? unitsOf(productId, ps, qs) : qs[i],
+              sold, now, approved);
+        }
+
+        function countsProduct(productId, units, sold, now, approved) {
+          let counted = now[productId];
+          return counted == sold.get(productId, 0) + units && counted <= approved[productId];
+        }
+
+        function unitsOf(productId, ps, qs) {
+          return (ps[0] == productId ? qs[0] : 0) + (ps[1] == productId ? qs[1] : 0)
+            + (ps[2] == productId ? qs[2] : 0) + (ps[3] == productId ? qs[3] : 0)
+            + (ps[4] == productId ? qs[4] : 0) + (ps[5] == productId ? qs[5] : 0);
         }
 
         // Its driver (with the driver role), the owner or the dispatcher (user, 2026-12-15).
