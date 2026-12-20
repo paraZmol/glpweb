@@ -77,6 +77,8 @@ Un test que falla a veces es un bug (de la app o del test), no ruido.
 
 ## 7. Presupuestos (fallan el CI si se superan)
 - JavaScript inicial ≤ 200 KB gzip; el mapa y cada área de rol se cargan diferidos.
+- Lo que mide tiempo de reloj (tareas largas con la CPU lenta) lleva la etiqueta `@alone`: el CI lo
+  corre en un paso propio con un solo worker, porque otros navegadores al lado también se miden.
 - Lighthouse móvil en la página pública: rendimiento ≥ 85, accesibilidad ≥ 95, PWA instalable.
 - axe: cero violaciones `serious` o `critical` en cada pantalla.
 - Sin errores en consola en ningún E2E.
