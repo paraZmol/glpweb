@@ -31,26 +31,51 @@ export interface ShiftPause {
  * (`pausedBy`/`pausedAt` or `resumedBy`/`resumedAt`). Paused, the driver
  * takes no orders and the office cannot give it one; it still finishes the order in hand. Not
  * within `PAUSE_TOGGLE_MIN_SECONDS` of the shift's last change (`pauseWaitMs` tells the screen how
- * long; judged here with the device's clock, finally by the rules with the server's).
+ * long; judged here with the device's clock, finally by the rules with the server's: `tooSoon`
+ * too when they refuse a device whose clock runs ahead, at the cost of one more read).
  * Throws `ShiftChangeError` (`notAllowed`, `readOnly`, `notApproved`, `notPaused`, `tooSoon`),
  * `ShiftNotFoundError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads and 1 write;
  * the rules add 2.
  */
 export async function pauseShift(pause: ShiftPause): Promise<void> {
   const { distributorId: d, shiftId, actor, to } = pause;
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const { role, writable, shift } = await readChange(tx, d, shiftId, actor);
-      const now = new Date();
-      const refusal = pauseRefusal({ actorUid: actor.uid, role, writable, shift, to, now });
-      if (refusal) throw new ShiftChangeError(refusal);
-      tx.update(doc(db, paths.shift(d, shiftId)), {
-        status: to,
-        ...signatureOf(to, actor.uid),
-        updatedAt: serverTimestamp(),
-      });
-    }),
-  );
+  // The status every check this side can make passed on: a refusal then is the server's own.
+  let checked: Shift['status'] | null = null;
+  try {
+    await guarded(() =>
+      runTransaction(db, async (tx) => {
+        checked = null;
+        const { role, writable, shift } = await readChange(tx, d, shiftId, actor);
+        const now = new Date();
+        const refusal = pauseRefusal({ actorUid: actor.uid, role, writable, shift, to, now });
+        if (refusal) throw new ShiftChangeError(refusal);
+        checked = shift.status;
+        tx.update(doc(db, paths.shift(d, shiftId)), {
+          status: to,
+          ...signatureOf(to, actor.uid),
+          updatedAt: serverTimestamp(),
+        });
+      }),
+    );
+  } catch (error) {
+    if (checked !== null && error instanceof PermissionDeniedError) {
+      if (await isShiftStill(d, shiftId, checked)) throw new ShiftChangeError('tooSoon');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Whether a refused pause was the wait between changes, as `isStillAt` does for "Entregado": a
+ * device whose clock runs ahead passes every check here and the rules refuse it anyway. The shift
+ * still in the status it was says so. One read, only after a refusal; a failed one answers no.
+ */
+async function isShiftStill(d: string, shiftId: string, status: Shift['status']): Promise<boolean> {
+  try {
+    return (await getShift(d, shiftId))?.status === status;
+  } catch {
+    return false;
+  }
 }
 
 /** Who pauses or resumes, and when: the rules demand the caller and the server's time. */
