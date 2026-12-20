@@ -14,6 +14,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   query,
   serverTimestamp,
@@ -106,6 +107,20 @@ describe('settling a shift (only the owner)', () => {
     expect(p00.data()).toMatchObject({ full: 42, empty: 16 });
     const odometer = await getDoc(doc(as('owner-a'), odometerPath(A, 'v01')));
     expect(odometer.data()).toMatchObject({ km: 1250, shiftId: SHIFT });
+  });
+
+  it('settles a shift whose counter is stored with decimals (4.0), and still checks its figures', async () => {
+    // The SDK writes 4.0 as the integer 4; half a cylinder plus a half is stored as a decimal.
+    await seedShift(env, SHIFT, closing({ soldLoad: { p00: 3.5, p01: 0.5 } }));
+    await env.withSecurityRulesDisabled(async (admin) => {
+      await updateDoc(doc(admin.firestore(), shiftPath(A, SHIFT)), {
+        'soldLoad.p00': increment(0.5),
+        'soldLoad.p01': increment(-0.5),
+      });
+    });
+    const wrong = { ...BALANCED, p00: lineOf(2, 3, 4, 4) };
+    await assertFails(settle(as('owner-a'), { lines: wrong }));
+    await assertSucceeds(settle(as('owner-a')));
   });
 
   it('refuses the dispatcher, the drivers, a customer and the owner of another distributor', async () => {

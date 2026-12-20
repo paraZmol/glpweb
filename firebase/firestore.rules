@@ -3647,10 +3647,11 @@ service cloud.firestore {
         // Never more full cylinders back than went out, nor more empties expected than units
         // delivered; the line holds exactly these keys and differences. What came back goes to
         // the plant by its movement {shiftId}-in-{productId}, unless nothing came back.
+        // int(): a counter stored as 4.0 equals 4 everywhere but inside the map compared below.
         function settlesProduct(lines, productId, approved, sold) {
           let line = lines[productId];
           let went = approved[productId];
-          let delivered = sold.get(productId, 0);
+          let delivered = int(sold.get(productId, 0));
           let expectedFull = went - delivered;
           return line.returnedFull is int
             && line.returnedFull >= 0 && line.returnedFull <= went
