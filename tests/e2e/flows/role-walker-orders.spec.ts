@@ -445,22 +445,20 @@ test.describe('the order form, mishandled', () => {
     await send.click();
     await sentNothing();
 
-    // 400 letters: the field stops at its limit or the form refuses it; the contact never holds more.
-    await name.fill('Ñ'.repeat(400));
-    await phone.fill('900000061');
-    await send.click();
-    await page.waitForTimeout(2500);
-    if (NEW_ORDER_URL.test(page.url())) {
-      const saved = await readDocument(`distributors/${NORTE.id}/orderContacts/${orderIdOf(page)}`);
-      expect(String(saved?.customerName).length).toBeLessThanOrEqual(80);
-      return;
-    }
-
     await name.fill('Rosa 🔥🔥 Gas');
     await phone.fill('12345');
     await send.click();
+    await expect(page.getByText(/celular de 9 dígitos/)).toBeVisible();
     await sentNothing();
     await page.screenshot({ path: testInfo.outputPath('form-errors.png'), fullPage: true });
+
+    // 400 letters: the field stops at its limit, so the order goes; the contact never holds more.
+    await name.fill('Ñ'.repeat(400));
+    await phone.fill('900000061');
+    await send.click();
+    await expect(page).toHaveURL(NEW_ORDER_URL);
+    const saved = await readDocument(`distributors/${NORTE.id}/orderContacts/${orderIdOf(page)}`);
+    expect(String(saved?.customerName)).toMatch(/^Ñ{1,80}$/);
     expect(person.errors).toEqual([]);
   });
 

@@ -182,6 +182,8 @@ test('the cuadre without signal: what was read stays, a screen opened offline sa
 test('slow 3G, a phone four times slower and 360 x 640: the cuadre shows a skeleton, then reads without sideways scroll', async ({
   actors,
 }, testInfo) => {
+  // The waits below allow 60 to 90 s on this network: the 90 s of a test cannot hold them.
+  test.setTimeout(240_000);
   const scene = await shiftScene(actors, testInfo);
   const { page, context } = scene.driver;
   await deliverTheOrder(scene);
