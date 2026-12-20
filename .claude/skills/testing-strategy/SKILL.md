@@ -71,12 +71,15 @@ Cada actor es un `browser.newContext()` propio; las esperas son sobre lo que se 
 ## 6. Tests inestables
 Un test que falla a veces es un bug (de la app o del test), no ruido.
 - Prohibido: reintentos para taparlo, `waitForTimeout`, `.skip` sin fecha y motivo.
-- Se reproduce en bucle (`--repeat-each=20`), se arregla la causa (casi siempre una espera sobre
+- Primero se lee la traza del fallo (pantalla y respuesta del servidor); después se reproduce en
+  bucle, en tandas cortas con emuladores nuevos (`--repeat-each=2` a `5`), y se arregla la causa (casi siempre una espera sobre
   tiempo en vez de sobre estado, o datos compartidos).
 - Si no se puede arreglar hoy: `test.fixme` con comentario, fecha y entrada en el plan.
 
 ## 7. Presupuestos (fallan el CI si se superan)
 - JavaScript inicial ≤ 200 KB gzip; el mapa y cada área de rol se cargan diferidos.
+- Lo que mide tiempo de reloj (tareas largas con la CPU lenta) lleva la etiqueta `@alone`: el CI lo
+  corre en un paso propio con un solo worker, porque otros navegadores al lado también se miden.
 - Lighthouse móvil en la página pública: rendimiento ≥ 85, accesibilidad ≥ 95, PWA instalable.
 - axe: cero violaciones `serious` o `critical` en cada pantalla.
 - Sin errores en consola en ningún E2E.
@@ -86,6 +89,7 @@ Un test que falla a veces es un bug (de la app o del test), no ruido.
 | Momento | Qué corre |
 |---|---|
 | Mientras se construye | el test del archivo tocado (`vitest <ruta>`, `playwright test <spec>`) |
+| Antes de una corrida de más de 5 minutos, o al cambiar un test o el CI | `test-reviewer` (solo lee) |
 | Antes de cada commit | `npm run check` |
 | En cada push (CI) | `check` + todos los E2E, móvil y escritorio |
 | Antes de unir a `main` | lo anterior en verde + `regression-guard` |

@@ -15,6 +15,8 @@ type ConfirmPanelProps = {
   children: ReactNode;
   /** The answers, in reading order: the way back first, the one that confirms last. */
   actions: ReactNode;
+  /** The way back with the Escape key; left out, the key does nothing. */
+  onEscape?: (() => void) | undefined;
   className?: string;
 };
 
@@ -27,7 +29,7 @@ type ConfirmPanelProps = {
  * - its answers ignore the pointer for `CONFIRM_ARMING_MS` (the keyboard is not held back: the
  *   focus is on the question, not on an answer).
  */
-export function ConfirmPanel({ title, children, actions, className }: ConfirmPanelProps) {
+export function ConfirmPanel({ title, children, actions, onEscape, className }: ConfirmPanelProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const isReduced = useReducedMotion() ?? false;
@@ -51,6 +53,9 @@ export function ConfirmPanel({ title, children, actions, className }: ConfirmPan
       role="group"
       aria-labelledby={titleId}
       tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onEscape?.();
+      }}
       className={cn(
         'scroll-mt-[calc(var(--top-inset)+1rem)] scroll-mb-[calc(var(--bottom-nav-height)+1rem)]',
         'rounded-lg bg-muted p-4 outline-none focus-visible:outline-3 focus-visible:outline-offset-2',

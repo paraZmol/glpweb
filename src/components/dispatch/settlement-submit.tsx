@@ -76,6 +76,8 @@ export function SettlementSubmit(props: SettlementSubmitProps) {
       {isConfirming ? (
         <ConfirmPanel
           title={SETTLE_QUESTION}
+          // Not while it settles: the answer is on its way.
+          onEscape={isRunning ? undefined : props.onBack}
           actions={
             <>
               <Button variant="line" disabled={isRunning} onClick={props.onBack}>

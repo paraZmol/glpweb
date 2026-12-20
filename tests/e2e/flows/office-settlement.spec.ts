@@ -96,6 +96,15 @@ test('the owner settles a shift that squares: no note asked, one confirmation, t
   await count(owner.page, '3', '0', '0');
   await expect(owner.page.getByLabel('Nota de la diferencia')).toHaveCount(0);
   await button(owner.page, 'Liquidar jornada').click();
+  // Escape is the way back: nothing is settled, the counts stay and so does the place.
+  await expect(owner.page.getByRole('group', { name: '¿Liquidar la jornada?' })).toBeFocused();
+  await owner.page.keyboard.press('Escape');
+  await expect(button(owner.page, 'Liquidar jornada')).toBeFocused();
+  await expect(owner.page.getByLabel('Llenos devueltos')).toHaveValue('3');
+  expect(await readDocument(`distributors/${shop.id}/shifts/${shiftId}`)).toMatchObject({
+    status: 'closing',
+  });
+  await button(owner.page, 'Liquidar jornada').click();
   await button(owner.page, SETTLE).click();
 
   await expect(owner.page.getByText(/^Liquidada el/)).toBeVisible();

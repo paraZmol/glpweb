@@ -35,6 +35,8 @@ async function openForm(page: Page, shop: OwnDistributor) {
 test('slow 3G and a nervous double tap on "Hacer pedido" make one order', async ({
   actors,
 }, testInfo) => {
+  // The waits below allow 60 to 90 s on this network: the 90 s of a test cannot hold them.
+  test.setTimeout(240_000);
   const shop = await ownShop(testInfo);
   const { actor } = await customerOf(actors, shop, testInfo);
   const { page, context } = actor;

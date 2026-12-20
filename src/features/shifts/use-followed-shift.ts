@@ -21,8 +21,7 @@ export interface ShiftFollowing {
  * visible) for as long as `isFollowed` holds; read again on each return when it does not. The
  * listener stops when the shift leaves that state, when the tab hides and when the screen
  * leaves, and starts again (one read) on return. `onDecision` runs when a shift seen waiting
- * turns out approved or rejected, however the answer arrived. Shared by `useLatestShift` and
- * `useLiveOwnShift`.
+ * turns out approved or rejected, however the answer arrived. Behind `useLiveOwnShift`.
  */
 export function useFollowedLatestShift(
   following: ShiftFollowing,
