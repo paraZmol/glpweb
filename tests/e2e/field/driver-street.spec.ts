@@ -165,6 +165,8 @@ test('the signal drops right as the driver presses "Entregado": never charged tw
 test('slow 3G: accepting and charging with a second tap makes one change, not two', async ({
   actors,
 }, testInfo) => {
+  // The waits below allow 60 to 90 s on this network: the 90 s of a test cannot hold them.
+  test.setTimeout(240_000);
   const { shop, orderId, driver } = await streetScene(actors, testInfo);
   const { page, context } = driver;
   const net = await slowThreeG(context, page);
