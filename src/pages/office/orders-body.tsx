@@ -6,7 +6,8 @@ import type { OrderActor } from '@/domain/orders/transitions';
 import type { Distributor } from '@/domain/tenancy/types';
 import type { PhoneDraft } from '@/features/orders/use-phone-order';
 import { cn } from '@/lib/utils';
-import { OrdersSide, type SideView } from './orders-side';
+import { OrdersSide } from './orders-side';
+import type { SideView } from './side-view';
 import type { OrdersBoard } from './use-orders-board';
 
 type OrdersBodyProps = {

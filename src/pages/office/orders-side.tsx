@@ -13,9 +13,8 @@ import { driverOptions } from '@/features/shifts/dispatch-drivers';
 import { shortOrderId } from '@/features/orders/office-board';
 import { toast } from 'sonner';
 import { PhoneOrderSide } from './phone-order-side';
+import type { SideView } from './side-view';
 import type { OrdersBoard } from './use-orders-board';
-
-export type SideView = { kind: 'order'; id: string } | { kind: 'phone' } | null;
 
 type OrdersSideProps = {
   distributor: Distributor;

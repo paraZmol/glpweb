@@ -50,6 +50,7 @@ export function useOrdersBoard(distributorId: string | null) {
     orders,
     isRefreshing: isWaitingForPlaced,
     waitFor: setPlacedId,
+    liveShifts: shifts,
     shifts: openShifts,
     shiftsFailed: shifts.status === 'error',
     products: useLastReady(catalog, distributorId).data,

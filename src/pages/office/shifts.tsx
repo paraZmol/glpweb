@@ -8,6 +8,7 @@ import { useCatalog } from '@/features/catalog/use-catalog';
 import { RefreshLine } from '@/components/orders/refresh-line';
 import { useLiveAliveOrders } from '@/features/orders/use-live-orders';
 import { useLiveOpenShifts } from '@/features/shifts/use-live-shifts';
+import { useOfficeNotices } from '@/features/notices/use-notices';
 import { useSettledShifts } from '@/features/shifts/use-shifts';
 import { usePlantStock } from '@/features/stock/use-plant-stock';
 import { usePageTitle } from '@/lib/page-title';
@@ -40,6 +41,7 @@ export function ShiftsPage() {
   const distributorId = current.status === 'ready' ? current.distributor.id : null;
   const shifts = useLiveOpenShifts(distributorId);
   const orders = useLiveAliveOrders(distributorId);
+  useOfficeNotices({ distributorId, uid: session.uid, orders, shifts });
   const catalog = useCatalog(distributorId);
   const stock = usePlantStock(distributorId);
   const settled = useSettledShifts(distributorId);

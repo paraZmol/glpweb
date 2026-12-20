@@ -3,7 +3,8 @@ import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import { LostOrder } from '@/components/driver/lost-order';
 import type { Distributor } from '@/domain/tenancy/types';
-import { PermissionDeniedError } from '@/domain/tenancy/errors';
+import { useLostOrderNotice } from '@/features/notices/use-notices';
+import { isLostOrder } from '@/features/orders/carried-order';
 import { useOrder } from '@/features/orders/use-orders';
 
 type VanishedOrderProps = {
@@ -22,18 +23,11 @@ type VanishedOrderProps = {
  */
 export function VanishedOrder({ distributor, uid, orderId, onBack, whenDone }: VanishedOrderProps) {
   const order = useOrder(distributor.id, orderId);
-  if (order.status === 'ready') {
-    const isMineDelivered = order.data?.status === 'delivered' && order.data.driverUid === uid;
-    return isMineDelivered ? (
-      whenDone
-    ) : (
-      <LostOrder centralPhone={distributor.contactPhone} onBack={onBack} />
-    );
-  }
+  const isLost = isLostOrder(order, uid);
+  useLostOrderNotice(isLost ? orderId : null);
+  if (isLost) return <LostOrder centralPhone={distributor.contactPhone} onBack={onBack} />;
+  if (order.status === 'ready') return whenDone;
   if (order.status === 'error') {
-    if (order.error instanceof PermissionDeniedError) {
-      return <LostOrder centralPhone={distributor.contactPhone} onBack={onBack} />;
-    }
     return (
       <ErrorState
         title="No pudimos confirmar qué pasó con tu pedido."

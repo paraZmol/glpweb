@@ -56,9 +56,9 @@ export function useFollowedOrder(
     watchOrder(
       d ?? '',
       orderId ?? '',
-      (order) => {
+      (order, origin) => {
         if (isFollowingOver(order)) setOver({ key: key ?? '', order });
-        emit(order);
+        emit(order, origin);
       },
       fail,
     ),

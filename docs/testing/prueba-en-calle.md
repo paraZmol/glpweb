@@ -142,6 +142,19 @@ real, la pantalla apagada de verdad y la señal mala de verdad.
     segundos, con sonido, y al tocarlo abrir el pedido.
 27. Instalación real: manifiesto, icono, pantalla completa, arranque sin red tras la primera visita.
 
+## Sonido y vibración con la app abierta (paso 7.4)
+42. Android, con volumen y jornada aprobada, sin pedido en mano: toca la pantalla una vez y déjala
+    quieta en **Tu reparto**. Que entre un pedido: debe sonar (dos notas), vibrar y decir "Entró un
+    pedido nuevo." una sola vez. Recarga: no debe sonar.
+43. Lo mismo en la calle, con la moto encendida: ¿se oye en el bolsillo del pecho y en el soporte?
+44. Cambia de app 2 minutos mientras entran dos pedidos y vuelve: como mucho un aviso.
+45. iPhone, sin el modo silencio: igual que el 42, sin vibración (el iPhone no la tiene). Después
+    bloquea la pantalla, desbloquéala y, **sin tocar nada**, que entre otro pedido: anota si suena. Si
+    no suena, toca la pantalla una vez y repite. Prueba también con el interruptor de silencio.
+46. Con música puesta en el celular, que entre un pedido: anota si la música se corta o sigue.
+47. Cliente: con el pedido abierto, cada paso del repartidor debe sonar una vez; cancelar tu propio
+    pedido, no.
+
 ## Lo que no tiene solución en una PWA (decirlo al usuario, no prometerlo)
 - Con la pantalla apagada o la app en segundo plano, el navegador detiene el GPS: la posición no
   se publica. Solo Capacitor (fase 11) lo resuelve.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { latestShiftOf, watchShift } from '../../data/shifts-repo';
 import type { Shift } from '../../domain/shifts/shift';
+import { armSound } from '../../lib/attention';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
 import { useRefreshOnReturn } from '../../lib/use-refresh-on-return';
 import { useVisibleLiveResource } from '../../lib/use-visible-live-resource';
@@ -38,6 +39,8 @@ export function useFollowedLatestShift(
   const current = baseShift && followed && followed.from === baseShift ? followed.shift : baseShift;
   const live = isFollowed(current) ? current : null;
 
+  // The answer of the office is told with a sound (PLAN 7.4).
+  useEffect(armSound, []);
   useEffect(() => {
     latestBase.current = baseShift;
     latestOnDecision.current = onDecision;

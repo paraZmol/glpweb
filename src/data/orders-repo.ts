@@ -53,7 +53,9 @@ import {
 import { firebaseCodeOf, guarded, toDataError } from './errors';
 import { db } from './firebase';
 import { runCreation, type TransactionRunner } from './order-creation';
+import type { AnswerOrigin } from '../lib/use-async-resource';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
+import { answerReader, type OnAnswer } from './live-answers';
 import {
   type PricedOrder,
   priceWithPromotions,
@@ -87,12 +89,12 @@ export function getOrder(d: string, orderId: string): Promise<Order | null> {
 export function watchOrder(
   d: string,
   orderId: string,
-  onChange: (order: Order | null) => void,
+  onChange: (order: Order | null, origin: AnswerOrigin) => void,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   return watchDocuments(
     [doc(db, paths.order(d, orderId)).withConverter(orderConverter)],
-    ([order]) => onChange(order.exists() ? order.data() : null),
+    ([order], origin) => onChange(order.exists() ? order.data() : null, origin),
     onError,
   );
 }
@@ -173,7 +175,7 @@ function listOrders(
  */
 export function watchAliveOrders(
   d: string,
-  onChange: (orders: Order[]) => void,
+  onChange: OnAnswer<Order>,
   onError: (error: unknown) => void,
   pageSize = ORDERS_QUERY_LIMIT,
 ): Unsubscribe {
@@ -199,22 +201,19 @@ function watchOrders(
   d: string,
   filters: ReturnType<typeof where>[],
   pageSize: number,
-  onChange: (orders: Order[]) => void,
+  onChange: OnAnswer<Order>,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   const orders = collection(db, paths.orders(d)).withConverter(orderConverter);
   const latest = query(orders, ...filters, orderBy('createdAt', 'desc'), limit(pageSize));
-  let hasReported = false;
+  const read = answerReader(onChange);
   return onSnapshot(
     latest,
     { includeMetadataChanges: true },
     (snapshot) => {
       if (snapshot.empty && snapshot.metadata.fromCache && navigator.onLine) return;
-      // Nothing but the metadata changed since the last report: the screen has it already.
-      if (hasReported && snapshot.docChanges().length === 0) return;
-      hasReported = true;
       try {
-        onChange(snapshot.docs.map((order) => order.data()));
+        read(snapshot);
       } catch (error) {
         onError(toDataError(error));
       }
@@ -226,7 +225,7 @@ function watchOrders(
 /** `listPendingOrders`, followed live: what a driver on an approved shift may accept. */
 export function watchPendingOrders(
   d: string,
-  onChange: (orders: Order[]) => void,
+  onChange: OnAnswer<Order>,
   onError: (error: unknown) => void,
   pageSize = ORDERS_QUERY_LIMIT,
 ): Unsubscribe {
@@ -237,7 +236,7 @@ export function watchPendingOrders(
 export function watchDriverOrders(
   d: string,
   driverUid: string,
-  onChange: (orders: Order[]) => void,
+  onChange: OnAnswer<Order>,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   const filters = [where('driverUid', '==', driverUid), where('status', 'in', [...WITH_DRIVER])];

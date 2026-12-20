@@ -2,6 +2,7 @@ import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import type { Load } from '@/domain/shifts/shift';
 import type { Distributor } from '@/domain/tenancy/types';
+import { useAssignedOrderNotice } from '@/features/notices/use-notices';
 import { useCarriedOrder } from '@/features/orders/carried-order';
 import { useLiveDriverOrders } from '@/features/orders/use-orders';
 import { useLastSeen } from '@/lib/use-last-seen';
@@ -27,6 +28,7 @@ type DeliveryDeskProps = {
 export function DeliveryDesk(props: DeliveryDeskProps) {
   const { distributor, uid, isWritable, approvedLoad, takesOrders } = props;
   const carried = useLiveDriverOrders(distributor.id, uid);
+  const markAccepting = useAssignedOrderNotice(carried, distributor.id);
   const { data: orders, seenAt } = useLastSeen(carried, distributor.id);
   const { vanished, dismiss } = useCarriedOrder(orders?.map((each) => each.id));
   const actor = { uid, role: 'driver' } as const;
@@ -70,6 +72,7 @@ export function DeliveryDesk(props: DeliveryDeskProps) {
       actor={actor}
       canAccept={isWritable}
       approvedLoad={approvedLoad}
+      onAccepting={markAccepting}
     />
   ) : null;
   return vanished ? (

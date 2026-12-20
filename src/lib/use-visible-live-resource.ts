@@ -35,7 +35,7 @@ export function useVisibleLiveResource<T>(
     const start = () => {
       if (stop) return;
       stop = subscribe(
-        (data) => settle({ status: 'ready', data }),
+        (data, origin) => settle({ status: 'ready', data, ...origin }),
         (error) => {
           stop = null;
           settle({ status: 'error', error });

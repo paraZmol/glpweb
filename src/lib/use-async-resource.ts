@@ -4,12 +4,18 @@ import { useCallback, useEffect, useState } from 'react';
  * Remote state always has these shapes (clean-code §4): screens render a skeleton for `loading`,
  * a message with retry for `error`, and decide what "empty" means from `data`.
  * `idle` means there is nothing to load yet (for example, nobody is signed in).
+ * `isFromCache` is only set by live sources: true while the server has not confirmed the data.
  */
 export type AsyncResource<T> =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; data: T }
+  | { status: 'ready'; data: T; isFromCache?: boolean }
   | { status: 'error'; error: unknown };
+
+/** Where a live answer comes from: the copy kept on the device, or the server. */
+export interface AnswerOrigin {
+  isFromCache: boolean;
+}
 
 export type ReloadableResource<T> = AsyncResource<T> & { reload: () => void };
 
