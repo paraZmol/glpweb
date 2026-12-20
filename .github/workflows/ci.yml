@@ -62,8 +62,10 @@ jobs:
         env:
           E2E_EMULATORS: 'true'
       # What times the main thread runs with nothing beside it: sharing the machine with three
-      # more browsers, it measured them too. Same limits; it runs even if a flow failed.
+      # more browsers, it measured them too. Same limits; it runs even if a flow failed. On a lane
+      # of its own: the emulators of the step before can still hold the ports of lane 0.
       - if: ${{ !cancelled() }}
         run: npx playwright test --workers=1 --grep @alone
         env:
           E2E_EMULATORS: 'true'
+          E2E_LANE: '1'
