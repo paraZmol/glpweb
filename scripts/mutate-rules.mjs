@@ -4626,8 +4626,8 @@ const MUTANTS = [
   [
     'T90',
     'the count by someone other than the driver',
-    "\n            && request.auth.uid == before.driverUid\n            && order.status == 'delivered'",
-    "\n            && order.status == 'delivered'",
+    '\n            && request.auth.uid == before.driverUid\n            && after.lastDeliveredOrderId',
+    '\n            && after.lastDeliveredOrderId',
   ],
   [
     'T91',
@@ -4650,15 +4650,10 @@ const MUTANTS = [
   [
     'T94',
     'the count adds any number',
-    'return now[productId] == sold.get(productId, 0)\n',
-    'return now[productId] >= sold.get(productId, 0)\n',
+    'return counted == sold.get(productId, 0) + units',
+    'return counted >= sold.get(productId, 0) + units',
   ],
-  [
-    'T95',
-    'the count past the approved load',
-    '\n            && now[productId] <= approved[productId];',
-    ';',
-  ],
+  ['T95', 'the count past the approved load', ' && counted <= approved[productId];', ';'],
   ['T96', 'the count forgets the third line', '+ (ps[2] == productId ? qs[2] : 0)', '+ 0'],
   [
     'T130',
