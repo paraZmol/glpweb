@@ -35,9 +35,14 @@ export function MoreMenu({ item, isCurrent, pathname }: MoreMenuProps) {
   const currentLabel = item.more?.find((inner) => inner.to === pathname)?.label;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     isGoing.current = false;
-    panel.current?.querySelector<HTMLElement>('a[href]')?.focus();
+    // In the panel's first frame, not in the tap: focusing at once forces the layout of the
+    // panel inside the tap's own task, one long task on a slow phone.
+    const frame = requestAnimationFrame(() =>
+      panel.current?.querySelector<HTMLElement>('a[href]')?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [open]);
 
   // The destination chosen from the panel: its heading takes the focus once it is on screen.

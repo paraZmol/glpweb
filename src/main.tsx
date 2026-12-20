@@ -2,11 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { router } from './router';
+import { captureInstallPrompt } from './lib/pwa/install-prompt';
 import { followSystemTheme } from './lib/theme';
 import { warmIntlWhenIdle } from './lib/warm-intl';
 import './index.css';
 
 followSystemTheme();
+// The browser offers to install as soon as the page qualifies: keep that offer for later (PLAN 7.1).
+captureInstallPrompt();
 warmIntlWhenIdle();
 
 // Browser tests open their sessions through a test-only entry (PLAN 2.1). The switch is

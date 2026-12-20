@@ -88,6 +88,15 @@ export function emptyFoundingForm(owner: {
   };
 }
 
+/** Some answer differs from the empty form: the person started filling it in. */
+export function isFoundingStarted(
+  form: FoundingForm,
+  owner: Parameters<typeof emptyFoundingForm>[0],
+): boolean {
+  const empty = emptyFoundingForm(owner);
+  return (Object.keys(empty) as (keyof FoundingForm)[]).some((key) => form[key] !== empty[key]);
+}
+
 /** The plant as typed. Not validated here: `prepareNewDistributor` refuses a bad point. */
 export function plantOf(form: Pick<FoundingForm, 'latitude' | 'longitude'>): GeoPoint {
   return { lat: parseCoordinate(form.latitude), lng: parseCoordinate(form.longitude) };

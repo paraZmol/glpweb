@@ -507,6 +507,40 @@ describe('the delivery counter (PLAN 5.4) and the 30 s before delivered', () => 
     await assertSucceeds(deliver(id, { p00: 4, p01: 2 }));
   });
 
+  // How the lines of an order may repeat a product: each letter is the product of one line. The
+  // 278 patterns there are passed on 2026-12-20; these keep one of each kind.
+  const REPEATS = [
+    ...['a', 'aa', 'ab', 'aaa', 'aab', 'aba', 'abb', 'abc', 'abab', 'abca', 'abcde', 'abcba'],
+    ...['abcdef', 'aabbcc', 'abcabc', 'abcdea', 'abbccb', 'aaaaaa'],
+  ];
+
+  it.each(REPEATS)('counts exactly the units of the lines %s', async (letters) => {
+    const products = ['p00', 'p01', 'p03', 'p04', 'p05', 'p06'];
+    const lines = [...letters].map((letter, index) =>
+      line({ productId: products[letter.charCodeAt(0) - 97], quantity: index + 1 }),
+    );
+    const approvedLoad = Object.fromEntries(products.map((productId) => [productId, 22]));
+    // One product had sold before, so the count starts from zero and from something.
+    await seedShiftOf(env, 'driver-a', { approvedLoad, soldLoad: { p00: 1 } });
+    const id = orderId('repeats');
+    await seedOrder(env, id, storedOrder('arrived', { lines }));
+    const right: Record<string, number> = { p00: 1 };
+    for (const { productId, quantity } of lines) {
+      right[String(productId)] = (right[String(productId)] ?? 0) + Number(quantity);
+    }
+    for (const productId of new Set(lines.map((each) => String(each.productId)))) {
+      const units = right[productId] ?? 0;
+      await assertFails(deliver(id, { ...right, [productId]: units + 1 }));
+      await assertFails(deliver(id, { ...right, [productId]: units - 1 }));
+      // One less in the approved load than what this delivery would reach.
+      const tight = { ...approvedLoad, [productId]: units - 1 };
+      await seedShiftOf(env, 'driver-a', { approvedLoad: tight, soldLoad: { p00: 1 } });
+      await assertFails(deliver(id, right));
+      await seedShiftOf(env, 'driver-a', { approvedLoad, soldLoad: { p00: 1 } });
+    }
+    await assertSucceeds(deliver(id, right));
+  });
+
   it('refuses a product that did not leave with the shift', async () => {
     const id = orderId('notLoaded');
     await seedOrder(env, id, storedOrder('arrived', { lines: [line({ productId: 'p03' })] }));

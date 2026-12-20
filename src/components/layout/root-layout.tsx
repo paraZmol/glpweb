@@ -1,5 +1,5 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, ScrollRestoration } from 'react-router';
 import { toast } from 'sonner';
 import { AppToaster } from '@/components/common/app-toaster';
@@ -9,6 +9,12 @@ import { NavigationProgress } from '@/components/motion/navigation-progress';
 import { useCurrentPageTitle } from '@/lib/page-title';
 
 const REDIRECT_TOAST_ID = 'google-redirect';
+
+// The service worker and the "new version" notice (PLAN 7.2) come in their own chunk, after the
+// first paint: the first screen never waits for them.
+const PwaManager = lazy(() =>
+  import('@/components/pwa/pwa-manager').then((module) => ({ default: module.PwaManager })),
+);
 let hasFinishedGoogleRedirect = false;
 
 /**
@@ -45,8 +51,8 @@ function RouteAnnouncer() {
 
 /**
  * The one frame around every screen: motion settings, skip link, offline banner, navigation
- * bar, the storage notice (a strip in the flow, above the frame of the area), toasts and scroll
- * position kept when going back.
+ * bar, the storage notice and the new version notice (strips in the flow, above the frame of
+ * the area), toasts and scroll position kept when going back.
  */
 export function RootLayout() {
   useFinishGoogleRedirectOnce();
@@ -63,6 +69,9 @@ export function RootLayout() {
           <OfflineBanner />
           <NavigationProgress />
           <StorageNotice />
+          <Suspense fallback={null}>
+            <PwaManager />
+          </Suspense>
           <Outlet />
         </div>
         <RouteAnnouncer />

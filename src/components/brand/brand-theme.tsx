@@ -1,6 +1,18 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useMemo } from 'react';
 import { isHexColor } from '@/domain/brand/color';
-import { brandCssVariables } from '@/domain/brand/derive-brand';
+import { type BrandVariablePrefix, brandCssVariables } from '@/domain/brand/derive-brand';
+
+/**
+ * The variables of one colour, derived once: the frame of an area renders again on every
+ * navigation, and the contrast search behind them is not free on a slow phone. Null when there
+ * is no readable colour (Hornilla's own brand).
+ */
+function useBrandStyle(color: string | null | undefined, prefix?: BrandVariablePrefix) {
+  return useMemo(
+    () => (color && isHexColor(color) ? (brandCssVariables(color, prefix) as CSSProperties) : null),
+    [color, prefix],
+  );
+}
 
 type BrandThemeProps = {
   /** The distributor's colour as stored (`#rrggbb`). Null or unreadable: Hornilla's own brand. */
@@ -15,9 +27,10 @@ type BrandThemeProps = {
  * `--primary` and its companions, so switching theme needs no re-render.
  */
 export function BrandTheme({ color, className, children }: BrandThemeProps) {
-  if (!color || !isHexColor(color)) return <div className={className}>{children}</div>;
+  const style = useBrandStyle(color);
+  if (!style) return <div className={className}>{children}</div>;
   return (
-    <div data-brand="" className={className} style={brandCssVariables(color) as CSSProperties}>
+    <div data-brand="" className={className} style={style}>
       {children}
     </div>
   );
@@ -32,13 +45,10 @@ type GasBrandThemeProps = {
 
 /** Same derivation for the gas brand of a product: colours the cylinder, not the buttons. */
 export function GasBrandTheme({ color, className, children }: GasBrandThemeProps) {
-  if (!color || !isHexColor(color)) return <div className={className}>{children}</div>;
+  const style = useBrandStyle(color, 'gas');
+  if (!style) return <div className={className}>{children}</div>;
   return (
-    <div
-      data-gas-brand=""
-      className={className}
-      style={brandCssVariables(color, 'gas') as CSSProperties}
-    >
+    <div data-gas-brand="" className={className} style={style}>
       {children}
     </div>
   );

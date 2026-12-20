@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ANDROID_CHROME =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
+
+type Module = typeof import('./install-prompt');
+
+/** A fresh copy of the module (it keeps the offer in memory) over a fake browser. */
+async function setUp({ userAgent = ANDROID_CHROME, maxTouchPoints = 5, standalone = false } = {}) {
+  vi.resetModules();
+  const target = new EventTarget();
+  const values = new Map<string, string>();
+  vi.stubGlobal('window', Object.assign(target, { matchMedia: () => ({ matches: standalone }) }));
+  vi.stubGlobal('navigator', { userAgent, maxTouchPoints });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  });
+  const module: Module = await import('./install-prompt');
+  module.captureInstallPrompt(target as unknown as Window);
+  return { module, target };
+}
+
+function offer(target: EventTarget, outcome: 'accepted' | 'dismissed' = 'accepted') {
+  const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+    prompt: vi.fn(() => Promise.resolve()),
+    userChoice: Promise.resolve({ outcome }),
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+describe('install prompt', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [IPHONE, 0, true],
+    [MAC, 5, true], // an iPad on iPadOS
+    [MAC, 0, false], // a Mac
+    [ANDROID_CHROME, 5, false],
+  ])(
+    'tells an Apple phone or tablet apart (%s, %i touch points)',
+    async (agent, touch, expected) => {
+      const { module } = await setUp();
+      expect(module.isAppleMobile(agent, touch)).toBe(expected);
+    },
+  );
+
+  it('offers nothing on a browser without the install event', async () => {
+    const { module } = await setUp();
+    expect(module.installKind()).toBe('none');
+  });
+
+  it('keeps the browser offer and stops its own mini bar', async () => {
+    const { module, target } = await setUp();
+    const event = offer(target);
+    expect(event.defaultPrevented).toBe(true);
+    expect(module.installKind()).toBe('prompt');
+  });
+
+  it('opens the dialog once and reports the answer', async () => {
+    const { module, target } = await setUp();
+    const event = offer(target, 'accepted');
+    expect(await module.promptInstall()).toBe(true);
+    expect(event.prompt).toHaveBeenCalledOnce();
+    expect(module.installKind()).toBe('none');
+    expect(await module.promptInstall()).toBe(false);
+  });
+
+  it('shows the Share steps on an iPhone', async () => {
+    const { module } = await setUp({ userAgent: IPHONE, maxTouchPoints: 5 });
+    expect(module.installKind()).toBe('ios');
+  });
+
+  it('offers nothing once it runs installed or right after installing', async () => {
+    const installed = await setUp({ userAgent: IPHONE, standalone: true });
+    expect(installed.module.installKind()).toBe('installed');
+
+    const { module, target } = await setUp();
+    offer(target);
+    target.dispatchEvent(new Event('appinstalled'));
+    expect(module.installKind()).toBe('installed');
+  });
+
+  it('remembers "Ahora no" and tells whoever listens', async () => {
+    const { module } = await setUp();
+    const listener = vi.fn();
+    module.subscribeInstall(listener);
+    expect(module.isInstallHintDismissed()).toBe(false);
+    module.dismissInstallHint();
+    expect(module.isInstallHintDismissed()).toBe(true);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['prompt', true],
+    ['ios', true],
+    ['installed', false],
+    ['none', false],
+  ] as const)('has something to offer for %s: %s', async (kind, expected) => {
+    const { module } = await setUp();
+    expect(module.canOfferInstall(kind)).toBe(expected);
+  });
+});

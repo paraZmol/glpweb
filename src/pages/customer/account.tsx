@@ -4,12 +4,15 @@ import { EmptyState } from '@/components/common/state-views';
 import { TextLink } from '@/components/common/text-link';
 import { workAreasOf } from '@/components/layout/nav-items';
 import { PageHeader, Panel } from '@/components/layout/page-header';
+import { InstallCard } from '@/components/pwa/install-card';
 import { Stagger } from '@/components/motion/stagger';
 import { useAccount } from '@/features/account/account-context';
 import { useSignOut } from '@/features/account/use-sign-out';
 import { useFoundingAvailability } from '@/features/tenancy/use-founding-availability';
 import { ICON_STROKE } from '@/lib/icons';
 import { usePageTitle } from '@/lib/page-title';
+import { canOfferInstall } from '@/lib/pwa/install-prompt';
+import { useInstallKind } from '@/lib/pwa/use-install-prompt';
 import { ROUTES } from '@/lib/routes';
 import { AddressesLink } from './addresses-link';
 import { OwnersPanel } from './owners-panel';
@@ -46,13 +49,17 @@ function SessionPanel({ email }: { email: string | null }) {
   );
 }
 
-/** "Mi cuenta" (PLAN 2.1): see and edit name and phone, reach the work areas, sign out. */
+/**
+ * "Mi cuenta" (PLAN 2.1): see and edit name and phone, reach the work areas, install the app
+ * where the device can (PLAN 7.1), sign out.
+ */
 export function AccountPage() {
   usePageTitle('Tu cuenta');
   const account = useAccount();
   const { session, profile } = account;
   // Every distributor the account founded is looked at, not only the one the panels show.
   const founding = useFoundingAvailability();
+  const installKind = useInstallKind();
 
   return (
     <div className="flex flex-col gap-8">
@@ -87,6 +94,7 @@ export function AccountPage() {
             <WorkAreas role={account.role} isPlatformAdmin={account.isPlatformAdmin} />
           )}
           {!founding.isChecking && <OwnersPanel availability={founding.availability} />}
+          {canOfferInstall(installKind) && <InstallCard place="account" />}
           <SessionPanel email={session.email} />
         </Stagger>
       </div>

@@ -16,6 +16,10 @@ test.skip(
 );
 test.skip(({ isMobile }) => !isMobile, 'It measures the phone: it runs once, under that project');
 test.slow();
+// Playwright's trace snapshots the page on its main thread around every action: on a slow CPU
+// those snapshots are long tasks of their own, counted here as if the app had made them. The
+// measures this test prints say what failed without a trace.
+test.use({ trace: 'off' });
 
 /** `E2E_CPU_SLOW=6` measures it slower still (never faster than 4x). */
 const CPU_SLOWDOWN = Math.max(4, Number(process.env.E2E_CPU_SLOW ?? 4));
@@ -45,24 +49,30 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
       animated: [] as string[],
       byPhase: {} as Record<string, number>,
       longestByPhase: {} as Record<string, number>,
-      phase: 'boot',
+      /** When each phase started (`performance.now()`), in order. */
+      phases: [['boot', 0]] as [string, number][],
     };
     (window as unknown as { hornillaPerf: typeof seen }).hornillaPerf = seen;
+    // An entry belongs to the phase it STARTED in: the observer hears of it later, often once
+    // the test already moved on to the next phase.
+    const phaseAt = (time: number) => seen.phases.findLast(([, start]) => start <= time)![0];
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as (PerformanceEntry & {
         value: number;
         hadRecentInput: boolean;
       })[]) {
         if (entry.hadRecentInput) continue;
+        const phase = phaseAt(entry.startTime);
         seen.shift += entry.value;
-        seen.byPhase[seen.phase] = (seen.byPhase[seen.phase] ?? 0) + entry.value;
+        seen.byPhase[phase] = (seen.byPhase[phase] ?? 0) + entry.value;
       }
     }).observe({ type: 'layout-shift', buffered: true });
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
+        const phase = phaseAt(entry.startTime);
         seen.longest = Math.max(seen.longest, entry.duration);
-        const before = seen.longestByPhase[seen.phase] ?? 0;
-        seen.longestByPhase[seen.phase] = Math.max(before, Math.round(entry.duration));
+        const before = seen.longestByPhase[phase] ?? 0;
+        seen.longestByPhase[phase] = Math.max(before, Math.round(entry.duration));
       }
     }).observe({ type: 'longtask', buffered: true });
     const pattern = new RegExp(layout);
@@ -80,14 +90,21 @@ test('on a phone with the CPU 4x slower the report loads without shifting and wi
   }, LAYOUT_PROPERTIES.source);
   const phase = (name: string) =>
     page.evaluate((value) => {
-      (window as unknown as { hornillaPerf: { phase: string } }).hornillaPerf.phase = value;
+      (
+        window as unknown as { hornillaPerf: { phases: [string, number][] } }
+      ).hornillaPerf.phases.push([value, performance.now()]);
     }, name);
   // The app boots on the office's first screen, as the central opens it every day: evaluating
   // the shared start bundle is the same on every route and is held by the first-load budget
-  // (route-weight). What this screen answers for starts when the person opens it from the menu.
+  // (route-weight). What this screen answers for starts when the person opens the menu to
+  // reach it: the menu and the screen are both measured, each in its own phase.
   await page.goto('/central');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Hoy en /);
   const bar = page.getByRole('navigation', { name: 'Principal' });
+  await phase('menu');
   await bar.getByRole('button', { name: 'Más' }).click();
+  // The panel is open once its first destination holds the focus.
+  await expect(bar.getByRole('link', { name: /Catálogo/ })).toBeFocused();
   await phase('open');
   await bar.getByRole('link', { name: /Reportes/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reportes.' })).toBeVisible();

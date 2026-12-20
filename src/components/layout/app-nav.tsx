@@ -32,6 +32,7 @@ export function BottomNav({ items, isRoomy }: { items: NavItem[]; isRoomy: boole
   return (
     <nav
       data-bottom-nav=""
+      data-roomy={isRoomy ? '' : undefined}
       aria-label={NAV_LABEL}
       className="fixed inset-x-0 bottom-0 z-30 bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-raised lg:hidden"
     >

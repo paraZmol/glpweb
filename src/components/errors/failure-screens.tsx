@@ -77,7 +77,7 @@ export function NewVersionScreen() {
       }
       actions={
         <>
-          <RetryButton label="Actualizar" onClick={reloadForUpdate} />
+          <RetryButton label="Actualizar" onClick={() => void reloadForUpdate()} />
           <HomeLink label="Ir al inicio" />
         </>
       }

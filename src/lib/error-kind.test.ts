@@ -62,18 +62,18 @@ describe('the update mark', () => {
     return reload;
   }
 
-  it('reloads and remembers it, so the next screen knows the reload did not help', () => {
+  it('reloads and remembers it, so the next screen knows the reload did not help', async () => {
     const reload = stubWindow();
     expect(updateAlreadyTried()).toBe(false);
 
-    reloadForUpdate();
+    await reloadForUpdate();
 
     expect(reload).toHaveBeenCalledOnce();
     expect(updateAlreadyTried()).toBe(true);
     expect(updateAlreadyTried(Date.now() + 61_000)).toBe(false);
   });
 
-  it('still reloads when the storage is not available', () => {
+  it('still reloads when the storage is not available', async () => {
     const reload = vi.fn();
     vi.stubGlobal('sessionStorage', {
       getItem: () => {
@@ -85,9 +85,29 @@ describe('the update mark', () => {
     });
     vi.stubGlobal('window', { location: { reload } });
 
-    reloadForUpdate();
+    await reloadForUpdate();
 
     expect(reload).toHaveBeenCalledOnce();
     expect(updateAlreadyTried()).toBe(false);
+  });
+
+  it('lets a waiting service worker take over instead of reloading into the old version', async () => {
+    const reload = stubWindow();
+    const postMessage = vi.fn();
+    const addEventListener = vi.fn();
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        getRegistration: () => Promise.resolve({ waiting: { postMessage } }),
+        addEventListener,
+      },
+    });
+
+    await reloadForUpdate();
+
+    expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    expect(addEventListener).toHaveBeenCalledWith('controllerchange', expect.any(Function), {
+      once: true,
+    });
+    expect(reload).not.toHaveBeenCalled();
   });
 });

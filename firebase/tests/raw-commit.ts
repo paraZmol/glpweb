@@ -9,7 +9,12 @@ export const NOW = Symbol('request time');
 
 /** Adds to a number on the server, like `increment` of the SDK. */
 export class Add {
-  constructor(readonly by: number) {}
+  constructor(readonly by: number | Double) {}
+}
+
+/** A number sent as a double even when it is whole (`1.0`), which the SDK never does. */
+export class Double {
+  constructor(readonly value: number) {}
 }
 
 export interface RawWrite {
@@ -20,7 +25,7 @@ export interface RawWrite {
 const base64Url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 /** An unsigned token of a Google session of `uid`, the kind the emulator accepts. */
-function tokenOf(uid: string, projectId: string): string {
+export function tokenOf(uid: string, projectId: string): string {
   const now = Math.floor(Date.now() / 1000);
   const claims = {
     sub: uid,
@@ -39,6 +44,7 @@ function tokenOf(uid: string, projectId: string): string {
 
 function valueOf(value: unknown): Record<string, unknown> {
   if (value === null) return { nullValue: null };
+  if (value instanceof Double) return { doubleValue: value.value };
   if (typeof value === 'string') return { stringValue: value };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number') {
@@ -49,7 +55,7 @@ function valueOf(value: unknown): Record<string, unknown> {
   return { mapValue: { fields: Object.fromEntries(fields) } };
 }
 
-function encode(root: string, { path, fields }: RawWrite) {
+export function encode(root: string, { path, fields }: RawWrite) {
   const entries = Object.entries(fields);
   const plain = entries.filter(([, value]) => value !== NOW && !(value instanceof Add));
   return {

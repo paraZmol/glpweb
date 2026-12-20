@@ -70,7 +70,6 @@ export function SubmitArea({
         </InlineAlert>
       )}
       {!isOnline && <InlineAlert tone="info">{OFFLINE_TEXT}</InlineAlert>}
-      {isSlow && <InlineAlert tone="info">{SLOW_TEXT}</InlineAlert>}
       <Button
         id="hacer-pedido"
         className="scroll-mt-80 scroll-mb-[calc(var(--bottom-nav-height)+1rem)]"
@@ -82,6 +81,8 @@ export function SubmitArea({
       >
         {ORDER_BUTTON}
       </Button>
+      {/* Under the button: the finger stays on it and the notice does not push it down. */}
+      {isSlow && <InlineAlert tone="info">{SLOW_TEXT}</InlineAlert>}
       <p className="text-center text-sm text-muted-foreground">
         {underButtonNotice(distributorName)}
       </p>

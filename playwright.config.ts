@@ -40,6 +40,10 @@ export default defineConfig({
     timezoneId: 'America/Lima',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // The build carries a service worker (PLAN 7.2). Blocked everywhere but in the specs that
+    // test it (`test.use({ serviceWorkers: 'allow' })`): a request the worker answers from its
+    // cache never reaches `page.route`, and many flows cut or fake the network with it.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'movil', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
@@ -53,13 +57,16 @@ export default defineConfig({
     // The launcher adds the emulator ports of the lane to the build's environment.
     // VITE_E2E_SIGN_IN puts the test-only sign-in entry in this build (PLAN 2.1): it only works
     // against the Auth emulator, and `scripts/check-dist.mjs` keeps it out of what is deployed.
+    // E2E_WORKER_VERSIONS lets a test publish a new service worker to its own browser context
+    // only (tests/e2e/support/worker-version.ts), never to the other workers of the run.
     env: withEmulators
       ? {
+          E2E_WORKER_VERSIONS: 'true',
           VITE_USE_EMULATORS: 'true',
           VITE_E2E_SIGN_IN: 'true',
           VITE_ORDERS_OPEN: ordersOpen ? 'true' : 'false',
         }
-      : {},
+      : { E2E_WORKER_VERSIONS: 'true' },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: withEmulators ? 240_000 : 120_000,

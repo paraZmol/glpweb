@@ -21,7 +21,8 @@ const FIRST_LOAD_BUDGET_KB = 200;
  * A screen of an area: its area, the shared code and Firebase (about 193 KB of the 507 KB of
  * /central/pedidos with firebase 13.5; PLAN §11, 2026-12-15;
  * 538 with the phase 5 screens, 530 once the shifts left the office chunk,
- * PLAN §11, 2026-12-16).
+ * PLAN §11, 2026-12-16; the service worker and its "new version" notice add 1.9 KB that every
+ * route loads after its first paint and still fit, 521.3 at most, PLAN §11, 2026-12-17).
  */
 const ROUTE_BUDGET_KB = 530;
 

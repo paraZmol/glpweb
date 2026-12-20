@@ -52,6 +52,7 @@ import {
 } from './converters';
 import { firebaseCodeOf, guarded, toDataError } from './errors';
 import { db } from './firebase';
+import { runCreation, type TransactionRunner } from './order-creation';
 import { type Unsubscribe, watchDocuments, watchQuery } from './live';
 import {
   type PricedOrder,
@@ -64,6 +65,8 @@ import { paths } from './paths';
 import { shiftConverter } from './shift-converters';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
+
+const createWith: TransactionRunner = (update, options) => runTransaction(db, update, options);
 
 // ------------------------------------------------------------------------------------ reads ----
 
@@ -341,7 +344,9 @@ export interface AppOrderRequest extends ContactDetails, OrderPricingRequest {
  * without the others). Returns the id. Throws `OrderNotCreatedError` with the domain's reason
  * (the distributor does not take orders, another order is alive, outside the circle, the lines),
  * `PricesChangedError` (the total is no longer the one shown), `PermissionDeniedError` (a product
- * left the sale or a promotion ended meanwhile, no profile) or `OfflineError`. Cost: 3 reads +
+ * left the sale or a promotion ended meanwhile, no profile), `OrderRushError` (too many orders at
+ * that moment over the same promotion: send it again) or `OfflineError` (see `runCreation`).
+ * Cost: 3 reads +
  * one per product and per promotion taken (+1 with a previous order) and 4 writes + one per
  * promotion; the rules add 6 + 2 + 3 + one per promotion + one per product, and 1 + one per
  * product for each promotion.
@@ -349,31 +354,29 @@ export interface AppOrderRequest extends ContactDetails, OrderPricingRequest {
 export async function placeAppOrder(request: AppOrderRequest): Promise<string> {
   const { distributorId: d, customerUid } = request;
   const orderRef = doc(collection(db, paths.orders(d)));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      const profile = await readProfile(tx, d);
-      if (!profile?.acceptingOrders) throw new OrderNotCreatedError('notAcceptingOrders');
-      const liveRef = doc(db, paths.liveOrder(d, customerUid));
-      const hasAliveOrder = await hasAliveOrderAt(tx, d, liveRef);
-      const products = await readProducts(tx, d, request.lines);
-      const refusal = creationRefusal({
-        role: 'customer',
-        writable: profile.acceptingOrders,
-        acceptingOrders: profile.acceptingOrders,
-        maxCylindersPerOrder: profile.maxCylindersPerOrder,
-        lines: request.lines,
-        products,
-        hasAliveOrder,
-        plant: profile.plant,
-        coverageRadiusKm: profile.coverageRadiusKm,
-        destination: request.address.point,
-      });
-      if (refusal) throw new OrderNotCreatedError(refusal);
-      const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
-      writeNewOrder(tx, orderRef, { request, profile, priced, customerUid, byRole: 'customer' });
-      tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
-    }),
-  );
+  await runCreation(createWith, async (tx) => {
+    const profile = await readProfile(tx, d);
+    if (!profile?.acceptingOrders) throw new OrderNotCreatedError('notAcceptingOrders');
+    const liveRef = doc(db, paths.liveOrder(d, customerUid));
+    const hasAliveOrder = await hasAliveOrderAt(tx, d, liveRef);
+    const products = await readProducts(tx, d, request.lines);
+    const refusal = creationRefusal({
+      role: 'customer',
+      writable: profile.acceptingOrders,
+      acceptingOrders: profile.acceptingOrders,
+      maxCylindersPerOrder: profile.maxCylindersPerOrder,
+      lines: request.lines,
+      products,
+      hasAliveOrder,
+      plant: profile.plant,
+      coverageRadiusKm: profile.coverageRadiusKm,
+      destination: request.address.point,
+    });
+    if (refusal) throw new OrderNotCreatedError(refusal);
+    const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
+    writeNewOrder(tx, orderRef, { request, profile, priced, customerUid, byRole: 'customer' });
+    tx.set(liveRef, { orderId: orderRef.id, updatedAt: serverTimestamp() });
+  });
   return orderRef.id;
 }
 
@@ -394,7 +397,7 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
  * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). The promotions in force
  * apply on their own, as in the app (marketing D14). Same transaction as `placeAppOrder`, without
  * a live order. Throws `OrderNotCreatedError` (`notAllowed` for a driver, `readOnly`, the lines),
- * `PricesChangedError`, `PermissionDeniedError` or `OfflineError`. Cost: 3 reads + one per
+ * `PricesChangedError`, `PermissionDeniedError`, `OrderRushError` or `OfflineError`. Cost: 3 reads + one per
  * product and per promotion taken (+1 with a reserved id), and 3 writes + one per promotion; the rules add 4 + 4 + one
  * per product + one per promotion, and 1 + one per product for each promotion.
  */
@@ -403,44 +406,40 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
   const orderRef = request.orderId
     ? doc(db, paths.orders(d), request.orderId)
     : doc(collection(db, paths.orders(d)));
-  await guarded(() =>
-    runTransaction(db, async (tx) => {
-      if (request.orderId && (await tx.get(orderRef)).exists()) return;
-      const author = await tx.get(
-        doc(db, paths.member(d, authorUid)).withConverter(memberConverter),
-      );
-      if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
-      const control = await tx.get(
-        doc(db, paths.distributorControl(d)).withConverter(controlConverter),
-      );
-      const profile = await readProfile(tx, d);
-      if (!control.exists() || !profile) throw new PermissionDeniedError();
-      const products = await readProducts(tx, d, request.lines);
-      const refusal = creationRefusal({
-        role: author.data().role,
-        writable: isWritable(control.data(), new Date()),
-        acceptingOrders: profile.acceptingOrders,
-        maxCylindersPerOrder: profile.maxCylindersPerOrder,
-        lines: request.lines,
-        products,
-        hasAliveOrder: false,
-        plant: profile.plant,
-        coverageRadiusKm: profile.coverageRadiusKm,
-        destination: request.address.point,
-      });
-      if (refusal) throw new OrderNotCreatedError(refusal);
-      const byRole = author.data().role;
-      const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
-      writeNewOrder(tx, orderRef, {
-        request,
-        profile,
-        priced,
-        customerUid: null,
-        byRole,
-        authorUid,
-      });
-    }),
-  );
+  await runCreation(createWith, async (tx) => {
+    if (request.orderId && (await tx.get(orderRef)).exists()) return;
+    const author = await tx.get(doc(db, paths.member(d, authorUid)).withConverter(memberConverter));
+    if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
+    const control = await tx.get(
+      doc(db, paths.distributorControl(d)).withConverter(controlConverter),
+    );
+    const profile = await readProfile(tx, d);
+    if (!control.exists() || !profile) throw new PermissionDeniedError();
+    const products = await readProducts(tx, d, request.lines);
+    const refusal = creationRefusal({
+      role: author.data().role,
+      writable: isWritable(control.data(), new Date()),
+      acceptingOrders: profile.acceptingOrders,
+      maxCylindersPerOrder: profile.maxCylindersPerOrder,
+      lines: request.lines,
+      products,
+      hasAliveOrder: false,
+      plant: profile.plant,
+      coverageRadiusKm: profile.coverageRadiusKm,
+      destination: request.address.point,
+    });
+    if (refusal) throw new OrderNotCreatedError(refusal);
+    const byRole = author.data().role;
+    const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
+    writeNewOrder(tx, orderRef, {
+      request,
+      profile,
+      priced,
+      customerUid: null,
+      byRole,
+      authorUid,
+    });
+  });
   return orderRef.id;
 }
 

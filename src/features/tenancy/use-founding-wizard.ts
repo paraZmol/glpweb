@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '../../domain/auth/session';
 import { FoundingBlockedError } from '../../domain/tenancy/errors';
 import { slugFromName } from '../../domain/tenancy/slug';
+import { useUnsavedWork } from '../../lib/pwa/use-unsaved-work';
 import { useAsyncAction } from '../../lib/use-async-action';
 import { finishFoundingDraft, keepFoundingDraft, openFoundingDraft } from './founding-draft';
 import {
@@ -11,6 +12,7 @@ import {
   type FoundingForm,
   foundingErrorsOf,
   type FoundingStep,
+  isFoundingStarted,
   stepOfErrors,
   toFoundingInput,
   validateFoundingStep,
@@ -74,6 +76,8 @@ export function useFoundingWizard({ session, owner, onFounded }: WizardOptions) 
     onHeldBack: (index) => setErrors(problemsOf(FOUNDING_STEPS[index] ?? 'business')),
   });
   const { position } = steps;
+  // The draft dies with a reload, and its earlier steps are no longer on screen to be watched.
+  useUnsavedWork(!steps.isDone && isFoundingStarted(form, owner));
   const step: FoundingStep = FOUNDING_STEPS[position.index] ?? 'business';
 
   const set: SetFoundingField = (field, value) => {
