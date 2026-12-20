@@ -69,6 +69,8 @@ export async function pauseShift(pause: ShiftPause): Promise<void> {
  * Whether a refused pause was the wait between changes, as `isStillAt` does for "Entregado": a
  * device whose clock runs ahead passes every check here and the rules refuse it anyway. The shift
  * still in the status it was says so. One read, only after a refusal; a failed one answers no.
+ * What this side cannot check also reads as a wait, and each try needs a tap: a clock running
+ * behind just as the subscription ends, or a session that is not a verified Google one.
  */
 async function isShiftStill(d: string, shiftId: string, status: Shift['status']): Promise<boolean> {
   try {
