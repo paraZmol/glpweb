@@ -40,7 +40,9 @@ export function ReviewPane({ distributorId, filter, onDecided }: ReviewPaneProps
   const { state } = useLocation();
   const review = useListingReview(distributorId);
   const control = review.status === 'ready' ? review.data?.control : undefined;
-  const ownList = control && !isInPlatformList(control, filter) ? platformListOf(control) : null;
+  const [now] = useState(() => new Date());
+  const ownList =
+    control && !isInPlatformList(control, filter, now) ? platformListOf(control) : null;
 
   // A distributor opened by its address (or from a list it has left since) is not in the list
   // the address names: the panel moves to the list it is in, so the title, the lead and the rows

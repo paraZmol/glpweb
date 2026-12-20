@@ -10,6 +10,7 @@ import {
   PermissionDeniedError,
   ProfileRequiredError,
   SlugTakenError,
+  StatusChangeRefusedError,
 } from '../../domain/tenancy/errors';
 import type { FieldIssue } from '../../domain/tenancy/field-checks';
 import { SLUG_MAX_LENGTH, SLUG_MIN_LENGTH } from '../../domain/tenancy/slug';
@@ -94,6 +95,9 @@ export function describeTenancyError(error: unknown): string {
   if (error instanceof ProfileRequiredError) return 'Completa tu perfil antes de continuar.';
   if (error instanceof AccountInUseError) {
     return 'Tu cuenta ya tiene datos guardados. Para eliminarla, escríbenos desde Contacto.';
+  }
+  if (error instanceof StatusChangeRefusedError) {
+    return 'El estado de esta distribuidora cambió mientras decidías. Revisa cómo está ahora.';
   }
   if (error instanceof PermissionDeniedError) {
     return 'No tienes permiso para hacer esto, o la distribuidora está en solo lectura.';

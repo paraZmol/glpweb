@@ -1,6 +1,7 @@
 // Admin shortcuts into the Firestore emulator for repository and browser tests. Emulators only: the
 // `owner` bearer is the emulator's admin token and means nothing anywhere else.
 import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../scripts/lane-ports.mjs';
+import type { DistributorStatus } from '../../src/domain/tenancy/types';
 
 export { EMULATOR_PROJECT_ID };
 
@@ -133,6 +134,23 @@ export async function setVehicleOdometerAsAdmin(
       km: { integerValue: String(odometer.km) },
       shiftId: { stringValue: odometer.shiftId },
       updatedAt: { timestampValue: new Date().toISOString() },
+    },
+  });
+}
+
+/**
+ * Puts the plan of a seeded distributor where a test needs it (PLAN 9.1a, 9.2a). Rules bypassed:
+ * nobody can move the end of a trial from the app. The public flag stays as it was.
+ */
+export async function setPlanAsAdmin(
+  distributorId: string,
+  plan: { status: DistributorStatus; trialEndsAt: Date },
+): Promise<void> {
+  const mask = 'updateMask.fieldPaths=status&updateMask.fieldPaths=trialEndsAt';
+  await firestoreAdmin('PATCH', `distributors/${distributorId}/private/control?${mask}`, {
+    fields: {
+      status: { stringValue: plan.status },
+      trialEndsAt: { timestampValue: plan.trialEndsAt.toISOString() },
     },
   });
 }

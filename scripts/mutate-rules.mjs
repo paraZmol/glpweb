@@ -1095,20 +1095,26 @@ const MUTANTS = [
   [
     'G05',
     'control documents listed without one of the filters',
-    "resource.data.listingApproved == false\n          || resource.data.listingApproved == true\n          || resource.data.status == 'suspended'",
+    "resource.data.listingApproved == false\n          || resource.data.listingApproved == true\n          || resource.data.status == 'suspended'\n          || resource.data.status == 'trial'",
     'true',
   ],
   [
     'G06',
     'platform lists for any account',
-    "\n          || resource.data.status == 'suspended'\n        )\n        && isPlatformAdmin();",
-    "\n          || resource.data.status == 'suspended'\n        )\n        && signedIn();",
+    "\n          || resource.data.status == 'trial'\n        )\n        && isPlatformAdmin();",
+    "\n          || resource.data.status == 'trial'\n        )\n        && signedIn();",
   ],
   [
     'G07',
     'distributors listed by any status',
     "|| resource.data.status == 'suspended'",
     '|| resource.data.status is string',
+  ],
+  [
+    'G08',
+    'distributors past due or active listed by their status',
+    "|| resource.data.status == 'trial'\n        )",
+    "|| resource.data.status in ['trial', 'active', 'pastDue']\n        )",
   ],
   [
     'X01',

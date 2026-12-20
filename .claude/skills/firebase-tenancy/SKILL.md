@@ -149,8 +149,9 @@ Cuando esta sección y los §2–§3 chocan, manda esta. La fuente exacta es la 
   escriben iguales a la ficha pública, nadie las quita; opcionales al leer documentos
   anteriores. Mismo patrón que `members.distributorName`: una copia solo se acepta si es verdad
   comprobada con `getAfter`.
-- **Listas del super admin**: consulta `collectionGroup('private')` con tope de 50 y uno de tres
-  filtros (`listingApproved == false`, `listingApproved == true`, `status == 'suspended'`). Los
+- **Listas del super admin**: consulta `collectionGroup('private')` con tope de 50 y uno de
+  cuatro filtros (`listingApproved == false`, `listingApproved == true`, `status == 'suspended'`,
+  `status == 'trial'`; este último con `trialEndsAt <=` y orden por fin de prueba, PLAN 9.1a). Los
   documentos `settings` no tienen esos campos, así que nunca salen. Paginadas de 20.
 - **Fundar otra**: tope de 3 por cuenta (`users.ownedDistributorIds`) y ninguna de las que ya
   fundó en solo lectura (hasta 2 `get` más en el lote del alta). El id debe tener la forma del que

@@ -6,12 +6,12 @@ import { reviewActionsOf, reviewNoteProblemOf } from './review-actions';
 // PLAN 2.11: what the platform panel offers on one distributor. Pure: no repository is touched.
 describe('reviewActionsOf', () => {
   it.each([
-    ['trial', false, ['approve', 'requestChanges', 'suspend']],
-    ['active', false, ['approve', 'requestChanges', 'suspend']],
-    ['trial', true, ['requestChanges', 'suspend']],
-    ['active', true, ['requestChanges', 'suspend']],
-    ['pastDue', true, ['requestChanges', 'suspend', 'reactivate']],
-    ['pastDue', false, ['approve', 'requestChanges', 'suspend', 'reactivate']],
+    ['trial', false, ['approve', 'requestChanges', 'activate', 'suspend']],
+    ['active', false, ['approve', 'requestChanges', 'markPastDue', 'suspend']],
+    ['trial', true, ['requestChanges', 'activate', 'suspend']],
+    ['active', true, ['requestChanges', 'markPastDue', 'suspend']],
+    ['pastDue', true, ['requestChanges', 'activate', 'suspend']],
+    ['pastDue', false, ['approve', 'requestChanges', 'activate', 'suspend']],
     ['suspended', true, ['requestChanges', 'reactivate']],
     ['suspended', false, ['approve', 'requestChanges', 'reactivate']],
   ] as const)('%s with approval %s offers %j', (status, listingApproved, actions) => {
@@ -27,11 +27,13 @@ describe('reviewActionsOf', () => {
     );
   });
 
-  it('offers to reactivate only what is stopped', () => {
-    expect(reviewActionsOf({ status: 'trial', listingApproved: true })).not.toContain('reactivate');
-    expect(reviewActionsOf({ status: 'active', listingApproved: true })).not.toContain(
-      'reactivate',
+  // PLAN 9.2a: a pending payment ends by activating the plan, so no status offers both.
+  it('offers to reactivate only what is suspended', () => {
+    const offered = DISTRIBUTOR_STATUSES.filter((status) =>
+      reviewActionsOf({ status, listingApproved: true }).includes('reactivate'),
     );
+
+    expect(offered).toEqual(['suspended']);
   });
 });
 

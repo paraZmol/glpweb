@@ -1,8 +1,9 @@
 import * as platformRepo from '../../data/platform-repo';
 import type { Session } from '../../domain/auth/session';
 import { InvalidInputError } from '../../domain/tenancy/errors';
-import { prepareReviewNote, statusAfterReactivation } from '../../domain/tenancy/listing';
+import { prepareReviewNote } from '../../domain/tenancy/listing';
 import type { ReviewVersion } from '../../domain/tenancy/review-version';
+import { type StatusChange, statusAfterChange } from '../../domain/tenancy/status-changes';
 import { forgetVisibleDistributors } from '../tenancy/visible-distributors';
 
 // Operations of the platform panel (PLAN 2.11). Every one of them is for a platform admin: the
@@ -30,6 +31,8 @@ export const listPendingListings = platformRepo.listPendingListings;
 /**
  * One page of the distributors in a given standing (`inReview`, `approved` or `suspended`),
  * oldest first: how the panel reaches a distributor that is already approved or suspended.
+ * `trialEnding` lists the trials that end within `TRIAL_ENDING_DAYS` days, the ones already over
+ * included, by the date they end (PLAN 9.1a).
  * Pass `after: page.next` for the following page. Cost: one read per row plus one, per page.
  */
 export const listDistributors = platformRepo.listDistributors;
@@ -91,18 +94,39 @@ export async function suspendDistributor(distributorId: string): Promise<boolean
   return found;
 }
 
-/**
- * Lifts a suspension (or a "past due"): back on its trial while the trial still runs, otherwise
- * `active`. It is listed again only if its listing is approved. Resolves to false when it does
- * not exist.
- */
-export async function reactivateDistributor(distributorId: string): Promise<boolean> {
+/** One change of plan, decided on the control document read inside the transaction. */
+async function changeStatus(change: StatusChange, distributorId: string): Promise<boolean> {
   const now = new Date();
   const found = await platformRepo.setDistributorStatus(
     distributorId,
-    (control) => statusAfterReactivation(control, now),
+    (control) => statusAfterChange(change, control, now),
     now,
   );
   forgetVisibleDistributors();
   return found;
 }
+
+/**
+ * Lifts a suspension: back on its trial while the trial still runs, otherwise `active`. It is
+ * listed again only if its listing is approved. Resolves to false when it does not exist; throws
+ * `StatusChangeRefusedError` when it is not suspended.
+ */
+export const reactivateDistributor = (distributorId: string) =>
+  changeStatus('reactivate', distributorId);
+
+/**
+ * Activates the plan of a distributor on trial (running or over) or with a pending payment
+ * (PLAN 9.2a): it operates with no end date, and is listed if its listing is approved. Resolves
+ * to false when it does not exist; throws `StatusChangeRefusedError` from any other status, so
+ * it never lifts a suspension.
+ */
+export const activateDistributor = (distributorId: string) =>
+  changeStatus('activate', distributorId);
+
+/**
+ * Marks the payment of an active distributor as pending (PLAN 9.2a): read-only for its staff and
+ * out of sight of visitors until it is activated again. Resolves to false when it does not
+ * exist; throws `StatusChangeRefusedError` from any other status.
+ */
+export const markDistributorPastDue = (distributorId: string) =>
+  changeStatus('markPastDue', distributorId);

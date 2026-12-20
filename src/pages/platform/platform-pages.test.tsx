@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { publicDistributorOf, SESSION } from '../../../tests/support/account-fixtures';
 import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
 import { PermissionDeniedError } from '../../domain/tenancy/errors';
+import { PLATFORM_LIST_FILTERS } from '../../domain/tenancy/listing';
 import type { DistributorControl, DistributorPrivateSettings } from '../../domain/tenancy/types';
 import type { ListedDistributor, ListingReview } from '../../features/platform/platform-actions';
 import type { PlatformDistributors } from '../../features/platform/use-platform-distributors';
@@ -183,16 +184,22 @@ describe('lists of distributors', () => {
 });
 
 describe('choice of list', () => {
-  it('offers the three lists as links and marks the one on screen', () => {
+  it('offers every list as links and marks the one on screen', () => {
     const html = renderStatic(<ListFilter current="approved" />, { path: '/plataforma' });
     const links = tags(html, 'a').filter((tag) => tag.includes('href="/plataforma'));
 
     expect(links.map((tag) => /href="([^"]+)"/.exec(tag)?.[1])).toEqual([
       '/plataforma',
       '/plataforma?estado=aprobadas',
+      '/plataforma?estado=por-vencer',
       '/plataforma?estado=suspendidas',
     ]);
-    expect(links.map((tag) => tag.includes('aria-current="true"'))).toEqual([false, true, false]);
+    expect(links.map((tag) => tag.includes('aria-current="true"'))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
     expect(textOf(html)).toContain('En revisión');
   });
 
@@ -200,13 +207,14 @@ describe('choice of list', () => {
     ['', 'inReview'],
     ['estado=aprobadas', 'approved'],
     ['estado=suspendidas', 'suspended'],
+    ['estado=por-vencer', 'trialEnding'],
     ['estado=todas', 'inReview'],
     ['estado=', 'inReview'],
   ] as const)('reads "%s" in the address as the %s list', (search, expected) => {
     expect(filterOf(new URLSearchParams(search))).toBe(expected);
   });
 
-  it.each(['inReview', 'approved', 'suspended'] as const)(
+  it.each(PLATFORM_LIST_FILTERS)(
     'writes the %s list in the address so that it reads back the same',
     (filter) => {
       expect(filterOf(new URLSearchParams(searchOf(filter)))).toBe(filter);
@@ -268,8 +276,18 @@ describe('review of one listing', () => {
   });
 
   it.each([
-    ['a new listing', {}, ['Aprobar', 'Pedir cambios', 'Suspender']],
-    ['an approved one', { listingApproved: true }, ['Pedir cambios', 'Suspender']],
+    ['a new listing', {}, ['Aprobar', 'Pedir cambios', 'Activar plan', 'Suspender']],
+    ['an approved one', { listingApproved: true }, ['Pedir cambios', 'Activar plan', 'Suspender']],
+    [
+      'an active one',
+      { listingApproved: true, status: 'active' },
+      ['Pedir cambios', 'Marcar pago pendiente', 'Suspender'],
+    ],
+    [
+      'one with a pending payment',
+      { listingApproved: true, status: 'pastDue' },
+      ['Pedir cambios', 'Activar plan', 'Suspender'],
+    ],
     [
       'a suspended one',
       { listingApproved: true, status: 'suspended' },
@@ -299,6 +317,7 @@ describe('review of one listing', () => {
     expect(buttons(review({ reviewNote: 'x', correctedAt: CREATED }))).toEqual([
       'Aprobar',
       'Pedir cambios',
+      'Activar plan',
       'Suspender',
     ]);
   });

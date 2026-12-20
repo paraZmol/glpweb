@@ -6,6 +6,7 @@ import {
   InvalidInputError,
   PermissionDeniedError,
   SlugTakenError,
+  StatusChangeRefusedError,
 } from '../../domain/tenancy/errors';
 import { describeFieldIssue, describeTenancyError, fieldMessagesOf } from './tenancy-messages';
 
@@ -52,6 +53,7 @@ describe('describeTenancyError', () => {
     [new DistributorLimitError(3), 'hasta 3'],
     [new PermissionDeniedError(), 'solo lectura'],
     [new AccountInUseError(), 'Contacto'],
+    [new StatusChangeRefusedError('suspended'), 'cambió mientras decidías'],
     // It is said where the session can be closed: these screens have no button for it.
     [new EmailNotVerifiedError(), 'Ve a Cuenta, cierra la sesión'],
     [new Error('unexpected'), 'Vuelve a intentar'],

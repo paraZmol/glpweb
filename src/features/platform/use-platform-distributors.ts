@@ -14,7 +14,7 @@ export type PlatformDistributors =
   | { status: 'error'; error: unknown; reload: () => void }
   | {
       status: 'ready';
-      /** Every row loaded so far, oldest first. */
+      /** Every row loaded so far, in the order of the list. */
       items: ListedDistributor[];
       hasMore: boolean;
       isLoadingMore: boolean;
@@ -44,7 +44,8 @@ const startOf = (first: DistributorPage): Continuation => ({
 
 /**
  * The distributors of the platform in one standing (PLAN 2.11): `inReview` (they wait for a
- * decision), `approved` or `suspended`, oldest first, a page at a time. For the platform panel
+ * decision), `approved` or `suspended`, oldest first, or `trialEnding`, by the end of the trial
+ * (PLAN 9.1a), a page at a time. For the platform panel
  * only: any other account gets an error (`PermissionDeniedError`). `loading` while signed out.
  * Each row is the control document with `distributorName` and `slug` (null in documents older
  * than them). Changing the filter starts over.

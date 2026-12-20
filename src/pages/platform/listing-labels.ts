@@ -1,5 +1,10 @@
 import type { SystemState } from '@/components/common/state-chip';
-import type { ListingState, PlatformListFilter } from '@/domain/tenancy/listing';
+import {
+  type ListingState,
+  PLATFORM_LIST_FILTERS,
+  type PlatformListFilter,
+} from '@/domain/tenancy/listing';
+import { TRIAL_ENDING_DAYS } from '@/domain/tenancy/constants';
 import type { DistributorStatus } from '@/domain/tenancy/types';
 import { ROUTES } from '@/lib/routes';
 
@@ -50,6 +55,16 @@ export const FILTER_COPY: Record<PlatformListFilter, FilterCopy> = {
       description: 'Cuando apruebes un alta va a aparecer aquí.',
     },
   },
+  trialEnding: {
+    param: 'por-vencer',
+    tab: 'Pruebas por vencer',
+    title: 'Pruebas por vencer.',
+    lead: `Las que terminan su prueba en ${TRIAL_ENDING_DAYS} días o menos, y las que ya la terminaron.`,
+    empty: {
+      title: 'No hay pruebas por vencer.',
+      description: `Cuando a una distribuidora le queden ${TRIAL_ENDING_DAYS} días de prueba va a aparecer aquí.`,
+    },
+  },
   suspended: {
     param: 'suspendidas',
     tab: 'Suspendidas',
@@ -67,8 +82,7 @@ const FILTER_PARAM = 'estado';
 /** The list the address asks for; anything unknown is the first one. */
 export function filterOf(search: URLSearchParams): PlatformListFilter {
   const asked = search.get(FILTER_PARAM);
-  if (asked === FILTER_COPY.approved.param) return 'approved';
-  return asked === FILTER_COPY.suspended.param ? 'suspended' : 'inReview';
+  return PLATFORM_LIST_FILTERS.find((filter) => FILTER_COPY[filter].param === asked) ?? 'inReview';
 }
 
 /** The `?estado=…` that keeps a list selected while a distributor is open; empty for the first. */

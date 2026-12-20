@@ -7,7 +7,7 @@ import { seedEmulators } from '../../tests/seed/seed';
 import { approveAsSeen } from '../../tests/support/approve-as-seen';
 import { signInAs } from '../../tests/support/emulated-session';
 import { NothingChangedError, PermissionDeniedError } from '../domain/tenancy/errors';
-import { listingStateOf } from '../domain/tenancy/listing';
+import { listingStateOf, PLATFORM_LIST_FILTERS } from '../domain/tenancy/listing';
 import { signOutSession } from './auth-repo';
 import {
   getDistributorBySlug,
@@ -174,7 +174,7 @@ describe('listDistributors', () => {
   ])('keeps every list from %s', async (_who, user) => {
     await signInAs(user);
 
-    for (const filter of ['inReview', 'approved', 'suspended'] as const) {
+    for (const filter of PLATFORM_LIST_FILTERS) {
       await expect(listDistributors({ filter })).rejects.toBeInstanceOf(PermissionDeniedError);
       await expect(listDistributors({ filter, pageSize: 1 })).rejects.toBeInstanceOf(
         PermissionDeniedError,
