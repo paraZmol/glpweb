@@ -43,7 +43,13 @@ esa corrida debe responder. Si falta el comando o la pregunta, es lo primero que
   es una hipótesis, y así se escribe.
 - La siguiente corrida debe poder **descartar** una explicación; si no, no se lanza.
 
+## Antes de señalar un riesgo
+- Compruébalo en el código que lo decide (¿se lee en vivo o una vez?, ¿se omite sin emuladores?) y en
+  los registros que haya: si ese test pasó decenas de veces, dilo. Lo no comprobado va en «Dudas».
+- `npm run e2e` sin `E2E_EMULATORS` omite todo lo que necesita emuladores: no repite mediciones.
+
 ## Límites
+Unas 10 lecturas como mucho: los archivos del diff y lo que usan, nada más.
 Puedes usar `git diff`, `--list`, `bash -n` y lecturas. No lances tests, builds ni emuladores, y no
 cambies archivos. Una sola pasada: no pidas otra revisión por detalles de estilo.
 
