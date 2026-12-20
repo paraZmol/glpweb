@@ -45,21 +45,25 @@ function useConfirmedAnswers<T, Memory>(
   }, [key, confirmed]);
 }
 
+/** One notice on screen per kind: the next one takes its place instead of piling up. */
+const TOAST_ID = { orders: 'news-orders', shifts: 'news-shifts', assigned: 'news-assigned' };
+
 interface ArrivalsOptions<T> {
   resource: AsyncResource<T[]>;
   distributorId: string | null;
   isNews: (item: T) => boolean;
   /** What the notice says; null when the screen already says it another way. */
   text: ((count: number) => string) | null;
+  toastId: string;
 }
 
 function useArrivals<T extends { id: string }>(options: ArrivalsOptions<T>): void {
-  const { resource, distributorId, isNews, text } = options;
+  const { resource, distributorId, isNews, text, toastId } = options;
   useConfirmedAnswers<T[], ReadonlySet<string>>(resource, distributorId, (before, items) => {
     const { seen, count } = spotNews(before, items, isNews);
     if (count > 0) {
       signalAttention();
-      if (text) toast(text(count));
+      if (text) toast(text(count), { id: toastId });
     }
     return seen;
   });
@@ -82,6 +86,7 @@ export function usePendingOrderNotice(options: {
       isOrderNews(order, uid) &&
       acceptShortage(order.lines, approvedLoad).length === 0,
     text: arrivedOrdersText,
+    toastId: TOAST_ID.orders,
   });
 }
 
@@ -99,7 +104,7 @@ export function useAssignedOrderNotice(
     const now = { orderId: order?.id ?? null };
     if (isAssignedNews(before, now, acceptedId.current)) {
       signalAttention();
-      toast(ASSIGNED_TEXT);
+      toast(ASSIGNED_TEXT, { id: TOAST_ID.assigned });
     }
     // Once in hand it is settled: if it leaves and the office gives it back, that is news.
     if (order) acceptedId.current = null;
@@ -135,12 +140,14 @@ export function useOfficeNotices(options: {
     distributorId,
     isNews: (order) => isOrderNews(order, uid),
     text: isOrderTextShown ? null : arrivedOrdersText,
+    toastId: TOAST_ID.orders,
   });
   useArrivals({
     resource: shifts,
     distributorId,
     isNews: (shift) => isShiftNews(shift, uid),
     text: arrivedShiftsText,
+    toastId: TOAST_ID.shifts,
   });
 }
 

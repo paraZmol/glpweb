@@ -29,6 +29,21 @@ const nothing: Noticed = { vibrations: 0, notes: 0, toasts: [] };
 const ASSIGNED = 'La central te asignó un pedido.';
 const NEW_ORDER = 'Entró un pedido nuevo.';
 
+test('orders that come one after the other share one notice instead of piling up', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  const customers = await Promise.all([0, 1].map(() => customerOf(actors, shop, testInfo)));
+  const { page } = await staffOf(actors, shop, 'uno', '/reparto');
+  await expect(page.getByText('No hay pedidos por tomar.')).toBeVisible();
+
+  await Promise.all(customers.map(({ actor }) => sendOrderTo(actor.page, shop)));
+  await expect(pendingCards(page)).toHaveCount(2);
+
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+});
+
 test('a new order tells the free driver once; reloading tells nothing, also of an order that came meanwhile', async ({
   actors,
 }, testInfo) => {
