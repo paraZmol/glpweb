@@ -3287,7 +3287,8 @@ service cloud.firestore {
         // The driver marks an order of this shift delivered in this request (PLAN 5.4, user
         // 2026-12-15): soldLoad adds exactly its units, product by product, and never goes past
         // the approved load; the shift names the order in lastDeliveredOrderId, which the
-        // order's rule demands. Also while paused: the driver finishes the order in hand.
+        // order's rule demands. Also while paused: the driver finishes the order in hand. The
+        // name must change, so a request with several writes to the shift counts the order once.
         function countsDelivery(before, after) {
           let order = getAfter(
             /databases/$(database)/documents/distributors/$(d)/orders/$(after.lastDeliveredOrderId)
@@ -3295,6 +3296,7 @@ service cloud.firestore {
           return before.status in ['approved', 'paused']
             && onlyChanges(['soldLoad', 'lastDeliveredOrderId', 'updatedAt'])
             && request.auth.uid == before.driverUid
+            && after.lastDeliveredOrderId != before.get('lastDeliveredOrderId', null)
             && order.status == 'delivered'
             && order.deliveredAt == request.time
             && shiftId == order.shiftId
