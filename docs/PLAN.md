@@ -380,8 +380,11 @@ Estimación: una persona con Claude, ~25 h/semana.
 
 ### Fase 9 — Plataforma y planes
 - [ ] 9.1 Panel del super admin: distribuidoras, estado, mapa global
+  - [ ] 9.1a Lista «Pruebas por vencer» en `/plataforma` (las que terminan en 7 días o menos y las ya terminadas). El mapa global espera a la fase 6
 - [ ] 9.2 Planes y límites; activación manual (pago por Yape/transferencia)
+  - [ ] 9.2a Activar el plan y marcar o quitar «Pago pendiente» a mano desde la ficha de `/plataforma`. Precios, límites y fecha «pagado hasta» esperan a D6
 - [ ] 9.3 Avisos de vencimiento
+  - [ ] 9.3a Aviso en `/central` al titular y a la central: la prueba termina pronto (7 días o menos), terminó, o hay un pago pendiente
 
 ### Fase 10 — Lanzamiento
 - [ ] 10.1 Auditoría completa (todos los agentes), corregir CRÍTICO/ALTO
@@ -725,6 +728,7 @@ escritorio · agentes aplicables sin hallazgos CRÍTICO/ALTO · `regression-guar
 | 2026-12-20 | Pruebas (rama `fase-5/pendientes-menores`): dos fallos del CI en una máquina lenta (31 min en vez de 21–23) eran **defectos de las pruebas**. (1) La del formulario de pedido decidía a los 2,5 s fijos si el pedido se había enviado; ahora espera la pantalla del pedido y, antes, comprueba el aviso de un celular mal escrito, que casi nunca llegaba a probarse. (2) Las tres de 3G lento permiten esperas de 60 a 90 s dentro de un tope de 90 s por prueba (una tarda 78 s en condiciones normales): su tope pasa a 240 s, con las mismas comprobaciones | Solo pruebas |
 | 2026-12-20 | Fase 5.3 (rama `fase-7/mensajes-y-alta`): con el reloj del aparato adelantado, pausar o reanudar antes de los 10 s decía «No tienes permiso»; ahora la pantalla pide esperar y el botón vuelve a contar, como ya hacía «Entregado». Resuelve el «para decidir» de la fila de «Reanudar» de este mismo día | Sin cambio de reglas ni de datos; una lectura más, solo tras un rechazo. Test en `shift-settlement-repo.emu.test.ts` |
 | 2026-12-20 | Pendientes menores (rama `fase-7/pendientes-menores`): las acciones del CI pasan a su versión 5 (Node 24; las anteriores usaban Node 20, en retirada), fijadas por commit. Test nuevo: mientras se liquida, Escape no hace nada. Límite conocido del mensaje de pausa: si el servidor rechaza por algo que el aparato no puede comprobar (reloj atrasado justo al vencer la suscripción, o sesión sin Google verificado), también dice «espera» | Sin cambio de reglas, datos ni pantallas. Test en `settlement-submit.test.tsx` |
+| 2026-12-20 | Fase 9 (rama `fase-9/activacion-y-avisos`): se empieza por lo que **no depende de los precios** (D6 sigue abierta): 9.1a, 9.2a y 9.3a. Los avisos solo se ven dentro de la aplicación y no mencionan montos ni formas de pago. Sin datos nuevos en los documentos: se usan `status` y `trialEndsAt` de `private/control` | Hoy el super admin no puede activar desde la pantalla a una distribuidora en prueba, y su personal no ve venir el paso a solo lectura. La consulta nueva de la plataforma cambia las reglas de lectura (`status == 'trial'`, solo super admin, tope de 50) y necesita un índice |
 
 ## Ideas para después
 
