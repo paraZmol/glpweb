@@ -3,7 +3,7 @@
 // leaves), who reads a settlement, and the helper and odometer checks of the next opening. The
 // seed gives A a driver out on the truck with helper h00 (approvedA, with its order assignedA)
 // and a second driver back on the motorcycle with two delivered orders (closingA).
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEED_DISTRIBUTORS, SEED_SHIFT_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
 import { signInAs } from '../../tests/support/emulated-session';
@@ -80,6 +80,23 @@ describe('pausing and bringing a shift back', () => {
       resumedBy: AS_DISPATCHER.uid,
     });
     expect(resumed?.resumedAt).toBeInstanceOf(Date);
+  });
+
+  it('a device whose clock runs ahead is told to wait, not that it has no permission', async () => {
+    await signInAs(driverA);
+    const change = (to: 'paused' | 'approved') =>
+      pauseShift({ distributorId: A.id, shiftId: OUT, actor: AS_DRIVER, to });
+    await change('paused');
+    // By its own clock the wait is long over; the server's says it is not.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 180_000 });
+    try {
+      await expect(change('approved')).rejects.toEqual(new ShiftChangeError('tooSoon'));
+    } finally {
+      vi.useRealTimers();
+    }
+    await backdateShiftAsAdmin(A.id, OUT);
+    await change('approved');
+    expect((await getShift(A.id, OUT))?.status).toBe('approved');
   });
 
   it('is not brought back while the driver carries an order, nor below the departure', async () => {
