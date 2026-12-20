@@ -106,7 +106,8 @@ central, repartidor, cliente.
 - La dirección visual la fija **design-director** (el usuario elige) y la construye
   **frontend-builder**. Fotos solo de `docs/design/images/` con licencia en `CREDITS.md`
   (las consigue **image-scout**); nunca URLs externas de imágenes en la app.
-- **Pruebas**: cargar `testing-strategy` antes de escribir o revisar tests. Si tocó pedidos o
+- **Pruebas**: cargar `testing-strategy` antes de escribir o revisar tests. Antes de lanzar una
+  corrida de más de 5 minutos, y al cambiar un test o el CI → **test-reviewer** (solo lee). Si tocó pedidos o
   jornada → **flow-tester** (varios actores a la vez). Si tocó ubicación, mapas, PWA, caché o
   pantallas del repartidor → **field-tester** (sin conexión, GPS, red lenta). Pantalla importante,
   dependencia o animación nueva → **perf-a11y-auditor**.
