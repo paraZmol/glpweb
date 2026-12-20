@@ -6,6 +6,7 @@ import {
   arrivedOrdersText,
   arrivedShiftsText,
   isAssignedNews,
+  isOfferNews,
   isOrderNews,
   isShiftNews,
   isStatusNews,
@@ -89,6 +90,26 @@ describe('isOrderNews', () => {
       expect(isOrderNews(order({ status }), ME)).toBe(false);
     },
   );
+});
+
+describe('isOfferNews (the driver)', () => {
+  const asking = (quantity: number) =>
+    order({ lines: [{ productId: 'p00', name: 'Balón 10 kg', quantity }] as Order['lines'] });
+  const free = { canAccept: true, approvedLoad: { p00: 3 } };
+
+  it('is an order its approved load covers, up to the last cylinder', () => {
+    expect(isOfferNews(asking(2), ME, free)).toBe(true);
+    expect(isOfferNews(asking(3), ME, free)).toBe(true);
+  });
+
+  it('is not an order its load cannot cover, nor any with no approved load', () => {
+    expect(isOfferNews(asking(5), ME, free)).toBe(false);
+    expect(isOfferNews(asking(1), ME, { ...free, approvedLoad: null })).toBe(false);
+  });
+
+  it('is nothing while the driver may not take orders', () => {
+    expect(isOfferNews(asking(1), ME, { ...free, canAccept: false })).toBe(false);
+  });
 });
 
 describe('isShiftNews', () => {

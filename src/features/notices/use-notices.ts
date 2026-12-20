@@ -4,13 +4,13 @@ import type { Order } from '../../domain/orders/order';
 import type { Load, Shift } from '../../domain/shifts/shift';
 import { armSound, signalAttention } from '../../lib/attention';
 import type { AsyncResource } from '../../lib/use-async-resource';
-import { acceptShortage } from '../orders/accept-shortage';
 import {
   ASSIGNED_TEXT,
   arrivedOrdersText,
   arrivedShiftsText,
   type InHand,
   isAssignedNews,
+  isOfferNews,
   isOrderNews,
   isShiftNews,
   isStatusNews,
@@ -81,10 +81,7 @@ export function usePendingOrderNotice(options: {
   useArrivals({
     resource: orders,
     distributorId,
-    isNews: (order) =>
-      canAccept &&
-      isOrderNews(order, uid) &&
-      acceptShortage(order.lines, approvedLoad).length === 0,
+    isNews: (order) => isOfferNews(order, uid, { canAccept, approvedLoad }),
     text: arrivedOrdersText,
     toastId: TOAST_ID.orders,
   });

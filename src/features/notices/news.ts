@@ -1,6 +1,7 @@
 import type { Order } from '../../domain/orders/order';
 import { CUSTOMER_CANCEL_REASON } from '../../domain/orders/reasons';
-import type { Shift } from '../../domain/shifts/shift';
+import type { Load, Shift } from '../../domain/shifts/shift';
+import { acceptShortage } from '../orders/accept-shortage';
 import { isAwaitingDecision } from '../shifts/shift-decision';
 
 // What deserves a sound (PLAN 7.4). Pure: the hooks feed it only answers the server confirmed.
@@ -22,6 +23,22 @@ export function spotNews<T extends { id: string }>(
 /** An order that waits for a driver and that somebody else made (not the call `uid` took). */
 export function isOrderNews(order: Order, uid: string): boolean {
   return order.status === 'pending' && order.createdBy !== uid;
+}
+
+/**
+ * An order worth telling a driver: one it may take now and its load can cover. What it cannot
+ * carry stays on the list without a sound (user, 2026-12-20).
+ */
+export function isOfferNews(
+  order: Order,
+  uid: string,
+  driver: { canAccept: boolean; approvedLoad: Load | null },
+): boolean {
+  return (
+    driver.canAccept &&
+    isOrderNews(order, uid) &&
+    acceptShortage(order.lines, driver.approvedLoad).length === 0
+  );
 }
 
 /** A departure of somebody else that waits for the office. */
