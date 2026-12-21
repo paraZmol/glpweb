@@ -50,7 +50,9 @@ test('the central on a phone has one bar and reaches every destination from it',
     'aria-current',
     'page',
   );
-  // Tabbing out of the panel closes it.
+  // Tabbing out of the panel closes it. The panel puts the focus on its first link in its first
+  // frame: wait for it, or on a slow runner the first Tab starts from the button (CI, 2026-12-21).
+  await expect(bar.getByRole('link', { name: /Catálogo/ })).toBeFocused();
   // One Tab per destination of the panel, and the last one leaves it.
   for (let i = 0; i < destinations.length; i++) await page.keyboard.press('Tab');
   await expect(bar.getByRole('link', { name: /Stock/ })).toHaveCount(0);
