@@ -71,6 +71,8 @@ const ROUTES_OF_THE_STREET = [
   { path: '/reparto', user: 'driverA' },
   { path: '/reparto/jornada', user: 'driverB' },
   { path: `/pedidos/${SEED_ORDER_IDS.pendingB}?d=gas-demo-sur`, user: 'customer' },
+  // Phase 9: the platform home of the super admin, with its trials about to end.
+  { path: '/plataforma', user: 'admin' },
 ] as const;
 
 for (const route of ROUTES_OF_THE_PLANT) {
