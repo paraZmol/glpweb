@@ -18,7 +18,7 @@ import { StockBoard, stockLinesOf } from './stock-board';
 import { useFormEntry } from './use-form-entry';
 
 const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver el stock y la bitácora, pero no ajustarlos hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver el stock y la bitácora, pero no ajustarlos hasta activar el plan.';
 
 function StockPageSkeleton() {
   return (

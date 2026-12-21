@@ -6,7 +6,7 @@
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
 > pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
 > Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
-> Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma) y revisado por `legal-compliance` el 2026-12-21 (sección 10.3: cambios propuestos a los textos y a los términos 0.10, todavía no aplicados).
+> Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma) y revisado por `legal-compliance` el 2026-12-21 (sección 10.3: cambios a los textos y términos 0.10, aplicados el mismo día).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -223,18 +223,20 @@ que el de la suspensión: «Contacto y reclamos» (`/contacto`).
 del plan, en la misma pantalla de inicio. No se cierra (es el porqué del solo lectura, cambia cada
 día y recordar que se cerró guardaría algo en el aparato). Con la distribuidora suspendida no
 aparece: rige el aviso de la suspensión. El aviso no repite los días que quedan: los dice el chip
-del plan, justo encima (`Prueba gratis · quedan N días` o `Prueba gratis · queda 1 día`).
+del plan, justo encima (`Prueba gratis · quedan N días` o `Prueba gratis · queda 1 día`); dice
+la fecha de fin, con el formato de fechas de la aplicación (`27 dic. 2026`, hora de Lima).
 
 | Situación | Titular | Central |
 |---|---|---|
-| Prueba con 7 días o menos | `Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura: no recibe pedidos ni se pueden cambiar sus datos.` | `Cuando termine la prueba gratis, tu distribuidora queda en solo lectura: no recibe pedidos ni se pueden cambiar sus datos.` |
-| Prueba terminada | `Tu prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` | `La prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` |
-| Pago pendiente | `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` | `Hay un pago pendiente del plan y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` |
+| Prueba con 7 días o menos | `Tu prueba gratis termina el [27 dic. 2026]. Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.` | `La prueba gratis termina el [27 dic. 2026]. Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.` |
+| Prueba terminada | `Tu prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` | `La prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` |
+| Pago pendiente | `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` | `Tu distribuidora está en solo lectura por su plan con Hornilla: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` (no se le dice «pago pendiente») |
 | Cierre, siempre | `Para activar el plan, escribe a Hornilla desde Contacto y reclamos.` (enlace a `/contacto`) | `Para seguir operando, habla con quien es titular de tu distribuidora.` |
 
 Este aviso reemplaza en la pantalla de inicio al genérico `Tu distribuidora está en solo lectura:
-puedes ver todo, pero no registrar cambios hasta regularizar el plan.`; las demás pantallas de la
-oficina conservan el suyo. El chip del plan pasa a tono de pausa con 7 días o menos de prueba.
+puedes ver todo, pero no registrar cambios hasta activar el plan.`; las demás pantallas de la
+oficina conservan el suyo, que termina en `…hasta activar el plan.` (antes `…hasta regularizar el
+plan.`). El chip del plan pasa a tono de pausa con 7 días o menos de prueba.
 
 **10.2 Plataforma (`/plataforma`, solo super admin).** Pestaña `Pruebas por vencer`, título
 `Pruebas por vencer.`, entrada `Las que terminan su prueba en 7 días o menos, y las que ya la
@@ -244,15 +246,20 @@ prueba va a aparecer aquí.` Cada fila: `Quedan N días`, `Queda 1 día` o `Term
   fecha de fin; si tenía un pago pendiente, sale de solo lectura. Se muestra al público solo si su
   ficha está aprobada.` / `Sí, activar` / `Activando el plan…` / `Plan activado.`
 - `Marcar pago pendiente` → `¿Marcar un pago pendiente?` / `Queda en solo lectura y deja de verse
-  en el buscador y en su enlace hasta que actives el plan otra vez. Su titular y su central leen en
-  su panel que hay un pago pendiente, sin montos.` / `Sí, marcar pago pendiente` / `Marcando el pago
+  en el buscador y en su enlace hasta que actives el plan otra vez. Su titular lee en su panel que
+  hay un pago pendiente, sin montos; su central, solo que está en solo lectura por su plan con
+  Hornilla.` / `Sí, marcar pago pendiente` / `Marcando el pago
   pendiente…` / `Pago pendiente marcado.`
 - Si otra persona cambió el estado mientras tanto: `El estado de esta distribuidora cambió mientras
   decidías. Revisa cómo está ahora.`
 
-**10.3 Revisión de cumplimiento (2026-12-21; nada de esto está aplicado todavía).** Las tablas de
-arriba son lo que la aplicación muestra hoy. Lo de abajo son cambios **propuestos**: el texto
-exacto de arriba cambia solo cuando cambie la pantalla, y los términos solo con una versión nueva.
+**10.3 Revisión de cumplimiento (2026-12-21; aplicada el mismo día).** Las tablas de arriba ya
+tienen el texto final. Aplicado: los términos 0.10 con reaceptación (la 0.9 deja de poder
+aceptarse), con el texto propuesto abajo y el aviso previo a marcar un pago pendiente entre
+corchetes hasta D6; los puntos 1, 2, 3 y 5 de la pantalla, y la confirmación de «Marcar pago
+pendiente» de 10.2, que ya no dice que la central lee «pago pendiente». **Sigue pendiente** el
+punto 4 (el correo de contacto y `/contacto`), que depende de publicar el canal (paso 2.10). Lo de
+abajo se conserva como registro de la revisión.
 
 *Veredicto sobre el «pago pendiente»: hace falta una versión nueva de los términos (0.10) con
 reaceptación, no basta una aclaración.* Motivos:
@@ -270,7 +277,7 @@ reaceptación, no basta una aclaración.* Motivos:
   `firebase/firestore.rules` y sus pruebas), y eso lo hace quien construye, en el mismo cambio.
 - Hoy la reaceptación no cuesta nada: no hay personas reales registradas (paso 2.10). Hacerla
   ahora evita que la primera distribuidora real acepte un texto que no cubre lo que el botón hace.
-- Mientras tanto, **«Marcar pago pendiente» no debe usarse con una distribuidora real**.
+- Mientras tanto, **«Marcar pago pendiente» no debe usarse con una distribuidora real** (ya cubierto por la 0.10).
 
 *Texto propuesto para los términos 0.10, §10* (sustituye al tercer y cuarto párrafo; lo que va
 entre corchetes depende de D6 y no se inventa):

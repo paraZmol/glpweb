@@ -34,7 +34,7 @@ const STATES: Record<ListingState, { chip: string; state: SystemState; text: str
   notOperating: {
     chip: 'Sin operar',
     state: 'offline',
-    text: 'Hornilla ya revisó tus datos, pero tu distribuidora está en solo lectura: no aparece en el buscador ni en tu enlace hasta regularizar el plan.',
+    text: 'Hornilla ya revisó tus datos, pero tu distribuidora está en solo lectura: no aparece en el buscador ni en tu enlace hasta activar el plan.',
   },
 };
 

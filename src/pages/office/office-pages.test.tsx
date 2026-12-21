@@ -8,8 +8,10 @@ import {
 } from '../../../tests/support/account-fixtures';
 import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
 import { AppShell } from '../../components/layout/app-shell';
+import { DEFAULT_TIMEZONE } from '../../domain/tenancy/constants';
 import type { ListingState } from '../../domain/tenancy/listing';
 import type { Distributor } from '../../domain/tenancy/types';
+import { formatDate } from '../../lib/format-date';
 import { AREA_HOME, ROUTES } from '../../lib/routes';
 import { EditProfilePage } from './edit-profile';
 import { OfficeHomePage } from './home';
@@ -121,7 +123,7 @@ describe('listing status of the office', () => {
 
     expect(text).toContain('Sin operar');
     expect(text).toContain(
-      'Hornilla ya revisó tus datos, pero tu distribuidora está en solo lectura: no aparece en el buscador ni en tu enlace hasta regularizar el plan.',
+      'Hornilla ya revisó tus datos, pero tu distribuidora está en solo lectura: no aparece en el buscador ni en tu enlace hasta activar el plan.',
     );
     expect(text).not.toContain('Copiar enlace');
   });
@@ -135,7 +137,7 @@ describe('listing status of the office', () => {
     expect(text).toContain(
       'Hornilla suspendió tu distribuidora: está en solo lectura y no aparece en el buscador ni en tu enlace. Para conocer el motivo o pedir que se revise, escribe a Contacto y reclamos',
     );
-    expect(text).not.toContain('regularizar el plan');
+    expect(text).not.toContain('hasta activar el plan');
     expect(hrefs(html)).toContain(ROUTES.contact);
   });
 
@@ -189,6 +191,11 @@ describe('office home with the listing status (PLAN 2.11)', () => {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS - 60_000);
+/** Read-only in full, as docs/legal/terminos.md §10 says it (avisos-pedidos.md §10.3). */
+const WHILE_READ_ONLY =
+  'puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.';
+const AFTER_TRIAL =
+  'Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.';
 
 /** The office of `role` with the plan of the distributor where a case needs it. */
 function officeWithPlan(role: 'owner' | 'dispatcher', patch: Partial<Distributor>) {
@@ -208,22 +215,22 @@ describe('notice of the plan in the office home', () => {
     [
       '7 days left',
       { status: 'trial', trialEndsAt: inDays(7) },
-      'Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura',
+      `Tu prueba gratis termina el ${formatDate(inDays(7), DEFAULT_TIMEZONE)}. ${AFTER_TRIAL}`,
     ],
     [
       '1 day left',
       { status: 'trial', trialEndsAt: inDays(1) },
-      'Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura',
+      `Tu prueba gratis termina el ${formatDate(inDays(1), DEFAULT_TIMEZONE)}. ${AFTER_TRIAL}`,
     ],
     [
       'a trial that is over',
       { status: 'trial', trialEndsAt: inDays(-2) },
-      'Tu prueba gratis terminó y tu distribuidora está en solo lectura',
+      `Tu prueba gratis terminó y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`,
     ],
     [
       'a pending payment',
       { status: 'pastDue' },
-      'Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura',
+      `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`,
     ],
   ] as const)('tells the owner about %s and to write to Hornilla', (_case, patch, said) => {
     const html = noticeOf('owner', patch);
@@ -239,18 +246,24 @@ describe('notice of the plan in the office home', () => {
     [
       '3 days left',
       { status: 'trial', trialEndsAt: inDays(3) },
-      'Cuando termine la prueba gratis, tu distribuidora queda en solo lectura',
+      `La prueba gratis termina el ${formatDate(inDays(3), DEFAULT_TIMEZONE)}. ${AFTER_TRIAL}`,
     ],
     [
       'a trial that is over',
       { status: 'trial', trialEndsAt: inDays(-2) },
-      'La prueba gratis terminó',
+      `La prueba gratis terminó y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`,
     ],
-    ['a pending payment', { status: 'pastDue' }, 'Hay un pago pendiente del plan'],
+    [
+      'a pending payment, without naming it',
+      { status: 'pastDue' },
+      `Tu distribuidora está en solo lectura por su plan con Hornilla: ${WHILE_READ_ONLY}`,
+    ],
   ] as const)('sends the dispatcher to its owner about %s', (_case, patch, said) => {
     const text = textOf(noticeOf('dispatcher', patch));
 
     expect(text).toContain(said);
+    // For an owner who is a person, a debt is an economic detail of theirs (avisos §10.3).
+    expect(text).not.toMatch(/pago|pendiente/i);
     expect(text).toContain('Para seguir operando, habla con quien es titular de tu distribuidora.');
     expect(text).not.toContain('escribe a Hornilla');
   });
@@ -283,14 +296,21 @@ describe('notice of the plan in the office home', () => {
 
     expect(text.split('quedan 3 días')).toHaveLength(2);
     expect(text).toContain('Prueba gratis · quedan 3 días');
-    expect(text).toContain('Cuando termine tu prueba gratis');
+    expect(text).toContain(
+      `Tu prueba gratis termina el ${formatDate(inDays(3), DEFAULT_TIMEZONE)}.`,
+    );
+  });
+
+  it('names the pending payment in the plan chip of the owner only', () => {
+    expect(textOf(noticeOf('owner', { status: 'pastDue' }))).toContain('Pago pendiente');
+    expect(textOf(noticeOf('dispatcher', { status: 'pastDue' }))).toContain('Solo lectura');
   });
 
   it('says read-only once, through the notice of the plan', () => {
     const text = textOf(noticeOf('owner', { status: 'trial', trialEndsAt: inDays(-2) }));
 
     expect(text.split('está en solo lectura: puedes ver todo')).toHaveLength(2);
-    expect(text).not.toContain('regularizar el plan.');
+    expect(text).not.toContain('hasta activar el plan.');
   });
 });
 
@@ -373,11 +393,11 @@ describe('edit the public profile (PLAN 2.11)', () => {
     };
 
     expect(textOf(readOnlyAs('pastDue'))).toContain(
-      'Tu distribuidora está en solo lectura: no se pueden guardar cambios hasta regularizar el plan.',
+      'Tu distribuidora está en solo lectura: no se pueden guardar cambios hasta activar el plan.',
     );
     const suspended = readOnlyAs('suspended');
     expect(textOf(suspended)).toContain('Hornilla suspendió tu distribuidora');
-    expect(textOf(suspended)).not.toContain('regularizar el plan');
+    expect(textOf(suspended)).not.toContain('hasta activar el plan');
     expect(hrefs(suspended)).toContain(ROUTES.contact);
   });
 
@@ -424,7 +444,7 @@ describe('edit the public profile (PLAN 2.11)', () => {
     const said = textOf(inOffice(<OfficeHomePage />, account));
 
     expect(said.split('Hornilla suspendió tu distribuidora')).toHaveLength(2);
-    expect(said).not.toContain('regularizar el plan');
+    expect(said).not.toContain('hasta activar el plan');
   });
 
   it('belongs to the account that is signed in', () => {

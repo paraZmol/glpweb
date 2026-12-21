@@ -20,7 +20,7 @@ import { type VehicleEditing, VehiclesBoard } from './vehicles-board';
 export const VEHICLES_STAFF_READS =
   'Los vehículos los cambian el titular y la central. Aquí los ves tal como están.';
 const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver tus vehículos, pero no cambiarlos hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver tus vehículos, pero no cambiarlos hasta activar el plan.';
 const LOCKED_WHILE_TYPING =
   'Tu distribuidora pasó a solo lectura mientras escribías: el vehículo no se guardó. Podrás registrarlo cuando vuelva a estar activa.';
 

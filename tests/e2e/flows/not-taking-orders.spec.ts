@@ -16,7 +16,7 @@ test.slow();
 const NOT_FOUND = 'Esta distribuidora no existe.';
 /** PLAN 9.3a: a trial that is over says so, and that the office is read-only. */
 const READ_ONLY =
-  'Tu prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.';
+  'Tu prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.';
 /** A suspension is told apart: the plan does not fix it, and it says where to ask. */
 const SUSPENDED =
   'Hornilla suspendió tu distribuidora: está en solo lectura y no aparece en el buscador ni en tu enlace.';

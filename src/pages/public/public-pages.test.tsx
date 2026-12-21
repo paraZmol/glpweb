@@ -241,7 +241,7 @@ describe('legal pages (PLAN 2.7)', () => {
   ] as const;
   // The date in the header of each document (docs/legal), as the page writes it.
   const PUBLISHED = {
-    terms: '16 de diciembre de 2026',
+    terms: '21 de diciembre de 2026',
     privacy: '16 de diciembre de 2026',
     cookies: '17 de diciembre de 2026',
   } as const;

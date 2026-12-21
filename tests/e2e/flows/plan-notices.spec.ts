@@ -73,15 +73,16 @@ test('the owner and the dispatcher see the trial ending in 3 days, then that it 
   for (const page of [owner.page, dispatcher.page]) {
     await expect(page.getByText('Prueba gratis · quedan 3 días', { exact: true })).toBeVisible();
   }
+  // The notice says the day the trial ends, and that the shop then leaves the search and its link.
   await expect(
     owner.page.getByText(
-      /^Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura/,
+      /^Tu prueba gratis termina el .+\. Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace/,
     ),
   ).toBeVisible();
   await expect(owner.page.getByRole('link', { name: 'Contacto y reclamos' })).toBeVisible();
   await expect(
     dispatcher.page.getByText(
-      /^Cuando termine la prueba gratis, tu distribuidora queda en solo lectura/,
+      /^La prueba gratis termina el .+\. Cuando termine, tu distribuidora queda en solo lectura/,
     ),
   ).toBeVisible();
   await expect(

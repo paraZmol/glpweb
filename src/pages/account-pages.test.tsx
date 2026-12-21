@@ -102,7 +102,7 @@ describe('pending step of an account (PLAN 2.1, 2.7)', () => {
       'Si una distribuidora no cumple un precio o una promoción, el reclamo se le hace a ella; Hornilla no responde por esa oferta. Esto no te quita los derechos que la ley te da como consumidor.',
     );
     expect(text).toContain(
-      'Términos versión 0.9 y Política de privacidad versión 0.11, preliminares y en revisión.',
+      'Términos versión 0.10 y Política de privacidad versión 0.11, preliminares y en revisión.',
     );
   });
 
@@ -263,7 +263,7 @@ describe('home of each area: an empty state that says what is going on', () => {
     expect(text).toContain(why);
     expect(text).toContain('No depende de ti: avísale a quien es titular de la distribuidora.');
     // The driver cannot fix it: no word about paying, no link to the claims of the owner.
-    expect(text).not.toMatch(/regularizar|Contacto y reclamos/);
+    expect(text).not.toMatch(/regularizar|activar el plan|Contacto y reclamos/);
   });
 
   it('says nothing about read-only to the driver of a distributor that operates', () => {

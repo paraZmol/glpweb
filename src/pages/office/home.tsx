@@ -62,6 +62,7 @@ export function OfficeHomePage() {
   if (current.status !== 'ready') return <OfficeHomeSkeleton />;
   const { distributor, membership, isWritable, listing } = current;
   const isOwner = membership.role === 'owner';
+  const audience = isOwner ? 'owner' : 'staff';
   const isHeldByPlatform = isSuspended(distributor.status);
   // An approved listing that was suspended says so in its own panel, right below: not twice.
   const showsSuspended = isHeldByPlatform && listing !== 'notOperating';
@@ -72,7 +73,7 @@ export function OfficeHomePage() {
         dense
         title={`Hoy en ${distributor.name}.`}
         lead="Pedidos, repartidores y stock de tu distribuidora, en un solo lugar."
-        aside={<PlanChip distributor={distributor} />}
+        aside={<PlanChip distributor={distributor} audience={audience} />}
       />
       <FoundedWelcome
         name={distributor.name}
@@ -84,7 +85,7 @@ export function OfficeHomePage() {
         </InlineAlert>
       )}
       {/* The end of the trial and a pending payment (PLAN 9.3a); a suspension is said above. */}
-      <OfficePlanNotice distributor={distributor} audience={isOwner ? 'owner' : 'staff'} />
+      <OfficePlanNotice distributor={distributor} audience={audience} />
       <OfficeShortcuts />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">

@@ -45,7 +45,7 @@ export const DECISION_COPY: Record<ReviewAction, Copy> = {
     label: 'Marcar pago pendiente',
     variant: 'line',
     title: '¿Marcar un pago pendiente?',
-    body: 'Queda en solo lectura y deja de verse en el buscador y en su enlace hasta que actives el plan otra vez. Su titular y su central leen en su panel que hay un pago pendiente, sin montos.',
+    body: 'Queda en solo lectura y deja de verse en el buscador y en su enlace hasta que actives el plan otra vez. Su titular lee en su panel que hay un pago pendiente, sin montos; su central, solo que está en solo lectura por su plan con Hornilla.',
     confirm: 'Sí, marcar pago pendiente',
     loading: 'Marcando el pago pendiente…',
     done: 'Pago pendiente marcado.',

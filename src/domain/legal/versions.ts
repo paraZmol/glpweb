@@ -6,7 +6,7 @@
 // together: an app order needs the last version of each list, so with only one of them published
 // nobody can accept the new text and order.
 
-export const TERMS_VERSION = '0.9';
+export const TERMS_VERSION = '0.10';
 export const PRIVACY_VERSION = '0.11';
 
 /**
@@ -18,7 +18,7 @@ export const PRIVACY_VERSION = '0.11';
  * for privacy 0.7 when 0.8 was published (2026-11-22), and for terms 0.7 and privacy 0.8 when
  * terms 0.8 and privacy 0.9 were published together (2026-12-13), and for those two when terms 0.9
  * and privacy 0.10 were (2026-12-16, phase 5), and for privacy 0.10 when 0.11 was (2026-12-16,
- * phase 8). Once one
+ * phase 8), and for terms 0.9 when 0.10 was (2026-12-21, phase 9). Once one
  * does, an older version stays here for as long as accounts hold it.
  */
 export const TERMS_VERSIONS = [TERMS_VERSION] as const;

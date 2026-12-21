@@ -603,7 +603,7 @@ service cloud.firestore {
     // Acceptance of the terms (docs/legal). Same list as TERMS_VERSIONS in
     // src/domain/legal/versions.ts.
     function acceptedTermsVersions() {
-      return ['0.9'];
+      return ['0.10'];
     }
 
     // Same list as PRIVACY_VERSIONS in src/domain/legal/versions.ts.

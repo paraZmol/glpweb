@@ -43,7 +43,7 @@ describe('planNoticeOf', () => {
     ['one day', DAY_MS, 1],
     ['one millisecond', 1, 1],
   ])('warns that the trial ends soon with %s left', (_case, ms, daysLeft) => {
-    expect(noticeFor(inMs(ms))).toEqual({ kind: 'trialEnding', daysLeft });
+    expect(noticeFor(inMs(ms))).toEqual({ kind: 'trialEnding', daysLeft, endsAt: inMs(ms) });
   });
 
   it.each([

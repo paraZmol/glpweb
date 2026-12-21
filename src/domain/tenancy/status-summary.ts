@@ -24,10 +24,12 @@ export function planSummaryOf(
 
 /**
  * What the office must be told about its plan before or after it turns read-only (PLAN 9.3a).
- * `daysLeft` goes from 1 to `TRIAL_ENDING_DAYS`.
+ * `daysLeft` goes from 1 to `TRIAL_ENDING_DAYS`; `endsAt` is the instant the trial ends.
  */
 export type PlanNotice =
-  { kind: 'trialEnding'; daysLeft: number } | { kind: 'trialOver' } | { kind: 'pastDue' };
+  | { kind: 'trialEnding'; daysLeft: number; endsAt: Date }
+  | { kind: 'trialOver' }
+  | { kind: 'pastDue' };
 
 /**
  * The notice that applies now, or null. A suspension is not one: it is a decision of the
@@ -40,5 +42,5 @@ export function planNoticeOf(
   const summary = planSummaryOf(distributor, now);
   if (summary.kind === 'trialOver' || summary.kind === 'pastDue') return { kind: summary.kind };
   if (summary.kind !== 'trial' || summary.daysLeft > TRIAL_ENDING_DAYS) return null;
-  return { kind: 'trialEnding', daysLeft: summary.daysLeft };
+  return { kind: 'trialEnding', daysLeft: summary.daysLeft, endsAt: distributor.trialEndsAt };
 }

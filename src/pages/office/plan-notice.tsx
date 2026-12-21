@@ -1,37 +1,41 @@
 import { useState } from 'react';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { TextLink } from '@/components/common/text-link';
+import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { type PlanNotice, planNoticeOf } from '@/domain/tenancy/status-summary';
 import type { Distributor } from '@/domain/tenancy/types';
+import { formatDate } from '@/lib/format-date';
 import { ROUTES } from '@/lib/routes';
 
-type Audience = 'owner' | 'staff';
+export type Audience = 'owner' | 'staff';
 
-const READ_ONLY =
-  'tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.';
+// What read-only costs, said in full: no orders, out of the search and of its link, no changes
+// (docs/legal/terminos.md §10).
+const WHILE_READ_ONLY =
+  'puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.';
 const AFTER_TRIAL =
-  'tu distribuidora queda en solo lectura: no recibe pedidos ni se pueden cambiar sus datos.';
+  'tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.';
 const ASK_OWNER = 'Para seguir operando, habla con quien es titular de tu distribuidora.';
 
 /**
  * What the notice says before the way out, per notice and audience (PLAN 9.3a). The days left
- * are not repeated: the plan chip right above it already says them.
+ * are not repeated: the plan chip right above it already says them; the notice says the date.
+ * The dispatcher is never told of a pending payment: for an owner who is a person, that is
+ * an economic detail of theirs (docs/legal/avisos-pedidos.md §10.3).
  */
 export function planNoticeText(notice: PlanNotice, audience: Audience): string {
   const isOwner = audience === 'owner';
   switch (notice.kind) {
-    case 'trialEnding':
-      return isOwner
-        ? `Cuando termine tu prueba gratis, ${AFTER_TRIAL}`
-        : `Cuando termine la prueba gratis, ${AFTER_TRIAL}`;
+    case 'trialEnding': {
+      const day = formatDate(notice.endsAt, DEFAULT_TIMEZONE);
+      return `${isOwner ? 'Tu' : 'La'} prueba gratis termina el ${day}. Cuando termine, ${AFTER_TRIAL}`;
+    }
     case 'trialOver':
-      return isOwner
-        ? `Tu prueba gratis terminó y ${READ_ONLY}`
-        : `La prueba gratis terminó y ${READ_ONLY}`;
+      return `${isOwner ? 'Tu' : 'La'} prueba gratis terminó y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`;
     case 'pastDue':
       return isOwner
-        ? `Hay un pago pendiente de tu plan y ${READ_ONLY}`
-        : `Hay un pago pendiente del plan y ${READ_ONLY}`;
+        ? `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`
+        : `Tu distribuidora está en solo lectura por su plan con Hornilla: ${WHILE_READ_ONLY}`;
   }
 }
 

@@ -14,7 +14,7 @@ import { isSuspended, SuspendedNotice } from './read-only-notice';
 export const STAFF_READS =
   'Los productos y los precios los cambian el titular y la central. Aquí los ves tal como están, también los que no están a la venta.';
 const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver tu catálogo, pero no cambiarlo hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver tu catálogo, pero no cambiarlo hasta activar el plan.';
 
 export function AddProductButton({
   onAdd,
