@@ -36,7 +36,10 @@ export const paths = {
   /** The history of the plant stock (PLAN 3.4): one line per change, never rewritten. */
   stockMovements: (d: string) => `distributors/${d}/stockMovements`,
   stockMovement: (d: string, id: string) => `distributors/${d}/stockMovements/${id}`,
+  /** The book of customers (PLAN 4.9): one card per phone, the office's; a driver's point. */
   customers: (d: string) => `distributors/${d}/customers`,
+  /** `phone` is the normalized phone (`customerIdOf` in src/domain/customers/customer-book.ts). */
+  customer: (d: string, phone: string) => `distributors/${d}/customers/${phone}`,
   orders: (d: string) => `distributors/${d}/orders`,
   /** `id` is an automatic id (PLAN 4.3). */
   order: (d: string, id: string) => `distributors/${d}/orders/${id}`,
