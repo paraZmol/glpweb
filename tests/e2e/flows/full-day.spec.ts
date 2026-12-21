@@ -56,10 +56,18 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
     await expect(button(person.page, 'Aprobar salida')).toBeEnabled();
   }
   await button(owner.page, 'Aprobar salida').click();
+  // The driver's notice lasts a few seconds: watch for it from the click (shift-together.spec).
+  const driverTold = expect(driver.page.getByText('La central aprobó tu salida.'))
+    .toBeVisible()
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
   await expect(owner.page.getByText(`Aprobaste la salida de ${name}.`)).toBeVisible();
   // The dispatcher's board moves by itself, and the driver is told.
   await expect(central.page.getByText('Nadie espera tu aprobación.')).toBeVisible();
-  await expect(driver.page.getByText('La central aprobó tu salida.')).toBeVisible();
+  const notSeen = await driverTold;
+  if (notSeen) throw notSeen;
   const shiftId = await shiftIdOf(shop, 'reparto');
   expect(await readDocument(`distributors/${shop.id}/shifts/${shiftId}`)).toMatchObject({
     status: 'approved',
