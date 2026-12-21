@@ -5,10 +5,15 @@ import {
   ADDRESS_REFERENCE_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
 } from '@/domain/tenancy/constants';
-import { PhoneOrderInformed } from './phone-order-notices';
+import { customerIdOf } from '@/domain/customers/customer-book';
+import { useCustomerCard } from '@/features/customers/use-customer-book';
 import type { PhoneOrderErrors, PhoneOrderForm } from '@/features/orders/phone-order-form';
+import { PhoneOrderBookOffer, PhoneOrderSaveToBook } from './phone-order-book';
+import { PhoneOrderInformed } from './phone-order-notices';
 
 type PhoneOrderFieldsProps = {
+  /** Its book of customers: the number typed may have a card (PLAN 4.9). */
+  distributor: { id: string; name: string };
   form: PhoneOrderForm;
   errors: PhoneOrderErrors;
   change: (patch: Partial<PhoneOrderForm>) => void;
@@ -16,8 +21,13 @@ type PhoneOrderFieldsProps = {
   nameRef: RefObject<HTMLInputElement | null>;
 };
 
-/** Who calls and where to: name, mobile, address and its reference. */
-export function PhoneOrderFields({ form, errors, change, nameRef }: PhoneOrderFieldsProps) {
+/**
+ * Who calls and where to: name, mobile, address and its reference. A whole mobile is looked up in
+ * the book of customers, which offers its card; the caller can be kept in it.
+ */
+export function PhoneOrderFields(props: PhoneOrderFieldsProps) {
+  const { distributor, form, errors, change, nameRef } = props;
+  const card = useCustomerCard(distributor.id, form.phone);
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -36,11 +46,19 @@ export function PhoneOrderFields({ form, errors, change, nameRef }: PhoneOrderFi
           type="tel"
           inputMode="tel"
           value={form.phone}
-          onChange={(event) => change({ phone: event.target.value })}
+          // Another number is another person: a pin from the previous card stops counting as one.
+          onChange={(event) => change({ phone: event.target.value, cardPoint: null })}
           error={errors.phone}
           hint="Nueve dígitos, empieza con 9."
         />
       </div>
+      {/* A new number is a new offer: an open question never carries over to it. */}
+      <PhoneOrderBookOffer
+        key={customerIdOf(form.phone) ?? ''}
+        card={card}
+        form={form}
+        change={change}
+      />
       <TextField
         label="Dirección"
         name="addressLine"
@@ -63,6 +81,11 @@ export function PhoneOrderFields({ form, errors, change, nameRef }: PhoneOrderFi
         checked={form.informed}
         error={errors.informed}
         onChange={(informed) => change({ informed })}
+      />
+      <PhoneOrderSaveToBook
+        checked={form.saveToBook}
+        distributorName={distributor.name}
+        onChange={(saveToBook) => change({ saveToBook })}
       />
     </>
   );

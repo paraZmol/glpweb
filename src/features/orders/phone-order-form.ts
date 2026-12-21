@@ -27,6 +27,11 @@ export interface PhoneOrderForm {
   informed: boolean;
   /** Also save who called in the book of customers, with the order (PLAN 4.9). */
   saveToBook: boolean;
+  /**
+   * The pin the card of the book filled in, or null: moving the pin away from it is what replaces
+   * the point saved on the card (`isPinMovedFrom`); otherwise the card keeps its point.
+   */
+  cardPoint: GeoPoint | null;
 }
 
 export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
@@ -38,6 +43,7 @@ export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   cart: [],
   informed: false,
   saveToBook: false,
+  cardPoint: null,
 };
 
 export type PhoneOrderErrors = FormErrors<
