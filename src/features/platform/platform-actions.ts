@@ -1,9 +1,11 @@
+import { getDistributor, syncAcceptingOrders } from '../../data/distributors-repo';
 import * as platformRepo from '../../data/platform-repo';
 import type { Session } from '../../domain/auth/session';
 import { InvalidInputError } from '../../domain/tenancy/errors';
 import { prepareReviewNote } from '../../domain/tenancy/listing';
 import type { ReviewVersion } from '../../domain/tenancy/review-version';
 import { type StatusChange, statusAfterChange } from '../../domain/tenancy/status-changes';
+import { isWritable } from '../../domain/tenancy/status';
 import { forgetVisibleDistributors } from '../tenancy/visible-distributors';
 
 // Operations of the platform panel (PLAN 2.11). Every one of them is for a platform admin: the
@@ -35,7 +37,40 @@ export const listPendingListings = platformRepo.listPendingListings;
  * included, by the date they end (PLAN 9.1a).
  * Pass `after: page.next` for the following page. Cost: one read per row plus one, per page.
  */
-export const listDistributors = platformRepo.listDistributors;
+export async function listDistributors(
+  request: platformRepo.DistributorListRequest,
+): Promise<platformRepo.DistributorPage> {
+  const page = await platformRepo.listDistributors(request);
+  if (request.filter === 'trialEnding') void hideEndedTrials(page.items, new Date());
+  return page;
+}
+
+/**
+ * Takes out of the search the trials over in `items` whose public flag still says they take
+ * orders: nothing does it when the trial ends (no server), only its staff opening their panel.
+ * Reading the list of trials ending soon puts them right. Not awaited: a failure changes
+ * nothing the admin sees. Cost: one read per trial over, one write per one put right.
+ */
+export async function hideEndedTrials(
+  items: readonly platformRepo.ListedDistributor[],
+  now: Date,
+): Promise<void> {
+  const over = items.filter(
+    ({ control }) => control.status === 'trial' && !isWritable(control, now),
+  );
+  const hidden = await Promise.all(
+    over.map(async ({ distributorId }) => {
+      try {
+        if (!(await getDistributor(distributorId))?.acceptingOrders) return false;
+        await syncAcceptingOrders(distributorId, false);
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  if (hidden.includes(true)) forgetVisibleDistributors();
+}
 
 /**
  * Everything to decide on one listing: what visitors will see, where it stands, and what the

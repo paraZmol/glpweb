@@ -9,6 +9,8 @@ import { getDistributor, getDistributorControl } from '../../data/distributors-r
 import { PermissionDeniedError, StatusChangeRefusedError } from '../../domain/tenancy/errors';
 import {
   activateDistributor,
+  hideEndedTrials,
+  listDistributors,
   markDistributorPastDue,
   reactivateDistributor,
   suspendDistributor,
@@ -122,5 +124,26 @@ describe('who may not change a plan', () => {
 
     await signInAs(SEED_USERS.admin);
     expect(await standingOf(ACTIVE.id)).toEqual({ status: 'active', acceptingOrders: true });
+  });
+});
+
+describe('opening the trials ending soon (security audit, 2026-12-21)', () => {
+  it('takes out of the search a trial over that still says it takes orders', async () => {
+    await setPlanAsAdmin(ACTIVE.id, { status: 'trial', trialEndsAt: BEFORE });
+    expect(await standingOf(ACTIVE.id)).toEqual({ status: 'trial', acceptingOrders: true });
+
+    const page = await listDistributors({ filter: 'trialEnding' });
+    await hideEndedTrials(page.items, new Date());
+
+    expect(page.items.map((item) => item.distributorId)).toContain(ACTIVE.id);
+    expect(await standingOf(ACTIVE.id)).toEqual({ status: 'trial', acceptingOrders: false });
+  });
+
+  it('leaves a trial that still runs in the search', async () => {
+    await setPlanAsAdmin(ACTIVE.id, { status: 'trial', trialEndsAt: LATER });
+
+    await hideEndedTrials((await listDistributors({ filter: 'trialEnding' })).items, new Date());
+
+    expect(await standingOf(ACTIVE.id)).toEqual({ status: 'trial', acceptingOrders: true });
   });
 });
