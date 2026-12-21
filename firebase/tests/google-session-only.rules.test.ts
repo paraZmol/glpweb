@@ -117,7 +117,7 @@ import {
   storedShift,
 } from './shift-helpers';
 
-import { customerPath, doorCard, officeCard, seedCard, seedCarried } from './customer-helpers';
+import { customerPath, officeCard, seedCard, seedCarried } from './customer-helpers';
 
 let env: RulesTestEnvironment;
 const OWNER = 'owner-a';
@@ -807,8 +807,13 @@ const CARDS: Case[] = [
     'save the point at the door (a driver)',
     'driver-a',
     async (db) => {
+      await seedCard(env);
       await seedCarried(env, { id: AT_THE_DOOR, status: 'arrived' });
-      return setDoc(doc(db, customerPath(A)), doorCard('driver-a'));
+      return updateDoc(doc(db, customerPath(A)), {
+        point: { lat: -12.0561, lng: -77.0433 },
+        pointBy: 'driver-a',
+        pointAt: serverTimestamp(),
+      });
     },
   ],
 ];

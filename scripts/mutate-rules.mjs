@@ -5491,7 +5491,9 @@ const MUTANTS = [
     "\n          && value.split(';').size() <= 100;",
     ';',
   ],
-  // PLAN 4.9 (user 2026-12-21): the book of customers; firebase/tests/customers.rules.test.ts.
+  // PLAN 4.9 (user 2026-12-21; security-auditor and legal-compliance the same day): the book
+  // of customers; firebase/tests/customers.rules.test.ts. CU11 and CU12 (the card a driver
+  // created at a door) no longer apply: a driver creates no card.
   [
     'CU01',
     'the driver reads every card',
@@ -5513,14 +5515,14 @@ const MUTANTS = [
   [
     'CU04',
     'a card created while read-only',
-    '          && writesCard(member(d), request.resource.data, null)\n          && writable(d);',
-    '          && writesCard(member(d), request.resource.data, null);',
+    '          && isNewOfficeCard(request.resource.data)\n          && writable(d);',
+    '          && isNewOfficeCard(request.resource.data);',
   ],
   [
     'CU05',
     'a card edited while read-only',
-    '          && writesCard(member(d), request.resource.data, resource.data)\n          && writable(d);',
-    '          && writesCard(member(d), request.resource.data, resource.data);',
+    '          && editsCard(member(d), request.resource.data)\n          && writable(d);',
+    '          && editsCard(member(d), request.resource.data);',
   ],
   [
     'CU06',
@@ -5531,14 +5533,14 @@ const MUTANTS = [
   [
     'CU07',
     'the driver saves the point before arriving',
-    "              && carriesThisPhone(['arrived']);",
-    "              && carriesThisPhone(['assigned', 'onTheWay', 'arrived']);",
+    "savesDoorPoint(data) && carriesThisPhone(['arrived']);",
+    "savesDoorPoint(data) && carriesThisPhone(['assigned', 'onTheWay', 'arrived']);",
   ],
   [
     'CU08',
     'the driver at the door of an order of another driver',
-    '          return order.driverUid == request.auth.uid\n            && order.status in statuses',
-    '          return order.status in statuses',
+    "          return order.driverUid == request.auth.uid\n            && order.origin == 'phone'",
+    "          return order.origin == 'phone'",
   ],
   [
     'CU09',
@@ -5549,20 +5551,8 @@ const MUTANTS = [
   [
     'CU10',
     'the driver changes more than the point',
-    "return onlyChanges(['point', 'pointBy', 'pointAt']) && isSignedPoint(data);",
-    'return isSignedPoint(data);',
-  ],
-  [
-    'CU11',
-    'the driver creates a card with a name',
-    '            && data.name == null && data.addressLine == null && data.reference == null\n',
-    '',
-  ],
-  [
-    'CU12',
-    'the driver creates a card signed as the office',
-    '            && data.updatedBy == null && data.updatedAt == null\n',
-    '',
+    "return onlyChanges(['point', 'pointBy', 'pointAt']) && isSignedPoint(data)\n",
+    'return isSignedPoint(data)\n',
   ],
   [
     'CU13',
@@ -5591,8 +5581,8 @@ const MUTANTS = [
   [
     'CU17',
     'a card whose phone is not its id',
-    "              'updatedBy', 'updatedAt'\n            ])\n            && data.phone == phone && isPhone(phone)\n            && isVisibleText(data.name, 1, 80)",
-    "              'updatedBy', 'updatedAt'\n            ])\n            && isPhone(data.phone)\n            && isVisibleText(data.name, 1, 80)",
+    'return data.phone == phone && isPhone(phone)',
+    'return isPhone(data.phone)',
   ],
   [
     'CU18',
@@ -5620,9 +5610,63 @@ const MUTANTS = [
   ],
   [
     'CU22',
-    'a card with extra fields',
-    '        function isOfficeCard(data) {\n          return hasExactly(data, [',
-    '        function isOfficeCard(data) {\n          return data.keys().hasAll([',
+    'a new card with extra fields',
+    '        function isNewOfficeCard(data) {\n          return hasExactly(data, [',
+    '        function isNewOfficeCard(data) {\n          return data.keys().hasAll([',
+  ],
+  [
+    'CU23',
+    'the driver reads or writes the card of the phone an app customer typed',
+    "            && order.origin == 'phone'\n",
+    '',
+  ],
+  [
+    'CU24',
+    'the driver saves the point again and again',
+    '              || request.time > resource.data.pointAt + duration.time(0, 0, 30, 0));',
+    '              || true);',
+  ],
+  [
+    'CU25',
+    'the consent recorded in the name of someone else',
+    '            && data.consentBy == request.auth.uid\n',
+    '',
+  ],
+  [
+    'CU26',
+    'the consent dated by the client',
+    '            && data.consentAt == request.time\n',
+    '',
+  ],
+  [
+    'CU27',
+    'the consent rewritten by an edit',
+    "            && unchanged(['consentBy', 'consentAt'])\n",
+    '',
+  ],
+  [
+    'CU28',
+    'the last order moved to any date by an edit',
+    "            && (unchanged(['lastOrderAt']) || data.lastOrderAt == request.time);",
+    "            && (unchanged(['lastOrderAt']) || data.lastOrderAt is timestamp);",
+  ],
+  [
+    'CU29',
+    'a new card that does not start the 12 months now',
+    '            && data.lastOrderAt == request.time;\n        }',
+    '            && data.lastOrderAt is timestamp;\n        }',
+  ],
+  [
+    'CU30',
+    'the driver creates a card at the door',
+    "        allow create: if hasRole(d, ['owner', 'dispatcher'])\n          && isNewOfficeCard(request.resource.data)",
+    "        allow create: if (hasRole(d, ['driver']) && carriesThisPhone(['arrived']) && isSignedPoint(request.resource.data))\n          || hasRole(d, ['owner', 'dispatcher'])\n          && isNewOfficeCard(request.resource.data)",
+  ],
+  [
+    'CU31',
+    'an edit with extra fields',
+    "'updatedBy', 'updatedAt', 'consentBy', 'consentAt', 'lastOrderAt'\n            ])\n            && isCardBody(data)\n            && signsPoint(data, resource.data)",
+    "'updatedBy', 'updatedAt', 'consentBy', 'consentAt', 'lastOrderAt', 'notes'\n            ])\n            && isCardBody(data)\n            && signsPoint(data, resource.data)",
   ],
 ];
 

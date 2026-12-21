@@ -36,6 +36,7 @@ import {
   OTHER_PHONE,
   seedCard,
   seedCarried,
+  storedCard,
 } from './customer-helpers';
 import {
   ADMIN_UID,
@@ -149,10 +150,10 @@ describe('the office keeps the book', () => {
     await assertSucceeds(updateDoc(cardOf(as('owner-a')), cleared));
   });
 
-  it('lets the office complete a card a driver created at the door', async () => {
-    await seedDoc(env, customerPath(A), doorCard('driver-a', { pointAt: PAST }));
-    const completed = officeEdit('dispatcher-a', { addressLine: 'Calle Uno 123' });
-    await assertSucceeds(updateDoc(cardOf(as('dispatcher-a')), completed));
+  it('lets the office edit a card saved before the consent and the last order existed', async () => {
+    const { consentBy: _by, consentAt: _at, lastOrderAt: _last, ...older } = storedCard();
+    await seedDoc(env, customerPath(A), older);
+    await assertSucceeds(updateDoc(cardOf(as('dispatcher-a')), officeEdit('dispatcher-a')));
   });
 
   it.each(['owner-a', 'dispatcher-a'])('lets %s delete a card', async (uid) => {
@@ -244,6 +245,9 @@ describe('the fields of a card', () => {
     ['someone else as the editor', { updatedBy: 'dispatcher-a' }],
     ['an old date', { updatedAt: PAST }],
     ['an extra field', { notes: 'Cliente de siempre' }],
+    ['the consent confirmed by someone else', { consentBy: 'dispatcher-a' }],
+    ['the consent dated in the past', { consentAt: PAST }],
+    ['a last order in the past', { lastOrderAt: PAST }],
   ])('refuses a card with %s', async (_case, change) => {
     await assertFails(owner(change));
   });
@@ -258,8 +262,31 @@ describe('the fields of a card', () => {
     'updatedBy',
     'updatedAt',
     'phone',
+    'consentBy',
+    'consentAt',
+    'lastOrderAt',
   ])('refuses a card without %s', async (field) => {
     await assertFails(save(as('owner-a'), without(officeCard('owner-a'), field)));
+  });
+
+  // Legal review 2026-12-21: who confirmed the yes, and the 12 months of keeping.
+  it.each([
+    ['the consent', { consentBy: 'owner-a', consentAt: serverTimestamp() }],
+    ['the consent removed', { consentBy: null }],
+    [
+      'the last order moved to another date',
+      { lastOrderAt: Timestamp.fromDate(new Date('2026-06-01T12:00:00Z')) },
+    ],
+    ['an extra field', { notes: 'Cliente de siempre' }],
+  ])('refuses an edit that changes %s', async (_case, change) => {
+    await seedCard(env);
+    await assertFails(updateDoc(cardOf(as('owner-a')), officeEdit('owner-a', change)));
+  });
+
+  it('lets an edit renew the last order to now (a phone order saved the card)', async () => {
+    await seedCard(env);
+    const renewed = officeEdit('owner-a', { lastOrderAt: serverTimestamp() });
+    await assertSucceeds(updateDoc(cardOf(as('owner-a')), renewed));
   });
 
   it('refuses an edit that changes the phone of the card', async () => {
@@ -297,15 +324,16 @@ describe('a driver at the door', () => {
     await assertSucceeds(savePoint(as('driver-a'), 'driver-a'));
   });
 
-  it('creates a card with the phone and the point alone when there is none', async () => {
-    await seedCarried(env, { id: CARRIED, status: 'arrived' });
-    await assertSucceeds(save(as('driver-a'), doorCard('driver-a')));
-  });
-
-  it('saves the point of a card it created before', async () => {
-    await seedDoc(env, customerPath(A), doorCard('driver-a2', { pointAt: PAST }));
+  it('moves a point another driver saved more than 30 s ago', async () => {
+    await seedCard(env, A, { pointBy: OTHER_DRIVER });
     await seedCarried(env, { id: CARRIED, status: 'arrived' });
     await assertSucceeds(savePoint(as('driver-a'), 'driver-a', { point: MOVED }));
+  });
+
+  it('saves the point of a card that had none', async () => {
+    await seedCard(env, A, { point: null, pointBy: null, pointAt: null });
+    await seedCarried(env, { id: CARRIED, status: 'arrived' });
+    await assertSucceeds(savePoint(as('driver-a'), 'driver-a'));
   });
 });
 
@@ -316,12 +344,37 @@ describe('a driver anywhere else', () => {
       await seedCard(env);
       await seedCarried(env, { id: CARRIED, status });
       await assertFails(savePoint(as('driver-a'), 'driver-a'));
-      await env.clearFirestore();
-      await seedWorld(env);
-      await seedCarried(env, { id: CARRIED, status });
-      await assertFails(save(as('driver-a'), doorCard('driver-a')));
     },
   );
+
+  // Security review 2026-12-21: in an app order the customer typed the phone.
+  it('cannot read or move the card of the phone of an app order it carries', async () => {
+    await seedCard(env);
+    await seedCarried(env, { id: CARRIED, status: 'arrived', origin: 'app' });
+    await assertFails(getDoc(cardOf(as('driver-a'))));
+    await assertFails(savePoint(as('driver-a'), 'driver-a'));
+  });
+
+  it('cannot create a card from an app order either', async () => {
+    await seedCarried(env, { id: CARRIED, status: 'arrived', origin: 'app' });
+    await assertFails(save(as('driver-a'), doorCard('driver-a')));
+  });
+
+  // Legal review 2026-12-21: only the office creates a card, once the person said yes.
+  it('cannot create a card at the door of its own phone order', async () => {
+    await seedCarried(env, { id: CARRIED, status: 'arrived' });
+    await assertFails(save(as('driver-a'), doorCard('driver-a')));
+  });
+
+  it.each([
+    ['5 s', 5_000],
+    ['29 s', 29_000],
+  ])('cannot move the point again %s after the previous one', async (_case, ago) => {
+    const pointAt = Timestamp.fromMillis(Date.now() - ago);
+    await seedCard(env, A, { pointAt });
+    await seedCarried(env, { id: CARRIED, status: 'arrived' });
+    await assertFails(savePoint(as('driver-a'), 'driver-a'));
+  });
 
   it.each(['pending', 'delivered', 'cancelled'] as const)(
     'cannot read the card once the order is %s',
@@ -361,6 +414,8 @@ describe('a driver anywhere else', () => {
     ['the reference', { reference: null }],
     ['the editor', { updatedBy: 'driver-a', updatedAt: serverTimestamp() }],
     ['the phone', { phone: OTHER_PHONE }],
+    ['the consent', { consentBy: 'driver-a' }],
+    ['the last order', { lastOrderAt: serverTimestamp() }],
   ])('cannot change %s with the point', async (_case, change) => {
     await seedCard(env);
     await seedCarried(env, { id: CARRIED, status: 'arrived' });
@@ -376,17 +431,6 @@ describe('a driver anywhere else', () => {
     await seedCard(env);
     await seedCarried(env, { id: CARRIED, status: 'arrived' });
     await assertFails(savePoint(as('driver-a'), 'driver-a', change));
-  });
-
-  it.each([
-    ['a name', { name: 'C. Persona' }],
-    ['an address', { addressLine: 'Calle Uno 123' }],
-    ['a reference', { reference: 'Portón azul' }],
-    ['an editor', { updatedBy: 'driver-a', updatedAt: serverTimestamp() }],
-    ['an extra field', { notes: 'Perro bravo' }],
-  ])('cannot create a card with %s', async (_case, change) => {
-    await seedCarried(env, { id: CARRIED, status: 'arrived' });
-    await assertFails(save(as('driver-a'), doorCard('driver-a', change)));
   });
 
   it('cannot list the book nor delete a card, even at the door', async () => {
@@ -495,7 +539,13 @@ describe('the card goes with the phone order', () => {
 
   it('lets the office take the call and update a stored card in one batch', async () => {
     await seedCard(env);
-    const updated = { ...officeCard('owner-a'), pointBy: 'dispatcher-a', pointAt: PAST };
+    const updated = {
+      ...officeCard('owner-a'),
+      pointBy: 'dispatcher-a',
+      pointAt: PAST,
+      consentBy: 'dispatcher-a',
+      consentAt: PAST,
+    };
     await assertSucceeds(take('owner-a', { [customerPath(A)]: updated }));
   });
 

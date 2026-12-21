@@ -27,11 +27,14 @@ export function officeCard(by: string, change: Record<string, unknown> = {}) {
     pointAt: serverTimestamp(),
     updatedBy: by,
     updatedAt: serverTimestamp(),
+    consentBy: by,
+    consentAt: serverTimestamp(),
+    lastOrderAt: serverTimestamp(),
     ...change,
   };
 }
 
-/** The card a driver creates at a door when there is none: the phone and the point alone. */
+/** What a driver would create at a door with no card (it may not: legal-compliance 2026-12-21). */
 export function doorCard(by: string, change: Record<string, unknown> = {}) {
   return {
     phone: CARD_PHONE,
@@ -49,7 +52,13 @@ export function doorCard(by: string, change: Record<string, unknown> = {}) {
 
 /** A card saved long ago by the dispatcher, the point put by the office then. */
 export function storedCard(change: Record<string, unknown> = {}) {
-  return officeCard('dispatcher-a', { pointAt: PAST, updatedAt: PAST, ...change });
+  return officeCard('dispatcher-a', {
+    pointAt: PAST,
+    updatedAt: PAST,
+    consentAt: PAST,
+    lastOrderAt: PAST,
+    ...change,
+  });
 }
 
 export const seedCard = (
@@ -61,15 +70,30 @@ export const seedCard = (
 
 /**
  * `driver` carries order `id` (for CARD_PHONE) in `status`, named by its approved shift as its
- * current order. `orderOf` gives the order to another driver while the shift still names it.
+ * current order: a phone order unless `origin` says 'app' (whose customer typed the phone).
+ * `orderOf` gives the order to another driver while the shift still names it.
  */
 export async function seedCarried(
   env: RulesTestEnvironment,
-  options: { id: string; status: OrderStatus; driver?: string; orderOf?: string; d?: string },
+  options: {
+    id: string;
+    status: OrderStatus;
+    driver?: string;
+    orderOf?: string;
+    d?: string;
+    origin?: 'phone' | 'app';
+  },
 ): Promise<void> {
   const driver = options.driver ?? 'driver-a';
   const d = options.d ?? WORLD.a.d;
   const orderOf = options.orderOf ?? driver;
-  await seedOrder(env, options.id, storedOrder(options.status, { driverUid: orderOf }), d);
+  const fromApp = options.origin === 'app';
+  const origin = fromApp ? {} : { origin: 'phone', customerUid: null, createdBy: 'dispatcher-a' };
+  await seedOrder(
+    env,
+    options.id,
+    storedOrder(options.status, { driverUid: orderOf, ...origin }),
+    d,
+  );
   await seedShiftOf(env, driver, { currentOrderId: options.id }, d);
 }
