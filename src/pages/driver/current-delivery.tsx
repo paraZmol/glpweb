@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { DeliveryAction } from '@/components/driver/delivery-action';
 import { CurrentOrder } from '@/components/driver/current-order';
+import { DoorPoint } from '@/components/driver/door-point';
 import { RefreshLine } from '@/components/orders/refresh-line';
 import { formatMoney } from '@/domain/money/format';
 import type { Order } from '@/domain/orders/order';
@@ -15,6 +16,7 @@ import {
   isStaleDeliveryError,
 } from '@/features/orders/driver-messages';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
+import { useCustomerCard } from '@/features/customers/use-customer-book';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
@@ -43,6 +45,10 @@ export function CurrentDelivery({
   onStale,
 }: CurrentDeliveryProps) {
   const contact = useOrderContact(distributor.id, order.id);
+  const phone = contact.status === 'ready' ? (contact.data?.customerPhone ?? '') : '';
+  // PLAN 4.9: only a phone order leads to the book (in an app order the customer typed the phone).
+  const card = useCustomerCard(order.origin === 'phone' ? distributor.id : null, phone);
+  const stored = card.status === 'ready' ? card.data : null;
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +95,21 @@ export function CurrentDelivery({
         order={order}
         contact={contact}
         distributor={distributor}
+        savedPoint={stored?.point ?? null}
+        door={
+          stored &&
+          order.status === 'arrived' &&
+          isWritable && (
+            <DoorPoint
+              distributor={distributor}
+              order={order}
+              actor={actor}
+              isWritable={isWritable}
+              contactPhone={phone}
+              card={stored}
+            />
+          )
+        }
         action={
           move && (
             // A new step is a new payment form: the fields never carry over.

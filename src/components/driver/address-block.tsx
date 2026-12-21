@@ -1,8 +1,46 @@
 import { Navigation } from 'lucide-react';
 import { buttonClassName } from '@/components/common/button';
+import { type GeoPoint, haversineKm } from '@/domain/geo/distance';
 import type { DeliveryAddress } from '@/domain/orders/contact';
+import { DOOR_COPY } from '@/features/customers/book-messages';
 import { directionsHrefHere } from '@/lib/directions';
 import { ICON_STROKE } from '@/lib/icons';
+
+/** Closer than this, the saved point is the pin of the order: one link is enough. */
+const SAME_DOOR_METERS = 15;
+const METERS_PER_KM = 1000;
+
+function DirectionsLink({ point, label }: { point: GeoPoint; label: string }) {
+  const href = directionsHrefHere(point);
+  if (!href) return null;
+  // A geo: link is handed to the app by the page itself: a new tab would stay blank behind it.
+  const newTab = href.startsWith('https:');
+  return (
+    <a
+      href={href}
+      target={newTab ? '_blank' : undefined}
+      rel="noopener noreferrer"
+      className={buttonClassName({
+        variant: 'line',
+        size: 'lg',
+        className: 'h-14 w-full rounded-lg border-2 border-foreground inset-ring-0 lg:w-fit',
+      })}
+    >
+      <Navigation aria-hidden="true" strokeWidth={ICON_STROKE} />
+      {label}
+      <span className="sr-only"> (se abre en el mapa de tu celular)</span>
+    </a>
+  );
+}
+
+type AddressBlockProps = {
+  address: DeliveryAddress;
+  /**
+   * The point a driver saved at this door, from the book of customers (PLAN 4.9; only on a phone
+   * order): offered as well when it is not where the pin of the order is.
+   */
+  savedPoint?: GeoPoint | null;
+};
 
 /**
  * Where it goes: the address big, the reference (in Peru the address is not enough) and "Cómo
@@ -10,10 +48,10 @@ import { ICON_STROKE } from '@/lib/icons';
  * Android, Google Maps elsewhere. Only for an order the driver carries: the rules hand out the
  * pin no sooner.
  */
-export function AddressBlock({ address }: { address: DeliveryAddress }) {
-  const href = directionsHrefHere(address.point);
-  // A geo: link is handed to the app by the page itself: a new tab would stay blank behind it.
-  const newTab = href?.startsWith('https:') ?? false;
+export function AddressBlock({ address, savedPoint = null }: AddressBlockProps) {
+  const showsSaved =
+    savedPoint !== null &&
+    haversineKm(savedPoint, address.point) * METERS_PER_KM > SAME_DOOR_METERS;
   return (
     <div className="flex flex-col gap-3">
       <p className="font-heading text-[2rem] leading-tight font-extrabold text-balance wrap-anywhere">
@@ -25,22 +63,10 @@ export function AddressBlock({ address }: { address: DeliveryAddress }) {
           {address.reference}
         </p>
       )}
-      {href && (
-        <a
-          href={href}
-          target={newTab ? '_blank' : undefined}
-          rel="noopener noreferrer"
-          className={buttonClassName({
-            variant: 'line',
-            size: 'lg',
-            className: 'h-14 w-full rounded-lg border-2 border-foreground inset-ring-0 lg:w-fit',
-          })}
-        >
-          <Navigation aria-hidden="true" strokeWidth={ICON_STROKE} />
-          Cómo llegar
-          <span className="sr-only"> (se abre en el mapa de tu celular)</span>
-        </a>
-      )}
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
+        <DirectionsLink point={address.point} label="Cómo llegar" />
+        {showsSaved && <DirectionsLink point={savedPoint} label={DOOR_COPY.savedLink} />}
+      </div>
     </div>
   );
 }

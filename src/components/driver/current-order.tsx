@@ -3,6 +3,7 @@ import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
+import type { GeoPoint } from '@/domain/geo/distance';
 import type { Distributor } from '@/domain/tenancy/types';
 import { CARRYING_LABELS } from '@/features/orders/delivery-steps';
 import { CONTACT_TOOLS_NOTICE, CONTACT_USE_NOTICE } from '@/features/orders/driver-contact-copy';
@@ -20,6 +21,10 @@ type CurrentOrderProps = {
   distributor: Distributor;
   /** The payment, the button and what stands around it (`DeliveryAction`). */
   action: ReactNode;
+  /** The point saved at this door in the book of customers (phone orders only, PLAN 4.9). */
+  savedPoint?: GeoPoint | null;
+  /** "Estoy en la puerta: guardar este punto", when it is offered (`DoorPoint`). */
+  door?: ReactNode;
 };
 
 const SECTION_TITLE = 'mb-3 text-lg font-bold text-muted-foreground';
@@ -38,7 +43,8 @@ function ContactSkeleton() {
  * what to hand over, and the one button. Phone: one column with the button pinned at the
  * bottom. Desktop: details on the left, the button and the payment on the right.
  */
-export function CurrentOrder({ order, contact, distributor, action }: CurrentOrderProps) {
+export function CurrentOrder(props: CurrentOrderProps) {
+  const { order, contact, distributor, action, savedPoint = null, door } = props;
   const data = contact.status === 'ready' ? contact.data : null;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_34rem] lg:items-start lg:gap-6">
@@ -55,8 +61,9 @@ export function CurrentOrder({ order, contact, distributor, action }: CurrentOrd
         ) : data ? (
           <>
             <section aria-label="Dirección">
-              <AddressBlock address={data.address} />
+              <AddressBlock address={data.address} savedPoint={savedPoint} />
             </section>
+            {door && <section aria-label="Punto de la puerta">{door}</section>}
             <section aria-label="Cliente">
               <h2 className={SECTION_TITLE}>Cliente</h2>
               <CustomerBlock contact={data} distributorName={distributor.name} />

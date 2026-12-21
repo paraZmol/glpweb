@@ -91,6 +91,17 @@ describe('what the driver reads of the order it carries', () => {
     expect(markup).toContain('rel="noopener noreferrer"');
   });
 
+  // PLAN 4.9: the point saved at the door of a phone order, when it is not the pin of the order.
+  it('adds the way to the saved point only when it is somewhere else than the pin', () => {
+    const away = { lat: CONTACT.address.point.lat + 0.001, lng: CONTACT.address.point.lng };
+    const near = { lat: CONTACT.address.point.lat + 0.00005, lng: CONTACT.address.point.lng };
+    const withSaved = (savedPoint: typeof away | null) =>
+      textOf(html(<AddressBlock address={CONTACT.address} savedPoint={savedPoint} />));
+    expect(withSaved(away)).toContain('Cómo llegar al punto guardado');
+    expect(withSaved(near)).not.toContain('punto guardado');
+    expect(withSaved(null)).not.toContain('punto guardado');
+  });
+
   it('offers to call and to write on WhatsApp with the validated number', () => {
     const markup = html(<CustomerBlock contact={CONTACT} distributorName="Gas Demo Norte" />);
     expect(textOf(markup)).toContain('900 000 001');
