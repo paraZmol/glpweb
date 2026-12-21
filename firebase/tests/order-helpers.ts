@@ -249,6 +249,8 @@ export interface Placing {
    * shift going from nothing sold to the 2 units of p00 of `REFILL_LINE`; `null` writes none.
    */
   count?: Count | null;
+  /** Other documents set in the same batch, path → data (a card of the book, PLAN 4.9). */
+  alsoSet?: Record<string, Record<string, unknown>>;
 }
 
 export interface Count {
@@ -296,6 +298,7 @@ export function placeOrder(db: Db, placing: Placing): Promise<void> {
       placing.live ?? { orderId: id, updatedAt: serverTimestamp() },
     );
   }
+  for (const [path, data] of Object.entries(placing.alsoSet ?? {})) batch.set(doc(db, path), data);
   return batch.commit();
 }
 

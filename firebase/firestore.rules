@@ -304,6 +304,22 @@ rules_version = '2';
 //     says who it is) · blockedBy: the caller · blockedAt: request.time
 //   reason: null | visible text 1..200, for the staff only
 //
+// /distributors/{d}/customers/{phone}   the distributor's book of customers (PLAN 4.9, user
+//                                  2026-12-21): one card per phone, so the next call fills itself
+//                                  in. {phone} is the normalized phone ('9' + 8 digits). The owner
+//                                  and the dispatcher read (get, list up to 50), create, edit and
+//                                  delete it while writable. A driver only reads it (get) while the
+//                                  order its shift names (currentOrderId) is with it and for that
+//                                  phone, and only saves the point, at the door (that order in
+//                                  arrived); when there is no card it creates one with the phone
+//                                  and the point alone. Nobody else.
+//   phone: the id · name: null (only a card a driver created) | visible text 1..80
+//   addressLine, reference: null | visible text 1..160
+//   point: null | { lat, lng } · pointBy, pointAt: null with no point; the caller and
+//     request.time whenever the point changes, untouched while it does not
+//   updatedBy, updatedAt: the office member who last saved it and request.time; null on a card
+//     a driver created (a driver never changes them)
+//
 // /distributors/{d}/ratings/{orderId}   the rating of a delivery (PLAN 4.6, user's decision of
 //                                  2026-12-13): how the driver who brought the gas behaved, by the
 //                                  order's customer, once, for its delivered order. Apart from the
@@ -3020,6 +3036,104 @@ service cloud.firestore {
         // An app order of this account here: a phone order has no account, a missing one denies.
         function orderOfTheAccount(orderId) {
           return get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data.customerUid == customerUid;
+        }
+      }
+
+      // ----------------------------------------------------------------------- customers ----
+      // The book of customers (PLAN 4.9, user 2026-12-21; customer-book.ts in
+      // src/domain/customers). The id is the normalized phone: the rules tie a driver's point to
+      // the phone of the order it carries with one comparison. Every write needs the
+      // distributor writable; reads go on while read-only, like the rest of the office's data.
+      match /customers/{phone} {
+        // Reads added by rules: 1 for the office (get member); 5 for a driver (get member, its
+        // driverShifts pointer, the shift, the order, its contact).
+        allow get: if signedInWithGoogle() && readsCard(member(d));
+        allow list: if hasRole(d, ['owner', 'dispatcher'])
+          && request.query.limit <= 50;
+
+        // The office: a whole card, signed. A driver: a card with the phone and the point alone.
+        // Reads added by rules: 2 for the office (get member, get control); 6 for a driver (the
+        // five of its get, and the control).
+        allow create: if signedInWithGoogle()
+          && writesCard(member(d), request.resource.data, null)
+          && writable(d);
+
+        // The office edits the whole card (the point keeps its signature unless it moves); a
+        // driver changes only the point and its signature. Same reads as create.
+        allow update: if signedInWithGoogle()
+          && writesCard(member(d), request.resource.data, resource.data)
+          && writable(d);
+
+        // Reads added by rules: 2 (get member, get control).
+        allow delete: if writable(d) && hasRole(d, ['owner', 'dispatcher']);
+
+        function readsCard(held) {
+          return holdsRole(held, ['owner', 'dispatcher'])
+            || (holdsRole(held, ['driver']) && carriesThisPhone(['assigned', 'onTheWay', 'arrived']));
+        }
+
+        function writesCard(held, data, stored) {
+          return holdsRole(held, ['owner', 'dispatcher'])
+            ? isOfficeCard(data) && signsPoint(data, stored)
+            : holdsRole(held, ['driver'])
+              && (stored == null ? isDoorCard(data) : savesDoorPoint(data))
+              && carriesThisPhone(['arrived']);
+        }
+
+        // The order the driver's shift names now is its own, in one of `statuses`, and its
+        // contact has this phone. A driver carries one order at a time (PLAN 4.5): its shift
+        // names it in currentOrderId. No shift, no current order: the get fails and denies.
+        function carriesThisPhone(statuses) {
+          let pointer = get(/databases/$(database)/documents/distributors/$(d)/driverShifts/$(request.auth.uid)).data;
+          let orderId = get(/databases/$(database)/documents/distributors/$(d)/shifts/$(pointer.shiftId)).data.currentOrderId;
+          let order = get(/databases/$(database)/documents/distributors/$(d)/orders/$(orderId)).data;
+          return order.driverUid == request.auth.uid
+            && order.status in statuses
+            && get(/databases/$(database)/documents/distributors/$(d)/orderContacts/$(orderId)).data.customerPhone == phone;
+        }
+
+        function isOfficeCard(data) {
+          return hasExactly(data, [
+              'phone', 'name', 'addressLine', 'reference', 'point', 'pointBy', 'pointAt',
+              'updatedBy', 'updatedAt'
+            ])
+            && data.phone == phone && isPhone(phone)
+            && isVisibleText(data.name, 1, 80)
+            && (data.addressLine == null || isVisibleText(data.addressLine, 1, 160))
+            && (data.reference == null || isVisibleText(data.reference, 1, 160))
+            && data.updatedBy == request.auth.uid
+            && data.updatedAt == request.time;
+        }
+
+        // A point that does not move keeps who put it there; a new one is signed now; a removed
+        // one takes its signature away.
+        function signsPoint(data, stored) {
+          return stored != null && data.point == stored.point
+            ? data.pointBy == stored.pointBy && data.pointAt == stored.pointAt
+            : (data.point == null
+              ? data.pointBy == null && data.pointAt == null
+              : isSignedPoint(data));
+        }
+
+        function isSignedPoint(data) {
+          return isGeoPoint(data.point)
+            && data.pointBy == request.auth.uid
+            && data.pointAt == request.time;
+        }
+
+        function isDoorCard(data) {
+          return hasExactly(data, [
+              'phone', 'name', 'addressLine', 'reference', 'point', 'pointBy', 'pointAt',
+              'updatedBy', 'updatedAt'
+            ])
+            && data.phone == phone && isPhone(phone)
+            && data.name == null && data.addressLine == null && data.reference == null
+            && data.updatedBy == null && data.updatedAt == null
+            && isSignedPoint(data);
+        }
+
+        function savesDoorPoint(data) {
+          return onlyChanges(['point', 'pointBy', 'pointAt']) && isSignedPoint(data);
         }
       }
 
