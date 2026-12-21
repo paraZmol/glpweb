@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { SEED_CUSTOMER_LOCATION, SEED_DISTRIBUTORS } from '../seed/data';
+import {
+  CONFIRM_POINT,
+  chooseHomePoint,
+  openHomeCoordinates,
+  openHomePicker,
+} from './support/home-point';
 import { dismissStorageNotice } from './support/storage-notice';
 
 test.skip(
@@ -89,24 +95,69 @@ test('works with the location permission denied: the point can be typed by hand'
   await page.getByRole('button', { name: 'Usar mi ubicación' }).click();
 
   await expect(page.getByText(/No tenemos permiso para ver tu ubicación/)).toBeVisible();
-  await page
-    .getByLabel('Coordenadas del punto')
-    .fill(`${SEED_CUSTOMER_LOCATION.lat}, ${SEED_CUSTOMER_LOCATION.lng}`);
-  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
+  await chooseHomePoint(page, `${SEED_CUSTOMER_LOCATION.lat}, ${SEED_CUSTOMER_LOCATION.lng}`);
 
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
-    'El punto que escribiste',
+    'El punto que elegiste',
   );
 });
 
 test('refuses text that holds no coordinates, and says how they look', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
+  await openHomeCoordinates(page);
 
   await page.getByLabel('Coordenadas del punto').fill('Jr. Los Cedros 245');
   await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
 
   await expect(page.getByText(/No reconocimos esas coordenadas/)).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
+});
+
+// PLAN 4.8: whoever cannot use the GPS nor type coordinates searches the address written.
+test('finds the address written, and the list changes only when the point is confirmed', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openHomePicker(page);
+  const searches: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith('https://nominatim.openstreetmap.org/')) {
+      searches.push(request.url());
+    }
+  });
+
+  await page.getByLabel('Buscar una dirección').fill('Parque Uno, Lima');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.getByRole('button', { name: 'Parque Uno, Lima, Perú' }).click();
+
+  await expect(page.getByText('Punto marcado en el mapa.')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await page.getByRole('button', { name: CONFIRM_POINT }).click();
+
+  await expect(page.getByRole('heading', { name: 'Llegan a tu punto' })).toBeVisible();
+  await expect(page.getByRole('article').first()).toContainText(a.name);
+  const where = page.getByRole('region', { name: 'Dónde entregar' });
+  await expect(where).toContainText('El punto que elegiste');
+  await expect(where.getByRole('group', { name: /Mapa para marcar/ })).toHaveCount(0);
+  expect(searches).toHaveLength(1);
+  expect(searches[0]).toContain('q=Parque+Uno%2C+Lima');
+});
+
+test('a tap on the map is a point too; without one the button says what is missing', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openHomePicker(page);
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+
+  await page.getByRole('button', { name: CONFIRM_POINT }).click();
+  await expect(page.getByText(/Primero marca el punto/)).toBeVisible();
+  await page.getByRole('group', { name: /Mapa para marcar/ }).click();
+  await expect(page.getByText('Punto marcado en el mapa.')).toBeVisible();
+  await page.getByRole('button', { name: CONFIRM_POINT }).click();
+
+  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
+    'El punto que elegiste',
+  );
 });

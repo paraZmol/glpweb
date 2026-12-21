@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { parseCoordinates } from '../../domain/geo/coordinates';
+import type { GeoPoint } from '../../domain/geo/distance';
 import {
   GeolocationFailure,
   type GeolocationFailureReason,
@@ -28,15 +28,15 @@ export interface DeliveryLocation {
    * why and the manual way stays open.
    */
   locate: () => void;
-  /** Takes a point typed by hand; false when the text holds no coordinates. */
-  enterManually: (text: string) => boolean;
+  /** Takes the point the person chose: an address found, a pin on the map or typed coordinates. */
+  choosePoint: (point: GeoPoint) => void;
   forget: () => void;
 }
 
 /**
  * The point the search of distributors works from (PLAN 2.6): the last one used on this device,
- * the device's own position when the person asks for it, or coordinates typed by hand while
- * there is no map (phase 6) nor address search (step 4.1). It never asks for the permission by
+ * the device's own position when the person asks for it, or a point the person chose with the
+ * address search, the map or typed coordinates (PLAN 4.8). It never asks for the permission by
  * itself and it never sends the point anywhere: the list is filtered in the browser.
  */
 export function useDeliveryLocation(): DeliveryLocation {
@@ -62,14 +62,7 @@ export function useDeliveryLocation(): DeliveryLocation {
     );
   }, [use]);
 
-  const enterManually = useCallback(
-    (text: string) => {
-      const point = parseCoordinates(text);
-      if (point) use({ point, source: 'manual' });
-      return point !== null;
-    },
-    [use],
-  );
+  const choosePoint = useCallback((point: GeoPoint) => use({ point, source: 'manual' }), [use]);
 
   const forget = useCallback(() => {
     forgetLastLocation();
@@ -77,5 +70,5 @@ export function useDeliveryLocation(): DeliveryLocation {
     setLocateState({ status: 'idle' });
   }, []);
 
-  return { location, locateState, locate, enterManually, forget };
+  return { location, locateState, locate, choosePoint, forget };
 }

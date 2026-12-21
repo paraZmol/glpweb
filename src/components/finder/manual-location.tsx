@@ -13,8 +13,8 @@ type ManualLocationProps = {
 };
 
 /**
- * The manual way of giving a point while there is no map nor address search (PLAN 2.6): the
- * two numbers any maps app shows for a place.
+ * The last way of giving a point, under the map and the address search (PLAN 2.6, 4.1, 4.8):
+ * the two numbers any maps app shows for a place.
  */
 export function ManualLocation({ onSubmit, startsOpen }: ManualLocationProps) {
   const panelId = useId();

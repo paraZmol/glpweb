@@ -14,7 +14,9 @@ test('the home renders without console errors or sideways scroll', async ({ page
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Pide tu gas');
   const whereTo = page.getByRole('region', { name: 'Dónde entregar' });
   await expect(whereTo.getByRole('button', { name: 'Usar mi ubicación' })).toBeVisible();
-  await expect(whereTo.getByRole('button', { name: 'Escribir las coordenadas' })).toBeVisible();
+  await expect(
+    whereTo.getByRole('button', { name: 'Buscar mi dirección en el mapa' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Dinos dónde y vemos quién llega.' }),
   ).toBeVisible();

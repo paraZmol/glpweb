@@ -4,6 +4,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { PHONE } from '../support/actors';
 import { uniqueTag } from '../support/emulator-admin';
+import { OPEN_PICKER, openHomeCoordinates } from '../support/home-point';
 import { signInAsSeedUser, signOutHere } from '../support/sign-in';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
 import { dismissStorageNotice } from '../support/storage-notice';
@@ -351,7 +352,7 @@ test.describe('a new version in the street', () => {
     await dismissStorageNotice(context);
     await page.goto('/');
     await waitForWorker(page);
-    await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
+    await openHomeCoordinates(page);
     const field = page.getByLabel('Coordenadas del punto');
     await field.fill('-12.0464');
     await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
@@ -371,7 +372,7 @@ test.describe('a new version in the street', () => {
     await dismissStorageNotice(context);
     await page.goto('/');
     await waitForWorker(page);
-    await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
+    await openHomeCoordinates(page);
     await page.getByLabel('Coordenadas del punto').fill('-12.0464');
     await page
       .getByRole('link', { name: /cookies/i })
@@ -379,7 +380,7 @@ test.describe('a new version in the street', () => {
       .click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Cookies');
     await page.goBack();
-    await expect(page.getByRole('button', { name: 'Escribir las coordenadas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: OPEN_PICKER })).toBeVisible();
     await pressUpdate(page);
     await expectUpdatedWithoutAsking(page);
   });

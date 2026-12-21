@@ -1,5 +1,5 @@
 import { LoaderCircle, LocateFixed } from 'lucide-react';
-import { useCallback } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { ManualLocation } from '@/components/finder/manual-location';
@@ -32,6 +32,8 @@ type PinPickerProps = {
   canLocate?: boolean;
   /** The address already typed in the form: the search starts with it. */
   typedAddress?: string;
+  /** What the screen does with the pin, right under it and before the typed coordinates. */
+  children?: ReactNode;
 };
 
 /**
@@ -47,6 +49,7 @@ export function PinPicker({
   search = addressSearch,
   canLocate = true,
   typedAddress,
+  children,
 }: PinPickerProps) {
   const { state, locate } = useLocate(onChange);
   const isLocating = state.status === 'locating';
@@ -106,6 +109,7 @@ export function PinPicker({
           </span>
         )}
       </p>
+      {children}
       <ManualLocation onSubmit={typed} startsOpen={false} />
     </div>
   );

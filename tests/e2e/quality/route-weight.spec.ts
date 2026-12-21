@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { reportMeasure } from '../support/measure';
 import { SEED_ORDER_IDS, SEED_USERS } from '../../seed/data';
+import { openHomePicker } from '../support/home-point';
 import { SEED_HOME_PATH, signInAs } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 import { chunkName, firstLoadHrefs, totalKb, trackScripts } from '../support/script-weight';
@@ -52,6 +53,36 @@ test('home: the first load is within budget and leaves Firebase and the role are
   const names = first.map((script) => chunkName(script.file));
   for (const heavy of ['firebase', 'office', 'driver', 'customer', 'platform', 'account']) {
     expect(names, `${heavy} must load apart`).not.toContain(heavy);
+  }
+  await context.close();
+});
+
+// PLAN 4.8: the address search and the map of "Entregar en" download only when opened.
+test('home: the address search and the map arrive only when the person opens them', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext();
+  await dismissStorageNotice(context);
+  const page = await context.newPage();
+  const scripts = trackScripts(page);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Ingresar' }).first()).toBeVisible();
+  const before = (await scripts.settle()).map((script) => chunkName(script.file));
+
+  await openHomePicker(page);
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  const opened = (await scripts.settle()).filter(
+    (script) => !before.includes(chunkName(script.file)),
+  );
+  const names = opened.map((script) => chunkName(script.file));
+  reportMeasure(
+    testInfo,
+    'weight',
+    `home picker ${totalKb(opened).toFixed(1)} KB (${opened.map((s) => `${chunkName(s.file)} ${s.kb.toFixed(1)}`).join(', ')})`,
+  );
+  for (const lazyPart of ['point-picker', 'pin-picker', 'leaflet-provider']) {
+    expect(before, `${lazyPart} must wait for the tap`).not.toContain(lazyPart);
+    expect(names, `${lazyPart} arrives with the tap`).toContain(lazyPart);
   }
   await context.close();
 });

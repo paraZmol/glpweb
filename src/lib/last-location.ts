@@ -13,7 +13,10 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const LOCATION_MAX_AGE_DAYS = 30;
 
 export const LOCATION_SOURCES = ['device', 'manual'] as const;
-/** Where the point came from: the device said it, or the person typed it. */
+/**
+ * Where the point came from: the device said it, or the person chose it (an address found, a pin
+ * on the map or typed coordinates; PLAN 4.8 kept the old name so no stored point is lost).
+ */
 export type LocationSource = (typeof LOCATION_SOURCES)[number];
 
 export interface RememberedLocation {

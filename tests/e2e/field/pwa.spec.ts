@@ -4,6 +4,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { uniqueTag } from '../support/emulator-admin';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
+import { openHomeCoordinates } from '../support/home-point';
 import { dismissStorageNotice } from '../support/storage-notice';
 import { publishWorkerVersion } from '../support/worker-version';
 
@@ -107,7 +108,7 @@ test.describe('a new version', () => {
 
     await expect(notice).toContainText(NEW_VERSION);
     // Nothing reloads by itself: what was typed is still there.
-    await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
+    await openHomeCoordinates(page);
     const field = page.getByLabel('Coordenadas del punto');
     await field.fill('-12.0464');
     // By keyboard: the question takes the focus to the safe answer, so a second Enter keeps
