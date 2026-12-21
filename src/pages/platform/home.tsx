@@ -79,9 +79,10 @@ export function PlatformHomePage() {
           )
         }
       />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]">
         {showsList && (
-          // Desktop: the list stays beside the review and scrolls inside its own panel.
+          // Desktop: the list stays beside the review and scrolls inside its own panel. From
+          // 1280 px it is wide enough for a row's days-left chip and its listing chip on one line.
           <Panel
             dense
             className="lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:flex lg:max-h-[calc(100dvh-11rem)] lg:flex-col lg:p-4"
