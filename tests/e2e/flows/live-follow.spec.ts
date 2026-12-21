@@ -48,19 +48,31 @@ test('the central rejects a waiting shift: the driver, who taps nothing, is told
 
   // The second driver looks at another tab: it listens to nothing meanwhile.
   await lookAway(two.page, 'hidden');
+  // The first driver's notice is a toast of about 4 s: it is watched from the click, not after
+  // the second rejection, which can take longer than the toast lives.
+  let oneTold: Promise<unknown> = Promise.resolve(null);
   for (const key of ['uno', 'dos']) {
     const name = shop.person(key).displayName;
     const card = cardOf(name);
     await card.getByRole('button', { name: 'Rechazar' }).click();
     await button(card, 'Rechazar jornada').click();
     await card.getByLabel('Por qué no sale').fill(`Sin balones para ${name}`);
+    if (key === 'uno') {
+      oneTold = expect(one.page.getByText('La central no aprobó tu salida. Motivo:'))
+        .toBeVisible()
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+    }
     await button(card, 'Rechazar jornada').click();
     await expect(central.page.getByText(`Rechazaste la salida de ${name}.`)).toBeVisible();
     // The card keeps its form until the list is read again: the next one starts once it left.
     await expect(card).toHaveCount(0);
   }
 
-  await expect(one.page.getByText('La central no aprobó tu salida. Motivo:')).toBeVisible();
+  const notSeen = await oneTold;
+  if (notSeen) throw notSeen;
   await expect(
     one.page.getByRole('heading', { name: 'La central no aprobó tu salida.' }),
   ).toBeVisible();
