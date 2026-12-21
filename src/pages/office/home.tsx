@@ -10,6 +10,7 @@ import { ListingStatus } from './listing-status';
 import { OfficeShortcuts } from './office-shortcuts';
 import { OfficeToday } from './office-today';
 import { PlanChip } from './plan-chip';
+import { OfficePlanNotice } from './plan-notice';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
 import { SetupChecklist } from './setup-checklist';
 
@@ -61,9 +62,10 @@ export function OfficeHomePage() {
   if (current.status !== 'ready') return <OfficeHomeSkeleton />;
   const { distributor, membership, isWritable, listing } = current;
   const isOwner = membership.role === 'owner';
+  const audience = isOwner ? 'owner' : 'staff';
   const isHeldByPlatform = isSuspended(distributor.status);
   // An approved listing that was suspended says so in its own panel, right below: not twice.
-  const showsReadOnly = !isWritable && !(isHeldByPlatform && listing === 'notOperating');
+  const showsSuspended = isHeldByPlatform && listing !== 'notOperating';
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,21 +73,19 @@ export function OfficeHomePage() {
         dense
         title={`Hoy en ${distributor.name}.`}
         lead="Pedidos, repartidores y stock de tu distribuidora, en un solo lugar."
-        aside={<PlanChip distributor={distributor} />}
+        aside={<PlanChip distributor={distributor} audience={audience} />}
       />
       <FoundedWelcome
         name={distributor.name}
         isWaitingFirstReview={isWritable && listing === 'inReview'}
       />
-      {showsReadOnly && (
+      {showsSuspended && (
         <InlineAlert tone="info">
-          {isHeldByPlatform ? (
-            <SuspendedNotice />
-          ) : (
-            'Tu distribuidora está en solo lectura: puedes ver todo, pero no registrar cambios hasta regularizar el plan.'
-          )}
+          <SuspendedNotice />
         </InlineAlert>
       )}
+      {/* The end of the trial and a pending payment (PLAN 9.3a); a suspension is said above. */}
+      <OfficePlanNotice distributor={distributor} audience={audience} />
       <OfficeShortcuts />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">

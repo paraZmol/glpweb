@@ -22,7 +22,7 @@ import { SettlementSkeleton } from './settlement-skeleton';
 const ShiftDetailBody = lazy(() => import('./shift-detail-body'));
 
 const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver la jornada, pero no liquidarla hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver la jornada, pero no liquidarla hasta activar el plan.';
 
 function ShiftSkeleton() {
   return (

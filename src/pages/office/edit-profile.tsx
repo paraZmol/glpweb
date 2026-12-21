@@ -86,7 +86,7 @@ export function EditProfilePage() {
           {isSuspended(distributor.status) ? (
             <SuspendedNotice />
           ) : (
-            'Tu distribuidora está en solo lectura: no se pueden guardar cambios hasta regularizar el plan.'
+            'Tu distribuidora está en solo lectura: no se pueden guardar cambios hasta activar el plan.'
           )}
         </InlineAlert>
       )}

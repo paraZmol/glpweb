@@ -2,7 +2,7 @@
 export const PROMOTIONS_STAFF_READS =
   'Las promociones las crean el titular y la central. Aquí las ves tal como están.';
 export const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver tus promociones, pero no crear ni cambiar ninguna hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver tus promociones, pero no crear ni cambiar ninguna hasta activar el plan.';
 /** Honest until the public page shows them (PLAN 3.5, D13: pending). */
 export const NOT_PUBLIC_YET =
   'Tus clientes aún no ven estas promociones: por ahora solo tu central y tus repartidores.';

@@ -1,16 +1,26 @@
 import type { Session } from '../../domain/auth/session';
 import { prepareReviewNote } from '../../domain/tenancy/listing';
 import type { ReviewVersion } from '../../domain/tenancy/review-version';
+import { canChangeStatus } from '../../domain/tenancy/status-changes';
 import type { DistributorControl } from '../../domain/tenancy/types';
 import {
+  activateDistributor,
   approveDistributor,
+  markDistributorPastDue,
   reactivateDistributor,
   returnDistributorToReview,
   suspendDistributor,
 } from './platform-actions';
 
-/** What a platform admin can decide on one distributor (PLAN 2.11). */
-export const REVIEW_ACTIONS = ['approve', 'requestChanges', 'suspend', 'reactivate'] as const;
+/** What a platform admin can decide on one distributor (PLAN 2.11, 9.2a). */
+export const REVIEW_ACTIONS = [
+  'approve',
+  'requestChanges',
+  'activate',
+  'markPastDue',
+  'suspend',
+  'reactivate',
+] as const;
 export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
 
 type Standing = Pick<DistributorControl, 'status' | 'listingApproved'>;
@@ -20,7 +30,10 @@ const APPLIES: Record<ReviewAction, (control: Standing) => boolean> = {
   // Also on an approved listing: it withdraws the approval and tells the owner why.
   requestChanges: () => true,
   suspend: (control) => control.status !== 'suspended',
-  reactivate: (control) => control.status === 'suspended' || control.status === 'pastDue',
+  activate: (control) => canChangeStatus('activate', control.status),
+  markPastDue: (control) => canChangeStatus('markPastDue', control.status),
+  // Only a suspension: what ends a pending payment is `activate`.
+  reactivate: (control) => canChangeStatus('reactivate', control.status),
 };
 
 /** The decisions that make sense for where the distributor stands, in the order they are shown. */
@@ -62,8 +75,9 @@ export interface ReviewRequest {
 
 /**
  * Carries out one decision. Nothing here is optimistic: it resolves once the server has it.
- * Throws `ListingGoneError`, `InvalidInputError`, `PermissionDeniedError`, `OfflineError` or,
- * for an approval of a listing that changed since `seen`, `StaleReviewError`.
+ * Throws `ListingGoneError`, `InvalidInputError`, `PermissionDeniedError`, `OfflineError`,
+ * `StaleReviewError` for an approval of a listing that changed since `seen`, or
+ * `StatusChangeRefusedError` when the plan was moved meanwhile and the decision no longer applies.
  */
 export async function runReviewAction(request: ReviewRequest): Promise<void> {
   const { action, admin, distributorId, note, seen } = request;
@@ -71,6 +85,8 @@ export async function runReviewAction(request: ReviewRequest): Promise<void> {
   const found = await {
     approve: () => approveDistributor(admin, distributorId, seen),
     suspend: () => suspendDistributor(distributorId),
+    activate: () => activateDistributor(distributorId),
+    markPastDue: () => markDistributorPastDue(distributorId),
     reactivate: () => reactivateDistributor(distributorId),
   }[action]();
   if (!found) throw new ListingGoneError();

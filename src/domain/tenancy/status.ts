@@ -1,3 +1,4 @@
+import { TRIAL_ENDING_DAYS } from './constants';
 import type { DistributorControl, DistributorStatus } from './types';
 
 type WritableInput = Pick<DistributorControl, 'status' | 'trialEndsAt'>;
@@ -27,6 +28,11 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** End of a trial that starts at `startedAt`. */
 export function trialEndFrom(startedAt: Date, trialDays: number): Date {
   return new Date(startedAt.getTime() + trialDays * MS_PER_DAY);
+}
+
+/** A trial that ends at this instant or before ends soon, or is already over (PLAN 9.1a). */
+export function trialEndingLimit(now: Date): Date {
+  return trialEndFrom(now, TRIAL_ENDING_DAYS);
 }
 
 /** Whole days of trial left, rounded up; 0 when it is over or the distributor is not on trial. */

@@ -22,7 +22,7 @@ import { SettledShifts } from './settled-shifts';
 import { ShiftsBoard, ShiftsSkeleton } from './shifts-board';
 
 const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver las jornadas, pero no aprobarlas ni rechazarlas hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver las jornadas, pero no aprobarlas ni rechazarlas hasta activar el plan.';
 
 /**
  * `/central/jornadas` (PLAN 5.1–5.2, minimum brought forward): who asked to go out and with what

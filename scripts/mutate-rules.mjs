@@ -1095,20 +1095,26 @@ const MUTANTS = [
   [
     'G05',
     'control documents listed without one of the filters',
-    "resource.data.listingApproved == false\n          || resource.data.listingApproved == true\n          || resource.data.status == 'suspended'",
+    "resource.data.listingApproved == false\n          || resource.data.listingApproved == true\n          || resource.data.status == 'suspended'\n          || resource.data.status == 'trial'",
     'true',
   ],
   [
     'G06',
     'platform lists for any account',
-    "\n          || resource.data.status == 'suspended'\n        )\n        && isPlatformAdmin();",
-    "\n          || resource.data.status == 'suspended'\n        )\n        && signedIn();",
+    "\n          || resource.data.status == 'trial'\n        )\n        && isPlatformAdmin();",
+    "\n          || resource.data.status == 'trial'\n        )\n        && signedIn();",
   ],
   [
     'G07',
     'distributors listed by any status',
     "|| resource.data.status == 'suspended'",
     '|| resource.data.status is string',
+  ],
+  [
+    'G08',
+    'distributors past due or active listed by their status',
+    "|| resource.data.status == 'trial'\n        )",
+    "|| resource.data.status in ['trial', 'active', 'pastDue']\n        )",
   ],
   [
     'X01',
@@ -4620,8 +4626,8 @@ const MUTANTS = [
   [
     'T90',
     'the count by someone other than the driver',
-    "\n            && request.auth.uid == before.driverUid\n            && order.status == 'delivered'",
-    "\n            && order.status == 'delivered'",
+    '\n            && request.auth.uid == before.driverUid\n            && after.lastDeliveredOrderId',
+    '\n            && after.lastDeliveredOrderId',
   ],
   [
     'T91',
@@ -4644,15 +4650,10 @@ const MUTANTS = [
   [
     'T94',
     'the count adds any number',
-    'return now[productId] == sold.get(productId, 0)\n',
-    'return now[productId] >= sold.get(productId, 0)\n',
+    'return counted == sold.get(productId, 0) + units',
+    'return counted >= sold.get(productId, 0) + units',
   ],
-  [
-    'T95',
-    'the count past the approved load',
-    '\n            && now[productId] <= approved[productId];',
-    ';',
-  ],
+  ['T95', 'the count past the approved load', ' && counted <= approved[productId];', ';'],
   ['T96', 'the count forgets the third line', '+ (ps[2] == productId ? qs[2] : 0)', '+ 0'],
   [
     'T130',

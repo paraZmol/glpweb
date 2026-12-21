@@ -11,7 +11,7 @@ export const ROLE_CHANGE_REACH =
   'Si tiene su panel abierto, el cambio le llega al momento: no necesita cerrar sesión ni volver a entrar. Si no, lo verá la próxima vez que abra su panel.';
 export const OFFLINE_TEXT = 'Sin conexión: para cambiar tu personal necesitas internet.';
 export const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver tu personal, pero no invitar ni cambiar a nadie hasta regularizar el plan. Sí puedes anular las invitaciones que esperan.';
+  'Tu distribuidora está en solo lectura: puedes ver tu personal, pero no invitar ni cambiar a nadie hasta activar el plan. Sí puedes anular las invitaciones que esperan.';
 export const FOUNDER_SEAL = 'Registró la distribuidora';
 export const OWNERS_BY_FOUNDER =
   'Solo quien registró la distribuidora cambia o desactiva a otro titular.';

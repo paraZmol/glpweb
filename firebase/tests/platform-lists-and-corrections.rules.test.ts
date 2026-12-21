@@ -25,7 +25,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PENDING_LISTINGS_LIMIT } from '../../src/domain/tenancy/constants';
+import { PENDING_LISTINGS_LIMIT, TRIAL_ENDING_DAYS } from '../../src/domain/tenancy/constants';
 import {
   ADMIN_UID,
   anonymous,
@@ -256,11 +256,17 @@ describe('a control document older than the copies', () => {
 // ---------------------------------------------------------------------------------------------
 // The lists of the platform panel.
 // ---------------------------------------------------------------------------------------------
-describe('lists of distributors — approved and suspended', () => {
+describe('lists of distributors — approved, suspended and on trial', () => {
   const controls = (db: Db, ...constraints: QueryConstraint[]) =>
     query(collectionGroup(db, 'private'), ...constraints);
   const approved = where('listingApproved', '==', true);
   const suspended = where('status', '==', 'suspended');
+  /** The list of trials that end within seven days, as the repository asks for it (PLAN 9.1a). */
+  const trialEnding = (): QueryConstraint[] => [
+    where('status', '==', 'trial'),
+    where('trialEndsAt', '<=', daysFromNow(TRIAL_ENDING_DAYS)),
+    orderBy('trialEndsAt'),
+  ];
   const paths = (d: string[]) => d.map((id) => `distributors/${id}/private/control`).sort();
 
   it('lets the admin list the approved ones, with their names, in a bounded query', async () => {
@@ -295,8 +301,31 @@ describe('lists of distributors — approved and suspended', () => {
     );
   });
 
+  it('lets the admin list the trials that end soon or are over, by their end', async () => {
+    await seedDoc(
+      env,
+      `distributors/${PENDING}/private/control`,
+      controlDoc('owner-pending', {
+        trialEndsAt: daysFromNow(3),
+        slug: WORLD.pending.slug,
+        ...old,
+      }),
+    );
+
+    const found = await assertSucceeds(
+      getDocs(controls(admin(), ...trialEnding(), limit(PENDING_LISTINGS_LIMIT))),
+    );
+
+    // Not `trial`, which has ten days left.
+    expect(found.docs.map((snapshot) => snapshot.ref.path)).toEqual([
+      `distributors/${WORLD.expired.d}/private/control`,
+      `distributors/${PENDING}/private/control`,
+    ]);
+  });
+
   it.each([
     ['the approved ones', approved],
+    ['the ones on trial', where('status', '==', 'trial')],
     ['the suspended ones', suspended],
   ])('never returns a settings document among %s', async (_case, filter) => {
     const found = await getDocs(controls(admin(), filter, limit(PENDING_LISTINGS_LIMIT)));
@@ -309,6 +338,12 @@ describe('lists of distributors — approved and suspended', () => {
     ['the approved ones above the cap', () => [approved, limit(PENDING_LISTINGS_LIMIT + 1)]],
     ['the suspended ones without a limit', () => [suspended]],
     ['the suspended ones above the cap', () => [suspended, limit(PENDING_LISTINGS_LIMIT + 1)]],
+    ['the trials without a limit', () => trialEnding()],
+    ['the trials above the cap', () => [...trialEnding(), limit(PENDING_LISTINGS_LIMIT + 1)]],
+    [
+      'those with an end of trial, whatever their status',
+      () => [...trialEnding().slice(1), limit(10)],
+    ],
     ['everything, with a limit', () => [limit(10)]],
     ['everything, ordered by date', () => [orderBy('createdAt'), limit(10)]],
     ['those with another status', () => [where('status', '==', 'active'), limit(10)]],
@@ -325,15 +360,19 @@ describe('lists of distributors — approved and suspended', () => {
     ['an anonymous visitor', () => anonymous(env)],
     ['a customer', () => verified(env, CUSTOMER_UID)],
     ['the owner of an approved distributor', () => verified(env, 'owner-a')],
+    ['the dispatcher of an approved distributor', () => verified(env, 'dispatcher-a')],
     ['the driver of an approved distributor', () => verified(env, 'driver-a')],
+    ['the owner of a trial that is over', () => verified(env, 'owner-expired')],
     ['the owner of a suspended distributor', () => verified(env, 'owner-suspended')],
     ['the owner of a listing that waits', () => verified(env, 'owner-pending')],
-  ])('blocks %s from both lists, also one row at a time', async (_who, connect) => {
+  ])('blocks %s from every list, also one row at a time', async (_who, connect) => {
     const db = connect();
 
     await assertFails(getDocs(controls(db, approved, limit(PENDING_LISTINGS_LIMIT))));
     await assertFails(getDocs(controls(db, approved, limit(1))));
     await assertFails(getDocs(controls(db, suspended, limit(1))));
+    await assertFails(getDocs(controls(db, ...trialEnding(), limit(PENDING_LISTINGS_LIMIT))));
+    await assertFails(getDocs(controls(db, ...trialEnding(), limit(1))));
   });
 
   it('blocks an owner from listing the private documents of its own distributor', async () => {

@@ -3,7 +3,7 @@ import { PLATFORM_LIST_FILTERS, type PlatformListFilter } from '@/domain/tenancy
 import { cn } from '@/lib/utils';
 import { FILTER_COPY, platformListPath } from './listing-labels';
 
-/** The three lists of the panel. Links, so the choice lives in the address and survives a visit. */
+/** The lists of the panel. Links, so the choice lives in the address and survives a visit. */
 export function ListFilter({ current }: { current: PlatformListFilter }) {
   return (
     <nav aria-label="Listas de distribuidoras" className="mb-3 flex flex-wrap gap-2">

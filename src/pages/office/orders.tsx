@@ -26,7 +26,7 @@ import { useOrdersBoard } from './use-orders-board';
 import { usePhoneGuard } from './use-phone-guard';
 
 const PLAN_READ_ONLY =
-  'Tu distribuidora está en solo lectura: puedes ver los pedidos, pero no tomar ni cambiar ninguno hasta regularizar el plan.';
+  'Tu distribuidora está en solo lectura: puedes ver los pedidos, pero no tomar ni cambiar ninguno hasta activar el plan.';
 
 function OrdersPageSkeleton() {
   return (

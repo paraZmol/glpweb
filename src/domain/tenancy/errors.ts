@@ -1,4 +1,5 @@
 import type { FieldIssue } from './field-checks';
+import type { DistributorStatus } from './types';
 
 /** Base of the errors a screen is expected to translate into a message. */
 export class DomainError extends Error {
@@ -84,6 +85,16 @@ export class AddressNotFoundError extends DomainError {
 export class StaleReviewError extends DomainError {
   constructor(options?: ErrorOptions) {
     super('The listing changed while it was being reviewed', options);
+  }
+}
+
+/**
+ * The change of plan does not apply to where the distributor stands now, usually because another
+ * platform admin changed it a moment before: nothing was written (PLAN 9.2a).
+ */
+export class StatusChangeRefusedError extends DomainError {
+  constructor(readonly status: DistributorStatus) {
+    super(`The change does not apply to a distributor that is "${status}"`);
   }
 }
 

@@ -17,7 +17,7 @@ test.skip(
 
 const TERMS_BOX = /Acepto los Términos y condiciones/;
 const PRIVACY_BOX = /Leí la Política de privacidad/;
-const CURRENT_TERMS = '0.9';
+const CURRENT_TERMS = '0.10';
 const CURRENT_PRIVACY = '0.11';
 /** Every signed-in address somebody could type to skip a pending step. */
 const WAYS_AROUND = ['/inicio', '/pedidos', '/cuenta', '/distribuidora/nueva', '/central', '/app'];
@@ -91,7 +91,17 @@ for (const [profile, title] of PENDING_ACCEPTANCES) {
     await page.getByRole('checkbox', { name: PRIVACY_BOX }).check();
     await page.getByRole('button', { name: 'Aceptar y continuar' }).click();
 
-    await expect(page).toHaveURL(/\/inicio$/);
+    // Failed once on GitHub only (2026-12-21) and never here, even with a slowed browser: if it
+    // happens again, the annotation says what the screen showed instead of /inicio.
+    await expect(page)
+      .toHaveURL(/\/inicio$/)
+      .catch(async (error: Error) => {
+        const shown = await page
+          .locator('main')
+          .innerText()
+          .catch(() => '(no main)');
+        throw new Error(`${error.message}\nOn screen: ${shown.slice(0, 600)}`);
+      });
     await expect(heading(page)).toContainText('Hola');
     expect(await readDocument(`users/${account.uid}`)).toMatchObject({
       terms: { version: CURRENT_TERMS },

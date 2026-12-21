@@ -306,7 +306,7 @@ const OLD = { version: '0.1', acceptedAt: new Date(Date.now() - 60_000) };
 
 for (const [terms, privacy] of [
   ['0.0', '0.0'],
-  ['0.8', '0.9'],
+  ['0.9', '0.10'],
 ]) {
   test(`a driver on terms ${terms} and privacy ${privacy} goes through the new ones and lands on /reparto`, async ({
     actors,
@@ -318,7 +318,7 @@ for (const [terms, privacy] of [
       privacy: { ...OLD, version: privacy },
     });
     // The account never held the current editions: no line of history for them either.
-    await deleteDocument(`users/${uno.uid}/acceptances/terms-0.9`);
+    await deleteDocument(`users/${uno.uid}/acceptances/terms-0.10`);
     await deleteDocument(`users/${uno.uid}/acceptances/privacy-0.11`);
     // What the app left when that edition was accepted: one line of history per text.
     await writeDocument(`users/${uno.uid}/acceptances/terms-${terms}`, {
@@ -344,7 +344,7 @@ for (const [terms, privacy] of [
     await expect(page).toHaveURL(/\/reparto$/);
     await expect(h1(page, /./)).toBeVisible();
     expect(await readDocument(`users/${uno.uid}`)).toMatchObject({
-      terms: { version: '0.9' },
+      terms: { version: '0.10' },
       privacy: { version: '0.11' },
     });
     expect(driver.errors).toEqual([]);
@@ -361,7 +361,7 @@ test('a customer whose terms became outdated with the form open is not left with
   await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
   await patchDocument(`users/${account.uid}`, { terms: OLD, privacy: OLD });
   // As a new edition leaves it: never accepted, so no line of history for the current ones.
-  await deleteDocument(`users/${account.uid}/acceptances/terms-0.9`);
+  await deleteDocument(`users/${account.uid}/acceptances/terms-0.10`);
   await deleteDocument(`users/${account.uid}/acceptances/privacy-0.11`);
   await button(page, ORDER_BUTTON).click();
   await expect(rawError(page)).toHaveCount(0);

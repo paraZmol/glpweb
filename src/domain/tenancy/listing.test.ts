@@ -18,6 +18,7 @@ import { DISTRIBUTOR_STATUSES, type DistributorStatus } from './types';
 const NOW = new Date('2026-10-11T12:00:00Z');
 const LATER = new Date('2026-10-20T12:00:00Z');
 const BEFORE = new Date('2026-10-01T12:00:00Z');
+const FAR = new Date('2026-12-01T12:00:00Z');
 
 const control = (status: DistributorStatus, trialEndsAt: Date, listingApproved: boolean) => ({
   status,
@@ -110,7 +111,7 @@ describe('lists of the platform', () => {
     ['suspended', false, ['inReview', 'suspended']],
   ] as const)('a %s distributor, approved %s, shows in %j', (status, listingApproved, expected) => {
     const listed = PLATFORM_LIST_FILTERS.filter((filter) =>
-      isInPlatformList({ status, listingApproved }, filter),
+      isInPlatformList({ status, listingApproved, trialEndsAt: FAR }, filter, NOW),
     );
 
     expect(listed).toEqual(expected);
@@ -133,11 +134,36 @@ describe('lists of the platform', () => {
   it('always looks for a distributor in a list that shows it', () => {
     for (const status of DISTRIBUTOR_STATUSES) {
       for (const listingApproved of [true, false]) {
-        const listed = { status, listingApproved };
+        const listed = { status, listingApproved, trialEndsAt: FAR };
 
-        expect(isInPlatformList(listed, platformListOf(listed))).toBe(true);
+        expect(isInPlatformList(listed, platformListOf(listed), NOW)).toBe(true);
       }
     }
+  });
+});
+
+// PLAN 9.1a
+describe('the list of trials that end soon', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const shows = (status: DistributorStatus, msLeft: number, listingApproved = true) =>
+    isInPlatformList(
+      { status, listingApproved, trialEndsAt: new Date(NOW.getTime() + msLeft) },
+      'trialEnding',
+      NOW,
+    );
+
+  it.each([
+    ['7 days left', 7 * DAY_MS, true],
+    ['7 days and a second left', 7 * DAY_MS + 1000, false],
+    ['nothing left', 0, true],
+    ['the trial long over', -400 * DAY_MS, true],
+  ])('with %s → %s', (_case, msLeft, expected) => {
+    expect(shows('trial', msLeft)).toBe(expected);
+    expect(shows('trial', msLeft, false)).toBe(expected);
+  });
+
+  it.each(['active', 'pastDue', 'suspended'] as const)('never shows a %s one', (status) => {
+    expect(shows(status, DAY_MS)).toBe(false);
   });
 });
 

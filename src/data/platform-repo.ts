@@ -8,6 +8,7 @@ import {
   limit,
   orderBy,
   query,
+  type QueryConstraint,
   type QueryDocumentSnapshot,
   runTransaction,
   serverTimestamp,
@@ -21,6 +22,7 @@ import { PENDING_LISTINGS_LIMIT, PLATFORM_LIST_PAGE_SIZE } from '../domain/tenan
 import { StaleReviewError } from '../domain/tenancy/errors';
 import { isOpenToPublic, noteTextFor, type PlatformListFilter } from '../domain/tenancy/listing';
 import { isSameReviewVersion, type ReviewVersion } from '../domain/tenancy/review-version';
+import { trialEndingLimit } from '../domain/tenancy/status';
 import type {
   DistributorControl,
   DistributorPrivateSettings,
@@ -104,12 +106,20 @@ export function listPendingListings(options: { limit?: number } = {}): Promise<P
   });
 }
 
-/** The one filter each list sends; the rules accept these three and no other. */
-const LIST_FILTERS = {
-  inReview: () => where('listingApproved', '==', false),
-  approved: () => where('listingApproved', '==', true),
-  suspended: () => where('status', '==', 'suspended'),
-} satisfies Record<PlatformListFilter, () => unknown>;
+/**
+ * What each list asks for, in its order; the rules accept these filters and no other. Each one
+ * needs its composite index in firebase/firestore.indexes.json.
+ */
+const LIST_QUERIES: Record<PlatformListFilter, (now: Date) => QueryConstraint[]> = {
+  inReview: () => [where('listingApproved', '==', false), orderBy('createdAt')],
+  approved: () => [where('listingApproved', '==', true), orderBy('createdAt')],
+  suspended: () => [where('status', '==', 'suspended'), orderBy('createdAt')],
+  trialEnding: (now) => [
+    where('status', '==', 'trial'),
+    where('trialEndsAt', '<=', trialEndingLimit(now)),
+    orderBy('trialEndsAt'),
+  ],
+};
 
 /** Where a page ended. Opaque: hand it back to `listDistributors` to read the next one. */
 export interface PageCursor {
@@ -128,10 +138,13 @@ export interface DistributorListRequest {
   after?: PageCursor | null;
   /** At most `PLATFORM_LIST_PAGE_SIZE`. */
   pageSize?: number;
+  /** Device time, the current one by default. Only read by `trialEnding`. */
+  now?: Date;
 }
 
 /**
- * Platform admin only: one page of the distributors in a given standing, oldest first — the
+ * Platform admin only: one page of the distributors in a given standing, oldest first (the
+ * trials that end soon, by their end: the ones already over come first) — the
  * way to reach one that is already approved or suspended (PLAN 2.11). The name and the link come
  * in the control document, so nothing else is read.
  * Cost: one read per row plus one (the query asks for one row more to know whether a next page
@@ -143,8 +156,7 @@ export function listDistributors(request: DistributorListRequest): Promise<Distr
   return guarded(async () => {
     const page = query(
       controls(),
-      LIST_FILTERS[request.filter](),
-      orderBy('createdAt'),
+      ...LIST_QUERIES[request.filter](request.now ?? new Date()),
       ...from,
       limit(size + 1),
     );
@@ -351,13 +363,14 @@ export function returnListingToReview(d: string, note: string): Promise<void> {
 }
 
 /**
- * Platform admin only: changes where a distributor stands (suspend, reactivate, mark past due)
- * and, in the same transaction, the public "takes orders" flag that follows from it. The rules
+ * Platform admin only: changes where a distributor stands (suspend, reactivate, activate, mark past
+ * due) and, in the same transaction, the public "takes orders" flag that follows from it. The rules
  * refuse a status change that would leave the two documents disagreeing. A distributor that is
  * suspended stops being readable by visitors at once: its name and phones leave with the flag.
  * The approval of its listing, its note and the mark of a correction are not touched. `next`
  * is the new status, or a function that
- * chooses it from the control document read inside the transaction.
+ * chooses it from the control document read inside the transaction, again if another admin
+ * writes it meanwhile; what that function throws reaches the caller and nothing is written.
  * `now` is the device time: within seconds of the end of a trial the rules may disagree with it
  * and refuse; trying again settles it. Returns false when the distributor does not exist.
  * Cost: 1 read + 2 writes, plus 5 lookups by the rules over 4 documents.

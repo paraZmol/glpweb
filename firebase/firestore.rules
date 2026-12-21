@@ -603,7 +603,7 @@ service cloud.firestore {
     // Acceptance of the terms (docs/legal). Same list as TERMS_VERSIONS in
     // src/domain/legal/versions.ts.
     function acceptedTermsVersions() {
-      return ['0.9'];
+      return ['0.10'];
     }
 
     // Same list as PRIVACY_VERSIONS in src/domain/legal/versions.ts.
@@ -3855,8 +3855,9 @@ service cloud.firestore {
     }
 
     // The lists of the platform panel: collection-group queries over the control documents.
-    // Each must carry a limit and one of three filters: `listingApproved == false` (waiting for
-    // review), `listingApproved == true` (approved) or `status == 'suspended'`. Only control
+    // Each must carry a limit and one of four filters: `listingApproved == false` (waiting for
+    // review), `listingApproved == true` (approved), `status == 'suspended'` or
+    // `status == 'trial'` (PLAN 9.1a: the app adds the end of the trial to it). Only control
     // documents have those fields, so the settings documents never match. A query without a
     // filter on one of them is refused (a filter that names both values of `listingApproved`
     // is accepted: it is two of these lists in one bounded query).
@@ -3867,6 +3868,7 @@ service cloud.firestore {
           resource.data.listingApproved == false
           || resource.data.listingApproved == true
           || resource.data.status == 'suspended'
+          || resource.data.status == 'trial'
         )
         && isPlatformAdmin();
     }

@@ -1,6 +1,6 @@
 # Términos y condiciones de Hornilla
 
-> **BORRADOR v0.9 (2026-12-16) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.10 (2026-12-21) — pendiente de revisión por un profesional antes del lanzamiento.**
 > Los datos entre corchetes se completan cuando exista la razón social. Este texto se muestra en
 > la aplicación marcado como borrador en revisión (paso 2.7 del plan) y su número de versión queda
 > registrado con cada aceptación. Mientras queden corchetes en la sección 1 no debe registrarse a
@@ -243,22 +243,33 @@ ficha espera la revisión de Hornilla y todavía no se muestra. Para la prueba n
 ni otro medio de pago: sin un plan contratado por la distribuidora, Hornilla no cobra nada al
 terminar la prueba.
 
-Al terminar el periodo de prueba sin un plan activo, o si Hornilla suspende a la distribuidora,
-su panel queda en solo lectura: no puede recibir pedidos ni cambiar sus datos hasta regularizar
-su situación. También deja de mostrarse en el buscador y su página propia deja de poder verse:
-quien abra su enlace no encuentra la página ni sus datos de contacto, y solo la ven su personal y
-Hornilla. Cuando Hornilla la suspende, eso ocurre en el momento. Cuando la causa es el fin de la
-prueba, ocurre en cuanto alguien de su personal abre el panel o Hornilla revisa la ficha, y hasta
-entonces puede seguir apareciendo aunque ya no reciba pedidos.
+Al terminar el periodo de prueba sin un plan activo, si queda pendiente un pago del plan
+contratado o si Hornilla suspende a la distribuidora, su panel queda en solo lectura: no puede
+recibir pedidos ni cambiar sus datos hasta regularizar su situación. También deja de mostrarse
+en el buscador y su página propia deja de poder verse: quien abra su enlace no encuentra la
+página ni sus datos de contacto, y solo la ven su personal y Hornilla. Cuando Hornilla la
+suspende o marca un pago pendiente, eso ocurre en el momento. Cuando la causa es el fin de la
+prueba, ocurre en cuanto alguien de su personal abre el panel o la administración de Hornilla
+revisa las pruebas por vencer, y hasta entonces puede seguir apareciendo aunque ya no reciba
+pedidos.
+
+Desde 7 días antes del fin de la prueba, y mientras la prueba esté terminada o haya un pago
+pendiente, la pantalla de inicio del panel lo avisa a sus titulares y a su central. Ese aviso
+solo se ve dentro de la aplicación: Hornilla no lo envía por correo ni por otro medio. Hornilla
+activa el plan y marca o quita un pago pendiente a mano: no hay cobros automáticos y la
+aplicación no guarda ningún medio de pago. [Antes de marcar un pago pendiente, Hornilla avisa a
+la distribuidora con (plazo por definir) de anticipación por (medio por definir).] Al pagar lo
+pendiente, Hornilla vuelve a activar el plan y la distribuidora vuelve a operar y, si su ficha
+está aprobada, a mostrarse.
 
 Mientras la distribuidora está aprobada y puede operar, su ficha es pública: cualquiera puede ver
 su nombre, su enlace, el teléfono y el WhatsApp del negocio, su dirección y la ubicación de su
 planta, su zona de reparto, su horario, sus marcas, productos y precios, el enlace a su Libro de
 Reclamaciones virtual si lo dio, su tope de balones por pedido y las fechas en que se registró y en que cambió su ficha por última vez. El registro avisa de los
 principales antes de crear la distribuidora. Su situación con Hornilla (revisión, prueba, plan,
-pagos o suspensión), su RUC, su razón social y su número de registro de Osinergmin (Registro de
-Hidrocarburos) no son públicos: los ven solo quien registró la distribuidora y la administración
-de Hornilla. Mientras la ficha está aprobada, esos tres datos no pueden cambiarse desde la
+pagos o suspensión) no es pública: la ven su personal y la administración de Hornilla. Su RUC, su
+razón social y su número de registro de Osinergmin (Registro de Hidrocarburos) tampoco son
+públicos: los ven solo quien registró la distribuidora y la administración de Hornilla. Mientras la ficha está aprobada, esos tres datos no pueden cambiarse desde la
 aplicación: se corrigen por el canal de la sección 8. El detalle está en la Política de
 privacidad.
 
@@ -287,6 +298,7 @@ requieren aceptación para seguir usándola.
 Estos términos se rigen por las leyes de la República del Perú.
 
 ## Historial de cambios
+- 0.10 (2026-12-21): fase 9 del plan (activación del plan y avisos; sustituye a la 0.9, que deja de poder aceptarse). Sección 10: el pago pendiente del plan contratado es una tercera causa de solo lectura, con las mismas consecuencias que el fin de la prueba y la suspensión, y ocurre en el momento en que Hornilla lo marca; el aviso en la pantalla de inicio del panel a titulares y central (desde 7 días antes del fin de la prueba, con la prueba terminada o con un pago pendiente), solo dentro de la aplicación; Hornilla activa el plan y marca o quita el pago pendiente a mano, sin cobros automáticos ni medios de pago guardados; el aviso previo a marcar un pago pendiente queda por definir. Corrige quién ve la situación de la distribuidora con Hornilla: todo su personal (la 0.9 decía «solo quien registró la distribuidora», en contra de la Política de privacidad); el RUC, la razón social y el registro de Osinergmin siguen viéndolos solo quien la registró y la administración de Hornilla.
 - 0.9 (2026-12-16): fase 5 del plan (jornada, cobro y liquidación; sustituye a la 0.8, que deja de poder aceptarse; antes estos cambios figuraban dentro de la 0.8). Sección 5, punto 10: el número de Yape o Plin de la distribuidora, que Hornilla no comprueba, el pago directo a ella y que Hornilla no emite comprobante (se pide a la distribuidora). Sección 10: la jornada y la liquidación son registros internos, quién los ve, que el titular puede corregir los kilometrajes al liquidar (se guardan el declarado y el final) y que lo que la distribuidora haga con ellos respecto de su personal lo decide y responde ella.
 - 0.8 (2026-12-13): decisiones del usuario del 2026-12-13 (pasos 4.2, 4.4 y 4.6 del plan). La nota
   inicial dice qué funciona hoy: direcciones, promociones, pedidos por teléfono, salida de los

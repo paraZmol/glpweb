@@ -22,6 +22,9 @@ const VARIANTS = {
   ink: 'bg-foreground text-background hover:bg-foreground/90',
   soft: 'bg-primary-soft text-primary-text hover:bg-primary-soft hover:brightness-97',
   line: 'bg-card text-foreground inset-ring-[1.5px] inset-ring-border hover:bg-muted',
+  /** A delicate decision (it stops a business): destructive text and contour, never a fill. */
+  danger:
+    'bg-card text-destructive inset-ring-[1.5px] inset-ring-destructive hover:bg-destructive/10',
   /** Low-emphasis text action; underlined so it never depends on colour alone. */
   quiet:
     'bg-transparent text-foreground underline underline-offset-4 hover:bg-muted [&>span]:underline [&>span]:underline-offset-4',

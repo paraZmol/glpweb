@@ -18,6 +18,12 @@ const TONES = {
     role: 'status',
     box: 'bg-[color-mix(in_srgb,var(--state-paused)_16%,var(--card))] text-state-paused-text',
   },
+  /** Nothing failed, but something is stopped (the office is read-only): more than a warning. */
+  danger: {
+    icon: TriangleAlert,
+    role: 'status',
+    box: 'bg-[color-mix(in_srgb,var(--state-danger)_14%,var(--card))] text-state-danger-text',
+  },
   /** It worked. */
   success: {
     icon: CircleCheck,
@@ -45,7 +51,7 @@ export function InlineAlert({ tone, children, className }: InlineAlertProps) {
       )}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" strokeWidth={ICON_STROKE} />
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

@@ -3,6 +3,8 @@
 // tests in firebase/tests read these constants, so a mismatch fails the build.
 
 export const TRIAL_DAYS = 30;
+/** From how many days left a trial is said to end soon (PLAN 9.1a, 9.3a). Not in the rules. */
+export const TRIAL_ENDING_DAYS = 7;
 export const MAX_DISTRIBUTORS_PER_ACCOUNT = 3;
 
 export const DISTRIBUTOR_NAME_MIN_LENGTH = 2;

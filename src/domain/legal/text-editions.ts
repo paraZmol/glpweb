@@ -76,6 +76,11 @@ export const LEGAL_TEXT_EDITIONS: Record<LegalTextId, readonly LegalTextEdition[
       publishedOn: '2026-12-16',
       sha256: '3b8f91a8b15098df98eccbf984819553d2a8f63048cabca5fceb461f44839187', // public-ok: SHA-256 fingerprint of docs/legal/terminos.md, not a phone
     },
+    {
+      version: '0.10',
+      publishedOn: '2026-12-21',
+      sha256: 'bf0278b9eee9e1243dbc27b0b65e25b3ed25d8af33ee778e0f6216d0e8e57251',
+    },
   ],
   privacy: [
     {

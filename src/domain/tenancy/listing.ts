@@ -1,6 +1,6 @@
 import { REVIEW_NOTE_MAX_LENGTH } from './constants';
 import { checkText, type Validated } from './field-checks';
-import { isWritable } from './status';
+import { isWritable, trialEndingLimit } from './status';
 import type { DistributorControl, DistributorStatus, ReviewNoteDocument } from './types';
 
 type ListingInput = Pick<DistributorControl, 'status' | 'trialEndsAt' | 'listingApproved'>;
@@ -67,24 +67,34 @@ export function noteTextFor(
 
 /**
  * The filters of the platform's list of distributors. `approved` includes the approved ones
- * that are suspended; `suspended` includes the suspended ones that were never approved.
+ * that are suspended; `suspended` includes the suspended ones that were never approved;
+ * `trialEnding` holds the trials that end within `TRIAL_ENDING_DAYS` days or are already over,
+ * approved or not (PLAN 9.1a).
  */
-export const PLATFORM_LIST_FILTERS = ['inReview', 'approved', 'suspended'] as const;
+export const PLATFORM_LIST_FILTERS = ['inReview', 'approved', 'trialEnding', 'suspended'] as const;
 export type PlatformListFilter = (typeof PLATFORM_LIST_FILTERS)[number];
 
-type ListedControl = Pick<DistributorControl, 'status' | 'listingApproved'>;
-
 /** Whether a distributor shows in one list of the platform. The repository asks the same. */
-export function isInPlatformList(control: ListedControl, filter: PlatformListFilter): boolean {
+export function isInPlatformList(
+  control: ListingInput,
+  filter: PlatformListFilter,
+  now: Date,
+): boolean {
   if (filter === 'suspended') return control.status === 'suspended';
+  if (filter === 'trialEnding') {
+    return control.status === 'trial' && control.trialEndsAt <= trialEndingLimit(now);
+  }
   return control.listingApproved === (filter === 'approved');
 }
 
 /**
  * The list a distributor is looked for in when nothing says which: a suspended one among the
  * suspended (it is where it can be reactivated), else by whether its listing is approved.
+ * Never `trialEnding`: every trial in it is in one of those too.
  */
-export function platformListOf(control: ListedControl): PlatformListFilter {
+export function platformListOf(
+  control: Pick<DistributorControl, 'status' | 'listingApproved'>,
+): PlatformListFilter {
   if (control.status === 'suspended') return 'suspended';
   return control.listingApproved ? 'approved' : 'inReview';
 }
@@ -125,9 +135,9 @@ export function hasReadOnlyDistributor(
 }
 
 /**
- * The status a suspended or past-due distributor returns to when a platform admin reactivates
- * it: back on its trial while the trial still runs, otherwise `active` (the admin is saying it
- * is in good standing).
+ * The status a suspended distributor returns to when a platform admin reactivates it: back on
+ * its trial while the trial still runs, otherwise `active` (the admin is saying it is in good
+ * standing).
  */
 export function statusAfterReactivation(
   control: Pick<DistributorControl, 'trialEndsAt'>,

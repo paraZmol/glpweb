@@ -41,8 +41,9 @@ function BackToList({ filter }: { filter: PlatformListFilter }) {
 }
 
 /**
- * `/plataforma` (PLAN 2.11): the distributors of the platform in three lists — the listings that
- * wait for its review (the one it opens on), the approved ones and the suspended ones — and, for
+ * `/plataforma` (PLAN 2.11, 9.1a): the distributors of the platform in four lists — the listings
+ * that wait for its review (the one it opens on), the approved ones, the trials that end within
+ * a week or are over, and the suspended ones — and, for
  * the one that is open, everything needed to decide. The list is chosen with `?estado=` and
  * gives the screen its title; a distributor opened by its address brings its own list. Phone:
  * the list, then the distributor on its own screen, titled as a review (a list title over a
@@ -78,9 +79,10 @@ export function PlatformHomePage() {
           )
         }
       />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]">
         {showsList && (
-          // Desktop: the list stays beside the review and scrolls inside its own panel.
+          // Desktop: the list stays beside the review and scrolls inside its own panel. From
+          // 1280 px it is wide enough for a row's days-left chip and its listing chip on one line.
           <Panel
             dense
             className="lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:flex lg:max-h-[calc(100dvh-11rem)] lg:flex-col lg:p-4"
