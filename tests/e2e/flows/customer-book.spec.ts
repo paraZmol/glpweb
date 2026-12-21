@@ -1,0 +1,150 @@
+import { expect, type Page } from '@playwright/test';
+import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
+import { placePin } from '../support/central-pin';
+import { patchDocument, readDocument, writeDocument } from '../support/emulator-admin';
+import { stubMapServices } from '../support/order-fixtures';
+import {
+  approveShiftOf,
+  carrying,
+  h1,
+  ownShop,
+  pendingCards,
+  staffOf,
+} from '../support/own-shop-orders';
+import { signInAs } from '../support/sign-in';
+
+test.skip(
+  process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
+  'Needs the seeded emulators with ordering open: run with E2E_EMULATORS=true',
+);
+runOncePerActorDevices();
+test.slow();
+
+// PLAN 4.9: the book of customers. The central keeps a caller with the order, the next call
+// fills itself in, the driver at the door of a phone order saves its point, and the book edits
+// and deletes. EVERYTHING HERE IS INVENTED.
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const INFORMED = 'Ya le avisé a la persona que sus datos se anotan.';
+const SAVE = 'Guardar en la libreta de clientes';
+const CALLER = { name: 'Z. Libreta Flujo', phone: '900000073', address: 'Jr. Libreta 12' };
+
+async function openPhoneOrder(page: Page) {
+  await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
+  await expect(page.getByLabel('Nombre de quien llama')).toBeFocused();
+}
+
+test('a caller kept in the book fills the next call, and the driver at the door saves its point', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  const central = await staffOf(actors, shop, 'central', '/central');
+  const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  const door = { latitude: shop.plant.latitude + 0.002, longitude: shop.plant.longitude + 0.001 };
+  await driver.context.grantPermissions(['geolocation']);
+  await driver.context.setGeolocation(door);
+  await stubMapServices(central.page);
+  await central.page.goto('/central/pedidos');
+  await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+
+  // First call: the person says yes to the book, so the box is ticked (it starts unticked).
+  await openPhoneOrder(central.page);
+  await central.page.getByLabel('Nombre de quien llama').fill(CALLER.name);
+  await central.page.getByLabel('Celular').fill(CALLER.phone);
+  await central.page.getByLabel('Dirección', { exact: true }).fill(CALLER.address);
+  await central.page.getByLabel('Referencia (opcional)').fill('Reja negra');
+  await button(central.page, 'Agregar Balón 10 kg Marca Flujo, recarga').click();
+  await placePin(central.page, `${shop.plant.latitude}, ${shop.plant.longitude}`);
+  await central.page.getByLabel(INFORMED).check();
+  await expect(central.page.getByLabel(SAVE)).not.toBeChecked();
+  await central.page.getByLabel(SAVE).check();
+  await button(central.page, 'Registrar pedido').click();
+  await expect(central.page.getByText(/^Registraste el pedido #/)).toBeVisible();
+  const cardPath = `distributors/${shop.id}/customers/${CALLER.phone}`;
+  expect(await readDocument(cardPath)).toMatchObject({
+    name: CALLER.name,
+    addressLine: CALLER.address,
+    reference: 'Reja negra',
+  });
+  // PLAN 4.9: a point is saved again 30 s after the last one at the soonest; the call was not now.
+  await patchDocument(cardPath, { pointAt: new Date(Date.now() - 60_000) });
+
+  // The driver takes it to the door and saves the point there: it says why before the GPS.
+  await pendingCards(driver.page)
+    .first()
+    .getByRole('button', { name: /^Aceptar/ })
+    .click();
+  await expect(button(driver.page, /Estoy en la puerta/)).toHaveCount(0);
+  await button(driver.page, 'Voy en camino').click();
+  await button(driver.page, 'Llegué').click();
+  await expect(carrying(driver.page, 'Llegaste')).toBeVisible();
+  await button(driver.page, 'Estoy en la puerta: guardar este punto').click();
+  await expect(driver.page.getByText(/toma una sola vez la ubicación/)).toBeVisible();
+  await button(driver.page, 'Tomar la ubicación').click();
+  await expect(driver.page.getByText('Punto guardado.')).toBeVisible();
+  await expect(button(driver.page, /^Entregado/)).toBeVisible();
+  await expect
+    .poll(async () => (await readDocument(cardPath))?.point)
+    .toEqual({ lat: door.latitude, lng: door.longitude });
+
+  // The next call: the name was typed first, so using the card asks before replacing it.
+  await openPhoneOrder(central.page);
+  await central.page.getByLabel('Nombre de quien llama').fill('Otra persona');
+  await central.page.getByLabel('Celular').fill('900 000 073');
+  await expect(central.page.getByText(/Este número está en la libreta/)).toBeVisible();
+  await button(central.page, `Usar los datos de ${CALLER.name}`).click();
+  await button(central.page, 'Reemplazar').click();
+  await expect(central.page.getByLabel('Nombre de quien llama')).toHaveValue(CALLER.name);
+  await expect(central.page.getByLabel('Dirección', { exact: true })).toHaveValue(CALLER.address);
+  await expect(central.page.getByLabel('Referencia (opcional)')).toHaveValue('Reja negra');
+  await expect(central.page.getByText(/^Coordenadas: /)).toBeVisible();
+  await expect(central.page.getByText(/compáralos con lo que diga la persona/)).toBeVisible();
+  expect([central, driver].flatMap((person) => person.errors)).toEqual([]);
+});
+
+test('the owner edits and deletes a card in the book, and a driver cannot open it', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const phone = '900000074';
+  const cardPath = `distributors/${shop.id}/customers/${phone}`;
+  const at = new Date();
+  await writeDocument(cardPath, {
+    phone,
+    name: 'Z. Ficha Flujo',
+    addressLine: 'Av. Ficha 3',
+    reference: null,
+    point: null,
+    pointBy: null,
+    pointAt: null,
+    updatedBy: shop.founder.uid,
+    updatedAt: at,
+    consentBy: shop.founder.uid,
+    consentAt: at,
+    lastOrderAt: at,
+  });
+  const owner = await actors.open(DESKTOP);
+  await signInAs(owner.page, shop.founder, '/central');
+  await owner.page.goto('/central/pedidos');
+  await button(owner.page, 'Libreta').click();
+  await expect(owner.page.getByRole('heading', { name: /^Libreta de clientes de / })).toBeVisible();
+  await button(owner.page, 'Editar la ficha de Z. Ficha Flujo').click();
+  await owner.page.getByLabel('Referencia (opcional)').fill('Tercer piso');
+  await button(owner.page, 'Guardar ficha').click();
+  await expect(owner.page.getByText('Ficha guardada.')).toBeVisible();
+  await expect.poll(async () => (await readDocument(cardPath))?.reference).toBe('Tercer piso');
+
+  await button(owner.page, 'Borrar la ficha de Z. Ficha Flujo').click();
+  await button(owner.page, 'Borrar de la libreta').click();
+  await expect(owner.page.getByText('Ficha borrada.')).toBeVisible();
+  await expect.poll(() => readDocument(cardPath)).toBeNull();
+  await expect(owner.page.getByText('La libreta está vacía.')).toBeVisible();
+
+  const driver = await actors.open(PHONE);
+  await signInAs(driver.page, shop.person('uno'), '/reparto');
+  await driver.page.goto('/central/pedidos');
+  await expect(h1(driver.page, 'Esta parte no es para tu cuenta.')).toBeVisible();
+  await expect(driver.page.getByText('Libreta')).toHaveCount(0);
+  expect([owner, driver].flatMap((person) => person.errors)).toEqual([]);
+});
