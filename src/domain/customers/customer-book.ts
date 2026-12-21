@@ -3,10 +3,7 @@
 // phone number; firebase/firestore.rules (`customers`) holds the same conditions.
 import { type GeoPoint, isValidGeoPoint } from '../geo/distance';
 import type { ContactDetails } from '../orders/contact';
-import type { Order } from '../orders/order';
-import { isWithDriver } from '../orders/status';
 import { isValidPeruvianMobile, normalizePeruvianMobile } from '../tenancy/contact';
-import { DomainError } from '../tenancy/errors';
 import {
   checkPhone,
   checkVisibleText,
@@ -30,8 +27,8 @@ export const BOOK_KEEPER_ROLES = OFFICE_ROLES;
  * `distributors/{d}/customers/{id}`. The id is the phone itself, normalized (nine digits that
  * start with 9): the rules tie a driver's point to the phone of the order it carries with one
  * comparison, and the office finds a caller with one read.
- * A card a driver created at a door has only the phone and the point: no name, address or
- * reference until the office completes it, and `updatedBy`/`updatedAt` null (the office's edits).
+ * Only the office creates a card, once the person said yes to the book; a driver only moves the
+ * point of one that exists. Fields added after the first cards read as null (rule 10).
  */
 export interface CustomerCard {
   id: string;
@@ -43,9 +40,33 @@ export interface CustomerCard {
   /** Who put the point there and when: null while there is no point. */
   pointBy: string | null;
   pointAt: Date | null;
-  /** The office member who last saved the card and when: null on a card a driver created. */
+  /** The office member who last saved the card and when. */
   updatedBy: string | null;
   updatedAt: Date | null;
+  /** Who confirmed the person's yes to the book and when: set on creation, never changed. */
+  consentBy: string | null;
+  consentAt: Date | null;
+  /** When it was created or a phone order last saved it: 12 months later it expires. */
+  lastOrderAt: Date | null;
+}
+
+/** Months a card is kept without orders (legal-compliance 2026-12-21, privacy §6). */
+export const CARD_RETENTION_MONTHS = 12;
+
+/**
+ * Whether the card went `CARD_RETENTION_MONTHS` calendar months without orders, counted from
+ * `lastOrderAt` (or `updatedAt` on a card without it). No server deletes it: the book marks it
+ * and the office deletes it. A card with neither date is not judged.
+ */
+export function isExpiredCard(
+  card: Pick<CustomerCard, 'lastOrderAt' | 'updatedAt'>,
+  now: Date,
+): boolean {
+  const since = card.lastOrderAt ?? card.updatedAt;
+  if (since === null) return false;
+  const expiresAt = new Date(since);
+  expiresAt.setUTCMonth(expiresAt.getUTCMonth() + CARD_RETENTION_MONTHS);
+  return now >= expiresAt;
 }
 
 /** What the office saves; texts already trimmed, empty optional texts as null. */
@@ -135,70 +156,45 @@ export function canKeepCustomerBook(role: MemberRole): boolean {
   return (BOOK_KEEPER_ROLES as readonly MemberRole[]).includes(role);
 }
 
-/** The order a driver carries now, with the phone of its contact. */
-export interface CarriedOrder {
-  order: Pick<Order, 'driverUid' | 'status'>;
-  contactPhone: string;
-}
-
 /**
- * Whether `viewer` may read the card of `phone` (the rules repeat it): the office always, a
- * driver only while the order it carries (`WITH_DRIVER`) is for that phone; nobody else.
+ * The card a phone order leaves in the book when the office ticks "Guardar en la libreta". The
+ * texts are the order's. The point: a stored card that has one keeps it (and its signature,
+ * `pointChangeOf` answers `keep`) unless the office moved the pin on purpose (`pinMoved`); a
+ * card with no point, or none at all, takes the pin of the order. A pin the form filled in from
+ * the card, or one placed without looking at the card, never overwrites a point a driver saved
+ * at the door.
  */
-export function readsCustomerCard(
-  viewer: { uid: string; role: MemberRole },
-  phone: string,
-  carried: CarriedOrder | null,
-): boolean {
-  if (canKeepCustomerBook(viewer.role)) return true;
-  return (
-    carried !== null &&
-    carried.order.driverUid === viewer.uid &&
-    isWithDriver(carried.order.status) &&
-    carried.contactPhone === phone
-  );
-}
-
-export type DoorPointRefusal =
-  'notAllowed' | 'readOnly' | 'notYourOrder' | 'notArrived' | 'otherPhone' | 'invalidPoint';
-
-export interface DoorPointAttempt {
-  driverUid: string;
-  role: MemberRole;
-  writable: boolean;
-  /** The order its shift names now (`currentOrderId`), or null when it carries none. */
-  carried: CarriedOrder | null;
-  phone: string;
-  point: GeoPoint;
-}
-
-/**
- * Why the driver cannot save `point` as the door of `phone`, or null. Only at the door: the
- * order it carries is its own, in `arrived`, and for that phone.
- */
-export function doorPointRefusal(attempt: DoorPointAttempt): DoorPointRefusal | null {
-  const { carried } = attempt;
-  if (attempt.role !== 'driver') return 'notAllowed';
-  if (!attempt.writable) return 'readOnly';
-  if (carried === null || carried.order.driverUid !== attempt.driverUid) return 'notYourOrder';
-  if (carried.order.status !== 'arrived') return 'notArrived';
-  if (carried.contactPhone !== attempt.phone) return 'otherPhone';
-  return isValidGeoPoint(attempt.point) ? null : 'invalidPoint';
-}
-
-export class DoorPointError extends DomainError {
-  constructor(readonly reason: DoorPointRefusal) {
-    super(`The point at the door cannot be saved: ${reason}`);
-  }
-}
-
-/** The card a phone order leaves in the book when the office ticks "guardar en libreta". */
-export function cardOfContact(contact: ContactDetails): CustomerCardInput {
+export function bookCardOfPhoneOrder(
+  contact: ContactDetails,
+  stored: CustomerCard | null,
+  pinMoved: boolean,
+): CustomerCardInput {
+  const keepsStored = stored?.point != null && !pinMoved;
   return {
     phone: contact.customerPhone,
     name: contact.customerName,
     addressLine: contact.address.line,
     reference: contact.address.reference,
-    point: contact.address.point,
+    point: keepsStored && stored ? stored.point : contact.address.point,
   };
 }
+
+/**
+ * Whether the office moved the pin on purpose, for `bookCardOfPhoneOrder`: the card had no point
+ * to fill in, or the pin is not the one the card filled in.
+ */
+export function isPinMovedFrom(cardPoint: GeoPoint | null, pin: GeoPoint): boolean {
+  return cardPoint === null || cardPoint.lat !== pin.lat || cardPoint.lng !== pin.lng;
+}
+
+// The driver's side lives in door-point.ts; re-exported for the callers written before the split.
+export {
+  type CarriedOrder,
+  DOOR_POINT_WAIT_SECONDS,
+  doorPointReadyAt,
+  doorPointRefusal,
+  type DoorPointAttempt,
+  DoorPointError,
+  type DoorPointRefusal,
+  readsCustomerCard,
+} from './door-point';

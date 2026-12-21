@@ -1,21 +1,21 @@
 // PLAN 4.9: the distributor's book of customers.
 import { describe, expect, it } from 'vitest';
 import {
+  bookCardOfPhoneOrder,
   canKeepCustomerBook,
-  cardOfContact,
+  CARD_RETENTION_MONTHS,
   CUSTOMER_ADDRESS_MAX_LENGTH,
   CUSTOMER_NAME_MAX_LENGTH,
   CUSTOMER_REFERENCE_MAX_LENGTH,
   type CustomerCard,
   type CustomerCardForm,
   customerIdOf,
-  doorPointRefusal,
-  type DoorPointAttempt,
   formOfCard,
   isCustomerId,
+  isExpiredCard,
+  isPinMovedFrom,
   pointChangeOf,
   prepareCustomerCard,
-  readsCustomerCard,
 } from './customer-book';
 
 const DOOR = { lat: -12.055, lng: -77.0428 };
@@ -39,15 +39,9 @@ const CARD: CustomerCard = {
   pointAt: new Date('2026-12-01T15:00:00Z'),
   updatedBy: 'dispatcher-a',
   updatedAt: new Date('2026-12-01T14:00:00Z'),
-};
-
-const AT_THE_DOOR: DoorPointAttempt = {
-  driverUid: 'driver-a',
-  role: 'driver',
-  writable: true,
-  carried: { order: { driverUid: 'driver-a', status: 'arrived' }, contactPhone: '900000071' },
-  phone: '900000071',
-  point: DOOR,
+  consentBy: 'dispatcher-a',
+  consentAt: new Date('2026-11-01T14:00:00Z'),
+  lastOrderAt: new Date('2026-12-01T14:00:00Z'),
 };
 
 describe('customerIdOf', () => {
@@ -158,20 +152,64 @@ describe('pointChangeOf', () => {
   });
 });
 
-describe('cardOfContact', () => {
-  it('copies the contact of a phone order', () => {
-    const contact = {
-      customerName: 'C. Persona',
-      customerPhone: '900000071',
-      address: { point: DOOR, line: 'Calle Uno 123', reference: 'Portón azul' },
-    };
-    expect(cardOfContact(contact)).toEqual({
+describe('bookCardOfPhoneOrder', () => {
+  const MOVED = { lat: -12.06, lng: -77.05 };
+  const CONTACT = {
+    customerName: 'C. Persona Dos',
+    customerPhone: '900000071',
+    address: { point: MOVED, line: 'Calle Dos 456', reference: 'Portón azul' },
+  };
+
+  it('takes the texts and the pin of the order for a phone with no card', () => {
+    expect(bookCardOfPhoneOrder(CONTACT, null, false)).toEqual({
       phone: '900000071',
-      name: 'C. Persona',
-      addressLine: 'Calle Uno 123',
+      name: 'C. Persona Dos',
+      addressLine: 'Calle Dos 456',
       reference: 'Portón azul',
-      point: DOOR,
+      point: MOVED,
     });
+  });
+
+  it('keeps the point of a card unless the office moved the pin on purpose', () => {
+    expect(bookCardOfPhoneOrder(CONTACT, CARD, false).point).toEqual(DOOR);
+    expect(bookCardOfPhoneOrder(CONTACT, CARD, true).point).toEqual(MOVED);
+  });
+
+  it('gives a card with no point the pin of the order', () => {
+    expect(bookCardOfPhoneOrder(CONTACT, { ...CARD, point: null }, false).point).toEqual(MOVED);
+  });
+
+  it('leaves the stored point untouched, signature included, when it keeps it', () => {
+    expect(pointChangeOf(CARD, bookCardOfPhoneOrder(CONTACT, CARD, false).point)).toBe('keep');
+  });
+});
+
+describe('isPinMovedFrom', () => {
+  it('says the office moved the pin when it differs from the card or the card had none', () => {
+    expect(isPinMovedFrom(DOOR, { ...DOOR })).toBe(false);
+    expect(isPinMovedFrom(DOOR, { lat: DOOR.lat, lng: -77.05 })).toBe(true);
+    expect(isPinMovedFrom(null, DOOR)).toBe(true);
+  });
+});
+
+describe('isExpiredCard', () => {
+  const lastOrderAt = new Date('2026-01-31T12:00:00Z');
+
+  it(`expires ${CARD_RETENTION_MONTHS} calendar months after the last order, not before`, () => {
+    const card = { lastOrderAt, updatedAt: null };
+    expect(isExpiredCard(card, new Date('2027-01-31T11:59:59Z'))).toBe(false);
+    expect(isExpiredCard(card, new Date('2027-01-31T12:00:00Z'))).toBe(true);
+  });
+
+  it('counts from the last edit on a card older than lastOrderAt, and never judges no date', () => {
+    const now = new Date('2027-02-01T00:00:00Z');
+    expect(isExpiredCard({ lastOrderAt: null, updatedAt: lastOrderAt }, now)).toBe(true);
+    expect(isExpiredCard({ lastOrderAt: null, updatedAt: null }, now)).toBe(false);
+  });
+
+  it('is renewed by a later order', () => {
+    const card = { lastOrderAt: new Date('2026-12-01T12:00:00Z'), updatedAt: lastOrderAt };
+    expect(isExpiredCard(card, new Date('2027-02-01T00:00:00Z'))).toBe(false);
   });
 });
 
@@ -180,63 +218,5 @@ describe('canKeepCustomerBook', () => {
     expect(canKeepCustomerBook('owner')).toBe(true);
     expect(canKeepCustomerBook('dispatcher')).toBe(true);
     expect(canKeepCustomerBook('driver')).toBe(false);
-  });
-});
-
-describe('readsCustomerCard', () => {
-  const driver = { uid: 'driver-a', role: 'driver' } as const;
-  const carried = (status: 'assigned' | 'arrived' | 'delivered', driverUid = 'driver-a') => ({
-    order: { driverUid, status },
-    contactPhone: '900000071',
-  });
-
-  it('lets the office read any card', () => {
-    expect(readsCustomerCard({ uid: 'owner-a', role: 'owner' }, '900000071', null)).toBe(true);
-  });
-
-  it('lets a driver read the card of the phone of the order it carries', () => {
-    expect(readsCustomerCard(driver, '900000071', carried('assigned'))).toBe(true);
-    expect(readsCustomerCard(driver, '900000071', carried('arrived'))).toBe(true);
-  });
-
-  it('refuses a driver once delivered, with the order of another, another phone or none', () => {
-    expect(readsCustomerCard(driver, '900000071', carried('delivered'))).toBe(false);
-    expect(readsCustomerCard(driver, '900000071', carried('arrived', 'driver-a2'))).toBe(false);
-    expect(readsCustomerCard(driver, '900000072', carried('arrived'))).toBe(false);
-    expect(readsCustomerCard(driver, '900000071', null)).toBe(false);
-  });
-});
-
-describe('doorPointRefusal', () => {
-  it('lets the driver at the door of the order it carries save the point', () => {
-    expect(doorPointRefusal(AT_THE_DOOR)).toBeNull();
-  });
-
-  it.each([
-    ['notAllowed', { role: 'dispatcher' }],
-    ['readOnly', { writable: false }],
-    ['notYourOrder', { carried: null }],
-    [
-      'notYourOrder',
-      {
-        carried: {
-          order: { driverUid: 'driver-a2', status: 'arrived' },
-          contactPhone: '900000071',
-        },
-      },
-    ],
-    [
-      'notArrived',
-      {
-        carried: {
-          order: { driverUid: 'driver-a', status: 'onTheWay' },
-          contactPhone: '900000071',
-        },
-      },
-    ],
-    ['otherPhone', { phone: '900000072' }],
-    ['invalidPoint', { point: { lat: 0, lng: 181 } }],
-  ] as const)('refuses with %s', (reason, change) => {
-    expect(doorPointRefusal({ ...AT_THE_DOOR, ...change })).toBe(reason);
   });
 });
