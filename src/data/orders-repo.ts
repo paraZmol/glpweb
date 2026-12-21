@@ -14,7 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 import type { Product } from '../domain/catalog/product';
-import { cardOfContact } from '../domain/customers/customer-book';
+import { bookCardOfPhoneOrder } from '../domain/customers/customer-book';
 import { ORDER_HISTORY_LIMIT, ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
 import {
   creationRefusal,
@@ -395,6 +395,11 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
    * of that phone is created, or edited keeping a point that did not move (`writeCardIn`).
    */
   saveToBook?: boolean;
+  /**
+   * The office moved the pin on purpose (`isPinMovedFrom`): only then does it replace a point
+   * the card already has. Left out, the card keeps its point (`bookCardOfPhoneOrder`).
+   */
+  pinMoved?: boolean;
 }
 
 /**
@@ -439,8 +444,7 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
     if (refusal) throw new OrderNotCreatedError(refusal);
     const byRole = author.data().role;
     const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
-    const card = cardOfContact(request);
-    const stored = request.saveToBook ? await readCardIn(tx, d, card.phone) : null;
+    const stored = request.saveToBook ? await readCardIn(tx, d, request.customerPhone) : null;
     writeNewOrder(tx, orderRef, {
       request,
       profile,
@@ -449,7 +453,10 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
       byRole,
       authorUid,
     });
-    if (request.saveToBook) writeCardIn(tx, { distributorId: d, authorUid, card, stored });
+    if (request.saveToBook) {
+      const card = bookCardOfPhoneOrder(request, stored, request.pinMoved ?? false);
+      writeCardIn(tx, { distributorId: d, authorUid, card, stored, withOrder: true });
+    }
   });
   return orderRef.id;
 }

@@ -111,6 +111,9 @@ describe('filling the form from a card of the book', () => {
     pointAt: new Date('2026-12-01T15:00:00Z'),
     updatedBy: 'dispatcher-a',
     updatedAt: new Date('2026-12-01T14:00:00Z'),
+    consentBy: 'dispatcher-a',
+    consentAt: new Date('2026-12-01T14:00:00Z'),
+    lastOrderAt: new Date('2026-12-01T14:00:00Z'),
   };
 
   it('fills name, address, reference and pin', () => {

@@ -9,11 +9,13 @@ import {
   canKeepCustomerBook,
   type CustomerCard,
   type CustomerCardForm,
+  prepareCustomerCard,
+} from '../../domain/customers/customer-book';
+import {
   doorPointRefusal,
   type DoorPointAttempt,
   DoorPointError,
-  prepareCustomerCard,
-} from '../../domain/customers/customer-book';
+} from '../../domain/customers/door-point';
 import { InvalidInputError, PermissionDeniedError } from '../../domain/tenancy/errors';
 import type { OfficeActor } from './block-actions';
 
@@ -23,7 +25,8 @@ import type { OfficeActor } from './block-actions';
 export { getCustomerCard as findCustomerCard, listCustomerCards };
 
 /**
- * Saves the card the office typed. Throws `InvalidInputError` (the fields, see
+ * Saves the card the office typed. Creating a card records that `actor` confirmed the person's
+ * yes to the book: the screen asks before calling (docs/legal/avisos-pedidos.md §3b). Throws `InvalidInputError` (the fields, see
  * `prepareCustomerCard`) or `PermissionDeniedError` (a driver) before writing anything, then
  * `PermissionDeniedError` (read-only, refused by the rules) or `OfflineError`. Returns the id of
  * the card (the normalized phone).
@@ -51,8 +54,9 @@ export async function removeCard(
 }
 
 /**
- * "Estoy en la puerta: guardar este punto": the driver at the door of the order it carries saves
- * one reading of the GPS on the card of that phone. Throws `DoorPointError` (the domain's reason)
+ * "Estoy en la puerta: guardar este punto": the driver at the door of the phone order it carries
+ * moves the point of the card of that phone, which must exist, to one reading of the GPS. The
+ * screen offers the button only when `doorPointRefusal` is null or `tooSoon` (wait). Throws `DoorPointError` (the domain's reason)
  * before writing anything, then `PermissionDeniedError` or `OfflineError`.
  */
 export async function saveDoorPointAt(

@@ -625,8 +625,8 @@ export const parseBlockedCustomer: Parser<BlockedCustomer> = (id, path, data) =>
 };
 
 /**
- * `customers/{phone}` (PLAN 4.9): a card of the book. Every field but the phone may be null (a
- * card a driver created at a door has the point alone); a malformed point reads as none.
+ * `customers/{phone}` (PLAN 4.9): a card of the book. Optional texts and the fields added later
+ * read as null; a malformed point reads as none.
  */
 export const parseCustomerCard: Parser<CustomerCard> = (id, path, data) => {
   const read = new FieldReader(path, data);
@@ -642,6 +642,10 @@ export const parseCustomerCard: Parser<CustomerCard> = (id, path, data) => {
     pointAt: point ? read.dateOrNull('pointAt') : null,
     updatedBy: read.textOrNull('updatedBy'),
     updatedAt: read.dateOrNull('updatedAt'),
+    // Added with the review of legal-compliance (2026-12-21): absent in older cards.
+    consentBy: read.textOrNull('consentBy'),
+    consentAt: read.dateOrNull('consentAt'),
+    lastOrderAt: read.dateOrNull('lastOrderAt'),
   };
 };
 

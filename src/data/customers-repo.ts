@@ -18,6 +18,7 @@ import {
   customerIdOf,
   pointChangeOf,
 } from '../domain/customers/customer-book';
+import { doorPointReadyAt, DoorPointError } from '../domain/customers/door-point';
 import type { GeoPoint } from '../domain/geo/distance';
 import { customerCardConverter } from './converters';
 import { guarded } from './errors';
@@ -74,7 +75,9 @@ export interface CardSave {
 }
 
 /**
- * Creates or edits the card of `card.phone`, signed by the author. A point that does not move
+ * Creates or edits the card of `card.phone`, signed by the author. Creating it records that the
+ * author confirmed the person's yes to the book (`consentBy`, `consentAt`): the screen asks
+ * first. An edit does not move `lastOrderAt` (only a phone order does). A point that does not move
  * keeps who put it there (a driver at the door, say); a new one is signed by the author. Only
  * while the distributor is writable. Throws `PermissionDeniedError` (not the office, read-only,
  * a field the rules refuse) or `OfflineError`. Cost: 1 read + 1 write, plus 1 lookup by the
@@ -104,31 +107,26 @@ export interface DoorPointSave {
 }
 
 /**
- * The driver at the door saves its point on the card of that phone, or creates a card with the
- * phone and the point alone when there is none. Nothing else of the card changes. Throws
- * `PermissionDeniedError` (the order it carries is not in `arrived`, is not for that phone, the
- * distributor is read-only) or `OfflineError`. Cost: 1 read + 1 write, plus 5 lookups by the
- * rules for the read and 6 for the write.
+ * The driver at the door moves the point of the card of that phone; nothing else of the card
+ * changes. Only a card that exists (the person said yes to the book): without one it throws
+ * `DoorPointError('noCard')`, and `DoorPointError('tooSoon')` within 30 s of the previous point,
+ * before writing. Then `PermissionDeniedError` (not a phone order of its own in `arrived` for
+ * that phone, read-only) or `OfflineError`. Cost: 1 read + 1 write, plus 5 lookups by the rules
+ * for the read and 6 for the write.
  */
 export function saveDoorPoint(save: DoorPointSave): Promise<void> {
   const { distributorId: d, driverUid, phone } = save;
   const point = { lat: save.point.lat, lng: save.point.lng };
   return guarded(() =>
     runTransaction(db, async (tx) => {
-      const ref = doc(db, paths.customer(d, phone));
-      const signed = { point, pointBy: driverUid, pointAt: serverTimestamp() };
-      if ((await tx.get(cardRef(d, phone))).exists()) {
-        tx.update(ref, signed);
-        return;
-      }
-      tx.set(ref, {
-        phone,
-        name: null,
-        addressLine: null,
-        reference: null,
-        ...signed,
-        updatedBy: null,
-        updatedAt: null,
+      const stored = await readCardIn(tx, d, phone);
+      if (stored === null) throw new DoorPointError('noCard');
+      const readyAt = doorPointReadyAt(stored.pointAt);
+      if (readyAt && new Date() <= readyAt) throw new DoorPointError('tooSoon');
+      tx.update(doc(db, paths.customer(d, phone)), {
+        point,
+        pointBy: driverUid,
+        pointAt: serverTimestamp(),
       });
     }),
   );
@@ -147,12 +145,17 @@ export async function readCardIn(
 }
 
 /**
- * Writes the card as the rules expect it from the office: a whole new card, or an edit that
- * leaves the point and its signature alone unless the point moved (`pointChangeOf`).
+ * Writes the card as the rules expect it from the office: a whole new card with the consent
+ * and its last order now, or an edit that leaves the point and its signature alone unless the
+ * point moved (`pointChangeOf`) and never touches the consent.
  */
 export function writeCardIn(
   tx: Transaction,
-  save: CardSave & { stored: CustomerCard | null },
+  save: CardSave & {
+    stored: CustomerCard | null;
+    /** A phone order saves it: its last order is now (12 months of keeping start again). */
+    withOrder?: boolean;
+  },
 ): void {
   const { card, authorUid, stored } = save;
   const ref = doc(db, paths.customer(save.distributorId, card.phone));
@@ -170,9 +173,13 @@ export function writeCardIn(
     updatedAt: serverTimestamp(),
   };
   if (stored === null) {
-    tx.set(ref, { phone: card.phone, ...texts, ...signedPoint });
+    // Creating it records the person's yes, confirmed by the author, and starts the 12 months.
+    const now = serverTimestamp();
+    const consent = { consentBy: authorUid, consentAt: now, lastOrderAt: now };
+    tx.set(ref, { phone: card.phone, ...texts, ...signedPoint, ...consent });
     return;
   }
   const moved = pointChangeOf(stored, card.point) !== 'keep';
-  tx.update(ref, moved ? { ...texts, ...signedPoint } : texts);
+  const ordered = save.withOrder ? { lastOrderAt: serverTimestamp() } : {};
+  tx.update(ref, { ...texts, ...(moved ? signedPoint : {}), ...ordered });
 }

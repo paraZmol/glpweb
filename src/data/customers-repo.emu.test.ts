@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { SEED_DISTRIBUTORS, SEED_ORDER_IDS, SEED_USERS } from '../../tests/seed/data';
 import { seedEmulators } from '../../tests/seed/seed';
 import { signInAs } from '../../tests/support/emulated-session';
-import { DoorPointError } from '../domain/customers/customer-book';
+import { DoorPointError } from '../domain/customers/door-point';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
 import { removeCard, saveCard, saveDoorPointAt } from '../features/customers/book-actions';
 import { signOutSession } from './auth-repo';
@@ -55,18 +55,33 @@ async function arriveAtTheDoor(): Promise<void> {
   await changeOrderStatus({ ...move, from: 'onTheWay', to: 'arrived' });
 }
 
-const atTheDoor = (change: { phone?: string } = {}) => ({
+const atTheDoor = (change: { phone?: string; point?: typeof DOOR } = {}) => ({
   driverUid: driverA.uid,
   role: 'driver' as const,
   writable: true,
   carried: {
-    order: { driverUid: driverA.uid, status: 'arrived' as const },
+    order: { driverUid: driverA.uid, status: 'arrived' as const, origin: 'phone' as const },
     contactPhone: CARRIED_PHONE,
   },
   phone: CARRIED_PHONE,
   point: DOOR,
+  card: { pointAt: null },
+  now: new Date(),
   ...change,
 });
+
+/** The office saves the card of the carried phone, without a point (the person said yes). */
+async function bookTheCarriedPhone(): Promise<void> {
+  await signInAs(dispatcherA);
+  await saveCard(A.id, DISPATCHER, { ...FORM, phone: CARRIED_PHONE, point: null });
+}
+
+const doorPoint = {
+  distributorId: A.id,
+  driverUid: driverA.uid,
+  phone: CARRIED_PHONE,
+  point: DOOR,
+};
 
 beforeEach(async () => {
   await signOutSession();
@@ -95,6 +110,9 @@ describe('the office keeps the book', () => {
       pointAt: expect.any(Date),
       updatedBy: dispatcherA.uid,
       updatedAt: expect.any(Date),
+      consentBy: dispatcherA.uid,
+      consentAt: expect.any(Date),
+      lastOrderAt: expect.any(Date),
     });
     expect((await listCustomerCards(A.id)).map((card) => card.id)).toContain(id);
 
@@ -188,60 +206,41 @@ describe('the card goes with the phone order', () => {
     expect(await getCustomerCard(A.id, '900000061')).toBeNull();
   });
 
-  it('updates a stored card and keeps the point a driver saved when the pin did not move', async () => {
+  it('keeps the point a driver saved unless the office moved the pin, and renews the last order', async () => {
+    await bookTheCarriedPhone();
+    const booked = await getCustomerCard(A.id, CARRIED_PHONE);
     await arriveAtTheDoor();
-    await saveDoorPoint({
-      distributorId: A.id,
-      driverUid: driverA.uid,
-      phone: CARRIED_PHONE,
-      point: DOOR,
-    });
-
-    await signInAs(dispatcherA);
-    await takePhoneOrder({
+    await saveDoorPoint(doorPoint);
+    const call = {
       distributorId: A.id,
       authorUid: dispatcherA.uid,
       customerName: 'S. Bodega',
       customerPhone: CARRIED_PHONE,
-      address: { point: DOOR, line: 'Av. Inventada 300', reference: null },
-      lines: [{ productId: 'p00', saleMode: 'refill', quantity: 1 }],
+      address: { point: NEAR, line: 'Av. Inventada 300', reference: null },
+      lines: [{ productId: 'p00', saleMode: 'refill' as const, quantity: 1 }],
       promotions: [],
       shownTotalCents: 4800,
       saveToBook: true,
-    });
+    };
 
+    await signInAs(dispatcherA);
+    await takePhoneOrder(call);
+    const kept = await getCustomerCard(A.id, CARRIED_PHONE);
+    expect(kept).toMatchObject({ name: 'S. Bodega', point: DOOR, pointBy: driverA.uid });
+    expect(kept?.consentAt).toEqual(booked?.consentAt);
+    expect(kept?.lastOrderAt?.getTime()).toBeGreaterThan(booked?.lastOrderAt?.getTime() ?? 0);
+
+    await takePhoneOrder({ ...call, pinMoved: true });
     expect(await getCustomerCard(A.id, CARRIED_PHONE)).toMatchObject({
-      name: 'S. Bodega',
-      point: DOOR,
-      pointBy: driverA.uid,
-      updatedBy: dispatcherA.uid,
+      point: NEAR,
+      pointBy: dispatcherA.uid,
     });
   });
 });
 
 describe('a driver at the door', () => {
-  it('creates a card with the phone and the point alone, then moves the point', async () => {
-    await arriveAtTheDoor();
-
-    await saveDoorPointAt(A.id, atTheDoor());
-    expect(await getCustomerCard(A.id, CARRIED_PHONE)).toMatchObject({
-      phone: CARRIED_PHONE,
-      name: null,
-      addressLine: null,
-      point: DOOR,
-      pointBy: driverA.uid,
-      updatedBy: null,
-      updatedAt: null,
-    });
-
-    const moved = { lat: -12.0405, lng: -77.0501 };
-    await saveDoorPointAt(A.id, { ...atTheDoor(), point: moved });
-    expect(await getCustomerCard(A.id, CARRIED_PHONE)).toMatchObject({ point: moved });
-  });
-
-  it('keeps what the office wrote when it saves the point', async () => {
-    await signInAs(dispatcherA);
-    await saveCard(A.id, DISPATCHER, { ...FORM, phone: CARRIED_PHONE });
+  it('moves the point of a card the office saved, keeping everything else', async () => {
+    await bookTheCarriedPhone();
     await arriveAtTheDoor();
 
     await saveDoorPointAt(A.id, atTheDoor());
@@ -251,19 +250,32 @@ describe('a driver at the door', () => {
       point: DOOR,
       pointBy: driverA.uid,
       updatedBy: dispatcherA.uid,
+      consentBy: dispatcherA.uid,
     });
   });
 
+  it('creates no card: without one the domain and the repository say noCard', async () => {
+    await arriveAtTheDoor();
+
+    await expect(saveDoorPointAt(A.id, { ...atTheDoor(), card: null })).rejects.toEqual(
+      new DoorPointError('noCard'),
+    );
+    await expect(saveDoorPoint(doorPoint)).rejects.toEqual(new DoorPointError('noCard'));
+    expect(await getCustomerCard(A.id, CARRIED_PHONE)).toBeNull();
+  });
+
+  it('waits 30 s before moving the point again', async () => {
+    await bookTheCarriedPhone();
+    await arriveAtTheDoor();
+    await saveDoorPoint(doorPoint);
+
+    await expect(saveDoorPoint(doorPoint)).rejects.toEqual(new DoorPointError('tooSoon'));
+  });
+
   it('is refused by the rules before arriving, and by the domain with another phone', async () => {
+    await bookTheCarriedPhone();
     await signInAs(driverA);
-    await expect(
-      saveDoorPoint({
-        distributorId: A.id,
-        driverUid: driverA.uid,
-        phone: CARRIED_PHONE,
-        point: DOOR,
-      }),
-    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(saveDoorPoint(doorPoint)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(getCustomerCard(A.id, '900000061')).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(saveDoorPointAt(A.id, atTheDoor({ phone: '900000061' }))).rejects.toEqual(
       new DoorPointError('otherPhone'),
