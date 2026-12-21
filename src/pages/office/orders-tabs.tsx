@@ -1,11 +1,12 @@
 import { cn } from '@/lib/utils';
 
-export type OrdersTab = 'orders' | 'ratings' | 'blocked';
+export type OrdersTab = 'orders' | 'ratings' | 'blocked' | 'book';
 
 const TABS: readonly { id: OrdersTab; label: string }[] = [
   { id: 'orders', label: 'En curso' },
   { id: 'ratings', label: 'Calificaciones' },
   { id: 'blocked', label: 'Bloqueadas' },
+  { id: 'book', label: 'Libreta' },
 ];
 
 type OrdersTabsProps = {
@@ -14,8 +15,8 @@ type OrdersTabsProps = {
 };
 
 /**
- * What the screen shows: the orders in progress, the ratings of the deliveries, or the accounts
- * this distributor blocked.
+ * What the screen shows: the orders in progress, the ratings of the deliveries, the accounts
+ * this distributor blocked, or its book of customers (PLAN 4.9).
  */
 export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
   return (
