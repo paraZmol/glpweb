@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { BrandTheme } from '@/components/brand/brand-theme';
 import { Monogram } from '@/components/brand/monogram';
-import { Button } from '@/components/common/button';
 import { StateChip } from '@/components/common/state-chip';
 import { TextLink } from '@/components/common/text-link';
 import { BrandPreview } from '@/components/founding/brand-preview';
@@ -17,7 +16,8 @@ import {
 import { useReviewAttention } from '@/features/platform/use-review-attention';
 import { distributorPath } from '@/lib/routes';
 import { ChangedNotice, StandingChangedNotice } from './changed-notice';
-import { DECISION_COPY } from './decision-copy';
+import { DecisionButtons } from './decision-buttons';
+import { decisionCopyOf } from './decision-copy';
 import { LISTING_LABELS, PLAN_LABELS } from './listing-labels';
 import {
   DataList,
@@ -103,7 +103,7 @@ export function ListingReviewView({ review, admin, onDecided, moved }: ListingRe
             <SourceLinks />
           </ReviewSection>
           <ReviewSection title="Contacto de quien la registró">
-            <DataList rows={holderRowsOf(review)} />
+            <DataList rows={holderRowsOf(review, now)} />
           </ReviewSection>
         </div>
       </div>
@@ -116,6 +116,7 @@ export function ListingReviewView({ review, admin, onDecided, moved }: ListingRe
           <ReviewDecision
             key={open}
             action={open}
+            copy={decisionCopyOf(open, control, now)}
             admin={admin}
             distributorId={distributorId}
             seen={attention.seen}
@@ -127,19 +128,7 @@ export function ListingReviewView({ review, admin, onDecided, moved }: ListingRe
           <>
             {showsChanged && <ChangedNotice onAcknowledge={attention.acknowledge} />}
             {showsStandingChanged && <StandingChangedNotice />}
-            <div className="flex flex-wrap gap-3">
-              {actions.map((action) => (
-                <Button
-                  key={action}
-                  type="button"
-                  size="sm"
-                  variant={DECISION_COPY[action].variant}
-                  onClick={() => setOpen(action)}
-                >
-                  {DECISION_COPY[action].label}
-                </Button>
-              ))}
-            </div>
+            <DecisionButtons actions={actions} control={control} now={now} onOpen={setOpen} />
           </>
         )}
       </section>

@@ -58,9 +58,10 @@ test('the platform admin: ended trial says "Terminó", activating it and a pendi
   const admin = await actors.open(DESKTOP);
   await signInAsSeedUser(admin.page, 'admin');
   await admin.page.getByRole('link', { name: 'Pruebas por vencer', exact: true }).click();
-  await expect(admin.page.getByRole('link').filter({ hasText: ended.name })).toContainText(
-    'Terminó',
-  );
+  const endedRow = admin.page.getByRole('link').filter({ hasText: ended.name });
+  // How long ago, and the day it ended.
+  await expect(endedRow).toContainText(/Terminó hace \d días/);
+  await expect(endedRow).toContainText(/Terminó el \d{1,2} [a-z]{3}\.? \d{4}/);
   await expect(admin.page.getByRole('link').filter({ hasText: late.name })).toContainText(
     'Queda 1 día',
   );
@@ -80,6 +81,7 @@ test('the platform admin: ended trial says "Terminó", activating it and a pendi
   // Pending payment: active -> pastDue closes orders; it stays out of the soon-to-end list.
   await admin.page.goto(`/plataforma/altas/${ended.id}`);
   await button(admin.page, 'Marcar pago pendiente').click();
+  await expect(button(admin.page, 'Cancelar')).toBeFocused();
   await button(admin.page, 'Sí, marcar pago pendiente').click();
   await expect(admin.page.getByText('Pago pendiente marcado.')).toBeVisible();
   await shot(admin.page, 'admin-pastdue-1440');
@@ -148,12 +150,12 @@ test('owner, dispatcher, driver and customer on a pending payment and on an ende
   await signInAs(driver.page, shop.person('reparto'), '/reparto');
 
   await expect(owner.page.getByText(/Hay un pago pendiente de tu plan/)).toBeVisible();
-  await expect(
-    owner.page.getByText(/Para activar el plan, escribe a Hornilla desde Contacto y reclamos/),
-  ).toBeVisible();
+  await expect(owner.page.getByText('Para activar el plan, escribe a Hornilla.')).toBeVisible();
   // The dispatcher is not told about the payment (terms 0.10): only that the plan has it read-only.
   await expect(desk.page.getByText(/solo lectura por su plan con Hornilla/)).toBeVisible();
-  await expect(desk.page.getByText(/habla con quien es titular de tu distribuidora/)).toBeVisible();
+  await expect(
+    desk.page.getByText(/habla con la persona titular de tu distribuidora/),
+  ).toBeVisible();
   await expect(desk.page.getByText(/pago pendiente/i)).toHaveCount(0);
   await expect(driver.page.getByText(/pago pendiente/i)).toHaveCount(0);
   await expect(driver.page.getByText(/prueba gratis/i)).toHaveCount(0);
@@ -165,8 +167,8 @@ test('owner, dispatcher, driver and customer on a pending payment and on an ende
     await expect(page.getByRole('main')).not.toContainText(/Yape|Plin|transferencia/i);
   }
 
-  // The owner follows "Contacto y reclamos".
-  await owner.page.getByRole('link', { name: 'Contacto y reclamos' }).first().click();
+  // The owner follows "Escribir a Hornilla".
+  await owner.page.getByRole('link', { name: 'Escribir a Hornilla' }).click();
   await expect(owner.page).toHaveURL(/contacto|reclamos/);
   await expect(owner.page.getByText(/no encontrad|404/i)).toHaveCount(0);
   await shot(owner.page, 'owner-contact-1440');
@@ -234,7 +236,7 @@ test('a trial that ended leaves the search once the platform opens "Pruebas por 
   await signInAsSeedUser(admin.page, 'admin');
   await admin.page.getByRole('link', { name: 'Pruebas por vencer', exact: true }).click();
   await expect(admin.page.getByRole('link').filter({ hasText: shop.name })).toContainText(
-    'Terminó',
+    /Terminó (ayer|hace \d días)/,
   );
   await expect
     .poll(async () => (await readDocument(`distributors/${shop.id}`))?.acceptingOrders)

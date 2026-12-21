@@ -48,6 +48,16 @@ export function formatDate(date: Date, timeZone: string): string {
   }).format(date);
 }
 
+/** "24 de diciembre de 2026": a day said in full, for a sentence. */
+export function formatLongDate(date: Date, timeZone: string): string {
+  return cachedFormat(LOCALE, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone,
+  }).format(date);
+}
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** "6:29 p. m.". */
@@ -64,6 +74,16 @@ export function formatTime(date: Date, timeZone: string): string {
 /** The calendar day of `date` where the business is, as `YYYY-MM-DD`. */
 function dayKeyOf(date: Date, timeZone: string): string {
   return cachedFormat('en-CA', { timeZone }).format(date);
+}
+
+/**
+ * Calendar days of the business from the day of `date` to the day of `now`: 0 the same day,
+ * 1 when `date` was yesterday, -1 when it is tomorrow. Hours do not count, only the day.
+ */
+export function calendarDaysSince(date: Date, now: Date, timeZone: string): number {
+  const from = Date.parse(dayKeyOf(date, timeZone));
+  const to = Date.parse(dayKeyOf(now, timeZone));
+  return Math.round((to - from) / MS_PER_DAY);
 }
 
 /** "hoy" or "ayer" when `date` falls on that day of the business on `now`; null before. */

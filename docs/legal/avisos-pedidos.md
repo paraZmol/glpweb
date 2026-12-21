@@ -220,36 +220,67 @@ prometen un plazo o una condición que los términos no digan. El canal para el 
 que el de la suspensión: «Contacto y reclamos» (`/contacto`).
 
 **10.1 Aviso en `/central` (titular y central; el repartidor no lo ve).** Bajo el título y el chip
-del plan, en la misma pantalla de inicio. No se cierra (es el porqué del solo lectura, cambia cada
-día y recordar que se cerró guardaría algo en el aparato). Con la distribuidora suspendida no
-aparece: rige el aviso de la suspensión. El aviso no repite los días que quedan: los dice el chip
-del plan, justo encima (`Prueba gratis · quedan N días` o `Prueba gratis · queda 1 día`); dice
-la fecha de fin, con el formato de fechas de la aplicación (`27 dic. 2026`, hora de Lima).
+del plan, en la misma pantalla de inicio, con el nombre accesible «Aviso de tu plan». No se cierra
+(es el porqué del solo lectura, cambia cada día y recordar que se cerró guardaría algo en el
+aparato). Con la distribuidora suspendida no aparece: rige el aviso de la suspensión. Forma
+(2026-12-21): una primera línea en negrita, una línea que introduce la lista, la lista de lo que
+cuesta el solo lectura (en peso normal) y la salida. Tono de pausa mientras la prueba corre; tono
+de alerta (peligro suave) con la prueba terminada o el pago pendiente, igual que el chip.
 
-| Situación | Titular | Central |
-|---|---|---|
-| Prueba con 7 días o menos | `Tu prueba gratis termina el [27 dic. 2026]. Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.` | `La prueba gratis termina el [27 dic. 2026]. Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.` |
-| Prueba terminada | `Tu prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` | `La prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` |
-| Pago pendiente | `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` | `Tu distribuidora está en solo lectura por su plan con Hornilla: puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.` (no se le dice «pago pendiente») |
-| Cierre, siempre | `Para activar el plan, escribe a Hornilla desde Contacto y reclamos.` (enlace a `/contacto`) | `Para seguir operando, habla con quien es titular de tu distribuidora.` |
+Mientras la prueba termina en 7 días o menos, el chip del plan no se muestra (2026-12-21): el aviso
+dice el día con la fecha completa (`24 de diciembre de 2026`, hora de Lima), o `hoy` / `mañana`
+según el calendario, y un chip que contara los días encima lo diría dos veces.
+
+| Situación | Primera línea, titular | Primera línea, central | Introduce la lista |
+|---|---|---|---|
+| Prueba con 7 días o menos | `Tu prueba gratis termina el [24 de diciembre de 2026].` (o `termina hoy.` / `termina mañana.`) | `La prueba gratis termina el [24 de diciembre de 2026].` (ídem) | `Cuando termine, tu distribuidora queda en solo lectura:` |
+| Prueba terminada | `Tu prueba gratis terminó y tu distribuidora está en solo lectura.` | `La prueba gratis terminó y tu distribuidora está en solo lectura.` | `Puedes ver todo, pero:` |
+| Pago pendiente | `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura.` | `Tu distribuidora está en solo lectura por su plan con Hornilla.` (no se le dice «pago pendiente») | `Puedes ver todo, pero:` |
+
+Lista, siempre la misma: `No recibe pedidos` · `No aparece en el buscador ni en su enlace` · `No se
+pueden cambiar sus datos`.
+
+Salida: titular, `Para activar el plan, escribe a Hornilla.` y el botón `Escribir a Hornilla` (lleva
+a `/contacto`; ancho completo en el celular). Central, sin botón: `Para seguir operando, habla con
+la persona titular de tu distribuidora.`
+
+Chip del plan: `Prueba gratis · quedan N días` con más de 7 días; `Prueba terminada` (alerta); con
+pago pendiente, `Pago pendiente` para el titular y `Solo lectura` para la central (alerta, antes
+pausa).
 
 Este aviso reemplaza en la pantalla de inicio al genérico `Tu distribuidora está en solo lectura:
 puedes ver todo, pero no registrar cambios hasta activar el plan.`; las demás pantallas de la
 oficina conservan el suyo, que termina en `…hasta activar el plan.` (antes `…hasta regularizar el
-plan.`). El chip del plan pasa a tono de pausa con 7 días o menos de prueba.
+plan.`).
 
 **10.2 Plataforma (`/plataforma`, solo super admin).** Pestaña `Pruebas por vencer`, título
 `Pruebas por vencer.`, entrada `Las que terminan su prueba en 7 días o menos, y las que ya la
 terminaron.`; vacía: `No hay pruebas por vencer.` / `Cuando a una distribuidora le queden 7 días de
-prueba va a aparecer aquí.` Cada fila: `Quedan N días`, `Queda 1 día` o `Terminó`. En la ficha:
-- `Activar plan` → `¿Activar el plan de esta distribuidora?` / `Queda con el plan activo y opera sin
-  fecha de fin; si tenía un pago pendiente, sale de solo lectura. Se muestra al público solo si su
-  ficha está aprobada.` / `Sí, activar` / `Activando el plan…` / `Plan activado.`
+prueba va a aparecer aquí.` Cada fila: `Quedan N días` o `Queda 1 día`, o bien `Terminó hoy`,
+`Terminó ayer` o `Terminó hace N días`; y debajo el día, `Termina el [24 dic. 2026]` o `Terminó el
+[18 dic. 2026]`. En la ficha, la fila de contacto dice `Fin de la prueba [fecha]`, o `La prueba
+terminó el [fecha]` si ya terminó. Con la prueba terminada o un pago pendiente, `Activar plan` es la
+acción principal; `Marcar pago pendiente` y `Suspender` son acciones delicadas (texto y contorno de
+peligro) y su pregunta se abre con el foco en `Cancelar`.
+- `Activar plan` → `¿Activar el plan de esta distribuidora?` / según el estado:
+  - prueba en curso: `Termina su prueba gratis y queda con el plan activo, sin fecha de fin. Se
+    muestra al público solo si su ficha está aprobada.`
+  - prueba terminada: `Sale de solo lectura y queda con el plan activo, sin fecha de fin. Se muestra
+    al público solo si su ficha está aprobada.`
+  - pago pendiente: `Deja de tener un pago pendiente, sale de solo lectura y queda con el plan
+    activo, sin fecha de fin. Se muestra al público solo si su ficha está aprobada.`
+
+  / `Sí, activar` / `Activando el plan…` / `Plan activado.`
 - `Marcar pago pendiente` → `¿Marcar un pago pendiente?` / `Queda en solo lectura y deja de verse
   en el buscador y en su enlace hasta que actives el plan otra vez. Su titular lee en su panel que
   hay un pago pendiente, sin montos; su central, solo que está en solo lectura por su plan con
   Hornilla.` / `Sí, marcar pago pendiente` / `Marcando el pago
   pendiente…` / `Pago pendiente marcado.`
+- `Reactivar` (solo una suspendida) → `¿Reactivar esta distribuidora?` / `Vuelve a su prueba
+  gratis, que termina el [24 de diciembre de 2026], y sale de solo lectura. Se muestra de nuevo solo
+  si su ficha está aprobada.` si la prueba todavía corre; si no, `Vuelve con el plan activo, sin
+  fecha de fin, y sale de solo lectura. Se muestra de nuevo solo si su ficha está aprobada.` /
+  `Sí, reactivar` / `Reactivando…` / `Distribuidora reactivada.`
 - Si otra persona cambió el estado mientras tanto: `El estado de esta distribuidora cambió mientras
   decidías. Revisa cómo está ahora.`
 

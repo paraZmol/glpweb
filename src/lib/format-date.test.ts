@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDayTime, formatTime, relativeDayOf } from './format-date';
+import {
+  calendarDaysSince,
+  formatDayTime,
+  formatLongDate,
+  formatTime,
+  relativeDayOf,
+} from './format-date';
 
 const LIMA = 'America/Lima';
 // 21 nov 2026, 8:00 p. m. in Lima (UTC−5).
@@ -19,6 +25,22 @@ describe('relativeDayOf', () => {
   it('says "ayer" for the day before and nothing for older days', () => {
     expect(relativeDayOf(new Date('2026-11-20T14:05:00Z'), NOW, LIMA)).toBe('ayer');
     expect(relativeDayOf(new Date('2026-11-20T04:59:00Z'), NOW, LIMA)).toBeNull();
+  });
+});
+
+describe('calendarDaysSince', () => {
+  it('counts whole days of the business, by the calendar and not by the hours', () => {
+    expect(calendarDaysSince(new Date('2026-11-21T05:00:00Z'), NOW, LIMA)).toBe(0);
+    expect(calendarDaysSince(new Date('2026-11-21T04:59:00Z'), NOW, LIMA)).toBe(1);
+    expect(calendarDaysSince(new Date('2026-11-18T15:00:00Z'), NOW, LIMA)).toBe(3);
+    // 22 nov, 3:00 a. m. in Lima: tomorrow, though only seven hours away.
+    expect(calendarDaysSince(new Date('2026-11-22T08:00:00Z'), NOW, LIMA)).toBe(-1);
+  });
+});
+
+describe('formatLongDate', () => {
+  it('says the day in full, in the time zone of the business', () => {
+    expect(formatLongDate(new Date('2026-12-25T04:00:00Z'), LIMA)).toBe('24 de diciembre de 2026');
   });
 });
 

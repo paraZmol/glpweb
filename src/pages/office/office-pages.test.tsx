@@ -11,12 +11,12 @@ import { AppShell } from '../../components/layout/app-shell';
 import { DEFAULT_TIMEZONE } from '../../domain/tenancy/constants';
 import type { ListingState } from '../../domain/tenancy/listing';
 import type { Distributor } from '../../domain/tenancy/types';
-import { formatDate } from '../../lib/format-date';
+import { formatLongDate } from '../../lib/format-date';
 import { AREA_HOME, ROUTES } from '../../lib/routes';
 import { EditProfilePage } from './edit-profile';
 import { OfficeHomePage } from './home';
 import { ListingStatus } from './listing-status';
-import { OfficePlanNotice } from './plan-notice';
+import { OfficePlanNotice, trialEndPhrase } from './plan-notice';
 import { YAPE_PLIN_HINT } from './profile-contact-fields';
 import { BACK_TO_REVIEW } from './profile-edit-form';
 
@@ -191,11 +191,14 @@ describe('office home with the listing status (PLAN 2.11)', () => {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS - 60_000);
+const fullDay = (date: Date) => formatLongDate(date, DEFAULT_TIMEZONE);
 /** Read-only in full, as docs/legal/terminos.md §10 says it (avisos-pedidos.md §10.3). */
-const WHILE_READ_ONLY =
-  'puedes ver todo, pero no recibe pedidos ni aparece en el buscador ni en su enlace, y no puedes registrar cambios.';
-const AFTER_TRIAL =
-  'Cuando termine, tu distribuidora queda en solo lectura: no recibe pedidos, no aparece en el buscador ni en su enlace, y no se pueden cambiar sus datos.';
+const COSTS =
+  'No recibe pedidos No aparece en el buscador ni en su enlace No se pueden cambiar sus datos';
+const AFTER_TRIAL = `Cuando termine, tu distribuidora queda en solo lectura: ${COSTS}`;
+const WHILE_READ_ONLY = `Puedes ver todo, pero: ${COSTS}`;
+const ASK_HORNILLA = 'Para activar el plan, escribe a Hornilla. Escribir a Hornilla';
+const ASK_OWNER = 'Para seguir operando, habla con la persona titular de tu distribuidora.';
 
 /** The office of `role` with the plan of the distributor where a case needs it. */
 function officeWithPlan(role: 'owner' | 'dispatcher', patch: Partial<Distributor>) {
@@ -215,30 +218,27 @@ describe('notice of the plan in the office home', () => {
     [
       '7 days left',
       { status: 'trial', trialEndsAt: inDays(7) },
-      `Tu prueba gratis termina el ${formatDate(inDays(7), DEFAULT_TIMEZONE)}. ${AFTER_TRIAL}`,
+      `Tu prueba gratis termina el ${fullDay(inDays(7))}. ${AFTER_TRIAL}`,
     ],
     [
       '1 day left',
       { status: 'trial', trialEndsAt: inDays(1) },
-      `Tu prueba gratis termina el ${formatDate(inDays(1), DEFAULT_TIMEZONE)}. ${AFTER_TRIAL}`,
+      `Tu prueba gratis termina mañana. ${AFTER_TRIAL}`,
     ],
     [
       'a trial that is over',
       { status: 'trial', trialEndsAt: inDays(-2) },
-      `Tu prueba gratis terminó y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`,
+      `Tu prueba gratis terminó y tu distribuidora está en solo lectura. ${WHILE_READ_ONLY}`,
     ],
     [
       'a pending payment',
       { status: 'pastDue' },
-      `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`,
+      `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura. ${WHILE_READ_ONLY}`,
     ],
   ] as const)('tells the owner about %s and to write to Hornilla', (_case, patch, said) => {
     const html = noticeOf('owner', patch);
 
-    expect(textOf(html)).toContain(said);
-    expect(textOf(html)).toContain(
-      'Para activar el plan, escribe a Hornilla desde Contacto y reclamos',
-    );
+    expect(textOf(html)).toContain(`${said} ${ASK_HORNILLA}`);
     expect(hrefs(html)).toContain(ROUTES.contact);
   });
 
@@ -246,26 +246,47 @@ describe('notice of the plan in the office home', () => {
     [
       '3 days left',
       { status: 'trial', trialEndsAt: inDays(3) },
-      `La prueba gratis termina el ${formatDate(inDays(3), DEFAULT_TIMEZONE)}. ${AFTER_TRIAL}`,
+      `La prueba gratis termina el ${fullDay(inDays(3))}. ${AFTER_TRIAL}`,
     ],
     [
       'a trial that is over',
       { status: 'trial', trialEndsAt: inDays(-2) },
-      `La prueba gratis terminó y tu distribuidora está en solo lectura: ${WHILE_READ_ONLY}`,
+      `La prueba gratis terminó y tu distribuidora está en solo lectura. ${WHILE_READ_ONLY}`,
     ],
     [
       'a pending payment, without naming it',
       { status: 'pastDue' },
-      `Tu distribuidora está en solo lectura por su plan con Hornilla: ${WHILE_READ_ONLY}`,
+      `Tu distribuidora está en solo lectura por su plan con Hornilla. ${WHILE_READ_ONLY}`,
     ],
   ] as const)('sends the dispatcher to its owner about %s', (_case, patch, said) => {
     const text = textOf(noticeOf('dispatcher', patch));
 
-    expect(text).toContain(said);
+    expect(text).toContain(`${said} ${ASK_OWNER}`);
     // For an owner who is a person, a debt is an economic detail of theirs (avisos §10.3).
     expect(text).not.toMatch(/pago|pendiente/i);
-    expect(text).toContain('Para seguir operando, habla con quien es titular de tu distribuidora.');
     expect(text).not.toContain('escribe a Hornilla');
+  });
+
+  it('names the notice, says its first line in bold and nothing else, and leaves by a button', () => {
+    const html = noticeOf('owner', { status: 'trial', trialEndsAt: inDays(3) });
+    const notice = html.slice(html.indexOf('<section aria-label="Aviso de tu plan"'));
+
+    expect(notice).not.toBe('');
+    expect(count(notice.slice(0, notice.indexOf('</section>')), /font-bold/g)).toBe(2);
+    expect(tags(notice, 'a').find((tag) => tag.includes(`href="${ROUTES.contact}"`))).toMatch(
+      /rounded-full/,
+    );
+  });
+
+  it.each([
+    ['ends soon, as a warning', { status: 'trial', trialEndsAt: inDays(3) }, 'state-paused-text'],
+    ['is over, as an alert', { status: 'trial', trialEndsAt: inDays(-2) }, 'state-danger-text'],
+    ['waits for a payment, as an alert', { status: 'pastDue' }, 'state-danger-text'],
+  ] as const)('tells a plan that %s, in the tone of its chip', (_case, patch, tone) => {
+    const html = noticeOf('owner', patch);
+    const notice = html.slice(html.indexOf('<section aria-label="Aviso de tu plan"'));
+
+    expect(notice.slice(0, 400)).toContain(tone);
   });
 
   it.each([
@@ -273,9 +294,12 @@ describe('notice of the plan in the office home', () => {
     ['an active plan', { status: 'active' }],
     ['a suspension, which has its own notice', { status: 'suspended' }],
   ] as const)('says nothing about the plan with %s', (_case, patch) => {
-    const text = textOf(noticeOf('owner', patch));
+    const html = noticeOf('owner', patch);
 
-    expect(text).not.toMatch(/Cuando termine|prueba gratis terminó|pago pendiente de tu plan/);
+    expect(html).not.toContain('Aviso de tu plan');
+    expect(textOf(html)).not.toMatch(
+      /Cuando termine|prueba gratis terminó|pago pendiente de tu plan/,
+    );
   });
 
   it.each([
@@ -291,13 +315,13 @@ describe('notice of the plan in the office home', () => {
     expect(textOf(html)).not.toMatch(/S\/|precio|tarjeta|Yape|Plin|transferencia|dep[oó]sito/i);
   });
 
-  it('says the days left once, in the plan chip, and the notice tells what happens then', () => {
+  it('says the day once, in the notice: no chip counts the days above it', () => {
     const text = textOf(noticeOf('owner', { status: 'trial', trialEndsAt: inDays(3) }));
 
-    expect(text.split('quedan 3 días')).toHaveLength(2);
-    expect(text).toContain('Prueba gratis · quedan 3 días');
-    expect(text).toContain(
-      `Tu prueba gratis termina el ${formatDate(inDays(3), DEFAULT_TIMEZONE)}.`,
+    expect(text).not.toContain('Prueba gratis ·');
+    expect(text).toContain(`Tu prueba gratis termina el ${fullDay(inDays(3))}.`);
+    expect(textOf(noticeOf('owner', { status: 'trial', trialEndsAt: inDays(8) }))).toContain(
+      'Prueba gratis · quedan 8 días',
     );
   });
 
@@ -309,8 +333,22 @@ describe('notice of the plan in the office home', () => {
   it('says read-only once, through the notice of the plan', () => {
     const text = textOf(noticeOf('owner', { status: 'trial', trialEndsAt: inDays(-2) }));
 
-    expect(text.split('está en solo lectura: puedes ver todo')).toHaveLength(2);
+    expect(text.split('está en solo lectura.')).toHaveLength(2);
     expect(text).not.toContain('hasta activar el plan.');
+  });
+});
+
+// The last two days are said as the chip says them: by the calendar of the business.
+describe('trialEndPhrase', () => {
+  // 21 dic 2026, 10:00 a. m. in Lima (UTC−5).
+  const NOW = new Date('2026-12-21T15:00:00Z');
+
+  it.each([
+    ['later today', '2026-12-22T04:00:00Z', 'termina hoy'],
+    ['tomorrow, though within 24 hours', '2026-12-22T06:00:00Z', 'termina mañana'],
+    ['in three days', '2026-12-25T04:00:00Z', 'termina el 24 de diciembre de 2026'],
+  ])('says a trial that ends %s', (_case, endsAt, said) => {
+    expect(trialEndPhrase(new Date(endsAt), NOW)).toBe(said);
   });
 });
 

@@ -6,12 +6,24 @@ import { PLATFORM_LIST_FILTERS, type PlatformListFilter } from '../../domain/ten
 import type { DistributorControl, DistributorPrivateSettings } from '../../domain/tenancy/types';
 import type { ListedDistributor, ListingReview } from '../../features/platform/platform-actions';
 import type { PlatformDistributors } from '../../features/platform/use-platform-distributors';
+import { formatDate } from '../../lib/format-date';
 import { reviewedContentOf } from '../../features/platform/reviewed-content';
+import { REVIEW_ACTIONS, type ReviewAction } from '../../features/platform/review-actions';
 import { MovedNotice } from './changed-notice';
+import { decisionCopyOf } from './decision-copy';
 import { DistributorList } from './distributor-list';
 import { ListFilter } from './list-filter';
 import { filterOf, platformListPath, searchOf } from './listing-labels';
 import { ListingReviewView } from './listing-review';
+
+const LIMA = 'America/Lima';
+// One class that only each look has (components/common/button.tsx).
+const LOOKS = {
+  primary: 'bg-primary ',
+  soft: 'bg-primary-soft',
+  line: 'inset-ring-border',
+  danger: 'inset-ring-destructive',
+} as const;
 
 // Invented data: the repository is public.
 const CREATED = new Date('2026-10-11T20:30:00Z');
@@ -183,18 +195,21 @@ describe('lists of distributors', () => {
     const html = list(loaded(rows), 'trialEnding');
     const text = textOf(html);
 
-    expect(text.indexOf('Gas Vencida')).toBeLessThan(text.indexOf('Terminó'));
-    expect(text.indexOf('Terminó')).toBeLessThan(text.indexOf('Gas Mañana'));
+    expect(text.indexOf('Gas Vencida')).toBeLessThan(text.indexOf('Terminó hace 3 días'));
+    expect(text.indexOf('Terminó hace 3 días')).toBeLessThan(text.indexOf('Gas Mañana'));
     expect(text.indexOf('Gas Mañana')).toBeLessThan(text.indexOf('Queda 1 día'));
     expect(text.indexOf('Queda 1 día')).toBeLessThan(text.indexOf('Gas Semana'));
     expect(text).toContain('Quedan 5 días');
+    // And the day it ends, or ended.
+    expect(text).toContain(`Terminó el ${formatDate(rows[0]!.control.trialEndsAt, LIMA)}`);
+    expect(text).toContain(`Termina el ${formatDate(rows[2]!.control.trialEndsAt, LIMA)}`);
     expect(opened(html)[0]).toBe('/plataforma/altas/aaaaaaaaaa0000000001?estado=por-vencer');
   });
 
   it('keeps the days of trial out of the other lists', () => {
     const rows = [{ distributorId: 'abcdefghij0123456789', control: controlOf() }];
 
-    expect(textOf(list(loaded(rows), 'approved'))).not.toMatch(/Quedan? \d+ días?|Terminó/);
+    expect(textOf(list(loaded(rows), 'approved'))).not.toMatch(/Quedan? \d+ días?|Termin[óa]/);
   });
 
   it('offers the next page only while there is one', () => {
@@ -328,6 +343,42 @@ describe('review of one listing', () => {
     expect(buttons(review(control))).toEqual(expected);
   });
 
+  it('says when the trial ended, or when it ends', () => {
+    const ended = new Date('2026-12-18T15:00:00Z');
+
+    expect(textOf(review({ trialEndsAt: ended }))).toContain(
+      `La prueba terminó el ${formatDate(ended, LIMA)}`,
+    );
+    expect(text).toContain(`Fin de la prueba ${formatDate(controlOf().trialEndsAt, LIMA)}`);
+  });
+
+  it.each([
+    ['a running trial', {}, { Aprobar: 'primary', 'Activar plan': 'line', Suspender: 'danger' }],
+    [
+      'an ended trial',
+      { trialEndsAt: new Date('2026-12-18T15:00:00Z') },
+      { Aprobar: 'soft', 'Activar plan': 'primary', Suspender: 'danger' },
+    ],
+    [
+      'a pending payment',
+      { listingApproved: true, status: 'pastDue' },
+      { 'Activar plan': 'primary', Suspender: 'danger' },
+    ],
+    [
+      'an active plan',
+      { listingApproved: true, status: 'active' },
+      { 'Marcar pago pendiente': 'danger', Suspender: 'danger' },
+    ],
+  ] as const)('leads with the decision that fits %s', (_case, control, looks) => {
+    const page = review(control);
+    for (const [label, variant] of Object.entries(looks)) {
+      const tag = [...page.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gs)].find(
+        ([, , inner = '']) => textOf(inner) === label,
+      )?.[1];
+      expect(tag, label).toContain(LOOKS[variant]);
+    }
+  });
+
   it('asks before deciding: no decision is one tap away', () => {
     expect(text).not.toMatch(/Sí, aprobar|Sí, suspender|Enviar nota/);
   });
@@ -418,5 +469,47 @@ describe('a distributor that left the list it was opened from', () => {
       'Ya no está en la lista «En revisión»: ahora figura en Aprobadas',
     );
     expect(html).toContain('href="/plataforma/altas/abcdefghij0123456789?estado=aprobadas"');
+  });
+});
+
+// The confirmation says what the decision changes from where the distributor stands.
+describe('decisionCopyOf', () => {
+  const NOW = new Date('2026-12-21T15:00:00Z');
+  const body = (action: ReviewAction, control: Partial<DistributorControl>) =>
+    decisionCopyOf(action, controlOf(control), NOW).body;
+
+  it('activates a running trial without speaking of a pending payment or of read-only', () => {
+    const said = body('activate', { trialEndsAt: new Date('2026-12-25T04:00:00Z') });
+
+    expect(said).toContain('Termina su prueba gratis y queda con el plan activo');
+    expect(said).not.toMatch(/pago|solo lectura/);
+  });
+
+  it('activates an ended trial out of read-only, without a pending payment', () => {
+    const said = body('activate', { trialEndsAt: new Date('2026-12-18T15:00:00Z') });
+
+    expect(said).toContain('Sale de solo lectura y queda con el plan activo');
+    expect(said).not.toContain('pago');
+  });
+
+  it('activates a pending payment', () => {
+    expect(body('activate', { status: 'pastDue' })).toContain('Deja de tener un pago pendiente');
+  });
+
+  it('says what a suspension returns to: the trial while it runs, otherwise the plan', () => {
+    expect(
+      body('reactivate', { status: 'suspended', trialEndsAt: new Date('2026-12-25T04:00:00Z') }),
+    ).toContain('Vuelve a su prueba gratis, que termina el 24 de diciembre de 2026');
+    expect(
+      body('reactivate', { status: 'suspended', trialEndsAt: new Date('2026-12-18T15:00:00Z') }),
+    ).toContain('Vuelve con el plan activo, sin fecha de fin');
+  });
+
+  it('marks as delicate only what stops a business', () => {
+    const delicate = REVIEW_ACTIONS.filter(
+      (action) => decisionCopyOf(action, controlOf(), NOW).isDelicate,
+    );
+
+    expect(delicate).toEqual(['markPastDue', 'suspend']);
   });
 });

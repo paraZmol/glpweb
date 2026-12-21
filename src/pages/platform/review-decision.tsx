@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
@@ -16,12 +16,14 @@ import {
 } from '@/features/platform/review-actions';
 import { describeTenancyError } from '@/features/tenancy/tenancy-messages';
 import { useAsyncAction } from '@/lib/use-async-action';
-import { DECISION_COPY } from './decision-copy';
+import type { DecisionCopy } from './decision-copy';
 
 const GONE = 'Esta distribuidora ya no existe. Vuelve a la lista.';
 
 type ReviewDecisionProps = {
   action: ReviewAction;
+  /** Its words, said from where the distributor stands. */
+  copy: DecisionCopy;
   admin: Session;
   distributorId: string;
   /** The version of the listing the admin looked at: an approval is sent for it. */
@@ -38,6 +40,7 @@ type ReviewDecisionProps = {
  */
 export function ReviewDecision({
   action,
+  copy,
   admin,
   distributorId,
   seen,
@@ -46,12 +49,20 @@ export function ReviewDecision({
   onStale,
 }: ReviewDecisionProps) {
   const id = useId();
-  const copy = DECISION_COPY[action];
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const { isRunning, run } = useAsyncAction();
   const [note, setNote] = useState('');
   const [noteProblem, setNoteProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const needsNote = action === 'requestChanges';
+
+  // A delicate question starts on the safe answer: Enter, or a hurried tap of the keyboard, goes
+  // back. This runs after the panel took the focus for itself, so it wins.
+  useEffect(() => {
+    if (copy.isDelicate) cancelRef.current?.focus({ preventScroll: true });
+    // Once, when the question appears.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const confirm = () => {
     const problem = needsNote ? reviewNoteProblemOf(note) : null;
@@ -74,12 +85,19 @@ export function ReviewDecision({
       title={copy.title}
       actions={
         <>
-          <Button type="button" variant="line" size="sm" disabled={isRunning} onClick={onCancel}>
+          <Button
+            ref={cancelRef}
+            type="button"
+            variant="line"
+            size="sm"
+            disabled={isRunning}
+            onClick={onCancel}
+          >
             Cancelar
           </Button>
           <Button
             type="button"
-            variant="ink"
+            variant={copy.isDelicate ? 'danger' : 'ink'}
             size="sm"
             loading={isRunning}
             loadingLabel={copy.loading}

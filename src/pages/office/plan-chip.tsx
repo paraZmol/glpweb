@@ -9,8 +9,7 @@ function describe(summary: PlanSummary, audience: Audience): { state: SystemStat
   switch (summary.kind) {
     case 'trial':
       return {
-        // A trial about to end takes the colour of the notice below it (PLAN 9.3a).
-        state: summary.daysLeft > TRIAL_ENDING_DAYS ? 'free' : 'paused',
+        state: 'free',
         text:
           summary.daysLeft === 1
             ? 'Prueba gratis · queda 1 día'
@@ -21,9 +20,10 @@ function describe(summary: PlanSummary, audience: Audience): { state: SystemStat
     case 'active':
       return { state: 'free', text: 'Plan activo' };
     case 'pastDue':
-      // Only the owner reads that a payment is pending: for an owner who is a person, it is an
-      // economic detail of theirs (docs/legal/avisos-pedidos.md §10.3).
-      return { state: 'paused', text: audience === 'owner' ? 'Pago pendiente' : 'Solo lectura' };
+      // Read-only, like an ended trial: the same alert as its notice. Only the owner reads that a
+      // payment is pending: for an owner who is a person, it is an economic detail of theirs
+      // (docs/legal/avisos-pedidos.md §10.3).
+      return { state: 'danger', text: audience === 'owner' ? 'Pago pendiente' : 'Solo lectura' };
     case 'suspended':
       return { state: 'danger', text: 'Suspendida' };
   }
@@ -31,11 +31,17 @@ function describe(summary: PlanSummary, audience: Audience): { state: SystemStat
 
 type PlanChipProps = { distributor: Distributor; audience: Audience };
 
-/** Where the plan of the distributor stands, as a system state chip (glyph and words). */
+/**
+ * Where the plan of the distributor stands, as a system state chip (glyph and words). Not while
+ * the trial ends within a week: the notice of the plan right below says the day, in the same
+ * tone, and a chip counting the days above it would say it twice and push the shortcuts down.
+ */
 export function PlanChip({ distributor, audience }: PlanChipProps) {
   // Judged once when the chip appears: the day does not change under the reader.
   const [now] = useState(() => new Date());
-  const { state, text } = describe(planSummaryOf(distributor, now), audience);
+  const summary = planSummaryOf(distributor, now);
+  if (summary.kind === 'trial' && summary.daysLeft <= TRIAL_ENDING_DAYS) return null;
+  const { state, text } = describe(summary, audience);
   return (
     <StateChip state={state} className="tabular-nums">
       {text}

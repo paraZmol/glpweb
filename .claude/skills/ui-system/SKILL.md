@@ -263,8 +263,14 @@ se usa `bg-muted` sin sombra, o un contorno interior de 1.5 px en `border`.
 - **Botón**: píldora, alto 48 (pequeño 40, grande 56), Gabarito 700. Variantes: primario
   (`bg-primary text-primary-foreground shadow-brand`), tinta (`bg-foreground text-background`),
   suave (`bg-primary-soft text-primary-text`), línea (`bg-card` + contorno interior 1.5 px
-  `border`). Un solo primario por pantalla. El botón de shadcn tal cual (32–36 px) solo vale
-  para la central en escritorio.
+  `border`), peligro (`bg-card` + texto y contorno interior 1.5 px `destructive`, sin relleno:
+  decisiones delicadas que detienen un negocio, como suspender o marcar un pago pendiente; su
+  confirmación lleva el foco a «Cancelar»). Un solo primario por pantalla. El botón de shadcn
+  tal cual (32–36 px) solo vale para la central en escritorio.
+- **Aviso en la página** (`InlineAlert`): glifo y texto. Informativo azul (contexto), advertencia
+  en tono pausa (algo va a pasar: la prueba termina pronto), peligro suave en tono alerta (algo
+  está detenido sin que nada fallara: solo lectura) y error (algo falló, se anuncia). El tono
+  coincide con el chip de estado que habla de lo mismo.
 - **Chip de filtro**: píldora de 40 px con contorno; activo en tinta (`aria-pressed`).
 - **Sello**: píldora 13 px peso 700; neutro (`bg-muted`), de marca (`bg-primary-soft`) o ají.
 - **Selector +/−**: píldora `bg-muted` con dos botones redondos de 40 px (36 en escritorio);

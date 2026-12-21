@@ -71,13 +71,18 @@ export function declaredRowsOf({ settings }: ListingReview): Row[] {
   ];
 }
 
-export function holderRowsOf({ settings, control }: ListingReview): Row[] {
+/** `now` says whether the trial ended: then the row says so, instead of a date to come. */
+export function holderRowsOf({ settings, control }: ListingReview, now: Date): Row[] {
+  const isTrialOver = control.trialEndsAt.getTime() <= now.getTime();
   return [
     ['Titular', settings.ownerName],
     ['Celular', formatPhone(settings.ownerPhone)],
     ['Correo', settings.ownerEmail],
     ['Registrada el', formatDateTime(control.createdAt, DEFAULT_TIMEZONE)],
-    ['Fin de la prueba', formatDate(control.trialEndsAt, DEFAULT_TIMEZONE)],
+    [
+      isTrialOver ? 'La prueba terminó el' : 'Fin de la prueba',
+      formatDate(control.trialEndsAt, DEFAULT_TIMEZONE),
+    ],
   ];
 }
 
