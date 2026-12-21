@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { publicDistributorOf, SESSION } from '../../../tests/support/account-fixtures';
 import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
 import { PermissionDeniedError } from '../../domain/tenancy/errors';
-import { PLATFORM_LIST_FILTERS } from '../../domain/tenancy/listing';
+import { PLATFORM_LIST_FILTERS, type PlatformListFilter } from '../../domain/tenancy/listing';
 import type { DistributorControl, DistributorPrivateSettings } from '../../domain/tenancy/types';
 import type { ListedDistributor, ListingReview } from '../../features/platform/platform-actions';
 import type { PlatformDistributors } from '../../features/platform/use-platform-distributors';
@@ -82,7 +82,7 @@ const loaded = (
 
 // PLAN 2.11: the lists of the platform panel.
 describe('lists of distributors', () => {
-  const list = (state: PlatformDistributors, filter: 'inReview' | 'approved' | 'suspended') =>
+  const list = (state: PlatformDistributors, filter: PlatformListFilter) =>
     renderStatic(<DistributorList filter={filter} list={state} />, { path: '/plataforma' });
   const opened = (html: string) =>
     tags(html, 'a')
@@ -164,6 +164,37 @@ describe('lists of distributors', () => {
     expect(textOf(html)).toContain('Aprobada, sin operar');
     expect(textOf(html)).toContain('Suspendida');
     expect(opened(html)).toEqual(['/plataforma/altas/abcdefghij0123456789?estado=suspendidas']);
+  });
+
+  // PLAN 9.1a: each row of the trials that end soon says how many days are left, or that it ended.
+  it('says on each row of the trials ending soon the days left or that it ended, in the given order', () => {
+    const day = 24 * 60 * 60 * 1000;
+    const trialEndingIn = (days: number, name: string) =>
+      controlOf({
+        status: 'trial',
+        trialEndsAt: new Date(Date.now() + days * day - 60_000),
+        distributorName: name,
+      });
+    const rows = [
+      { distributorId: 'aaaaaaaaaa0000000001', control: trialEndingIn(-3, 'Gas Vencida') },
+      { distributorId: 'aaaaaaaaaa0000000002', control: trialEndingIn(1, 'Gas Mañana') },
+      { distributorId: 'aaaaaaaaaa0000000003', control: trialEndingIn(5, 'Gas Semana') },
+    ];
+    const html = list(loaded(rows), 'trialEnding');
+    const text = textOf(html);
+
+    expect(text.indexOf('Gas Vencida')).toBeLessThan(text.indexOf('Terminó'));
+    expect(text.indexOf('Terminó')).toBeLessThan(text.indexOf('Gas Mañana'));
+    expect(text.indexOf('Gas Mañana')).toBeLessThan(text.indexOf('Queda 1 día'));
+    expect(text.indexOf('Queda 1 día')).toBeLessThan(text.indexOf('Gas Semana'));
+    expect(text).toContain('Quedan 5 días');
+    expect(opened(html)[0]).toBe('/plataforma/altas/aaaaaaaaaa0000000001?estado=por-vencer');
+  });
+
+  it('keeps the days of trial out of the other lists', () => {
+    const rows = [{ distributorId: 'abcdefghij0123456789', control: controlOf() }];
+
+    expect(textOf(list(loaded(rows), 'approved'))).not.toMatch(/Quedan? \d+ días?|Terminó/);
   });
 
   it('offers the next page only while there is one', () => {

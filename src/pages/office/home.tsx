@@ -10,6 +10,7 @@ import { ListingStatus } from './listing-status';
 import { OfficeShortcuts } from './office-shortcuts';
 import { OfficeToday } from './office-today';
 import { PlanChip } from './plan-chip';
+import { OfficePlanNotice } from './plan-notice';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
 import { SetupChecklist } from './setup-checklist';
 
@@ -63,7 +64,7 @@ export function OfficeHomePage() {
   const isOwner = membership.role === 'owner';
   const isHeldByPlatform = isSuspended(distributor.status);
   // An approved listing that was suspended says so in its own panel, right below: not twice.
-  const showsReadOnly = !isWritable && !(isHeldByPlatform && listing === 'notOperating');
+  const showsSuspended = isHeldByPlatform && listing !== 'notOperating';
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,15 +78,13 @@ export function OfficeHomePage() {
         name={distributor.name}
         isWaitingFirstReview={isWritable && listing === 'inReview'}
       />
-      {showsReadOnly && (
+      {showsSuspended && (
         <InlineAlert tone="info">
-          {isHeldByPlatform ? (
-            <SuspendedNotice />
-          ) : (
-            'Tu distribuidora está en solo lectura: puedes ver todo, pero no registrar cambios hasta regularizar el plan.'
-          )}
+          <SuspendedNotice />
         </InlineAlert>
       )}
+      {/* The end of the trial and a pending payment (PLAN 9.3a); a suspension is said above. */}
+      <OfficePlanNotice distributor={distributor} audience={isOwner ? 'owner' : 'staff'} />
       <OfficeShortcuts />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">

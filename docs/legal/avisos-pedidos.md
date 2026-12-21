@@ -6,6 +6,7 @@
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
 > pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
 > Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
+> Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma; pendiente de revisión por `legal-compliance`).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -210,6 +211,47 @@ Todo lo de abajo es nuevo. **Hoy no existen las pantallas**: se añaden con el p
 **9.8 Repartidor viendo su liquidación (paso 5.5).** Encabezado: `Así quedó la liquidación de tu jornada del [fecha]. La ven solo [Distribuidora] (su titular) y tú.` Si el titular corrigió un kilometraje, se muestran los dos: `Kilometraje de llegada: declaraste [km] km; quedó en [km] km.` (igual para la salida). Pie: `Si no estás de acuerdo con una diferencia o con su nota, habla con [Distribuidora]. Puedes pedir una copia y anotar tu desacuerdo escribiendo a [correo de contacto].`
 
 **9.9 Al eliminar la cuenta de un repartidor (ver sección 8).** Se añade a su texto: `Las liquidaciones de tus jornadas se conservan, con los números y las notas, y un código interno que ya no corresponde a ninguna cuenta.`
+
+## 10. Plan de la distribuidora (fase 9, pasos 9.1a a 9.3a; textos exactos)
+
+Deben coincidir con `docs/legal/terminos.md` §10 (fin de la prueba y solo lectura). Solo dentro de
+la aplicación: sin correo ni notificación. **Nunca** dicen montos, precios ni formas de pago, ni
+prometen un plazo o una condición que los términos no digan. El canal para el titular es el mismo
+que el de la suspensión: «Contacto y reclamos» (`/contacto`).
+
+**10.1 Aviso en `/central` (titular y central; el repartidor no lo ve).** Bajo el título y el chip
+del plan, en la misma pantalla de inicio. No se cierra (es el porqué del solo lectura, cambia cada
+día y recordar que se cerró guardaría algo en el aparato). Con la distribuidora suspendida no
+aparece: rige el aviso de la suspensión. El aviso no repite los días que quedan: los dice el chip
+del plan, justo encima (`Prueba gratis · quedan N días` o `Prueba gratis · queda 1 día`).
+
+| Situación | Titular | Central |
+|---|---|---|
+| Prueba con 7 días o menos | `Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura: no recibe pedidos ni se pueden cambiar sus datos.` | `Cuando termine la prueba gratis, tu distribuidora queda en solo lectura: no recibe pedidos ni se pueden cambiar sus datos.` |
+| Prueba terminada | `Tu prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` | `La prueba gratis terminó y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` |
+| Pago pendiente | `Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` | `Hay un pago pendiente del plan y tu distribuidora está en solo lectura: puedes ver todo, pero no recibe pedidos ni puedes registrar cambios.` |
+| Cierre, siempre | `Para activar el plan, escribe a Hornilla desde Contacto y reclamos.` (enlace a `/contacto`) | `Para seguir operando, habla con quien es titular de tu distribuidora.` |
+
+Este aviso reemplaza en la pantalla de inicio al genérico `Tu distribuidora está en solo lectura:
+puedes ver todo, pero no registrar cambios hasta regularizar el plan.`; las demás pantallas de la
+oficina conservan el suyo. El chip del plan pasa a tono de pausa con 7 días o menos de prueba.
+
+**10.2 Plataforma (`/plataforma`, solo super admin).** Pestaña `Pruebas por vencer`, título
+`Pruebas por vencer.`, entrada `Las que terminan su prueba en 7 días o menos, y las que ya la
+terminaron.`; vacía: `No hay pruebas por vencer.` / `Cuando a una distribuidora le queden 7 días de
+prueba va a aparecer aquí.` Cada fila: `Quedan N días`, `Queda 1 día` o `Terminó`. En la ficha:
+- `Activar plan` → `¿Activar el plan de esta distribuidora?` / `Queda con el plan activo y opera sin
+  fecha de fin; si tenía un pago pendiente, sale de solo lectura. Se muestra al público solo si su
+  ficha está aprobada.` / `Sí, activar` / `Activando el plan…` / `Plan activado.`
+- `Marcar pago pendiente` → `¿Marcar un pago pendiente?` / `Queda en solo lectura y deja de verse
+  en el buscador y en su enlace hasta que actives el plan otra vez. Su titular y su central leen en
+  su panel que hay un pago pendiente, sin montos.` / `Sí, marcar pago pendiente` / `Marcando el pago
+  pendiente…` / `Pago pendiente marcado.`
+- Si otra persona cambió el estado mientras tanto: `El estado de esta distribuidora cambió mientras
+  decidías. Revisa cómo está ahora.`
+
+Para revisar (`legal-compliance`): los términos §10 nombran el fin de la prueba y la suspensión,
+pero no el «pago pendiente» por su nombre; el aviso se apoya en «hasta regularizar su situación».
 
 ## Qué debe mostrar la confirmación (Código de Protección y Defensa del Consumidor, Ley N.º 29571)
 

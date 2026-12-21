@@ -41,8 +41,9 @@ function BackToList({ filter }: { filter: PlatformListFilter }) {
 }
 
 /**
- * `/plataforma` (PLAN 2.11): the distributors of the platform in three lists — the listings that
- * wait for its review (the one it opens on), the approved ones and the suspended ones — and, for
+ * `/plataforma` (PLAN 2.11, 9.1a): the distributors of the platform in four lists — the listings
+ * that wait for its review (the one it opens on), the approved ones, the trials that end within
+ * a week or are over, and the suspended ones — and, for
  * the one that is open, everything needed to decide. The list is chosen with `?estado=` and
  * gives the screen its title; a distributor opened by its address brings its own list. Phone:
  * the list, then the distributor on its own screen, titled as a review (a list title over a

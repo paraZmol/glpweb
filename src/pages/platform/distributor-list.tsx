@@ -20,6 +20,7 @@ import {
   LISTING_LABELS,
   PLAN_LABELS,
   searchOf,
+  trialLeftLabel,
 } from './listing-labels';
 
 const SKELETON_ROWS = 3;
@@ -31,6 +32,7 @@ function DistributorRow({ listed, filter, now }: RowProps) {
   const listing = LISTING_LABELS[listingStateOf(control, now)];
   const founded = `Alta del ${formatDateTime(control.createdAt, DEFAULT_TIMEZONE)}`;
   const isStopped = control.status === 'suspended' || control.status === 'pastDue';
+  const trialLeft = filter === 'trialEnding' ? trialLeftLabel(control, now) : null;
   return (
     <li>
       <NavLink
@@ -49,6 +51,11 @@ function DistributorRow({ listed, filter, now }: RowProps) {
             </p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            {trialLeft && (
+              <StateChip state={trialLeft.state} className="tabular-nums">
+                {trialLeft.text}
+              </StateChip>
+            )}
             <StateChip state={listing.state}>{listing.text}</StateChip>
             {isStopped && (
               <span className="rounded-full px-2.5 py-1 text-[0.8125rem] font-bold text-muted-foreground inset-ring-[1.5px] inset-ring-border">
@@ -76,8 +83,9 @@ function DistributorRow({ listed, filter, now }: RowProps) {
 type ListProps = { filter: PlatformListFilter; list: PlatformDistributors };
 
 /**
- * One list of the platform panel (PLAN 2.11), oldest first and a page at a time: the listings
- * that wait for a decision, the approved distributors or the suspended ones. Each row is what
+ * One list of the platform panel (PLAN 2.11, 9.1a), a page at a time in the order the repository
+ * gives: the listings that wait for a decision, the approved distributors, the trials that end
+ * soon (by the end of the trial, with the days left) or the suspended ones. Each row is what
  * the control document holds, which includes the name and the link.
  */
 export function DistributorList({ filter, list }: ListProps) {

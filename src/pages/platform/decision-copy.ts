@@ -11,7 +11,7 @@ type Copy = {
   done: string;
 };
 
-// PLAN 2.11. Approving says the platform looked at what was declared, nothing more: no text
+// PLAN 2.11 and 9.2a. Approving says the platform looked at what was declared, nothing more: no text
 // here calls a distributor "verificada".
 export const DECISION_COPY: Record<ReviewAction, Copy> = {
   approve: {
@@ -36,18 +36,18 @@ export const DECISION_COPY: Record<ReviewAction, Copy> = {
     label: 'Activar plan',
     variant: 'line',
     title: '¿Activar el plan de esta distribuidora?',
-    body: 'Opera sin fecha de fin de prueba. Se muestra al público solo si su ficha está aprobada.',
+    body: 'Queda con el plan activo y opera sin fecha de fin; si tenía un pago pendiente, sale de solo lectura. Se muestra al público solo si su ficha está aprobada.',
     confirm: 'Sí, activar',
-    loading: 'Activando…',
+    loading: 'Activando el plan…',
     done: 'Plan activado.',
   },
   markPastDue: {
     label: 'Marcar pago pendiente',
     variant: 'line',
     title: '¿Marcar un pago pendiente?',
-    body: 'Queda en solo lectura para su personal y deja de verse en el buscador y en su enlace hasta que actives el plan otra vez.',
-    confirm: 'Sí, marcar',
-    loading: 'Marcando…',
+    body: 'Queda en solo lectura y deja de verse en el buscador y en su enlace hasta que actives el plan otra vez. Su titular y su central leen en su panel que hay un pago pendiente, sin montos.',
+    confirm: 'Sí, marcar pago pendiente',
+    loading: 'Marcando el pago pendiente…',
     done: 'Pago pendiente marcado.',
   },
   suspend: {

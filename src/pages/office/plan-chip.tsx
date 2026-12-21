@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StateChip, type SystemState } from '@/components/common/state-chip';
+import { TRIAL_ENDING_DAYS } from '@/domain/tenancy/constants';
 import { type PlanSummary, planSummaryOf } from '@/domain/tenancy/status-summary';
 import type { Distributor } from '@/domain/tenancy/types';
 
@@ -7,7 +8,8 @@ function describe(summary: PlanSummary): { state: SystemState; text: string } {
   switch (summary.kind) {
     case 'trial':
       return {
-        state: 'free',
+        // A trial about to end takes the colour of the notice below it (PLAN 9.3a).
+        state: summary.daysLeft > TRIAL_ENDING_DAYS ? 'free' : 'paused',
         text:
           summary.daysLeft === 1
             ? 'Prueba gratis · queda 1 día'

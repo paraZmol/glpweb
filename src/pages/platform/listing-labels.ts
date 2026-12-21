@@ -5,7 +5,8 @@ import {
   type PlatformListFilter,
 } from '@/domain/tenancy/listing';
 import { TRIAL_ENDING_DAYS } from '@/domain/tenancy/constants';
-import type { DistributorStatus } from '@/domain/tenancy/types';
+import { trialDaysLeft } from '@/domain/tenancy/status';
+import type { DistributorControl, DistributorStatus } from '@/domain/tenancy/types';
 import { ROUTES } from '@/lib/routes';
 
 // PLAN 2.11. The platform looks at what was declared: no label here says "verificada".
@@ -23,6 +24,19 @@ export const PLAN_LABELS: Record<DistributorStatus, string> = {
   pastDue: 'Pago pendiente',
   suspended: 'Suspendida',
 };
+
+/**
+ * A row of "Pruebas por vencer" (PLAN 9.1a): the days of trial left, or that it is over. Pausa
+ * while it runs, alerta once over, like the plan chip of the office.
+ */
+export function trialLeftLabel(
+  control: Pick<DistributorControl, 'status' | 'trialEndsAt'>,
+  now: Date,
+): { text: string; state: SystemState } {
+  const daysLeft = trialDaysLeft(control, now);
+  if (daysLeft === 0) return { text: 'Terminó', state: 'danger' };
+  return { text: daysLeft === 1 ? 'Queda 1 día' : `Quedan ${daysLeft} días`, state: 'paused' };
+}
 
 interface FilterCopy {
   /** Value of `?estado=` in the address; the first list needs none. */

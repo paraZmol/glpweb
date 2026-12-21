@@ -14,6 +14,7 @@ import { AREA_HOME, ROUTES } from '../../lib/routes';
 import { EditProfilePage } from './edit-profile';
 import { OfficeHomePage } from './home';
 import { ListingStatus } from './listing-status';
+import { OfficePlanNotice } from './plan-notice';
 import { YAPE_PLIN_HINT } from './profile-contact-fields';
 import { BACK_TO_REVIEW } from './profile-edit-form';
 
@@ -183,6 +184,113 @@ describe('office home with the listing status (PLAN 2.11)', () => {
 
     expect(textOf(html)).toContain('En revisión');
     expect(hrefs(html)).not.toContain(ROUTES.officeProfile);
+  });
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const inDays = (days: number) => new Date(Date.now() + days * DAY_MS - 60_000);
+
+/** The office of `role` with the plan of the distributor where a case needs it. */
+function officeWithPlan(role: 'owner' | 'dispatcher', patch: Partial<Distributor>) {
+  const working = workingAs([memberOf(role)], patch);
+  const isWritable = patch.status === 'active' || (patch.trialEndsAt ?? new Date(0)) > new Date();
+  return accountOf({
+    current: working.status === 'ready' ? { ...working, isWritable } : working,
+  });
+}
+
+// PLAN 9.3a: the office learns that the trial ends soon, ended, or that a payment is pending.
+describe('notice of the plan in the office home', () => {
+  const noticeOf = (role: 'owner' | 'dispatcher', patch: Partial<Distributor>) =>
+    inOffice(<OfficeHomePage />, officeWithPlan(role, patch));
+
+  it.each([
+    [
+      '7 days left',
+      { status: 'trial', trialEndsAt: inDays(7) },
+      'Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura',
+    ],
+    [
+      '1 day left',
+      { status: 'trial', trialEndsAt: inDays(1) },
+      'Cuando termine tu prueba gratis, tu distribuidora queda en solo lectura',
+    ],
+    [
+      'a trial that is over',
+      { status: 'trial', trialEndsAt: inDays(-2) },
+      'Tu prueba gratis terminó y tu distribuidora está en solo lectura',
+    ],
+    [
+      'a pending payment',
+      { status: 'pastDue' },
+      'Hay un pago pendiente de tu plan y tu distribuidora está en solo lectura',
+    ],
+  ] as const)('tells the owner about %s and to write to Hornilla', (_case, patch, said) => {
+    const html = noticeOf('owner', patch);
+
+    expect(textOf(html)).toContain(said);
+    expect(textOf(html)).toContain(
+      'Para activar el plan, escribe a Hornilla desde Contacto y reclamos',
+    );
+    expect(hrefs(html)).toContain(ROUTES.contact);
+  });
+
+  it.each([
+    [
+      '3 days left',
+      { status: 'trial', trialEndsAt: inDays(3) },
+      'Cuando termine la prueba gratis, tu distribuidora queda en solo lectura',
+    ],
+    [
+      'a trial that is over',
+      { status: 'trial', trialEndsAt: inDays(-2) },
+      'La prueba gratis terminó',
+    ],
+    ['a pending payment', { status: 'pastDue' }, 'Hay un pago pendiente del plan'],
+  ] as const)('sends the dispatcher to its owner about %s', (_case, patch, said) => {
+    const text = textOf(noticeOf('dispatcher', patch));
+
+    expect(text).toContain(said);
+    expect(text).toContain('Para seguir operando, habla con quien es titular de tu distribuidora.');
+    expect(text).not.toContain('escribe a Hornilla');
+  });
+
+  it.each([
+    ['8 days of trial left', { status: 'trial', trialEndsAt: inDays(8) }],
+    ['an active plan', { status: 'active' }],
+    ['a suspension, which has its own notice', { status: 'suspended' }],
+  ] as const)('says nothing about the plan with %s', (_case, patch) => {
+    const text = textOf(noticeOf('owner', patch));
+
+    expect(text).not.toMatch(/Cuando termine|prueba gratis terminó|pago pendiente de tu plan/);
+  });
+
+  it.each([
+    ['owner', { status: 'pastDue' }],
+    ['owner', { status: 'trial', trialEndsAt: inDays(-1) }],
+    ['staff', { status: 'trial', trialEndsAt: inDays(2) }],
+  ] as const)('never names an amount, a price or a way to pay (%s)', (audience, patch) => {
+    const html = renderStatic(
+      <OfficePlanNotice distributor={distributorOf('d-norte', patch)} audience={audience} />,
+    );
+
+    expect(textOf(html)).toMatch(/prueba gratis|pago pendiente/);
+    expect(textOf(html)).not.toMatch(/S\/|precio|tarjeta|Yape|Plin|transferencia|dep[oó]sito/i);
+  });
+
+  it('says the days left once, in the plan chip, and the notice tells what happens then', () => {
+    const text = textOf(noticeOf('owner', { status: 'trial', trialEndsAt: inDays(3) }));
+
+    expect(text.split('quedan 3 días')).toHaveLength(2);
+    expect(text).toContain('Prueba gratis · quedan 3 días');
+    expect(text).toContain('Cuando termine tu prueba gratis');
+  });
+
+  it('says read-only once, through the notice of the plan', () => {
+    const text = textOf(noticeOf('owner', { status: 'trial', trialEndsAt: inDays(-2) }));
+
+    expect(text.split('está en solo lectura: puedes ver todo')).toHaveLength(2);
+    expect(text).not.toContain('regularizar el plan.');
   });
 });
 
