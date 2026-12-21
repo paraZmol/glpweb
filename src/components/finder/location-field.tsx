@@ -10,7 +10,7 @@ import { LocationChoices } from './location-choices';
 
 const SOURCE_LABELS: Record<LocationSource, string> = {
   device: 'Tu ubicación',
-  manual: 'El punto que elegiste',
+  manual: 'Punto elegido',
 };
 
 type LocationFieldProps = {
@@ -33,7 +33,7 @@ export function LocationField({ delivery, isMainAction = true, className }: Loca
   return (
     <section
       aria-label="Dónde entregar"
-      className={cn('rounded-2xl bg-card p-4 shadow-raised', className)}
+      className={cn('min-w-0 rounded-2xl bg-card p-4 shadow-raised', className)}
     >
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-text">

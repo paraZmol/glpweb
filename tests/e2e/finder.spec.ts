@@ -99,7 +99,7 @@ test('works with the location permission denied: the point can be typed by hand'
 
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
-    'El punto que elegiste',
+    'Punto elegido',
   );
 });
 
@@ -138,7 +138,7 @@ test('finds the address written, and the list changes only when the point is con
   await expect(page.getByRole('heading', { name: 'Llegan a tu punto' })).toBeVisible();
   await expect(page.getByRole('article').first()).toContainText(a.name);
   const where = page.getByRole('region', { name: 'Dónde entregar' });
-  await expect(where).toContainText('El punto que elegiste');
+  await expect(where).toContainText('Punto elegido');
   await expect(where.getByRole('group', { name: /Mapa para marcar/ })).toHaveCount(0);
   expect(searches).toHaveLength(1);
   expect(searches[0]).toContain('q=Parque+Uno%2C+Lima');
@@ -158,6 +158,6 @@ test('a tap on the map is a point too; without one the button says what is missi
   await page.getByRole('button', { name: CONFIRM_POINT }).click();
 
   await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
-    'El punto que elegiste',
+    'Punto elegido',
   );
 });
