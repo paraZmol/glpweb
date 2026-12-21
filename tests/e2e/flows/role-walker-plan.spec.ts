@@ -47,6 +47,19 @@ async function findsIt(
   return found;
 }
 
+/** Its row in a platform list, pressing "Cargar más" until it shows. */
+async function approvedRowOf(page: Page, name: string) {
+  const row = page.getByRole('link').filter({ hasText: name });
+  const more = page.getByRole('button', { name: 'Cargar más' });
+  await expect(async () => {
+    // Both show at once when the row is on a page that is not the last.
+    await expect(row.or(more).first()).toBeVisible();
+    if (!(await row.isVisible())) await more.click();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  return row;
+}
+
 test('the platform admin: ended trial says "Terminó", activating it and a pending payment move the card between lists', async ({
   actors,
 }, testInfo) => {
@@ -74,7 +87,8 @@ test('the platform admin: ended trial says "Terminó", activating it and a pendi
   await expect(admin.page.getByText('Plan activado.')).toBeVisible();
   expect((await readDocument(`distributors/${ended.id}/private/control`))?.status).toBe('active');
   await admin.page.goto('/plataforma?estado=aprobadas');
-  await expect(admin.page.getByRole('link').filter({ hasText: ended.name })).toBeVisible();
+  // Oldest first, 20 a page: other tests keep adding approved ones, so it may be further on.
+  await expect(await approvedRowOf(admin.page, ended.name)).toBeVisible();
   await admin.page.goto('/plataforma?estado=por-vencer');
   await expect(admin.page.getByRole('link').filter({ hasText: ended.name })).toHaveCount(0);
 
