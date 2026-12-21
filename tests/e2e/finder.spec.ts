@@ -98,9 +98,7 @@ test('works with the location permission denied: the point can be typed by hand'
   await chooseHomePoint(page, `${SEED_CUSTOMER_LOCATION.lat}, ${SEED_CUSTOMER_LOCATION.lng}`);
 
   await expect(page.getByRole('article')).toHaveCount(2);
-  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
-    'Punto elegido',
-  );
+  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText('Punto elegido');
 });
 
 test('refuses text that holds no coordinates, and says how they look', async ({ page }) => {
@@ -157,7 +155,5 @@ test('a tap on the map is a point too; without one the button says what is missi
   await expect(page.getByText('Punto marcado en el mapa.')).toBeVisible();
   await page.getByRole('button', { name: CONFIRM_POINT }).click();
 
-  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
-    'Punto elegido',
-  );
+  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText('Punto elegido');
 });
