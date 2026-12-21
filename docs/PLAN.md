@@ -380,11 +380,11 @@ Estimación: una persona con Claude, ~25 h/semana.
 
 ### Fase 9 — Plataforma y planes
 - [ ] 9.1 Panel del super admin: distribuidoras, estado, mapa global
-  - [ ] 9.1a Lista «Pruebas por vencer» en `/plataforma` (las que terminan en 7 días o menos y las ya terminadas). El mapa global espera a la fase 6
+  - [x] 9.1a (2026-12-21, rama `fase-9/activacion-y-avisos`) Lista «Pruebas por vencer» en `/plataforma` (las que terminan en 7 días o menos y las ya terminadas). El mapa global espera a la fase 6
 - [ ] 9.2 Planes y límites; activación manual (pago por Yape/transferencia)
-  - [ ] 9.2a Activar el plan y marcar o quitar «Pago pendiente» a mano desde la ficha de `/plataforma`. Precios, límites y fecha «pagado hasta» esperan a D6
+  - [x] 9.2a (2026-12-21, rama `fase-9/activacion-y-avisos`) Activar el plan y marcar o quitar «Pago pendiente» a mano desde la ficha de `/plataforma`. Precios, límites y fecha «pagado hasta» esperan a D6
 - [ ] 9.3 Avisos de vencimiento
-  - [ ] 9.3a Aviso en `/central` al titular y a la central: la prueba termina pronto (7 días o menos), terminó, o hay un pago pendiente
+  - [x] 9.3a (2026-12-21, rama `fase-9/activacion-y-avisos`) Aviso en `/central` al titular y a la central: la prueba termina pronto (7 días o menos), terminó, o hay un pago pendiente
 
 ### Fase 10 — Lanzamiento
 - [ ] 10.1 Auditoría completa (todos los agentes), corregir CRÍTICO/ALTO
