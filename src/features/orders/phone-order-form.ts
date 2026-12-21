@@ -1,4 +1,5 @@
 import type { Product } from '../../domain/catalog/product';
+import type { CustomerCard } from '../../domain/customers/customer-book';
 import type { Promotion } from '../../domain/pricing/promotion';
 import type { GeoPoint } from '../../domain/geo/distance';
 import { MAX_PHONE_ORDER_CYLINDERS } from '../../domain/orders/constants';
@@ -24,6 +25,8 @@ export interface PhoneOrderForm {
   cart: Cart;
   /** The staff warned the caller that the data is noted. A reminder: it is not saved. */
   informed: boolean;
+  /** Also save who called in the book of customers, with the order (PLAN 4.9). */
+  saveToBook: boolean;
 }
 
 export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
@@ -34,6 +37,7 @@ export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   point: null,
   cart: [],
   informed: false,
+  saveToBook: false,
 };
 
 export type PhoneOrderErrors = FormErrors<
@@ -124,6 +128,21 @@ export const phoneOrderTotal = (
   products: readonly Product[],
   promotions: readonly Promotion[] = [],
 ): number | null => phoneOrderPricing(cart, products, promotions)?.totals.totalCents ?? null;
+
+/**
+ * What a card of the book fills in when the phone typed has one (PLAN 4.9): name, address,
+ * reference and pin, each only when the card has it. The phone is the card's, normalized. The
+ * staff still checks it with the caller: nothing is sent until "Registrar".
+ */
+export function phoneOrderPatchOfCard(card: CustomerCard): Partial<PhoneOrderForm> {
+  return {
+    phone: card.phone,
+    ...(card.name === null ? {} : { name: card.name }),
+    ...(card.addressLine === null ? {} : { addressLine: card.addressLine }),
+    ...(card.reference === null ? {} : { reference: card.reference }),
+    ...(card.point === null ? {} : { point: card.point }),
+  };
+}
 
 /** Whether the person has typed or marked anything: what "Descartar" would lose. */
 export function isPhoneOrderStarted(form: PhoneOrderForm): boolean {

@@ -97,6 +97,7 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
           lines: form.cart,
           promotions,
           shownTotalCents: pricing.totals.totalCents,
+          saveToBook: form.saveToBook,
           ...checked.contact,
         });
         hasPlaced.current = true;
