@@ -31,7 +31,9 @@ export function ManualLocation({ onSubmit, startsOpen }: ManualLocationProps) {
   if (!isOpen) {
     return (
       <Button
-        variant="line"
+        variant="quiet"
+        size="sm"
+        className="self-start"
         aria-expanded={false}
         aria-controls={panelId}
         onClick={() => setOpened(true)}

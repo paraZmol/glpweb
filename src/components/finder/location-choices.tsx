@@ -44,7 +44,7 @@ function PickerBones() {
       <Bone className="h-5 w-44" />
       <Bone className="h-12 w-full rounded-lg" />
       <Bone className="h-12 w-28 rounded-full" />
-      <Bone className="mt-1 h-72 w-full rounded-lg lg:h-96" />
+      <Bone className="mt-1 h-60 w-full rounded-lg sm:h-72 lg:h-96" />
     </LoadingRegion>
   );
 }
@@ -94,7 +94,7 @@ export function LocationChoices({ delivery, isMainAction }: LocationChoicesProps
         {showsSearching ? 'Buscando…' : 'Usar mi ubicación'}
       </Button>
       <Button
-        variant="line"
+        variant={isPicking ? 'quiet' : 'line'}
         aria-expanded={isPicking}
         aria-controls={isPicking ? pickerId : undefined}
         onClick={() => setPicking(!isPicking)}
@@ -103,7 +103,7 @@ export function LocationChoices({ delivery, isMainAction }: LocationChoicesProps
         Buscar mi dirección en el mapa
       </Button>
       {isPicking && (
-        <div id={pickerId} className="pt-1">
+        <div id={pickerId} className="rounded-xl bg-muted/50 p-3">
           <Suspense fallback={<PickerBones />}>
             <PointPicker
               startPoint={location?.point ?? null}
