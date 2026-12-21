@@ -61,6 +61,14 @@ test('the driver asks to leave, two people of the office approve at once: one wi
 
   // Both press at the same instant: a single approval, and the loser is told.
   await Promise.all([approve(central.page).click(), approve(owner.page).click()]);
+  // The driver's notice lasts a few seconds: watch for it from now, not after the checks below
+  // (on a slow runner they took longer than the notice stays; main, 2026-12-21).
+  const driverTold = expect(driver.page.getByText('La central aprobó tu salida.'))
+    .toBeVisible()
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
   const won = (page: Page) => page.getByText(/^Aprobaste la salida de /);
   const told = (page: Page) => page.getByText('Esta jornada ya la resolvió otra persona.');
   // The loser can read it twice for a moment: on the card and in the notice of the list.
@@ -83,7 +91,8 @@ test('the driver asks to leave, two people of the office approve at once: one wi
   expect(await readDocument(`distributors/${shop.id}/plantStock/p00`)).toMatchObject({ full: 38 });
 
   // The driver, who touched nothing, is told by itself: notice, and the card says it is out.
-  await expect(driver.page.getByText('La central aprobó tu salida.')).toBeVisible();
+  const notSeen = await driverTold;
+  if (notSeen) throw notSeen;
   await expect(driver.page.getByRole('link', { name: 'Ver pedidos' })).toBeVisible();
   await driver.page.getByRole('link', { name: 'Reparto' }).first().click();
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
