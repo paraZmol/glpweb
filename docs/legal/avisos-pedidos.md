@@ -6,7 +6,7 @@
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
 > pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
 > Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
-> Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma; pendiente de revisión por `legal-compliance`).
+> Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma) y revisado por `legal-compliance` el 2026-12-21 (sección 10.3: cambios propuestos a los textos y a los términos 0.10, todavía no aplicados).
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -250,8 +250,82 @@ prueba va a aparecer aquí.` Cada fila: `Quedan N días`, `Queda 1 día` o `Term
 - Si otra persona cambió el estado mientras tanto: `El estado de esta distribuidora cambió mientras
   decidías. Revisa cómo está ahora.`
 
-Para revisar (`legal-compliance`): los términos §10 nombran el fin de la prueba y la suspensión,
-pero no el «pago pendiente» por su nombre; el aviso se apoya en «hasta regularizar su situación».
+**10.3 Revisión de cumplimiento (2026-12-21; nada de esto está aplicado todavía).** Las tablas de
+arriba son lo que la aplicación muestra hoy. Lo de abajo son cambios **propuestos**: el texto
+exacto de arriba cambia solo cuando cambie la pantalla, y los términos solo con una versión nueva.
+
+*Veredicto sobre el «pago pendiente»: hace falta una versión nueva de los términos (0.10) con
+reaceptación, no basta una aclaración.* Motivos:
+- Los términos 0.9 §10 ponen en solo lectura a una distribuidora solo por dos causas: el fin de
+  la prueba sin plan activo y la suspensión. «Marcar pago pendiente» se aplica a una distribuidora
+  **con el plan activo**, que no está en ninguna de las dos: es una tercera causa, nueva y en su
+  contra (deja de recibir pedidos y de verse en el acto). Que §3 nombre de pasada «con un pago
+  pendiente» (solo para el tope de 3 distribuidoras) y que la Política de privacidad lo liste como
+  estado no la convierten en una consecuencia pactada. Añadir una causa de restricción es un
+  «cambio importante» en el sentido de la sección 11: se avisa y se acepta.
+- La regla del encabezado de los términos prohíbe tocar el texto de una versión ya aceptada, y
+  `src/domain/legal/text-editions.ts` guarda la huella de la 0.9: cambiar `terminos.md` sin
+  versión nueva rompe la prueba. Por eso esta revisión **no edita `terminos.md`**: la 0.10 exige
+  tocar código (`versions.ts`, `text-editions.ts`, la lista de versiones de
+  `firebase/firestore.rules` y sus pruebas), y eso lo hace quien construye, en el mismo cambio.
+- Hoy la reaceptación no cuesta nada: no hay personas reales registradas (paso 2.10). Hacerla
+  ahora evita que la primera distribuidora real acepte un texto que no cubre lo que el botón hace.
+- Mientras tanto, **«Marcar pago pendiente» no debe usarse con una distribuidora real**.
+
+*Texto propuesto para los términos 0.10, §10* (sustituye al tercer y cuarto párrafo; lo que va
+entre corchetes depende de D6 y no se inventa):
+
+> Al terminar el periodo de prueba sin un plan activo, si queda pendiente un pago del plan
+> contratado o si Hornilla suspende a la distribuidora, su panel queda en solo lectura: no puede
+> recibir pedidos ni cambiar sus datos hasta regularizar su situación. También deja de mostrarse
+> en el buscador y su página propia deja de poder verse: quien abra su enlace no encuentra la
+> página ni sus datos de contacto, y solo la ven su personal y Hornilla. Cuando Hornilla la
+> suspende o marca un pago pendiente, eso ocurre en el momento. Cuando la causa es el fin de la
+> prueba, ocurre en cuanto alguien de su personal abre el panel o la administración de Hornilla
+> revisa las pruebas por vencer, y hasta entonces puede seguir apareciendo aunque ya no reciba
+> pedidos.
+>
+> Desde 7 días antes del fin de la prueba, y mientras la prueba esté terminada o haya un pago
+> pendiente, la pantalla de inicio del panel lo avisa a sus titulares y a su central. Ese aviso
+> solo se ve dentro de la aplicación: Hornilla no lo envía por correo ni por otro medio. Hornilla
+> activa el plan y marca o quita un pago pendiente a mano: no hay cobros automáticos y la
+> aplicación no guarda ningún medio de pago. [Antes de marcar un pago pendiente, Hornilla avisa a
+> la distribuidora con (plazo por definir) de anticipación por (medio por definir).] Al pagar lo
+> pendiente, Hornilla vuelve a activar el plan y la distribuidora vuelve a operar y, si su ficha
+> está aprobada, a mostrarse.
+>
+> Su situación con Hornilla (revisión, prueba, plan, pagos o suspensión) no es pública: la ven su
+> personal y la administración de Hornilla. Su RUC, su razón social y su número de registro de
+> Osinergmin (Registro de Hidrocarburos) tampoco son públicos: los ven solo quien registró la
+> distribuidora y la administración de Hornilla. (Sigue igual el resto del párrafo.)
+
+El último párrafo corrige además una contradicción que ya existía: la 0.9 dice que la situación
+con Hornilla la ven «solo quien registró la distribuidora y la administración», pero las reglas
+la dejan leer a todo su personal (`isStaff`: titulares, central y repartidores), el chip del plan
+ya la mostraba a la central y la Política de privacidad (fila «Estado de la distribuidora») dice
+«el personal de esa distribuidora». Lo correcto es la privacidad.
+
+*Cambios propuestos a los textos de 10.1 (pantalla; los hace quien construye):*
+1. Las tres frases dicen «no recibe pedidos» pero callan que deja de verse en el buscador y en su
+   enlace, que para un negocio es la consecuencia más grave y la que dicen los términos y la
+   confirmación de 10.2. Propuesta: `…queda en solo lectura: no recibe pedidos, no aparece en el
+   buscador ni en su enlace, y no se pueden cambiar sus datos.` (y lo mismo en «terminó» y «pago
+   pendiente»: `…no recibe pedidos ni aparece en el buscador, y no puedes registrar cambios.`).
+2. Plazo: el chip dice los días que quedan, redondeados hacia arriba y calculados al abrir la
+   pantalla; con medio día dice «queda 1 día». Conviene que el aviso de «termina pronto» diga la
+   fecha: `Tu prueba gratis termina el [27 de diciembre]. Cuando termine, …`.
+3. Central y «pago pendiente»: si la distribuidora es una persona natural con negocio, decirle a
+   su empleado que su titular tiene un pago pendiente revela un dato económico de esa persona.
+   A la central le basta saber por qué no puede operar. Propuesta para la central: `La
+   distribuidora está en solo lectura por su plan con Hornilla: puedes ver todo, pero no recibe
+   pedidos ni puedes registrar cambios.` (a confirmar con el abogado, ver lista privada).
+4. El cierre del titular remite a «Contacto y reclamos», que **hoy no es una vía real**: mientras
+   el correo de `terminos.md` siga entre corchetes, `/contacto` dice que el canal no está
+   publicado (paso 2.10). Es aceptable solo porque no hay distribuidoras reales; antes de la
+   primera, el correo tiene que estar publicado y `/contacto` debería nombrar este caso («Si eres
+   titular de una distribuidora y quieres activar tu plan o pagar lo pendiente…»).
+5. Las demás pantallas de la oficina conservan `…hasta regularizar el plan.`, que con la prueba
+   terminada (sin plan nunca contratado) suena a deuda. Propuesta: `…hasta activar el plan.`
 
 ## Qué debe mostrar la confirmación (Código de Protección y Defensa del Consumidor, Ley N.º 29571)
 
