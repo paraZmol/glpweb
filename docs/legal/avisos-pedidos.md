@@ -8,7 +8,7 @@
 > Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
 > Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma) y revisado por `legal-compliance` el 2026-12-21 (sección 10.3: cambios a los textos y términos 0.10, aplicados el mismo día).
 > Puesto al día el 2026-12-21 con los pasos 4.8 y 4.9 (sección 3b: libreta de clientes; sección 11: cambios pendientes en privacidad, términos y cookies, que exigen versión nueva y reaceptación).
-> Revisado por `legal-compliance` el 2026-12-22 (sección 3b: textos nuevos de la ficha creada en la libreta, de la búsqueda y del punto de la puerta con la precisión del GPS; sección 11: mensajes de sin conexión del buscador). Privacidad 0.12, términos 0.11 y cookies 0.9 siguen describiendo la app: no cambian.
+> Revisado por `legal-compliance` el 2026-12-22 (sección 3b: textos nuevos de la ficha creada en la libreta, de la búsqueda —un solo aviso en la ficha— y del punto de la puerta con la precisión del GPS; sección 11: mensajes de sin conexión del buscador). Privacidad 0.12, términos 0.11 y cookies 0.9 siguen describiendo la app: no cambian.
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -116,7 +116,18 @@ igual y, solo si la central quiere guardarlo, añade:
 - Junto a los campos: `Anota solo lo necesario para entregar. No escribas DNI, correo, deudas ni opiniones sobre la persona.` (la referencia es texto libre: «moroso» o «agresivo» no van ahí).
 - Ficha sin pedidos hace más de un año (dato `lastOrderAt`, sección 11): `Sin pedidos desde [fecha]. Si ya no te pide, bórrala.`
 - Borrar: `¿Borrar a [nombre] de la libreta?` / `Se borran su nombre, su dirección, su referencia y el punto de su puerta. Sus pedidos no cambian.` / botón `Borrar de la libreta` / después `Ficha borrada.` Una ficha creada en la puerta sin nombre se muestra con su número en grupos de tres cifras.
-- Si un mapa o la búsqueda de direcciones aparecen en la ficha: `La búsqueda envía lo que escribes a OpenStreetMap. Escribe solo la dirección, sin nombres.`
+- Búsqueda de direcciones y mapa en la ficha (revisión del 2026-12-22, hallazgo de ux-reviewer:
+  había dos avisos seguidos que decían casi lo mismo). Queda **un solo aviso de la búsqueda**, la
+  ayuda del campo `Buscar una dirección`, la misma del pedido por teléfono y de las direcciones del
+  cliente: `Lo que escribas se envía a OpenStreetMap (Nominatim), con tu dirección IP, para
+  encontrar el lugar. No enviamos tu nombre ni tu cuenta. Evita escribir datos que no sean la
+  dirección.` Se quitó la línea propia de la libreta (`La búsqueda envía lo que escribes a
+  OpenStreetMap. Escribe solo la dirección, sin nombres.`): la ayuda dice más (la IP, que no va la
+  cuenta), es la que coincide con la privacidad 0.12 §5, va unida al campo (la lee el lector de
+  pantalla al entrar en él) y su última frase cubre «sin nombres». Además, la línea quitada se
+  mostraba también en la ficha de solo lectura, donde no hay búsqueda. Bajo el mapa sigue el aviso
+  de las imágenes (`Mapa de OpenStreetMap: tu navegador le pide las imágenes…`): habla de otra
+  petición (las imágenes, no el texto) y no se repite. La privacidad 0.12 no cambia.
 - **Crear ficha desde la libreta** (revisión del 2026-12-22, hallazgo de role-walker): la ficha
   nueva guarda quién confirmó el permiso y cuándo, así que exige el mismo permiso que el pedido por
   teléfono. El editor muestra el desplegable `Leer a la persona antes de marcar` con el guion del

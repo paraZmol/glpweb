@@ -13,7 +13,8 @@ type CustomerCardPinProps = {
 
 /**
  * The point of the door on a card: the search or the map, never "Usar mi ubicación" (the office
- * is not at that door). Read-only, it only says whether there is one.
+ * is not at that door). Read-only, it only says whether there is one. Where the search text goes
+ * is said once, by the hint of the search field (docs/legal/avisos-pedidos.md §3b).
  */
 export function CustomerCardPin({
   point,
@@ -25,7 +26,6 @@ export function CustomerCardPin({
   return (
     <div className="flex flex-col gap-3">
       <h3 className="font-heading text-lg font-bold">Punto de la puerta (opcional)</h3>
-      <p className="text-sm text-muted-foreground">{BOOK_COPY.searchNotice}</p>
       {canWrite ? (
         <PinPicker
           point={point}

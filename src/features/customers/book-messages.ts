@@ -14,8 +14,6 @@ export const BOOK_COPY = {
   lead: 'Solo para quien aceptó que lo guardes. La ven el titular y la central; el repartidor ve solo la ficha del pedido que lleva. Si alguien te pide corregir o borrar sus datos, hazlo ese mismo día.',
   fieldsNotice:
     'Anota solo lo necesario para entregar. No escribas DNI, correo, deudas ni opiniones sobre la persona.',
-  searchNotice:
-    'La búsqueda envía lo que escribes a OpenStreetMap. Escribe solo la dirección, sin nombres.',
   searchLabel: 'Buscar por celular',
   searchHint: 'Con los nueve dígitos se busca en toda la libreta.',
   searching: 'Buscando…',
