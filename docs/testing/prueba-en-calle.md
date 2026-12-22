@@ -155,6 +155,41 @@ real, la pantalla apagada de verdad y la señal mala de verdad.
 47. Cliente: con el pedido abierto, cada paso del repartidor debe sonar una vez; cancelar tu propio
     pedido, no.
 
+## H. Buscador de la portada y punto de la puerta (4.8 y 4.9)
+Lo que ya cubre el navegador simulado: `tests/e2e/field/door-point-street.spec.ts` y
+`finder-street.spec.ts`. La app ya se instala y abre sin conexión (pasos 7.1 y 7.2), así que en los
+pasos 23 y 40 lo esperado ahora es que abra. Usa una distribuidora de prueba, con un cliente en la
+libreta y un pedido **por teléfono** para él.
+
+48. Repartidor, Android: con el pedido en **Llegaste**, párate frente a la puerta, en la calle, y
+    toca **Estoy en la puerta: guardar este punto**. Permite la ubicación. Debe decir "Punto
+    guardado". En la libreta (central) abre la ficha y mira el punto en un mapa: anota a cuántos
+    metros quedó de la puerta.
+49. Lo mismo **dentro de una casa o un mercado techado**, y también con la ubicación del celular en
+    modo "aproximada" (Ajustes, permisos de Chrome, Ubicación, apaga "Usar ubicación precisa").
+    Hoy guarda el punto aunque esté muy lejos y no avisa: anota el error en metros.
+50. Apaga el GPS del celular (no los datos) y toca el botón: debe decir que no hay señal de GPS o
+    que permitas la ubicación, y **Entregado** sigue disponible. Vuelve a encenderlo y reintenta.
+51. Toca el botón y enseguida apaga la pantalla. Camina 50 m, desbloquea. Anota qué pasó: si dice
+    "Punto guardado", revisa en la libreta **dónde** quedó (la puerta o donde desbloqueaste).
+52. Toca el botón con 1 barra de señal. Si dice "Sin conexión: el punto no se guardó", revisa la
+    libreta antes de repetir: a veces sí se guardó (defecto conocido).
+53. Al sol: ¿se lee "Disponible en 30 s" y el texto de debajo? Con TalkBack encendido, toca el botón
+    durante la cuenta: anota qué lee.
+54. iPhone: repite el 48 y el 49. En Ajustes, Privacidad, Localización, Safari, apaga "Ubicación
+    exacta" y anota el error.
+55. Cliente, Android e iPhone, primera visita (borra antes los datos del sitio): en la portada,
+    escribe tu dirección real y toca **Buscar**. ¿Aparece tu calle? Pide lo mismo a alguien que no
+    conozca la app, sin ayudarle, y anota dónde se traba.
+56. Toca **Marcar en el mapa**, arrastra el mapa con un dedo y toca tu puerta. ¿La página se
+    desplaza cuando quieres mover el mapa, o al revés? ¿Se distinguen las calles al sol?
+57. Primera visita, con 1 o 2 barras: toca **Usar mi ubicación**. Si dice "Todavía no hay
+    distribuidoras en tu zona" donde sí las hay, es el defecto conocido: recarga y anótalo.
+58. Con la app instalada: úsala una vez, pon modo avión y ábrela. Debe abrir, decir "Sin conexión"
+    y mostrar tu punto y la última lista.
+59. Sin borrar nada, toca **Usar mi ubicación** y escribe una dirección con la señal yendo y
+    viniendo (un sótano, un ascensor). Anota todo mensaje que solo se quite al recargar.
+
 ## Lo que no tiene solución en una PWA (decirlo al usuario, no prometerlo)
 - Con la pantalla apagada o la app en segundo plano, el navegador detiene el GPS: la posición no
   se publica. Solo Capacitor (fase 11) lo resuelve.
