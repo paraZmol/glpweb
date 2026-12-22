@@ -17,6 +17,7 @@ import {
 } from '../support/emulator-admin';
 import { stubMapServices } from '../support/order-fixtures';
 import type { OwnDistributor } from '../support/own-distributor';
+import { isInPlainView } from '../support/in-plain-view';
 import { approveShiftOf, carrying, h1, ownShop, pendingCards } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
 
@@ -93,10 +94,10 @@ async function officeOf(
   return actor;
 }
 
-async function seedCard(shop: OwnDistributor, name: string) {
+async function seedCard(shop: OwnDistributor, name: string, phone = PHONE_NUMBER) {
   const at = new Date(Date.now() - HOUR_MS);
-  await writeDocument(cardPath(shop), {
-    phone: PHONE_NUMBER,
+  await writeDocument(`distributors/${shop.id}/customers/${phone}`, {
+    phone,
     name,
     addressLine: 'Av. Ficha 3',
     reference: null,
@@ -110,6 +111,14 @@ async function seedCard(shop: OwnDistributor, name: string) {
     lastOrderAt: at,
   });
 }
+
+/** How far the panel of the editor (it scrolls on its own on a desktop) is scrolled. */
+const editorScroll = (page: Page) =>
+  button(page, 'Guardar ficha').evaluate((save) => {
+    let box = save.parentElement;
+    while (box && getComputedStyle(box).overflowY !== 'auto') box = box.parentElement;
+    return box?.scrollTop ?? -1;
+  });
 
 async function openCall(page: Page) {
   await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
@@ -344,3 +353,31 @@ for (const { look, device } of DOOR_LOOKS) {
     expect([visitor, customer].flatMap((person) => person.errors)).toEqual([]);
   });
 }
+
+// ux-reviewer, 2026-12-22: at 1366 and 1440 the editor kept its scroll from one card to the next
+// (the name out of view), and "Guardar ficha" was below the map, which takes the wheel.
+test('on a desktop each card opens at its top, with "Guardar ficha" always in view', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await seedCard(shop, 'Z. Ficha Primera');
+  await seedCard(shop, 'Z. Ficha Segunda', '900000092');
+  const office = await officeOf(actors, shop, {
+    device: { ...DESKTOP, viewport: { width: 1366, height: 768 }, colorScheme: 'light' as const },
+    office: 'central',
+  });
+  const { page } = office;
+  await button(page, 'Libreta').click();
+  await button(page, 'Editar la ficha de Z. Ficha Primera').click();
+  const save = button(page, 'Guardar ficha');
+  await expect.poll(() => isInPlainView(save), { message: 'opened' }).toBe(true);
+  await page.getByText('Punto de la puerta (opcional)').hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => editorScroll(page)).toBeGreaterThan(0);
+  await expect.poll(() => isInPlainView(save), { message: 'scrolled' }).toBe(true);
+
+  await button(page, 'Editar la ficha de Z. Ficha Segunda').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Z. Ficha Segunda' })).toBeInViewport();
+  expect(await editorScroll(page)).toBe(0);
+  expect(office.errors).toEqual([]);
+});

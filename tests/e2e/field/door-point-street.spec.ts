@@ -28,7 +28,11 @@ type Gps = { gpsCalls: number; gpsAnswer: (lat: number, lng: number, accuracy: n
  * A driver at the door ("Llegaste") of a phone order whose phone has a card with a good point.
  * The order is sent from the app and then marked as taken by phone, to skip the office screens.
  */
-async function atTheDoor(actors: Actors, testInfo: TestInfo) {
+async function atTheDoor(
+  actors: Actors,
+  testInfo: TestInfo,
+  screen?: { width: number; height: number },
+) {
   const scene = await streetScene(actors, testInfo);
   const { shop, orderId, driver } = scene;
   const contact = await readDocument(`distributors/${shop.id}/orderContacts/${orderId}`);
@@ -52,6 +56,7 @@ async function atTheDoor(actors: Actors, testInfo: TestInfo) {
     lastOrderAt: now,
   });
   const { page } = driver;
+  if (screen) await page.setViewportSize(screen);
   await pendingCards(page)
     .first()
     .getByRole('button', { name: /^Aceptar/ })
@@ -188,6 +193,18 @@ test('at the door the button is seen whole without scrolling, and so is the doub
     const control = door.getByRole('button', { name: answer });
     await expect.poll(() => isInPlainView(control), { message: answer }).toBe(true);
   }
+});
+
+// ux-reviewer, 2026-12-22: at 360 x 640 the page stayed where "Aceptar" was, low in the list,
+// and at the door the button was under the bar of "Entregado". Each step starts from the order.
+test('on a small phone each step shows the order from its top, and the door button whole', async ({
+  actors,
+}, testInfo) => {
+  const { page, door } = await atTheDoor(actors, testInfo, { width: 360, height: 640 });
+  const order = page.getByRole('region', { name: 'Pedido en curso' });
+  const top = () => order.evaluate((panel) => Math.round(panel.getBoundingClientRect().top));
+  await expect.poll(top, { message: 'the order starts at the top' }).toBe(12);
+  await expect.poll(() => isInPlainView(door.getByRole('button', { name: BUTTON }))).toBe(true);
 });
 
 test('a reading 500 m wide and 2 km away must not replace a good point unasked', async ({

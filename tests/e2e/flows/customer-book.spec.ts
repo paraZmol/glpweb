@@ -33,6 +33,7 @@ const CALLER = { name: 'Z. Libreta Flujo', phone: '900000073', address: 'Jr. Lib
 const DOOR_BUTTON = 'Estoy en la puerta: guardar este punto';
 const SAVED_LINK = 'Cómo llegar al punto guardado';
 const MONTH_MS = 31 * 24 * 60 * 60 * 1000;
+const CLEARED = 'Quitamos los datos de la ficha anterior.';
 
 /** A card of the book written straight into the emulator, as the office would have saved it. */
 function cardOf(shop: { founder: { uid: string } }, phone: string, name: string, at: Date) {
@@ -238,7 +239,11 @@ test('another mobile after using a card empties what the card filled in, the pin
   await expect(field('Nombre de quien llama')).toHaveValue('Z. Ficha Otra');
   await expect(central.page.getByText(/^Coordenadas: /)).toBeVisible();
   await field('Referencia (opcional)').fill('Portón azul, segundo piso');
+  // ux-reviewer, 2026-12-22: the form emptied itself in silence; a line under the field says so.
+  const cleared = central.page.getByRole('status').filter({ hasText: CLEARED });
+  await expect(cleared).toHaveCount(0);
   await field('Celular').fill('900000077');
+  await expect(cleared).toBeVisible();
 
   await expect(field('Nombre de quien llama')).toHaveValue('');
   await expect(field('Dirección')).toHaveValue('');
