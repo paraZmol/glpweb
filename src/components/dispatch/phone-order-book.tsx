@@ -120,8 +120,9 @@ type SaveToBookProps = {
 };
 
 /**
- * "Guardar en la libreta de clientes": what to ask first, the box (unticked, never required) and
- * when to tick it (docs/legal/avisos-pedidos.md §3b).
+ * "Guardar en la libreta de clientes": what to read to the person first (folded), the box
+ * (unticked, never required) and, always in view, the line that points back to that text
+ * (docs/legal/avisos-pedidos.md §3b).
  */
 export function PhoneOrderSaveToBook({ checked, distributorName, onChange }: SaveToBookProps) {
   return (
@@ -131,6 +132,7 @@ export function PhoneOrderSaveToBook({ checked, distributorName, onChange }: Sav
           {PHONE_BOOK_COPY.scriptTitle}
         </summary>
         <p className="text-muted-foreground">{PHONE_BOOK_COPY.script(distributorName)}</p>
+        <p className="mt-2 font-semibold">{PHONE_BOOK_COPY.scriptAfter}</p>
       </details>
       <CheckboxField
         name="saveToBook"

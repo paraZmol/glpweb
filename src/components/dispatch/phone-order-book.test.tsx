@@ -31,7 +31,7 @@ describe('PhoneOrderBookOffer', () => {
   it('tells the staff not to read the card first, and offers it by name', () => {
     const text = offer();
     expect(text).toContain('Este número está en la libreta.');
-    expect(text).toContain('no los leas tú primero');
+    expect(text).toContain('no se los leas tú');
     expect(text).toContain('Usar los datos de R. Vecina');
   });
 
@@ -59,6 +59,10 @@ describe('PhoneOrderSaveToBook', () => {
     expect(markup).not.toMatch(/name="saveToBook"[^>]*checked/);
     expect(textOf(markup)).toContain('Guardar en la libreta de clientes');
     expect(textOf(markup)).toContain('¿Quieres que Gas Demo guarde tu nombre');
-    expect(textOf(markup)).toContain('Márcala solo si la persona dijo que sí');
+    expect(textOf(markup)).toContain('Leer a la persona antes de marcar');
+    expect(textOf(markup)).toContain('Si no acepta, el pedido se registra igual');
+    expect(textOf(markup)).toContain(
+      'Márcala solo si la persona dijo que sí después de oír el texto.',
+    );
   });
 });

@@ -8,13 +8,13 @@ import { ICON_STROKE } from '@/lib/icons';
 import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from '@/lib/map/address-query';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
-const PRIVACY_LINE =
-  'La dirección que escribas se busca en OpenStreetMap; no enviamos tu nombre ni tu cuenta.';
+// docs/legal/avisos-pedidos.md §11, "Textos cortos del buscador de la portada": word for word.
+const PRIVACY_LINE = 'Buscamos tu dirección en OpenStreetMap. No enviamos tu nombre ni tu cuenta.';
 // The full texts of the search and of the map, as the address form says them (PLAN 4.1).
 const PRIVACY_DETAIL = [
   'Lo que escribas se envía a OpenStreetMap (Nominatim), con tu dirección IP, para encontrar el lugar. No enviamos tu nombre ni tu cuenta. Evita escribir datos que no sean la dirección.',
   'Si abres el mapa, tu navegador le pide a OpenStreetMap las imágenes de la zona que ves, y le llegan tu dirección IP y esa zona. Hornilla no le envía el punto guardado.',
-  'El punto que elijas, y la dirección si la buscaste, quedan solo en este dispositivo, no en tu cuenta.',
+  'El punto que elijas, y la dirección si la buscaste, quedan solo en este dispositivo, no en tu cuenta, hasta 30 días o hasta que cierres sesión o toques «Olvidar esta ubicación».',
 ];
 const TOO_SHORT = 'Escribe tu calle y tu distrito, por ejemplo: Av. Los Pinos 245, Comas.';
 const OFFLINE = 'Sin conexión: la búsqueda necesita internet. Puedes usar tu ubicación.';

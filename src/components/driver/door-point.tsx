@@ -1,7 +1,6 @@
 import { MapPinPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/common/button';
-import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { CustomerCard } from '@/domain/customers/customer-book';
 import { DOOR_POINT_WAIT_SECONDS, doorPointReadyAt } from '@/domain/customers/door-point';
@@ -32,13 +31,13 @@ type DoorPointProps = {
 const LINE = 'h-auto min-h-14 w-full rounded-lg py-3 text-balance whitespace-normal lg:w-fit';
 
 /**
- * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one reading of the GPS, never tracking.
- * The tap first says what the location is for, and only "Tomar la ubicación" makes the browser
- * ask for the permission (tracking-pwa §1). Below the way to get there, far from "Entregado".
+ * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one tap, one reading of the GPS, never
+ * tracking. What the location is for stays written under the button, so it is read before the
+ * browser asks for the permission (tracking-pwa §1). Below the way to get there, far from "Entregado".
  */
 export function DoorPoint(props: DoorPointProps) {
   const { distributor, order, actor, isWritable, contactPhone, card } = props;
-  const [isAsking, setAsking] = useState(false);
+  const underId = useId();
   // When this screen last saved the point: the card is not read again, and the wait counts from it.
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -73,68 +72,40 @@ export function DoorPoint(props: DoorPointProps) {
           ),
         );
       }
-      setAsking(false);
     });
 
   return (
     // Room under it on a phone: the bar of "Entregado" is pinned over the bottom of the screen.
     <div className="flex flex-col gap-3 max-lg:mb-6">
-      {savedAt && !problem && <InlineAlert tone="success">{DOOR_COPY.saved}</InlineAlert>}
-      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
-      {isAsking ? (
-        <ConfirmPanel
-          title={DOOR_COPY.button}
-          stacked
-          onEscape={() => setAsking(false)}
-          className="scroll-mb-[calc(var(--bottom-nav-height)+10rem)]"
-          actions={
-            <>
-              <Button
-                variant="ink"
-                size="lg"
-                className="h-14 w-full rounded-lg"
-                loading={isRunning}
-                loadingLabel={DOOR_COPY.locating}
-                disabled={!isOnline}
-                onClick={take}
-              >
-                {DOOR_COPY.go}
-              </Button>
-              <button
-                type="button"
-                className="min-h-11 self-center rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-                onClick={() => setAsking(false)}
-              >
-                {DOOR_COPY.notNow}
-              </button>
-            </>
-          }
-        >
-          <p className="mt-1 text-base text-muted-foreground">{DOOR_COPY.why}</p>
-          {!isOnline && (
-            <p className="mt-2 font-semibold">Sin conexión: no se puede guardar ahora.</p>
-          )}
-        </ConfirmPanel>
-      ) : (
-        <Button
-          variant="line"
-          size="lg"
-          className={LINE}
-          disabled={waitLeft > 0}
-          focusableWhenDisabled={waitLeft > 0}
-          onClick={() => setAsking(true)}
-        >
-          <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
-          {waitLeft > 0 ? (
-            <span role="timer" className="tabular-nums">
-              {DOOR_COPY.waiting(waitLeft)}
-            </span>
-          ) : (
-            DOOR_COPY.button
-          )}
-        </Button>
+      {savedAt && !problem && (
+        <InlineAlert tone="success">{DOOR_COPY.saved(distributor.name)}</InlineAlert>
       )}
-      <p className="text-base text-muted-foreground">{DOOR_COPY.under(distributor.name)}</p>
+      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
+      <Button
+        variant="line"
+        size="lg"
+        className={LINE}
+        loading={isRunning}
+        loadingLabel={DOOR_COPY.locating}
+        disabled={waitLeft > 0 || !isOnline}
+        focusableWhenDisabled={waitLeft > 0 || !isOnline}
+        aria-describedby={underId}
+        onClick={take}
+      >
+        <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
+        {waitLeft > 0 ? (
+          <span role="timer" className="tabular-nums">
+            {DOOR_COPY.waiting(waitLeft)}
+          </span>
+        ) : (
+          DOOR_COPY.button
+        )}
+      </Button>
+      {!isOnline && <p className="font-semibold">{DOOR_COPY.offline}</p>}
+      {/* Always in view before the tap: what the one reading is for (docs/legal §3b). */}
+      <p id={underId} className="text-base text-muted-foreground">
+        {DOOR_COPY.under}
+      </p>
     </div>
   );
 }
