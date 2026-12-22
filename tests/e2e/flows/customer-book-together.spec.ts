@@ -181,8 +181,10 @@ test('the point driver A saves at the door reaches the book, the next call and d
   expect((await readDocument(cardPath(shop)))?.point).toEqual(pointOf(door));
   await accept(two.page);
   const saved = two.page.getByRole('link', { name: new RegExp(SAVED_LINK) });
-  // Rounded as the link writes it: -6.7680999… is written -6.768100 (a cut of the digits failed).
-  await expect(saved).toHaveAttribute('href', new RegExp(door.latitude.toFixed(4)));
+  // Rounded as the link writes it, to six decimals: -6.7680999… is written -6.768100, and four
+  // decimals failed whenever the fifth rounded up (-7.431791 is not -7.4318…).
+  const linkLatitude = door.latitude.toFixed(6).replace('.', '\\.');
+  await expect(saved).toHaveAttribute('href', new RegExp(`${linkLatitude},`));
 
   // A third call: using the card brings the point of the door.
   await central.page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
