@@ -7,6 +7,7 @@ import {
 } from '@/domain/tenancy/constants';
 import { customerIdOf } from '@/domain/customers/customer-book';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
+import { phoneOrderPatchOfPhone } from '@/features/orders/phone-order-book';
 import type { PhoneOrderErrors, PhoneOrderForm } from '@/features/orders/phone-order-form';
 import { PhoneOrderBookOffer } from './phone-order-book';
 import { PhoneOrderSaveToBook } from './phone-order-save-to-book';
@@ -47,8 +48,8 @@ export function PhoneOrderFields(props: PhoneOrderFieldsProps) {
           type="tel"
           inputMode="tel"
           value={form.phone}
-          // Another number is another person: a pin from the previous card stops counting as one.
-          onChange={(event) => change({ phone: event.target.value, cardPoint: null })}
+          // Another number is another person: what the previous card filled in goes with it.
+          onChange={(event) => change(phoneOrderPatchOfPhone(form, event.target.value))}
           error={errors.phone}
           hint="Nueve dígitos, empieza con 9."
         />
