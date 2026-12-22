@@ -61,9 +61,8 @@ export function CurrentOrder(props: CurrentOrderProps) {
         ) : data ? (
           <>
             <section aria-label="Dirección">
-              <AddressBlock address={data.address} savedPoint={savedPoint} />
+              <AddressBlock address={data.address} savedPoint={savedPoint} door={door} />
             </section>
-            {door && <section aria-label="Punto de la puerta">{door}</section>}
             <section aria-label="Cliente">
               <h2 className={SECTION_TITLE}>Cliente</h2>
               <CustomerBlock contact={data} distributorName={distributor.name} />

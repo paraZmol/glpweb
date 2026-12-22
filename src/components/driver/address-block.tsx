@@ -1,10 +1,12 @@
 import { Navigation } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { buttonClassName } from '@/components/common/button';
 import { type GeoPoint, haversineKm } from '@/domain/geo/distance';
 import type { DeliveryAddress } from '@/domain/orders/contact';
 import { DOOR_COPY } from '@/features/customers/book-messages';
 import { directionsHrefHere } from '@/lib/directions';
 import { ICON_STROKE } from '@/lib/icons';
+import { cn } from '@/lib/utils';
 
 /** Closer than this, the saved point is the pin of the order: one link is enough. */
 const SAME_DOOR_METERS = 15;
@@ -24,7 +26,11 @@ function DirectionsLink(props: { point: GeoPoint; label: string; main?: boolean 
       className={buttonClassName({
         variant: main ? 'ink' : 'line',
         size: 'lg',
-        className: 'h-14 w-full rounded-lg lg:w-fit',
+        // The second one is contoured in ink, 2 px, like every line button of the driver (at the sun).
+        className: cn(
+          'h-14 w-full rounded-lg lg:w-fit',
+          !main && 'border-2 border-foreground inset-ring-0',
+        ),
       })}
     >
       <Navigation aria-hidden="true" strokeWidth={ICON_STROKE} />
@@ -41,6 +47,11 @@ type AddressBlockProps = {
    * order): offered as well when it is not where the pin of the order is.
    */
   savedPoint?: GeoPoint | null;
+  /**
+   * "Estoy en la puerta" (PLAN 4.9), once the driver arrived: between the address and the ways to
+   * get there, so it is seen whole above the bar of "Entregado" without scrolling.
+   */
+  door?: ReactNode;
 };
 
 /**
@@ -49,7 +60,7 @@ type AddressBlockProps = {
  * Android, Google Maps elsewhere. Only for an order the driver carries: the rules hand out the
  * pin no sooner.
  */
-export function AddressBlock({ address, savedPoint = null }: AddressBlockProps) {
+export function AddressBlock({ address, savedPoint = null, door }: AddressBlockProps) {
   const showsSaved =
     savedPoint !== null &&
     haversineKm(savedPoint, address.point) * METERS_PER_KM > SAME_DOOR_METERS;
@@ -63,6 +74,11 @@ export function AddressBlock({ address, savedPoint = null }: AddressBlockProps) 
           <span className="text-muted-foreground">Referencia: </span>
           {address.reference}
         </p>
+      )}
+      {door && (
+        <section aria-label="Punto de la puerta" className="my-2">
+          {door}
+        </section>
       )}
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
         <DirectionsLink main point={address.point} label="Cómo llegar" />
