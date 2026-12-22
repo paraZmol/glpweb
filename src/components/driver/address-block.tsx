@@ -28,7 +28,8 @@ function DirectionsLink(props: { point: GeoPoint; label: string; main?: boolean 
         size: 'lg',
         // The second one is contoured in ink, 2 px, like every line button of the driver (at the sun).
         className: cn(
-          'h-14 w-full rounded-lg lg:w-fit',
+          // A long label wraps (360 px) instead of leaving its border.
+          'h-auto min-h-14 w-full rounded-lg py-3 text-balance whitespace-normal lg:w-fit',
           !main && 'border-2 border-foreground inset-ring-0',
         ),
       })}
@@ -66,7 +67,13 @@ export function AddressBlock({ address, savedPoint = null, door }: AddressBlockP
     haversineKm(savedPoint, address.point) * METERS_PER_KM > SAME_DOOR_METERS;
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-heading text-[2rem] leading-tight font-extrabold text-balance wrap-anywhere">
+      {/* At the door (phone) a size smaller: the button there must clear the bar of "Entregado". */}
+      <p
+        className={cn(
+          'font-heading text-[2rem] leading-tight font-extrabold text-balance wrap-anywhere',
+          door && 'max-lg:text-[1.75rem]',
+        )}
+      >
         {address.line}
       </p>
       {address.reference && (

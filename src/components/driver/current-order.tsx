@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import type { OrderContact } from '@/domain/orders/contact';
@@ -8,6 +9,7 @@ import type { Distributor } from '@/domain/tenancy/types';
 import { CARRYING_LABELS } from '@/features/orders/delivery-steps';
 import { CONTACT_TOOLS_NOTICE, CONTACT_USE_NOTICE } from '@/features/orders/driver-contact-copy';
 import type { ReloadableResource } from '@/lib/use-async-resource';
+import { DESKTOP_QUERY } from '@/lib/use-media-query';
 import { AddressBlock } from './address-block';
 import { CallCentral } from './call-central';
 import { CustomerBlock } from './customer-block';
@@ -46,9 +48,27 @@ function ContactSkeleton() {
 export function CurrentOrder(props: CurrentOrderProps) {
   const { order, contact, distributor, action, savedPoint = null, door } = props;
   const data = contact.status === 'ready' ? contact.data : null;
+  const panelRef = useRef<HTMLElement>(null);
+  const isReduced = useReducedMotion() ?? false;
+  // Phone: the order taken (maybe from low in the list) and each step after it start from the top
+  // of the order, so at the door "Estoy en la puerta" is in view over the bar of "Entregado".
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || window.matchMedia(DESKTOP_QUERY).matches) return;
+    // By hand: the page's scroll padding is for the public header, which this area has not.
+    const margin = parseFloat(getComputedStyle(panel).scrollMarginTop) || 0;
+    const top = panel.getBoundingClientRect().top + window.scrollY - margin;
+    window.scrollTo({ top, behavior: isReduced ? 'auto' : 'smooth' });
+    // Only when the step changes.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [order.status]);
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_34rem] lg:items-start lg:gap-6">
-      <DriverPanel label="Pedido en curso" className="flex flex-col gap-6">
+      <DriverPanel
+        ref={panelRef}
+        label="Pedido en curso"
+        className="flex scroll-mt-[calc(var(--top-inset)+0.75rem)] flex-col gap-6"
+      >
         <InkTag className="self-start">Pedido · {CARRYING_LABELS[order.status] ?? ''}</InkTag>
         {contact.status === 'error' ? (
           <ErrorState
