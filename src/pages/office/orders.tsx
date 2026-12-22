@@ -1,5 +1,5 @@
 import { Phone } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
@@ -15,7 +15,7 @@ import { useOfficeNotices } from '@/features/notices/use-notices';
 import { usePhoneDraft } from '@/features/orders/use-phone-order';
 import { DiscardPhoneOrder } from './discard-phone-order';
 import { OrdersBody } from './orders-body';
-import { OrdersOtherTab } from './orders-other-tab';
+import { OrdersOtherTab, OTHER_TAB_LOADING } from './orders-other-tab-lazy';
 import { OrdersTabs, type OrdersTab } from './orders-tabs';
 import { type SideView, viewOf } from './side-view';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
@@ -103,7 +103,9 @@ export function OrdersPage() {
       )}
       <OrdersTabs value={tab} onChange={setTab} />
       {tab !== 'orders' ? (
-        <OrdersOtherTab tab={tab} distributor={distributor} actor={actor} canWrite={isWritable} />
+        <Suspense fallback={OTHER_TAB_LOADING}>
+          <OrdersOtherTab tab={tab} distributor={distributor} actor={actor} canWrite={isWritable} />
+        </Suspense>
       ) : hasFailed ? (
         <ErrorState
           title={isOnline ? 'No pudimos cargar los pedidos.' : 'Sin conexión.'}
