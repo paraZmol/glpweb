@@ -220,3 +220,13 @@ describe('canKeepCustomerBook', () => {
     expect(canKeepCustomerBook('driver')).toBe(false);
   });
 });
+
+describe('the name on a card (PLAN 4.9, edges)', () => {
+  it.each(['Ñandú Peña', 'Z. José Núñez 🔥', "O'Brien"])('takes %j', (name) => {
+    expect(prepareCustomerCard({ ...FORM, name }).ok).toBe(true);
+  });
+
+  it.each(['🔥', '🔥🔥 ', '...', '\u200b'])('refuses %j, which names nobody', (name) => {
+    expect(prepareCustomerCard({ ...FORM, name }).ok).toBe(false);
+  });
+});

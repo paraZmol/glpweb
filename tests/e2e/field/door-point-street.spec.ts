@@ -1,6 +1,6 @@
 // Field conditions of "Estoy en la puerta: guardar este punto" (field-tester, PLAN 4.9): a bad
-// GPS, a bad road and a hand in a hurry. A test marked `test.fail()` is a defect found on
-// 2026-12-22: it says what should happen and starts failing the run once it is fixed.
+// GPS, a bad road and a hand in a hurry. The tests named after a defect were found on 2026-12-22
+// and fixed the same day; they keep it from coming back.
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { type Actors, runOncePerActorDevices, test } from '../support/actors';
@@ -171,7 +171,7 @@ test('"Entregado" while the GPS still searches delivers and leaves the point alo
   expect(driver.errors).toEqual([]);
 });
 
-test('DEFECT: a reading 500 m wide and 2 km away must not replace a good point unasked', async ({
+test('a reading 500 m wide and 2 km away must not replace a good point unasked', async ({
   actors,
 }, testInfo) => {
   const { page, door, good, storedPoint } = await atTheDoor(actors, testInfo);
@@ -182,7 +182,7 @@ test('DEFECT: a reading 500 m wide and 2 km away must not replace a good point u
   expect(await storedPoint()).toEqual(good);
 });
 
-test('DEFECT: a saved point whose answer got lost must not be reported as not saved', async ({
+test('a saved point whose answer got lost must not be reported as not saved', async ({
   actors,
 }, testInfo) => {
   const { driver, page, door, good, storedPoint } = await atTheDoor(actors, testInfo);
@@ -196,9 +196,7 @@ test('DEFECT: a saved point whose answer got lost must not be reported as not sa
   await expect(door.getByText(NOT_SAVED)).toHaveCount(0, { timeout: 5_000 });
 });
 
-test('DEFECT: the button that counts down must have an accessible name', async ({
-  actors,
-}, testInfo) => {
+test('the button that counts down must have an accessible name', async ({ actors }, testInfo) => {
   const { page, door, good } = await atTheDoor(actors, testInfo);
   await manualGps(page);
   await door.getByRole('button', { name: BUTTON }).click();

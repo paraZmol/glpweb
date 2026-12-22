@@ -189,6 +189,13 @@ test('a second tab at the door reads a time that is still to come', async ({
   });
   await phoneOrderAtTheDoor(central.page, driver.page);
   const second = await driver.context.newPage();
+  // This tab keeps the card as it first read it: coming back re-reads it (PLAN 4.9) and would
+  // show the countdown instead, and whether that came before the tap was a race (2026-12-22).
+  await second.addInitScript(() => {
+    for (const type of ['focus', 'visibilitychange']) {
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+    }
+  });
   await second.goto('/reparto');
   await expect(carrying(second, 'Llegaste')).toBeVisible();
   await button(driver.page, DOOR_BUTTON).click();

@@ -1,7 +1,7 @@
 // Field conditions of the finder of the home (field-tester, PLAN 4.8): no signal, two bars, a
 // geocoder that fails and a modest phone. The geocoder and the tiles are never the real ones.
-// A test marked `test.fail()` is a defect found on 2026-12-22: it says what should happen and
-// starts failing the run once it is fixed.
+// The tests named after a defect were found on 2026-12-22 and fixed the same day; they keep it
+// from coming back.
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { currentLane, lanePorts } from '../../../scripts/lane-ports.mjs';
 import { SEED_CUSTOMER_LOCATION } from '../../seed/data';
@@ -119,7 +119,7 @@ test.describe('installed', () => {
     await expect(results(page)).toHaveCount(2);
   });
 
-  test('DEFECT: without signal and nothing saved, it must not say that nobody delivers', async ({
+  test('without signal and nothing saved, it must not say that nobody delivers', async ({
     page,
     context,
   }) => {
@@ -137,7 +137,7 @@ test.describe('installed', () => {
   });
 });
 
-test('DEFECT: two bars (online, database unreachable) must not say that nobody delivers', async ({
+test('two bars (online, database unreachable) must not say that nobody delivers', async ({
   page,
   context,
 }) => {
@@ -151,9 +151,7 @@ test('DEFECT: two bars (online, database unreachable) must not say that nobody d
   await expect(nobody).toHaveCount(0, { timeout: 2_000 });
 });
 
-test('DEFECT: the map that did not download must open once the signal is back', async ({
-  page,
-}) => {
+test('the map that did not download must open once the signal is back', async ({ page }) => {
   await loseOnce(page, 'point-picker');
   await page.goto('/');
   const toggle = page.getByRole('button', { name: OPEN_MAP });
@@ -166,9 +164,7 @@ test('DEFECT: the map that did not download must open once the signal is back', 
   });
 });
 
-test('DEFECT: the results that did not download must show on the next "Buscar"', async ({
-  page,
-}) => {
+test('the results that did not download must show on the next "Buscar"', async ({ page }) => {
   await loseOnce(page, 'address-results');
   await page.goto('/');
   await searchAddress(page);
