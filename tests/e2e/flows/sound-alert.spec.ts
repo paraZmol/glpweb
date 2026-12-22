@@ -13,6 +13,7 @@ import {
   sendOrderTo,
   staffOf,
 } from '../support/own-shop-orders';
+import { explainFailure, watchConsole } from '../support/screen-diagnosis';
 import { lookAway, makeLookable } from '../support/tab-visibility';
 
 test.skip(
@@ -56,6 +57,7 @@ test('a new order tells the free driver once; reloading tells nothing, also of a
   const { page } = driver;
   await makeLookable(page);
   await spyNotices(page);
+  const consoleLines = watchConsole(page);
   await page.goto('/reparto');
   await expect(page.getByText('No hay pedidos por tomar.')).toBeVisible();
   await touchScreen(page);
@@ -71,21 +73,8 @@ test('a new order tells the free driver once; reloading tells nothing, also of a
   // Failed once on GitHub only (2026-12-21: no card at all after the reload) and never here, even
   // with a slowed browser: if it happens again, the error says what the screen and the console
   // showed instead of the list.
-  const consoleLines: string[] = [];
-  page.on('console', (message) => consoleLines.push(`${message.type()}: ${message.text()}`));
   await page.reload();
-  await expect(pendingCards(page))
-    .toHaveCount(2)
-    .catch(async (error: Error) => {
-      const shown = await page
-        .locator('body')
-        .innerText()
-        .catch(() => '(no body)');
-      const logged = consoleLines.slice(-10).join('\n');
-      throw new Error(
-        `${error.message}\nOn screen: ${shown.slice(0, 600)}\nConsole: ${logged.slice(0, 1200)}`,
-      );
-    });
+  await expect(pendingCards(page)).toHaveCount(2).catch(explainFailure(page, consoleLines));
   await touchScreen(page);
   expect(await noticedBy(page)).toEqual(nothing);
 
