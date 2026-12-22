@@ -25,6 +25,8 @@ export type DoorPointInput = {
   isWritable: boolean;
   contactPhone: string;
   card: Pick<CustomerCard, 'pointAt'>;
+  /** The point is on the server: the screen reads the card again ("Cómo llegar al punto…"). */
+  onSaved?: () => void;
 };
 
 /** What went wrong, and whether it is only a wait (said as a warning, not as an error). */
@@ -92,6 +94,7 @@ export function useDoorPoint(input: DoorPointInput) {
       });
       setLastPointAt(new Date());
       setSaved(true);
+      input.onSaved?.();
     } catch (error) {
       failed(error, wasOnline);
     }

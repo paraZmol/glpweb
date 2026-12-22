@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { useEffect, useId, useRef } from 'react';
 import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
@@ -20,10 +21,12 @@ type DoorPointProps = {
   contactPhone: string;
   /** The card of that phone: the button only exists when the person is in the book. */
   card: CustomerCard;
+  /** The point was saved: the card is read again, with it. */
+  onSaved?: () => void;
 };
 
-// On a phone the question scrolls clear of the bottom bar and of the bar of "Entregado" pinned
-// over it: the line that says why (up to three lines) and the 72 px button.
+// On a phone the question, and what went wrong, scroll clear of the bottom bar and of the bar of
+// "Entregado" pinned over it: the line that says why (up to three lines) and the 72 px button.
 const CLEAR_OF_THE_BAR = 'max-lg:scroll-mb-[calc(var(--bottom-nav-height)+13rem)]';
 
 /**
@@ -33,7 +36,7 @@ const CLEAR_OF_THE_BAR = 'max-lg:scroll-mb-[calc(var(--bottom-nav-height)+13rem)
  * at the door the way to get there matters less, and the button must be seen without scrolling.
  */
 export function DoorPoint(props: DoorPointProps) {
-  const { distributor, order, actor, isWritable, contactPhone, card } = props;
+  const { distributor, order, actor, isWritable, contactPhone, card, onSaved } = props;
   const underId = useId();
   const isOnline = useOnlineStatus();
   const door = useDoorPoint({
@@ -43,10 +46,20 @@ export function DoorPoint(props: DoorPointProps) {
     isWritable,
     contactPhone,
     card,
+    onSaved,
   });
   // Whatever closes the question (Esc, "Reintentar", "Guardar igual"), the keyboard goes back to
   // the button, which then says what follows: searching, or the wait before the next point.
   const [doorRef, armDoor] = useFocusBack<HTMLButtonElement>();
+  // A long address pushes the door down: what went wrong is brought whole into view.
+  const problemRef = useRef<HTMLDivElement>(null);
+  const isReduced = useReducedMotion() ?? false;
+  const { problem } = door;
+  useEffect(() => {
+    if (!problem) return;
+    const behavior = isReduced ? 'auto' : 'smooth';
+    problemRef.current?.scrollIntoView({ block: 'nearest', behavior });
+  }, [problem, isReduced]);
   const back = (then: () => void) => () => {
     armDoor();
     then();
@@ -58,9 +71,11 @@ export function DoorPoint(props: DoorPointProps) {
         <InlineAlert tone="success">{DOOR_COPY.saved(distributor.name)}</InlineAlert>
       )}
       {door.problem && (
-        <InlineAlert tone={door.problem.isWait ? 'warning' : 'error'}>
-          {door.problem.text}
-        </InlineAlert>
+        <div ref={problemRef} className={CLEAR_OF_THE_BAR}>
+          <InlineAlert tone={door.problem.isWait ? 'warning' : 'error'}>
+            {door.problem.text}
+          </InlineAlert>
+        </div>
       )}
       {door.doubtfulMeters !== null ? (
         <ConfirmPanel
