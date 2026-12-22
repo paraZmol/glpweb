@@ -59,7 +59,7 @@ export default defineConfig({
       output: {
         // What the home already needs (the entry's static imports) travels in two files instead
         // of fifty: the same code compresses better and costs fewer requests on a slow phone.
-        // Libraries apart, so a release of ours does not make anybody download them again.
+        // Libraries apart, so most releases of ours do not make anybody download them again.
         // Lazy chunks are untouched: `$initial` never pulls in code behind an `import()`.
         codeSplitting: {
           groups: [
