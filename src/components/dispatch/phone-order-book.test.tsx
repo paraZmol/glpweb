@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderStatic, textOf } from '../../../tests/support/render-static';
 import type { CustomerCard } from '../../domain/customers/customer-book';
 import { EMPTY_PHONE_ORDER } from '../../features/orders/phone-order-form';
-import { PhoneOrderBookOffer, PhoneOrderSaveToBook } from './phone-order-book';
+import { PhoneOrderBookOffer } from './phone-order-book';
+import { PhoneOrderSaveToBook } from './phone-order-save-to-book';
 
 // PLAN 4.9 and docs/legal/avisos-pedidos.md §3b: the card of the number typed, and the box.
 

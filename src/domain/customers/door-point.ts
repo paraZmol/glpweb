@@ -22,6 +22,22 @@ export const DOOR_POINT_WAIT_SECONDS = 30;
 const MS_PER_SECOND = 1000;
 
 /**
+ * How wide a reading of the GPS may be to become the point of a door (field-tester, PLAN §11
+ * 2026-12-22): up to `GOOD` metres it is saved; up to `MAX` the driver is asked first; wider, it
+ * is not saved (a bad reading must not replace a good point).
+ */
+export const DOOR_POINT_GOOD_ACCURACY_METERS = 30;
+export const DOOR_POINT_MAX_ACCURACY_METERS = 100;
+
+export type DoorReadingQuality = 'good' | 'doubtful' | 'unusable';
+
+/** What to do with a reading `accuracyMeters` wide. A browser that does not say is trusted. */
+export function doorReadingQuality(accuracyMeters: number | null): DoorReadingQuality {
+  if (accuracyMeters === null || accuracyMeters <= DOOR_POINT_GOOD_ACCURACY_METERS) return 'good';
+  return accuracyMeters <= DOOR_POINT_MAX_ACCURACY_METERS ? 'doubtful' : 'unusable';
+}
+
+/**
  * Only a phone order leads to a card: the office took that phone from whoever called. In an app
  * order the customer typed it, and could type someone else's (security review, 2026-12-21).
  */

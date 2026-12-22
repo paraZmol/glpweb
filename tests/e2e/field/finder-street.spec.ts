@@ -133,7 +133,6 @@ test.describe('installed', () => {
     await page.getByRole('button', { name: 'Usar mi ubicación' }).click();
     const nobody = page.getByRole('heading', { name: NOBODY });
     await expect(nobody.or(page.getByRole('heading', { name: 'Sin conexión.' }))).toBeVisible();
-    test.fail(true, 'An empty answer from the cache is shown as "nobody delivers here".');
     await expect(nobody).toHaveCount(0, { timeout: 2_000 });
   });
 });
@@ -149,7 +148,6 @@ test('DEFECT: two bars (online, database unreachable) must not say that nobody d
   const nobody = page.getByRole('heading', { name: NOBODY });
   const failed = page.getByRole('heading', { name: /^(Sin conexión\.|No pudimos buscar)/ });
   await expect(nobody.or(failed)).toBeVisible({ timeout: 40_000 });
-  test.fail(true, 'An empty answer from the cache is shown as "nobody delivers here".');
   await expect(nobody).toHaveCount(0, { timeout: 2_000 });
 });
 
@@ -163,7 +161,6 @@ test('DEFECT: the map that did not download must open once the signal is back', 
   await expect(page.getByText(NO_MAP)).toBeVisible();
   await toggle.click();
   await toggle.click();
-  test.fail(true, 'React.lazy keeps the fallback until the page is reloaded.');
   await expect(page.getByRole('group', { name: /Mapa para marcar/ })).toBeVisible({
     timeout: 5_000,
   });
@@ -177,7 +174,6 @@ test('DEFECT: the results that did not download must show on the next "Buscar"',
   await searchAddress(page);
   await expect(page.getByText(/No pudimos abrir el buscador/)).toBeVisible();
   await searchButton(page).click();
-  test.fail(true, 'React.lazy keeps the fallback until the page is reloaded.');
   await expect(page.getByRole('button', { name: PARK_LABEL })).toBeVisible({ timeout: 5_000 });
 });
 

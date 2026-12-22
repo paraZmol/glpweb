@@ -17,7 +17,8 @@ const PRIVACY_DETAIL = [
   'El punto que elijas, y la dirección si la buscaste, quedan solo en este dispositivo, no en tu cuenta, hasta 30 días o hasta que cierres sesión o toques «Olvidar esta ubicación».',
 ];
 const TOO_SHORT = 'Escribe tu calle y tu distrito, por ejemplo: Av. Los Pinos 245, Comas.';
-const OFFLINE = 'Sin conexión: la búsqueda necesita internet. Puedes usar tu ubicación.';
+const OFFLINE =
+  'Sin conexión: la búsqueda necesita internet. Vuelve a intentar cuando tengas señal.';
 
 type AddressQuestionProps = {
   lookup: AddressLookup;

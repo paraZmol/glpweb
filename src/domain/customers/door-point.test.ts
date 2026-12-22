@@ -2,7 +2,10 @@
 // 2026-12-21).
 import { describe, expect, it } from 'vitest';
 import {
+  DOOR_POINT_GOOD_ACCURACY_METERS,
+  DOOR_POINT_MAX_ACCURACY_METERS,
   DOOR_POINT_WAIT_SECONDS,
+  doorReadingQuality,
   doorPointReadyAt,
   doorPointRefusal,
   type DoorPointAttempt,
@@ -88,5 +91,20 @@ describe('doorPointRefusal', () => {
   it(`lets it move the point again more than ${DOOR_POINT_WAIT_SECONDS} s later`, () => {
     const card = { pointAt: new Date('2026-12-21T14:59:29Z') };
     expect(doorPointRefusal({ ...AT_THE_DOOR, card })).toBeNull();
+  });
+});
+
+// PLAN §11 2026-12-22 (field-tester): the accuracy of the reading decides.
+describe('doorReadingQuality', () => {
+  it.each([
+    [null, 'good'],
+    [0, 'good'],
+    [DOOR_POINT_GOOD_ACCURACY_METERS, 'good'],
+    [DOOR_POINT_GOOD_ACCURACY_METERS + 0.1, 'doubtful'],
+    [DOOR_POINT_MAX_ACCURACY_METERS, 'doubtful'],
+    [DOOR_POINT_MAX_ACCURACY_METERS + 0.1, 'unusable'],
+    [500, 'unusable'],
+  ] as const)('a reading %s m wide is %s', (accuracy, quality) => {
+    expect(doorReadingQuality(accuracy)).toBe(quality);
   });
 });

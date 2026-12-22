@@ -1,26 +1,25 @@
-import { lazy } from 'react';
+import type { ComponentProps } from 'react';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
+import { lazyWithRetry } from '@/lib/lazy-with-retry';
+import type { AddressResults as AddressResultsView } from './address-results';
 
 // The answers of the address search and the map of "Entregar en" (PLAN 4.8) are separate
 // downloads, fetched when the person asks for them: the first load of the home has a budget.
-// If one never arrives (offline before it was cached), a message says so and the other ways stay.
+// If one does not arrive, a message says so; the next "Buscar" or opening the map tries again.
 const SEARCH_UNAVAILABLE =
-  'No pudimos abrir el buscador (revisa tu conexión). Puedes usar tu ubicación.';
+  'No pudimos abrir el buscador (revisa tu conexión). Toca «Buscar» otra vez cuando tengas señal.';
 const MAP_UNAVAILABLE =
-  'No pudimos abrir el mapa (revisa tu conexión). Puedes usar tu ubicación, o volver a intentarlo con conexión.';
+  'No pudimos abrir el mapa (revisa tu conexión). Ciérralo y vuelve a abrirlo cuando tengas señal.';
 
-export const AddressResults = lazy(() =>
-  import('./address-results').then(
-    (module) => ({ default: module.AddressResults }),
-    () => ({ default: () => <InlineAlert tone="info">{SEARCH_UNAVAILABLE}</InlineAlert> }),
-  ),
+export const AddressResults = lazyWithRetry<ComponentProps<typeof AddressResultsView>>(
+  () => import('./address-results').then((module) => ({ default: module.AddressResults })),
+  () => <InlineAlert tone="info">{SEARCH_UNAVAILABLE}</InlineAlert>,
 );
 
-export const PointPicker = lazy(() =>
-  import('./point-picker').catch(() => ({
-    default: () => <InlineAlert tone="info">{MAP_UNAVAILABLE}</InlineAlert>,
-  })),
+export const PointPicker = lazyWithRetry(
+  () => import('./point-picker'),
+  () => <InlineAlert tone="info">{MAP_UNAVAILABLE}</InlineAlert>,
 );
 
 /** The shape of the map while its code arrives. */

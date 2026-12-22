@@ -16,7 +16,7 @@ import { BOOK_COPY } from '@/features/customers/book-messages';
 import { describeTenancyError, fieldMessagesOf } from '@/features/tenancy/tenancy-messages';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
-import { PhoneOrderSaveToBook } from '@/components/dispatch/phone-order-book';
+import { PhoneOrderSaveToBook } from '@/components/dispatch/phone-order-save-to-book';
 import { CustomerCardEditorActions } from './customer-card-editor-actions';
 import { CustomerCardEditorHead } from './customer-card-editor-head';
 import { CustomerCardPin } from './customer-card-pin';

@@ -84,6 +84,13 @@ export const DOOR_COPY = {
   locating: 'Buscando tu ubicación…',
   offline: 'Sin conexión: no se puede guardar ahora.',
   waiting: (seconds: number) => `Disponible en ${seconds} s`,
+  imprecise: (meters: number) => `La señal es imprecisa (±${meters} m). ¿Guardar igual?`,
+  saveAnyway: 'Guardar igual',
+  retry: 'Volver a intentar',
+  tooWide: (meters: number) =>
+    `La señal del GPS es muy imprecisa (±${meters} m): el punto no se guardó. Espera un momento o sal a la calle y vuelve a intentar.`,
+  unknown: 'No sabemos si se guardó: revisa tu conexión.',
+  leftWhileLocating: 'El punto de la puerta no se guardó: la ubicación llegó tarde.',
   saved: (distributor: string) =>
     `Punto guardado. ${distributor} lo usará para sus próximas entregas.`,
   savedLink: 'Cómo llegar al punto guardado',

@@ -8,7 +8,8 @@ import {
 import { customerIdOf } from '@/domain/customers/customer-book';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
 import type { PhoneOrderErrors, PhoneOrderForm } from '@/features/orders/phone-order-form';
-import { PhoneOrderBookOffer, PhoneOrderSaveToBook } from './phone-order-book';
+import { PhoneOrderBookOffer } from './phone-order-book';
+import { PhoneOrderSaveToBook } from './phone-order-save-to-book';
 import { PhoneOrderInformed } from './phone-order-notices';
 
 type PhoneOrderFieldsProps = {

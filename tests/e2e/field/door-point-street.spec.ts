@@ -179,7 +179,6 @@ test('DEFECT: a reading 500 m wide and 2 km away must not replace a good point u
   await door.getByRole('button', { name: BUTTON }).click();
   await answerGps(page, { lat: good.lat + 0.018, lng: good.lng }, 500);
   await expect(door.getByRole('button', { name: LOCATING })).toHaveCount(0);
-  test.fail(true, 'The accuracy of the reading is thrown away (src/lib/geolocation.ts).');
   expect(await storedPoint()).toEqual(good);
 });
 
@@ -194,7 +193,6 @@ test('DEFECT: a saved point whose answer got lost must not be reported as not sa
   await expect(door.getByRole('alert')).toBeVisible({ timeout: 60_000 });
   await restoreSignal(driver.context);
   await expect.poll(storedPoint).toEqual(nearby(good));
-  test.fail(true, 'The screen keeps "el punto no se guardó" although the server has it.');
   await expect(door.getByText(NOT_SAVED)).toHaveCount(0, { timeout: 5_000 });
 });
 
@@ -206,6 +204,5 @@ test('DEFECT: the button that counts down must have an accessible name', async (
   await door.getByRole('button', { name: BUTTON }).click();
   await answerGps(page, nearby(good));
   await expect(door.getByRole('timer')).toBeVisible();
-  test.fail(true, 'role="timer" inside the button leaves the button without a name.');
   await expect(door.getByRole('button')).toHaveAccessibleName(/Disponible en/, { timeout: 2_000 });
 });

@@ -1,24 +1,15 @@
 import { MapPinPlus } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Button } from '@/components/common/button';
+import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { CustomerCard } from '@/domain/customers/customer-book';
-import {
-  DOOR_POINT_WAIT_SECONDS,
-  DoorPointError,
-  doorPointReadyAt,
-} from '@/domain/customers/door-point';
-import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
-import { saveDoorPointAt } from '@/features/customers/book-actions';
-import { DOOR_COPY, describeDoorPointError } from '@/features/customers/book-messages';
-import { formatTime } from '@/lib/format-date';
-import { requestCurrentPosition } from '@/lib/geolocation';
+import { DOOR_COPY } from '@/features/customers/book-messages';
 import { ICON_STROKE } from '@/lib/icons';
-import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
-import { useSecondsUntil } from '@/lib/use-seconds-until';
+import { useDoorPoint } from './use-door-point';
 
 type DoorPointProps = {
   distributor: { id: string; name: string };
@@ -43,74 +34,67 @@ const LINE =
 export function DoorPoint(props: DoorPointProps) {
   const { distributor, order, actor, isWritable, contactPhone, card } = props;
   const underId = useId();
-  // The newest point this screen knows of: the one it saved, or the one the server said was saved
-  // meanwhile (another tab). The card is not read again; the wait counts from it.
-  const [lastPointAt, setLastPointAt] = useState<Date | null>(null);
-  const [isSaved, setSaved] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
-  const { isRunning, run } = useAsyncAction();
+  const door = useDoorPoint({
+    distributorId: distributor.id,
+    order,
+    driverUid: actor.uid,
+    isWritable,
+    contactPhone,
+    card,
+  });
   // PLAN 4.9: a point is saved again 30 s after the last one at the soonest; the button counts down.
-  const pointAt = lastPointAt ?? card.pointAt;
-  const readyAt = doorPointReadyAt(pointAt);
-  const waitLeft = useSecondsUntil(readyAt, DOOR_POINT_WAIT_SECONDS);
-
-  const take = () =>
-    void run(async () => {
-      setProblem(null);
-      try {
-        const point = await requestCurrentPosition();
-        await saveDoorPointAt(distributor.id, {
-          driverUid: actor.uid,
-          // Only the driver's screen shows this button; the rules check the role again.
-          role: 'driver',
-          writable: isWritable,
-          carried: { order, contactPhone },
-          phone: contactPhone,
-          point,
-          card: { pointAt },
-          now: new Date(),
-        });
-        setLastPointAt(new Date());
-        setSaved(true);
-      } catch (error) {
-        setSaved(false);
-        const fresher = error instanceof DoorPointError ? error.lastPointAt : null;
-        if (fresher) setLastPointAt(fresher);
-        const nextAt = doorPointReadyAt(fresher ?? pointAt);
-        setProblem(
-          describeDoorPointError(error, nextAt ? formatTime(nextAt, DEFAULT_TIMEZONE) : undefined),
-        );
-      }
-    });
+  const isWaiting = door.waitLeft > 0;
+  const waiting = DOOR_COPY.waiting(door.waitLeft);
 
   return (
     // Room under it on a phone: the bar of "Entregado" is pinned over the bottom of the screen.
     <div className="flex flex-col gap-3 max-lg:mb-6">
-      {isSaved && !problem && (
+      {door.isSaved && !door.problem && (
         <InlineAlert tone="success">{DOOR_COPY.saved(distributor.name)}</InlineAlert>
       )}
-      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
-      <Button
-        variant="line"
-        size="lg"
-        className={LINE}
-        loading={isRunning}
-        loadingLabel={DOOR_COPY.locating}
-        disabled={waitLeft > 0 || !isOnline}
-        focusableWhenDisabled={waitLeft > 0 || !isOnline}
-        aria-describedby={underId}
-        onClick={take}
-      >
-        <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
-        {waitLeft > 0 ? (
-          <span role="timer" className="tabular-nums">
-            {DOOR_COPY.waiting(waitLeft)}
-          </span>
-        ) : (
-          DOOR_COPY.button
-        )}
-      </Button>
+      {door.problem && <InlineAlert tone="error">{door.problem}</InlineAlert>}
+      {door.doubtfulMeters !== null ? (
+        <ConfirmPanel
+          title={DOOR_COPY.imprecise(door.doubtfulMeters)}
+          onEscape={door.dismiss}
+          actions={
+            <>
+              <Button variant="line" size="lg" onClick={door.take}>
+                {DOOR_COPY.retry}
+              </Button>
+              <Button variant="ink" size="lg" disabled={!isOnline} onClick={door.saveAnyway}>
+                {DOOR_COPY.saveAnyway}
+              </Button>
+            </>
+          }
+        >
+          {null}
+        </ConfirmPanel>
+      ) : (
+        <Button
+          variant="line"
+          size="lg"
+          className={LINE}
+          loading={door.isRunning}
+          loadingLabel={DOOR_COPY.locating}
+          disabled={isWaiting || !isOnline}
+          focusableWhenDisabled={isWaiting || !isOnline}
+          // The countdown is a timer, which lends no name to the button: it is said here.
+          aria-label={isWaiting ? waiting : undefined}
+          aria-describedby={underId}
+          onClick={door.take}
+        >
+          <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
+          {isWaiting ? (
+            <span role="timer" className="tabular-nums">
+              {waiting}
+            </span>
+          ) : (
+            DOOR_COPY.button
+          )}
+        </Button>
+      )}
       {!isOnline && <p className="font-semibold">{DOOR_COPY.offline}</p>}
       {/* Always in view before the tap: what the one reading is for (docs/legal §3b). */}
       <p id={underId} className="text-base text-muted-foreground">

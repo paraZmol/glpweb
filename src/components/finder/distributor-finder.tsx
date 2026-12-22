@@ -1,8 +1,21 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { ErrorState } from '@/components/common/state-views';
 import type { GeoPoint } from '@/domain/geo/distance';
+import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { ResultsView } from './results-view';
 
-const NearbyResults = lazy(() => import('./nearby-results'));
+// The search code did not arrive: a connection problem with its own retry, never "versión nueva"
+// (field-tester, 2026-12-22).
+const NearbyResults = lazyWithRetry(
+  () => import('./nearby-results'),
+  ({ onRetry }) => (
+    <ErrorState
+      title="Sin conexión."
+      description="No pudimos cargar la búsqueda de distribuidoras. Tu ubicación sigue guardada: vuelve a intentar cuando tengas señal."
+      onRetry={onRetry}
+    />
+  ),
+);
 
 const NOTHING_TO_RETRY = () => {};
 // Only read by a list with results, which these two states never have.
