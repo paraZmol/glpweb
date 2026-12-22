@@ -10,7 +10,8 @@ import { ICON_STROKE } from '@/lib/icons';
 const SAME_DOOR_METERS = 15;
 const METERS_PER_KM = 1000;
 
-function DirectionsLink({ point, label }: { point: GeoPoint; label: string }) {
+function DirectionsLink(props: { point: GeoPoint; label: string; main?: boolean }) {
+  const { point, label, main = false } = props;
   const href = directionsHrefHere(point);
   if (!href) return null;
   // A geo: link is handed to the app by the page itself: a new tab would stay blank behind it.
@@ -21,9 +22,9 @@ function DirectionsLink({ point, label }: { point: GeoPoint; label: string }) {
       target={newTab ? '_blank' : undefined}
       rel="noopener noreferrer"
       className={buttonClassName({
-        variant: 'line',
+        variant: main ? 'ink' : 'line',
         size: 'lg',
-        className: 'h-14 w-full rounded-lg border-2 border-foreground inset-ring-0 lg:w-fit',
+        className: 'h-14 w-full rounded-lg lg:w-fit',
       })}
     >
       <Navigation aria-hidden="true" strokeWidth={ICON_STROKE} />
@@ -64,7 +65,7 @@ export function AddressBlock({ address, savedPoint = null }: AddressBlockProps) 
         </p>
       )}
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
-        <DirectionsLink point={address.point} label="Cómo llegar" />
+        <DirectionsLink main point={address.point} label="Cómo llegar" />
         {showsSaved && <DirectionsLink point={savedPoint} label={DOOR_COPY.savedLink} />}
       </div>
     </div>

@@ -20,7 +20,11 @@ type OrdersTabsProps = {
  */
 export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
   return (
-    <div role="group" aria-label="Qué ver" className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label="Qué ver"
+      className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+    >
       {TABS.map((tab) => (
         <button
           key={tab.id}
@@ -28,7 +32,7 @@ export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
           aria-pressed={tab.id === value}
           onClick={() => onChange(tab.id)}
           className={cn(
-            'press min-h-11 rounded-full px-3 sm:px-4 font-semibold motion-instant',
+            'press min-h-11 shrink-0 rounded-full px-2.5 font-semibold whitespace-nowrap motion-instant sm:px-4',
             'inset-ring-[1.5px] inset-ring-input',
             'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
             'aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:inset-ring-foreground',

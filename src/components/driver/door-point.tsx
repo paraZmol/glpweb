@@ -28,12 +28,12 @@ type DoorPointProps = {
 };
 
 const LINE =
-  'h-auto min-h-14 w-full rounded-lg border-2 border-foreground py-3 text-left whitespace-normal inset-ring-0 lg:w-fit';
+  'h-auto min-h-12 w-full justify-center rounded-lg px-3 py-2 text-center text-[0.9375rem] text-balance whitespace-normal lg:w-fit';
 
 /**
  * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one reading of the GPS, never tracking.
  * The tap first says what the location is for, and only "Tomar la ubicación" makes the browser
- * ask for the permission (tracking-pwa §1). A secondary button, away from "Entregado".
+ * ask for the permission (tracking-pwa §1). A quiet, soft button: below the way to get there and far from "Entregado".
  */
 export function DoorPoint(props: DoorPointProps) {
   const { distributor, order, actor, isWritable, contactPhone, card } = props;
@@ -104,7 +104,7 @@ export function DoorPoint(props: DoorPointProps) {
           )}
         </ConfirmPanel>
       ) : (
-        <Button variant="line" size="lg" className={LINE} onClick={() => setAsking(true)}>
+        <Button variant="soft" size="md" className={LINE} onClick={() => setAsking(true)}>
           <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
           {DOOR_COPY.button}
         </Button>
