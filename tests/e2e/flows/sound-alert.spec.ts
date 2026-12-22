@@ -78,9 +78,9 @@ test('a new order tells the free driver once; reloading tells nothing, also of a
     .toHaveCount(2)
     .catch(async (error: Error) => {
       const shown = await page
-        .locator('main')
+        .locator('body')
         .innerText()
-        .catch(() => '(no main)');
+        .catch(() => '(no body)');
       const logged = consoleLines.slice(-10).join('\n');
       throw new Error(
         `${error.message}\nOn screen: ${shown.slice(0, 600)}\nConsole: ${logged.slice(0, 1200)}`,

@@ -309,7 +309,23 @@ test('the dispatcher switched off with the reports open leaves them with a notic
   await desk.page.goto(REPORTS);
   await expect(h1(desk.page)).toHaveText('Reportes.');
   await patchDocument(`distributors/${shop.id}/members/${central.uid}`, { active: false });
-  await expect(h1(desk.page)).not.toHaveText('Reportes.');
+  // Failed once on GitHub only (2026-12-22: still on the reports after 15 s) and never here, also
+  // switched off 0-2000 ms after opening: if it happens again, the error says what the screen and
+  // the console showed.
+  const consoleLines: string[] = [];
+  desk.page.on('console', (message) => consoleLines.push(`${message.type()}: ${message.text()}`));
+  await expect(h1(desk.page))
+    .not.toHaveText('Reportes.')
+    .catch(async (error: Error) => {
+      const shown = await desk.page
+        .locator('body')
+        .innerText()
+        .catch(() => '(no body)');
+      const logged = consoleLines.slice(-10).join('\n');
+      throw new Error(
+        `${error.message}\nOn screen: ${shown.slice(0, 600)}\nConsole: ${logged.slice(0, 1200)}`,
+      );
+    });
   await expect(desk.page.getByText(/permission|insufficient|Missing/i)).toHaveCount(0);
   await expect(
     desk.page.getByText(/desactiv|ya no tienes acceso|ya no entras/i).first(),
