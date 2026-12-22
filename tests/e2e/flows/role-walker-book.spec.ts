@@ -22,8 +22,8 @@ import {
 } from '../support/own-shop-orders';
 import type { OwnDistributor } from '../support/own-distributor';
 import { isInPlainView } from '../support/in-plain-view';
-import { DENIED, directRead, tokenOf } from '../support/plant-walk';
-import { signInAs, signInAsSeedUser } from '../support/sign-in';
+import { DENIED, directPatch, directRead, documents, tokenOf } from '../support/plant-walk';
+import { signInAs, signInAsSeedUser, signInHere, signOutHere } from '../support/sign-in';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -277,4 +277,222 @@ test('with many cards the editor at 1440 scrolls on its own and «Guardar ficha�
   await expect.poll(() => isInPlainView(save)).toBe(true);
   // The editor scrolled, not the page: the list stays where it was.
   expect(await scrolled()).toBe(before);
+});
+
+// Last walk before merging 4.8 and 4.9 (2026-12-22).
+
+test('nobody outside the office of A writes or deletes a card with a modified client', async ({
+  actors,
+}, testInfo) => {
+  const a = await ownShop(testInfo);
+  const b = await ownShop(testInfo);
+  await writeCard(a);
+  const centralB = await staffOf(actors, b, 'central', '/central');
+  const driverA = await staffOf(actors, a, 'uno', '/reparto');
+  const customer = await actors.open(PHONE);
+  await signInAs(customer.page, await createTestAccount(uniqueTag(testInfo)), '/inicio');
+  const admin = await actors.open(DESKTOP);
+  await signInAsSeedUser(admin.page, 'admin');
+  const name = { name: { stringValue: 'Z. Intruso' } };
+
+  for (const { page } of [centralB, driverA, customer, admin]) {
+    const token = await tokenOf(page);
+    expect(await directPatch(token, cardPath(a), name)).toBe(DENIED);
+    expect(await directPatch(token, `distributors/${a.id}/customers/900000085`, name)).toBe(DENIED);
+    const removed = await fetch(`${documents()}/${cardPath(a)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(removed.status).toBe(DENIED);
+  }
+
+  await admin.page.goto('/central/pedidos?tab=libreta');
+  await expect(h1(admin.page, 'Esta parte no es para tu cuenta.')).toBeVisible();
+  expect((await readDocument(cardPath(a)))?.name).toBe('Z. Ficha Paseo');
+});
+
+test('another account in the same tab sees nothing of the book of the one before', async ({
+  actors,
+}, testInfo) => {
+  const a = await ownShop(testInfo);
+  const b = await ownShop(testInfo);
+  await writeCard(a, 'Z. Secreta de A');
+  const person = await actors.open(PHONE);
+  const { page } = person;
+  await signInAs(page, a.person('central'), '/central');
+  const openBook = async () => {
+    await page
+      .getByRole('link', { name: /^Pedidos/ })
+      .first()
+      .click();
+    await button(page, 'Libreta').click();
+  };
+  await openBook();
+  await expect(page.getByRole('button', { name: /la ficha de Z\. Secreta de A/ })).toHaveCount(2);
+
+  await page.getByRole('link', { name: 'Cuenta' }).first().click();
+  await signOutHere(page);
+  await page.goto('/ingresar');
+  await signInHere(page, b.person('central'));
+  await expect(page).toHaveURL(/\/central$/);
+  await openBook();
+
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  await expect(page.getByText('Z. Secreta de A')).toHaveCount(0);
+  expect(person.errors).toEqual([]);
+});
+
+test('saving a card with no name takes the person to the name', async ({ actors }, testInfo) => {
+  test.fail(
+    true,
+    'role-walker 2026-12-22 (MEDIO): the error is written at the top of the form, out of sight, ' +
+      'and «Guardar ficha» looks like it does nothing',
+  );
+  const shop = await ownShop(testInfo);
+  const central = await actors.open(PHONE);
+  await signInAs(central.page, shop.person('central'), '/central');
+  await stubMapServices(central.page);
+  await central.page.goto('/central/pedidos');
+  await button(central.page, 'Libreta').click();
+  await central.page.getByRole('searchbox').fill(PHONE_NUMBER);
+  await button(central.page, 'Crear ficha').click();
+  await central.page.getByLabel('Guardar en la libreta de clientes').check();
+  await button(central.page, 'Guardar ficha').click();
+  await expect(central.page.getByText('Completa este dato.')).toBeAttached();
+
+  await expect(central.page.getByLabel('Nombre')).toBeFocused({ timeout: 3_000 });
+});
+
+test('«Vencidas» does not stay pressed over a card that is not expired', async ({
+  actors,
+}, testInfo) => {
+  test.fail(
+    true,
+    'role-walker 2026-12-22 (BAJO): the search by nine digits ignores the filter, which stays lit',
+  );
+  const shop = await ownShop(testInfo);
+  await writeCard(shop);
+  const old = new Date(Date.now() - 400 * 86_400_000);
+  await writeDocument(`distributors/${shop.id}/customers/900000082`, {
+    phone: '900000082',
+    name: 'Z. Ficha Vieja',
+    addressLine: 'Av. Ficha 9',
+    reference: null,
+    point: null,
+    pointBy: null,
+    pointAt: null,
+    updatedBy: shop.founder.uid,
+    updatedAt: old,
+    consentBy: shop.founder.uid,
+    consentAt: old,
+    lastOrderAt: old,
+  });
+  const central = await staffOf(actors, shop, 'central', '/central');
+  await central.page.goto('/central/pedidos');
+  await button(central.page, 'Libreta').click();
+  await button(central.page, 'Vencidas (1)').click();
+  await expect(button(central.page, 'Vencidas (1)')).toHaveAttribute('aria-pressed', 'true');
+  await central.page.getByRole('searchbox').fill(PHONE_NUMBER);
+  await expect(button(central.page, /^Editar la ficha de Z\. Ficha Paseo/)).toBeVisible();
+
+  await expect(button(central.page, 'Vencidas (1)')).not.toHaveAttribute('aria-pressed', 'true', {
+    timeout: 3_000,
+  });
+});
+
+test('after saving the door point its link and its button say so without a reload', async ({
+  actors,
+}, testInfo) => {
+  test.fail(
+    true,
+    'role-walker 2026-12-22 (BAJO): «Cómo llegar al punto guardado» only shows after a reload',
+  );
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  await writeCard(shop);
+  const central = await staffOf(actors, shop, 'central', '/central');
+  const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await driver.context.grantPermissions(['geolocation']);
+  await driver.context.setGeolocation({
+    latitude: shop.plant.latitude + 0.002,
+    longitude: shop.plant.longitude,
+  });
+  await phoneOrderAtTheDoor(central.page, driver.page);
+  await button(driver.page, DOOR_BUTTON).click();
+  await expect(driver.page.getByText(/^Punto guardado\./)).toBeVisible();
+
+  await expect(
+    driver.page.getByRole('link', { name: /^Cómo llegar al punto guardado/ }),
+  ).toBeVisible({ timeout: 5_000 });
+});
+
+test('the door button still says what it is while it counts down after a reload', async ({
+  actors,
+}, testInfo) => {
+  test.fail(
+    true,
+    'role-walker 2026-12-22 (BAJO): the button reads only «Disponible en 25 s», available what?',
+  );
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  await writeCard(shop);
+  const central = await staffOf(actors, shop, 'central', '/central');
+  const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await driver.context.grantPermissions(['geolocation']);
+  await driver.context.setGeolocation({
+    latitude: shop.plant.latitude + 0.002,
+    longitude: shop.plant.longitude,
+  });
+  await phoneOrderAtTheDoor(central.page, driver.page);
+  await button(driver.page, DOOR_BUTTON).click();
+  await expect(driver.page.getByText(/^Punto guardado\./)).toBeVisible();
+  await driver.page.reload();
+  const counting = button(driver.page, /Disponible en \d+ s/);
+  await expect(counting).toBeVisible();
+
+  await expect(counting).toHaveAccessibleName(/punto/i, { timeout: 3_000 });
+});
+
+test('at 360x640 the refusal of the GPS is read whole above the delivery bar', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  await writeCard(shop);
+  const central = await staffOf(actors, shop, 'central', '/central');
+  const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await driver.page.setViewportSize({ width: 360, height: 640 });
+  await phoneOrderAtTheDoor(central.page, driver.page);
+  await driver.context.clearPermissions();
+  await button(driver.page, DOOR_BUTTON).click();
+  const refusal = driver.page.getByText(/^Tu celular no dejó usar la ubicación\./);
+  await expect(refusal).toBeVisible();
+
+  await expect.poll(() => isInPlainView(refusal), { timeout: 5_000 }).toBe(true);
+});
+
+test('at 360x640, with a long address, the refusal of the GPS is still read whole', async ({
+  actors,
+}, testInfo) => {
+  test.fail(
+    true,
+    'role-walker 2026-12-22 (BAJO): the last line of the refusal falls behind the delivery bar',
+  );
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  await writeCard(shop);
+  await patchDocument(cardPath(shop), {
+    addressLine: 'Av. Ficha 3 con una referencia bastante larga para el repartidor, interior 402',
+    reference: 'Reja azul',
+  });
+  const central = await staffOf(actors, shop, 'central', '/central');
+  const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await driver.page.setViewportSize({ width: 360, height: 640 });
+  await phoneOrderAtTheDoor(central.page, driver.page);
+  await driver.context.clearPermissions();
+  await button(driver.page, DOOR_BUTTON).click();
+  const refusal = driver.page.getByText(/^Tu celular no dejó usar la ubicación\./);
+  await expect(refusal).toBeVisible();
+
+  await expect.poll(() => isInPlainView(refusal), { timeout: 5_000 }).toBe(true);
 });
