@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
 
 /**
@@ -8,17 +8,18 @@ import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
 export function useCardConsent() {
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const boxRef = useRef<HTMLInputElement>(null);
-  /** True while unticked: says what is missing and takes the focus to the box. */
+  /**
+   * True while unticked, and says what is missing under the box. The editor moves the focus: to
+   * the box, or to a field above it that is also missing.
+   */
   const isMissing = () => {
     if (checked) return false;
     setError(PHONE_BOOK_COPY.saveHint);
-    boxRef.current?.focus();
     return true;
   };
   const onChange = (isChecked: boolean) => {
     setChecked(isChecked);
     setError(undefined);
   };
-  return { checked, error, boxRef, onChange, isMissing };
+  return { checked, error, onChange, isMissing };
 }

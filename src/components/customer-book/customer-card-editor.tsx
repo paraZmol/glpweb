@@ -15,8 +15,10 @@ import { saveCard } from '@/features/customers/book-actions';
 import { BOOK_COPY } from '@/features/customers/book-messages';
 import { describeTenancyError, fieldMessagesOf } from '@/features/tenancy/tenancy-messages';
 import { useAsyncAction } from '@/lib/use-async-action';
+import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { PhoneOrderSaveToBook } from '@/components/dispatch/phone-order-save-to-book';
+import { cardFormMissesOf } from './card-form-misses';
 import { CustomerCardEditorActions } from './customer-card-editor-actions';
 import { CustomerCardEditorHead } from './customer-card-editor-head';
 import { CustomerCardPin } from './customer-card-pin';
@@ -60,7 +62,10 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
   const { isRunning, run } = useAsyncAction();
   const formId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
+  // Every miss of an attempt is said at once; the focus and the screen go to the first one.
+  useFocusFirstInvalid(rootRef, errors);
   const change = (patch: Partial<CustomerCardForm>) => setForm((now) => ({ ...now, ...patch }));
   const field = (key: 'name' | 'addressLine' | 'reference') => ({
     name: key,
@@ -73,7 +78,8 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canWrite || !isOnline) return;
-    if (!card && consent.isMissing()) return;
+    const misses = cardFormMissesOf(form, !card && consent.isMissing());
+    if (misses) return setErrors(misses);
     void run(async () => {
       setProblem(null);
       try {
@@ -88,7 +94,7 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={rootRef} className="flex flex-col gap-5">
       <CustomerCardEditorHead
         title={card ? (card.name ?? BOOK_COPY.noName) : BOOK_COPY.create}
         phone={form.phone}
@@ -127,7 +133,6 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
           distributorName={distributorName}
           withOrder={false}
           error={consent.error}
-          boxRef={consent.boxRef}
           onChange={consent.onChange}
         />
       )}
