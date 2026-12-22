@@ -28,8 +28,11 @@ export interface DeliveryLocation {
    * why and the manual way stays open.
    */
   locate: () => void;
-  /** Takes the point the person chose: an address found, a pin on the map or typed coordinates. */
-  choosePoint: (point: GeoPoint) => void;
+  /**
+   * Takes the point the person chose: an address found (with its text, `label`), a mark on the
+   * map or typed coordinates.
+   */
+  choosePoint: (point: GeoPoint, label?: string) => void;
   forget: () => void;
 }
 
@@ -62,7 +65,11 @@ export function useDeliveryLocation(): DeliveryLocation {
     );
   }, [use]);
 
-  const choosePoint = useCallback((point: GeoPoint) => use({ point, source: 'manual' }), [use]);
+  const choosePoint = useCallback(
+    (point: GeoPoint, label?: string) =>
+      use({ point, source: 'manual', ...(label ? { label } : {}) }),
+    [use],
+  );
 
   const forget = useCallback(() => {
     forgetLastLocation();

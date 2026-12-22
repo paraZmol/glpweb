@@ -32,13 +32,12 @@ export function ManualLocation({ onSubmit, startsOpen }: ManualLocationProps) {
     return (
       <Button
         variant="quiet"
-        size="sm"
-        className="self-start"
+        className="self-start px-2"
         aria-expanded={false}
         aria-controls={panelId}
         onClick={() => setOpened(true)}
       >
-        Escribir las coordenadas
+        Tengo las coordenadas
       </Button>
     );
   }

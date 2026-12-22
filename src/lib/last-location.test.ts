@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetLastLocation,
+  LABEL_MAX_LENGTH,
   LOCATION_MAX_AGE_DAYS,
   parseRememberedLocation,
   readLastLocation,
@@ -77,6 +78,23 @@ describe('remembered location', () => {
       source: 'manual',
       savedAt: NOW,
     });
+  });
+
+  // PLAN 4.8: the address chosen in the search is kept with the point, on the device only.
+  it('keeps the address chosen, and a point without one still reads', () => {
+    const kept = serializeLocation({ ...HOME, label: '  Parque Uno, Lima  ' }, NOW);
+
+    expect(parseRememberedLocation(kept, NOW)?.label).toBe('Parque Uno, Lima');
+    expect(parseRememberedLocation(stored({}), NOW)).not.toHaveProperty('label');
+  });
+
+  it('ignores an address that is not text, and caps a long one', () => {
+    const long = 'a'.repeat(LABEL_MAX_LENGTH + 40);
+
+    expect(parseRememberedLocation(stored({ label: 42 }), NOW)).toEqual(HOME);
+    expect(parseRememberedLocation(stored({ label: long }), NOW)?.label).toHaveLength(
+      LABEL_MAX_LENGTH,
+    );
   });
 
   it('hands the point over rounded, as it was kept', () => {

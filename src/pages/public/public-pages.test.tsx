@@ -64,9 +64,11 @@ describe('home with the finder (PLAN 2.6)', () => {
     expect(text).toContain('Entregar en');
     expect(reason).toBeGreaterThan(-1);
     expect(reason).toBeLessThan(text.indexOf('Usar mi ubicación'));
-    expect(text).toContain('Buscar mi dirección en el mapa');
-    // PLAN 4.8: the map and the search download only when opened.
-    expect(text).not.toContain('Escribir las coordenadas');
+    // PLAN 4.8: the address comes first, for whoever does not use the GPS; the map, only when
+    // opened, with the coordinates inside it.
+    expect(text.indexOf('¿En qué dirección estás?')).toBeLessThan(reason);
+    expect(text).toContain('Marcar en el mapa');
+    expect(text).not.toContain('Tengo las coordenadas');
   });
 
   it('shows the state without a location instead of an empty list or a spinner', () => {

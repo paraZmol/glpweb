@@ -1,120 +1,120 @@
-import { LoaderCircle, LocateFixed, Search } from 'lucide-react';
-import { lazy, Suspense, useId, useState } from 'react';
+import { LocateFixed, Map as MapIcon } from 'lucide-react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
-import { Bone, LoadingRegion } from '@/components/common/skeleton';
-import { parseCoordinates } from '@/domain/geo/coordinates';
-import { GEOLOCATION_FAILURE_TEXT } from '@/features/location/location-messages';
+import { FINDER_GEOLOCATION_FAILURE_TEXT } from '@/features/location/location-messages';
+import type { AddressLookup } from '@/features/location/use-address-lookup';
 import type { DeliveryLocation } from '@/features/location/use-delivery-location';
 import { ICON_STROKE } from '@/lib/icons';
 import { useDelayedFlag } from '@/lib/use-delayed-flag';
-import { ManualLocation } from './manual-location';
-import type { PointPickerProps } from './point-picker';
+import { AddressQuestion } from './address-question';
+import { AddressResults, MapBones, PointPicker } from './finder-downloads';
 
 // Said BEFORE the browser asks for the permission (tracking-pwa §1).
 const WHY =
   'Tu ubicación se usa solo para ver qué distribuidoras llegan hasta ti. Queda en este dispositivo, no en tu cuenta.';
-const PICKER_UNAVAILABLE =
-  'No pudimos abrir el buscador de direcciones (revisa tu conexión). Puedes usar tu ubicación o escribir las coordenadas.';
-
-/** If its code never arrives (offline before it was cached), the typed coordinates remain. */
-function PickerUnavailable({ onChoose }: PointPickerProps) {
-  const typed = (text: string) => {
-    const point = parseCoordinates(text);
-    if (point) onChoose(point);
-    return point !== null;
-  };
-  return (
-    <div className="flex flex-col gap-3">
-      <InlineAlert tone="info">{PICKER_UNAVAILABLE}</InlineAlert>
-      <ManualLocation onSubmit={typed} startsOpen />
-    </div>
-  );
-}
-
-// The map and the search are a separate download: the first load of the home has a budget.
-const PointPicker = lazy(() =>
-  import('./point-picker').catch(() => ({ default: PickerUnavailable })),
-);
-
-/** The shape of the picker while its code arrives: search box, its button and the map. */
-function PickerBones() {
-  return (
-    <LoadingRegion label="Cargando el buscador de direcciones" className="flex flex-col gap-3">
-      <Bone className="h-5 w-44" />
-      <Bone className="h-12 w-full rounded-lg" />
-      <Bone className="h-12 w-28 rounded-full" />
-      <Bone className="mt-1 h-60 w-full rounded-lg sm:h-72 lg:h-96" />
-    </LoadingRegion>
-  );
-}
 
 type LocationChoicesProps = {
   delivery: DeliveryLocation;
+  lookup: AddressLookup;
   isMainAction: boolean;
+  /** Opened by "Cambiar": the focus goes to the address box. */
+  focusOnOpen: boolean;
 };
 
 /**
- * The ways of giving the point of "Entregar en" (PLAN 2.6, 4.8): the device's position, or an
- * address searched and a pin on the map, with the typed coordinates as the last resort inside.
+ * The ways of giving the point of "Entregar en" (PLAN 2.6, 4.8): first the address, for whoever
+ * does not use the GPS; then the device's position; then the map, with the typed coordinates as
+ * the last resort inside it.
  */
-export function LocationChoices({ delivery, isMainAction }: LocationChoicesProps) {
+export function LocationChoices({
+  delivery,
+  lookup,
+  isMainAction,
+  focusOnOpen,
+}: LocationChoicesProps) {
   const { location, locateState, locate, choosePoint, forget } = delivery;
   const whyId = useId();
-  const pickerId = useId();
-  const [isPicking, setPicking] = useState(false);
+  const mapId = useId();
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const [isMapOpen, setMapOpen] = useState(false);
+  const [openedWith] = useState(lookup.state);
   const isLocating = locateState.status === 'locating';
+  const hasFailed = locateState.status === 'failed';
   // The 300 ms rule: a fast answer never flashes "Buscando…"; a slow one says it is working.
   const showsSearching = useDelayedFlag(isLocating);
-  const locatesFirst = isMainAction && location === null && !isPicking;
+
+  const mapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusOnOpen) fieldRef.current?.focus();
+  }, [focusOnOpen]);
+  // Opened from the "nothing found" message, the map may start below the fold.
+  useEffect(() => {
+    if (isMapOpen) mapRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isMapOpen]);
+  // A refused permission sends the person to the address box, the way that needs no GPS.
+  useEffect(() => {
+    if (hasFailed) fieldRef.current?.focus();
+  }, [hasFailed]);
 
   return (
-    <div className="mt-4 flex flex-col gap-3 border-t pt-4">
-      <p id={whyId} className="text-sm text-muted-foreground">
-        {WHY}
-      </p>
-      {locateState.status === 'failed' && (
-        <InlineAlert tone="info">{GEOLOCATION_FAILURE_TEXT[locateState.reason]}</InlineAlert>
-      )}
-      <Button
-        variant={locatesFirst ? 'primary' : 'ink'}
-        aria-describedby={whyId}
-        aria-busy={isLocating || undefined}
-        onClick={isLocating ? undefined : locate}
-      >
-        {showsSearching ? (
-          <LoaderCircle
-            aria-hidden="true"
-            strokeWidth={ICON_STROKE}
-            className="motion-safe:animate-spin"
+    <div className="mt-4 flex flex-col gap-4 border-t pt-4">
+      <AddressQuestion lookup={lookup} isMainAction={isMainAction} fieldRef={fieldRef} />
+      {lookup.state.status !== 'idle' && (
+        <Suspense fallback={null}>
+          <AddressResults
+            state={lookup.state}
+            openedWith={openedWith}
+            {...(location?.label ? { chosenLabel: location.label } : {})}
+            onChoose={(match) => choosePoint(match.point, match.label)}
+            onRetry={() => lookup.search(lookup.query)}
+            onLocate={locate}
+            onOpenMap={() => setMapOpen(true)}
           />
-        ) : (
-          <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
+        </Suspense>
+      )}
+      <div className="flex flex-col gap-3 border-t pt-4">
+        <p id={whyId} className="text-sm text-muted-foreground">
+          {WHY}
+        </p>
+        {hasFailed && (
+          <InlineAlert tone="info">
+            {FINDER_GEOLOCATION_FAILURE_TEXT[locateState.reason]}
+          </InlineAlert>
         )}
-        {showsSearching ? 'Buscando…' : 'Usar mi ubicación'}
-      </Button>
-      <Button
-        variant={isPicking ? 'quiet' : 'line'}
-        aria-expanded={isPicking}
-        aria-controls={isPicking ? pickerId : undefined}
-        onClick={() => setPicking(!isPicking)}
-      >
-        <Search aria-hidden="true" strokeWidth={ICON_STROKE} />
-        Buscar mi dirección en el mapa
-      </Button>
-      {isPicking && (
-        <div id={pickerId} className="rounded-xl bg-muted/50 p-3">
-          <Suspense fallback={<PickerBones />}>
+        <Button
+          variant="line"
+          aria-describedby={whyId}
+          loading={showsSearching}
+          loadingLabel="Buscando tu ubicación…"
+          onClick={isLocating ? undefined : locate}
+        >
+          <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
+          Usar mi ubicación
+        </Button>
+        <Button
+          variant="quiet"
+          className="self-start px-2"
+          aria-expanded={isMapOpen}
+          aria-controls={isMapOpen ? mapId : undefined}
+          onClick={() => setMapOpen(!isMapOpen)}
+        >
+          <MapIcon aria-hidden="true" strokeWidth={ICON_STROKE} />
+          Marcar en el mapa
+        </Button>
+      </div>
+      {isMapOpen && (
+        <div id={mapId} ref={mapRef} className="rounded-xl bg-muted/50 p-3">
+          <Suspense fallback={<MapBones />}>
             <PointPicker
               startPoint={location?.point ?? null}
-              onChoose={choosePoint}
-              isMainAction={isMainAction}
+              onChoose={(point) => choosePoint(point)}
             />
           </Suspense>
         </div>
       )}
       {location && (
-        <Button variant="quiet" size="sm" className="self-start" onClick={forget}>
+        <Button variant="quiet" className="self-start px-2" onClick={forget}>
           Olvidar esta ubicación
         </Button>
       )}

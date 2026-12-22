@@ -4,7 +4,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { PHONE } from '../support/actors';
 import { uniqueTag } from '../support/emulator-admin';
-import { OPEN_PICKER, openHomeCoordinates } from '../support/home-point';
+import { ADDRESS_FIELD } from '../support/home-point';
 import { signInAsSeedUser, signOutHere } from '../support/sign-in';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
 import { dismissStorageNotice } from '../support/storage-notice';
@@ -352,11 +352,11 @@ test.describe('a new version in the street', () => {
     await dismissStorageNotice(context);
     await page.goto('/');
     await waitForWorker(page);
-    await openHomeCoordinates(page);
-    const field = page.getByLabel('Coordenadas del punto');
-    await field.fill('-12.0464');
-    await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
-    await expect(field).toHaveValue('-12.0464');
+    // Too short for the address search: the form refuses it and the text stays.
+    const field = page.getByLabel(ADDRESS_FIELD);
+    await field.fill('Av');
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(field).toHaveValue('Av');
     await publish(page);
     const notice = page.getByRole('region', { name: 'Versión nueva' });
     await expect(notice).toContainText(NEW_VERSION);
@@ -372,15 +372,14 @@ test.describe('a new version in the street', () => {
     await dismissStorageNotice(context);
     await page.goto('/');
     await waitForWorker(page);
-    await openHomeCoordinates(page);
-    await page.getByLabel('Coordenadas del punto').fill('-12.0464');
+    await page.getByLabel(ADDRESS_FIELD).fill('Av. Los Pinos 245');
     await page
       .getByRole('link', { name: /cookies/i })
       .first()
       .click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Cookies');
     await page.goBack();
-    await expect(page.getByRole('button', { name: OPEN_PICKER })).toBeVisible();
+    await expect(page.getByLabel(ADDRESS_FIELD)).toHaveValue('');
     await pressUpdate(page);
     await expectUpdatedWithoutAsking(page);
   });
