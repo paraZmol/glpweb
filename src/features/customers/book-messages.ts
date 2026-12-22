@@ -103,9 +103,15 @@ const DOOR_REFUSALS: Partial<Record<DoorPointRefusal, string>> = {
 
 const DOOR_REFUSED = 'En este pedido no se puede guardar el punto.';
 
-/** Message in Spanish for anything "Estoy en la puerta" can throw. */
-export function describeDoorPointError(error: unknown): string {
+/**
+ * Message in Spanish for anything "Estoy en la puerta" can throw. `readyAt`: the time (already
+ * formatted) from which the point can be saved again, said when it was too soon.
+ */
+export function describeDoorPointError(error: unknown, readyAt?: string): string {
   if (error instanceof GeolocationFailure) return GPS_MESSAGES[error.reason];
+  if (error instanceof DoorPointError && error.reason === 'tooSoon' && readyAt) {
+    return `Este punto se guardó hace unos segundos. Podrás guardarlo otra vez desde las ${readyAt}.`;
+  }
   if (error instanceof DoorPointError) return DOOR_REFUSALS[error.reason] ?? DOOR_REFUSED;
   if (error instanceof OfflineError) {
     return 'Sin conexión: el punto no se guardó. Vuelve a intentar cuando regrese la señal.';

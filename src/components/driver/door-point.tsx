@@ -4,10 +4,13 @@ import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { CustomerCard } from '@/domain/customers/customer-book';
+import { doorPointReadyAt } from '@/domain/customers/door-point';
+import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
 import { saveDoorPointAt } from '@/features/customers/book-actions';
 import { DOOR_COPY, describeDoorPointError } from '@/features/customers/book-messages';
+import { formatTime } from '@/lib/format-date';
 import { requestCurrentPosition } from '@/lib/geolocation';
 import { ICON_STROKE } from '@/lib/icons';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -59,7 +62,13 @@ export function DoorPoint(props: DoorPointProps) {
         });
         setSavedAt(new Date());
       } catch (error) {
-        setProblem(describeDoorPointError(error));
+        const readyAt = doorPointReadyAt(savedAt ?? card.pointAt);
+        setProblem(
+          describeDoorPointError(
+            error,
+            readyAt ? formatTime(readyAt, DEFAULT_TIMEZONE) : undefined,
+          ),
+        );
       }
       setAsking(false);
     });

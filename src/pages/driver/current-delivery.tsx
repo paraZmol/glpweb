@@ -17,6 +17,7 @@ import {
 } from '@/features/orders/driver-messages';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
+import { readsCustomerCard } from '@/domain/customers/door-point';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
@@ -47,7 +48,10 @@ export function CurrentDelivery({
   const contact = useOrderContact(distributor.id, order.id);
   const phone = contact.status === 'ready' ? (contact.data?.customerPhone ?? '') : '';
   // PLAN 4.9: only a phone order leads to the book (in an app order the customer typed the phone).
-  const card = useCustomerCard(order.origin === 'phone' ? distributor.id : null, phone);
+  const readsCard =
+    actor.role !== 'customer' &&
+    readsCustomerCard({ uid: actor.uid, role: actor.role }, phone, { order, contactPhone: phone });
+  const card = useCustomerCard(readsCard ? distributor.id : null, phone);
   const stored = card.status === 'ready' ? card.data : null;
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
