@@ -1,24 +1,19 @@
-import { LoaderCircle, LocateFixed, MapPin } from 'lucide-react';
-import { useId, useState } from 'react';
+import { MapPin } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/common/button';
-import { InlineAlert } from '@/components/common/inline-alert';
-import { formatCoordinates } from '@/domain/geo/coordinates';
-import { GEOLOCATION_FAILURE_TEXT } from '@/features/location/location-messages';
+import { useAddressLookup } from '@/features/location/use-address-lookup';
 import type { DeliveryLocation } from '@/features/location/use-delivery-location';
 import { ICON_STROKE } from '@/lib/icons';
-import { useDelayedFlag } from '@/lib/use-delayed-flag';
-import type { LocationSource, RememberedLocation } from '@/lib/last-location';
+import type { RememberedLocation } from '@/lib/last-location';
 import { cn } from '@/lib/utils';
-import { ManualLocation } from './manual-location';
+import { LocationChoices } from './location-choices';
 
-// Said BEFORE the browser asks for the permission (tracking-pwa §1).
-const WHY =
-  'Tu ubicación se usa solo para ver qué distribuidoras llegan hasta ti. Queda en este dispositivo, no en tu cuenta.';
-
-const SOURCE_LABELS: Record<LocationSource, string> = {
-  device: 'Tu ubicación',
-  manual: 'El punto que escribiste',
-};
+/** What the card calls the point: the address chosen, or where it came from. */
+function titleOf(location: RememberedLocation | null): string {
+  if (location === null) return 'Todavía no nos dijiste dónde';
+  if (location.label) return location.label;
+  return location.source === 'device' ? 'Tu ubicación actual' : 'Punto marcado en el mapa';
+}
 
 type LocationFieldProps = {
   delivery: DeliveryLocation;
@@ -28,24 +23,28 @@ type LocationFieldProps = {
 };
 
 /**
- * "Entregar en" (PLAN 2.6): where the search of distributors starts from. Without a point it
- * offers the two ways of giving one; with a point it shows it and lets the person change it.
+ * "Entregar en" (PLAN 2.6, 4.8): where the search of distributors starts from. Without a point it
+ * asks for the address; with a point it names it and lets the person change it.
  */
 export function LocationField({ delivery, isMainAction = true, className }: LocationFieldProps) {
-  const { location, locateState, locate, enterManually, forget } = delivery;
-  const whyId = useId();
+  const { location } = delivery;
+  const lookup = useAddressLookup();
   // Editing belongs to the point on display: a new point closes the editor by itself.
   const [editing, setEditing] = useState<RememberedLocation | null>(null);
   const isChoosing = location === null || editing === location;
-  const hasFailed = locateState.status === 'failed';
-  const isLocating = locateState.status === 'locating';
-  // The 300 ms rule: a fast answer never flashes "Buscando…"; a slow one says it is working.
-  const showsSearching = useDelayedFlag(isLocating);
+  const titleRef = useRef<HTMLParagraphElement>(null);
+  const shownLocation = useRef(location);
+  // The choices the focus was on are gone: it lands on the name of the point just chosen.
+  useEffect(() => {
+    if (shownLocation.current === location) return;
+    shownLocation.current = location;
+    if (location) titleRef.current?.focus();
+  }, [location]);
 
   return (
     <section
       aria-label="Dónde entregar"
-      className={cn('rounded-2xl bg-card p-4 shadow-raised', className)}
+      className={cn('min-w-0 rounded-2xl bg-card p-4 shadow-raised', className)}
     >
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-text">
@@ -53,19 +52,17 @@ export function LocationField({ delivery, isMainAction = true, className }: Loca
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[0.8125rem] font-semibold text-muted-foreground">Entregar en</p>
-          <p className="truncate font-heading text-lg leading-tight font-bold">
-            {location ? SOURCE_LABELS[location.source] : 'Todavía no nos dijiste dónde'}
+          <p
+            ref={titleRef}
+            tabIndex={-1}
+            className="line-clamp-2 font-heading text-lg leading-tight font-bold wrap-anywhere"
+          >
+            {titleOf(location)}
           </p>
-          {location && (
-            <p className="truncate text-sm text-muted-foreground tabular-nums">
-              {formatCoordinates(location.point)}
-            </p>
-          )}
         </div>
         {location && (
           <Button
             variant="soft"
-            size="sm"
             aria-expanded={isChoosing}
             onClick={() => setEditing(isChoosing ? null : location)}
           >
@@ -74,42 +71,12 @@ export function LocationField({ delivery, isMainAction = true, className }: Loca
         )}
       </div>
       {isChoosing && (
-        <div className="mt-4 flex flex-col gap-3 border-t pt-4">
-          <p id={whyId} className="text-sm text-muted-foreground">
-            {WHY}
-          </p>
-          {hasFailed && (
-            <InlineAlert tone="info">{GEOLOCATION_FAILURE_TEXT[locateState.reason]}</InlineAlert>
-          )}
-          <Button
-            variant={isMainAction && location === null ? 'primary' : 'ink'}
-            aria-describedby={whyId}
-            aria-busy={isLocating || undefined}
-            onClick={isLocating ? undefined : locate}
-          >
-            {showsSearching ? (
-              <>
-                <LoaderCircle
-                  aria-hidden="true"
-                  strokeWidth={ICON_STROKE}
-                  className="motion-safe:animate-spin"
-                />
-                Buscando…
-              </>
-            ) : (
-              <>
-                <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
-                Usar mi ubicación
-              </>
-            )}
-          </Button>
-          <ManualLocation onSubmit={enterManually} startsOpen={hasFailed} />
-          {location && (
-            <Button variant="quiet" size="sm" className="self-start" onClick={forget}>
-              Olvidar esta ubicación
-            </Button>
-          )}
-        </div>
+        <LocationChoices
+          delivery={delivery}
+          lookup={lookup}
+          isMainAction={isMainAction}
+          focusOnOpen={location !== null}
+        />
       )}
     </section>
   );

@@ -14,7 +14,7 @@ test.skip(
 );
 
 const PUBLIC_SCREENS = [
-  { path: '/', action: 'Usar mi ubicación' },
+  { path: '/', action: 'Buscar' },
   { path: '/para-distribuidoras', action: 'Registrar mi distribuidora' },
   { path: '/d/gas-demo-norte', action: null },
 ] as const;

@@ -4,6 +4,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { uniqueTag } from '../support/emulator-admin';
 import { createDriverWithoutShift, signInStaff } from '../support/staff-actions';
+import { ADDRESS_FIELD } from '../support/home-point';
 import { dismissStorageNotice } from '../support/storage-notice';
 import { publishWorkerVersion } from '../support/worker-version';
 
@@ -107,9 +108,8 @@ test.describe('a new version', () => {
 
     await expect(notice).toContainText(NEW_VERSION);
     // Nothing reloads by itself: what was typed is still there.
-    await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
-    const field = page.getByLabel('Coordenadas del punto');
-    await field.fill('-12.0464');
+    const field = page.getByLabel(ADDRESS_FIELD);
+    await field.fill('Av. Los Pinos 245');
     // By keyboard: the question takes the focus to the safe answer, so a second Enter keeps
     // what was typed instead of losing it.
     await notice.getByRole('button', { name: 'Actualizar' }).focus();
@@ -118,7 +118,7 @@ test.describe('a new version', () => {
     await expect(notice.getByRole('button', { name: 'Seguir editando' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(notice).toContainText(NEW_VERSION);
-    await expect(field).toHaveValue('-12.0464');
+    await expect(field).toHaveValue('Av. Los Pinos 245');
     // The button that held the focus went: it is back on the field being edited.
     await expect(field).toBeFocused();
 

@@ -82,7 +82,7 @@ export function PinMap({ point, onPick, className }: PinMapProps) {
           ref={containerRef}
           role="group"
           aria-label="Mapa para marcar el punto de entrega"
-          className="isolate h-72 w-full overflow-hidden rounded-lg bg-muted lg:h-96"
+          className="isolate h-60 w-full sm:h-72 overflow-hidden rounded-lg bg-muted lg:h-96"
         />
         {status === 'loading' && <Bone className="absolute inset-0 rounded-lg" />}
       </div>

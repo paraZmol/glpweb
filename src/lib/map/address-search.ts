@@ -1,4 +1,7 @@
 import { type GeoPoint, isValidGeoPoint } from '@/domain/geo/distance';
+import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from './address-query';
+
+export { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH };
 
 /** One place the geocoder found for what was typed. */
 export interface AddressMatch {
@@ -25,8 +28,6 @@ export interface AddressSearch {
 // always a tap on "Buscar"), results cached, and the app identified (the browser sends its own
 // origin as Referer; nothing but the typed text is in the URL).
 const ENDPOINT = 'https://nominatim.openstreetmap.org/search';
-export const MIN_QUERY_LENGTH = 3;
-export const MAX_QUERY_LENGTH = 120;
 export const MIN_GAP_MS = 1100;
 const TIMEOUT_MS = 8000;
 const MAX_RESULTS = 5;
