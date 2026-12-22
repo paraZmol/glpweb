@@ -1,8 +1,6 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, ScrollRestoration } from 'react-router';
-import { toast } from 'sonner';
-import { AppToaster } from '@/components/common/app-toaster';
 import { OfflineBanner } from '@/components/common/offline-banner';
 import { StorageNotice } from '@/components/common/storage-notice';
 import { NavigationProgress } from '@/components/motion/navigation-progress';
@@ -14,6 +12,15 @@ const REDIRECT_TOAST_ID = 'google-redirect';
 // first paint: the first screen never waits for them.
 const PwaManager = lazy(() =>
   import('@/components/pwa/pwa-manager').then((module) => ({ default: module.PwaManager })),
+);
+// The toasts (Sonner) too: no screen opens with one. The chunk is asked for on the first render,
+// long before a person can do anything that raises a toast. If it can not be fetched the app
+// goes on without toasts instead of failing whole.
+const AppToaster = lazy(() =>
+  import('@/components/common/app-toaster').then(
+    (module) => ({ default: module.AppToaster }),
+    () => ({ default: () => null }),
+  ),
 );
 let hasFinishedGoogleRedirect = false;
 
@@ -33,6 +40,7 @@ function useFinishGoogleRedirectOnce() {
       try {
         await actions.finishGoogleRedirect();
       } catch (error) {
+        const { toast } = await import('sonner');
         toast.error(messages.describeAuthError(error), { id: REDIRECT_TOAST_ID });
       }
     })();
@@ -75,7 +83,9 @@ export function RootLayout() {
           <Outlet />
         </div>
         <RouteAnnouncer />
-        <AppToaster />
+        <Suspense fallback={null}>
+          <AppToaster />
+        </Suspense>
         <ScrollRestoration />
       </MotionConfig>
     </LazyMotion>
