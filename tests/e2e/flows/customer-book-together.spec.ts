@@ -197,10 +197,6 @@ for (const { title, withPoint } of [
   test(`office edits only the reference while the driver saves the door, card that ${title}`, async ({
     actors,
   }, testInfo) => {
-    test.fail(
-      !process.env.SHOW_BUG,
-      'customer-card-editor saves the stale point of its form over the door point',
-    );
     const shop = await ownShop(testInfo);
     await approveShiftOf(shop, 'uno');
     await seedCard(shop, 'Z. Junto Edita', withPoint);
@@ -241,6 +237,8 @@ test('two centrals create the card of the same number at once: one whole card, n
     await button(actor.page, 'Crear ficha').click();
     await actor.page.getByLabel('Nombre', { exact: true }).fill(name);
     await actor.page.getByLabel('Referencia (opcional)').fill(reference);
+    // Legal §3b: a card made in the book is only saved with the person's yes ticked.
+    await actor.page.getByLabel('Guardar en la libreta de clientes').check();
   }
   await Promise.all(people.map(({ actor }) => button(actor.page, 'Guardar ficha').click()));
   for (const { actor } of people) {
@@ -252,7 +250,6 @@ test('two centrals create the card of the same number at once: one whole card, n
   expect(card?.reference).toBe(winner?.reference);
   expect(card?.updatedBy).toBe(shop.person(winner?.key ?? '').uid);
   for (const { actor } of people) {
-    // Without the search: a searched number is not read again on return (see below).
     await actor.page.getByLabel('Buscar por celular').fill('');
     await comeBackUntil(actor.page, () =>
       expect(button(actor.page, `Editar la ficha de ${winner?.name}`)).toBeVisible({
@@ -291,7 +288,9 @@ test('the central deletes the card while the driver is at the door: the tap does
   await expect(central.page.getByText('Ficha borrada.')).toBeVisible();
 
   await button(one.page, DOOR_BUTTON).click();
-  await expect(one.page.getByText('En este pedido no se puede guardar el punto.')).toBeVisible();
+  await expect(
+    one.page.getByText('Esta persona ya no está en la libreta: el punto no se guardó.'),
+  ).toBeVisible();
   await expect(one.page.getByText(SAVED)).toHaveCount(0);
   await expect(button(one.page, /^Entregado/)).toBeVisible();
   expect(await readDocument(cardPath(shop))).toBeNull();
@@ -426,7 +425,6 @@ test('the wait told to the second driver does not name a time already past', asy
   actors,
 }, testInfo) => {
   // BUG (flow-tester, 2026-12-22, LOW): the time comes from the card as first read.
-  test.fail(true, 'says "desde las" with the time of the stale card');
   const { one, two } = await twoAtTheDoor(actors, testInfo);
   await button(one.page, DOOR_BUTTON).click();
   await expect(one.page.getByText(SAVED)).toBeVisible();
@@ -456,7 +454,6 @@ test('two drivers at the same instant: the one that loses is told it was just sa
   actors,
 }, testInfo) => {
   // BUG (flow-tester, 2026-12-22, MEDIUM): the rules refuse the loser and it reads "no permission".
-  test.fail(true, 'the loser reads "No tienes permiso ... solo lectura"');
   const { one, two } = await twoAtTheDoor(actors, testInfo);
   // The race, made certain: driver two reads the card, and its write arrives after driver one's.
   let release = () => {};
@@ -483,7 +480,6 @@ test('a searched number is read again when the central comes back to the book', 
   actors,
 }, testInfo) => {
   // BUG (flow-tester, 2026-12-22, LOW): `useCustomerCard` does not refresh on return.
-  test.fail(true, 'the card of a searched number stays as first read');
   const shop = await ownShop(testInfo);
   await seedCard(shop, 'Z. Junto Antes');
   const central = await centralOf(actors, shop);

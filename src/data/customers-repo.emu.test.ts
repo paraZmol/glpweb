@@ -269,7 +269,10 @@ describe('a driver at the door', () => {
     await arriveAtTheDoor();
     await saveDoorPoint(doorPoint);
 
-    await expect(saveDoorPoint(doorPoint)).rejects.toEqual(new DoorPointError('tooSoon'));
+    const refusal = await saveDoorPoint(doorPoint).catch((error: unknown) => error);
+    expect(refusal).toEqual(new DoorPointError('tooSoon'));
+    // It names when the stored point was saved, so the screen counts the wait from it.
+    expect((refusal as DoorPointError).lastPointAt).toBeInstanceOf(Date);
   });
 
   it('is refused by the rules before arriving, and by the domain with another phone', async () => {

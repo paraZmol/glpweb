@@ -19,6 +19,7 @@ import {
   pointChangeOf,
 } from '../domain/customers/customer-book';
 import { doorPointReadyAt, DoorPointError } from '../domain/customers/door-point';
+import { PermissionDeniedError } from '../domain/tenancy/errors';
 import type { GeoPoint } from '../domain/geo/distance';
 import { customerCardConverter } from './converters';
 import { guarded } from './errors';
@@ -72,6 +73,11 @@ export interface CardSave {
   authorUid: string;
   /** From `prepareCustomerCard` (or `cardOfContact`). */
   card: CustomerCardInput;
+  /**
+   * The person did not touch the pin in the editor: the point is left out of the write, so a
+   * point a driver saved at the door meanwhile stays (flow-tester, 2026-12-22).
+   */
+  keepsPoint?: boolean;
 }
 
 /**
@@ -114,7 +120,29 @@ export interface DoorPointSave {
  * that phone, read-only) or `OfflineError`. Cost: 1 read + 1 write, plus 5 lookups by the rules
  * for the read and 6 for the write.
  */
-export function saveDoorPoint(save: DoorPointSave): Promise<void> {
+export async function saveDoorPoint(save: DoorPointSave): Promise<void> {
+  try {
+    await writeDoorPoint(save);
+  } catch (error) {
+    throw await doorRefusalOf(error, save);
+  }
+}
+
+/**
+ * Two drivers at the same door: the rules refuse the one whose write lands second, as if it had
+ * no permission. The card read again tells what happened: just saved, or no longer in the book.
+ */
+async function doorRefusalOf(error: unknown, save: DoorPointSave): Promise<unknown> {
+  if (!(error instanceof PermissionDeniedError)) return error;
+  const stored = await getCustomerCard(save.distributorId, save.phone).catch(() => undefined);
+  if (stored === undefined) return error;
+  if (stored === null) return new DoorPointError('noCard');
+  const readyAt = doorPointReadyAt(stored.pointAt);
+  if (readyAt && new Date() <= readyAt) return new DoorPointError('tooSoon', stored.pointAt);
+  return error;
+}
+
+function writeDoorPoint(save: DoorPointSave): Promise<void> {
   const { distributorId: d, driverUid, phone } = save;
   const point = { lat: save.point.lat, lng: save.point.lng };
   return guarded(() =>
@@ -179,7 +207,7 @@ export function writeCardIn(
     tx.set(ref, { phone: card.phone, ...texts, ...signedPoint, ...consent });
     return;
   }
-  const moved = pointChangeOf(stored, card.point) !== 'keep';
+  const moved = !save.keepsPoint && pointChangeOf(stored, card.point) !== 'keep';
   const ordered = save.withOrder ? { lastOrderAt: serverTimestamp() } : {};
   tx.update(ref, { ...texts, ...(moved ? signedPoint : {}), ...ordered });
 }

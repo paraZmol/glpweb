@@ -17,6 +17,7 @@ import {
 } from '@/features/orders/driver-messages';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
+import { useLastReady } from '@/lib/use-last-ready';
 import { readsCustomerCard } from '@/domain/customers/door-point';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -52,7 +53,9 @@ export function CurrentDelivery({
     actor.role !== 'customer' &&
     readsCustomerCard({ uid: actor.uid, role: actor.role }, phone, { order, contactPhone: phone });
   const card = useCustomerCard(readsCard ? distributor.id : null, phone);
-  const stored = card.status === 'ready' ? card.data : null;
+  // Read again when the driver comes back to the screen (the GPS prompt does that): the card
+  // held meanwhile keeps "Estoy en la puerta" mounted while its reading is on its way.
+  const stored = useLastReady(card, readsCard ? `${distributor.id}:${phone}` : null).data;
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [error, setError] = useState<string | null>(null);

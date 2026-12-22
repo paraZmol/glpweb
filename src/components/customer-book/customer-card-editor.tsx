@@ -77,7 +77,7 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
     void run(async () => {
       setProblem(null);
       try {
-        await saveCard(distributorId, actor, form);
+        await saveCard(distributorId, actor, form, card);
         toast.success(BOOK_COPY.saved);
         onSaved();
       } catch (error) {

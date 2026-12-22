@@ -28,5 +28,8 @@ export function useCustomerCard(
 ): ReloadableResource<CustomerCard | null> {
   const phone = customerIdOf(rawPhone);
   const key = d && phone ? `customerCard:${d}:${phone}` : null;
-  return useAsyncResource(key, () => findCustomerCard(d ?? '', phone ?? ''));
+  const card = useAsyncResource(key, () => findCustomerCard(d ?? '', phone ?? ''));
+  // Like the list: someone may have edited, deleted or pinned it while the person was away.
+  useRefreshOnReturn(card.reload, key !== null);
+  return card;
 }

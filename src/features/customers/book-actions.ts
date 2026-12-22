@@ -9,6 +9,7 @@ import {
   canKeepCustomerBook,
   type CustomerCard,
   type CustomerCardForm,
+  pointChangeOf,
   prepareCustomerCard,
 } from '../../domain/customers/customer-book';
 import {
@@ -35,11 +36,19 @@ export async function saveCard(
   distributorId: string,
   actor: OfficeActor,
   form: CustomerCardForm,
+  opened: CustomerCard | null = null,
 ): Promise<string> {
   if (!canKeepCustomerBook(actor.role)) throw new PermissionDeniedError();
   const prepared = prepareCustomerCard(form);
   if (!prepared.ok) throw new InvalidInputError(prepared.issues);
-  await saveCustomerCard({ distributorId, authorUid: actor.uid, card: prepared.value });
+  // The pin as it was when the card was opened: unmoved, the stored point is not written over.
+  const keepsPoint = opened !== null && pointChangeOf(opened, form.point) === 'keep';
+  await saveCustomerCard({
+    distributorId,
+    authorUid: actor.uid,
+    card: prepared.value,
+    keepsPoint,
+  });
   return prepared.value.phone;
 }
 
