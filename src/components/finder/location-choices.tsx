@@ -41,8 +41,17 @@ export function LocationChoices({
   const fieldRef = useRef<HTMLInputElement>(null);
   const [isMapOpen, setMapOpen] = useState(false);
   const [openedWith] = useState(lookup.state);
+  // The search as it was at the last "Usar mi ubicación": only the newer of the two failures says
+  // what to do, never both (the search's one offers the GPS that has just been refused).
+  const [searchAtLocate, setSearchAtLocate] = useState(lookup.state);
+  const locateNow = () => {
+    setSearchAtLocate(lookup.state);
+    locate();
+  };
+  const isSearchNewer = lookup.state !== searchAtLocate;
   const isLocating = locateState.status === 'locating';
-  const hasFailed = locateState.status === 'failed';
+  const hasFailed =
+    locateState.status === 'failed' && !(isSearchNewer && lookup.state.status === 'failed');
   // The 300 ms rule: a fast answer never flashes "Buscando…"; a slow one says it is working.
   const showsSearching = useDelayedFlag(isLocating);
 
@@ -62,7 +71,7 @@ export function LocationChoices({
   return (
     <div className="mt-4 flex flex-col gap-4 border-t pt-4">
       <AddressQuestion lookup={lookup} isMainAction={isMainAction} fieldRef={fieldRef} />
-      {lookup.state.status !== 'idle' && (
+      {lookup.state.status !== 'idle' && !(hasFailed && lookup.state.status === 'failed') && (
         <Suspense fallback={null}>
           <AddressResults
             state={lookup.state}
@@ -70,7 +79,7 @@ export function LocationChoices({
             {...(location?.label ? { chosenLabel: location.label } : {})}
             onChoose={(match) => choosePoint(match.point, match.label)}
             onRetry={() => lookup.search(lookup.query)}
-            onLocate={locate}
+            onLocate={locateNow}
             onOpenMap={() => setMapOpen(true)}
           />
         </Suspense>
@@ -90,7 +99,7 @@ export function LocationChoices({
             aria-describedby={whyId}
             loading={showsSearching}
             loadingLabel={LOCATING}
-            onClick={isLocating ? undefined : locate}
+            onClick={isLocating ? undefined : locateNow}
           >
             <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
             Usar mi ubicación

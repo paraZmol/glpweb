@@ -80,6 +80,23 @@ for (const failure of FAILURES) {
   });
 }
 
+// role-walker 2026-12-22: the failed search kept offering the GPS just refused, next to its refusal.
+test('a failed search and then a refused GPS leave only the refusal on screen', async ({
+  page,
+}) => {
+  await page.route(GEOCODER, (route) => route.fulfill({ status: 500, body: '' }));
+  await page.goto('/');
+  await searchAddress(page);
+  const failed = page.getByRole('alert').filter({ hasText: 'no responde ahora' });
+  await expect(failed).toBeVisible();
+
+  await failed.getByRole('button', { name: 'Usar mi ubicación' }).click();
+
+  await expect(page.getByText(/No tenemos permiso para ver tu ubicación/)).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await expect(page.getByText(/o usa tu ubicación/)).toHaveCount(0);
+});
+
 test('signal lost before tapping a result: "Reintentar" brings the list back', async ({
   page,
   context,
