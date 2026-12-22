@@ -17,6 +17,11 @@ type ConfirmPanelProps = {
   actions: ReactNode;
   /** The way back with the Escape key; left out, the key does nothing. */
   onEscape?: (() => void) | undefined;
+  /**
+   * The driver's way: the answer that confirms full width on top, the way back under it. Its
+   * answers are not where the button that opened it was either (that one is replaced by the text).
+   */
+  stacked?: boolean;
   className?: string;
 };
 
@@ -29,7 +34,8 @@ type ConfirmPanelProps = {
  * - its answers ignore the pointer for `CONFIRM_ARMING_MS` (the keyboard is not held back: the
  *   focus is on the question, not on an answer).
  */
-export function ConfirmPanel({ title, children, actions, onEscape, className }: ConfirmPanelProps) {
+export function ConfirmPanel(props: ConfirmPanelProps) {
+  const { title, children, actions, onEscape, stacked = false, className } = props;
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const isReduced = useReducedMotion() ?? false;
@@ -68,7 +74,11 @@ export function ConfirmPanel({ title, children, actions, onEscape, className }: 
       </p>
       {children}
       <div
-        className={cn('mt-4 flex flex-wrap justify-end gap-3', !isArmed && 'pointer-events-none')}
+        className={cn(
+          'mt-4 flex gap-3',
+          stacked ? 'flex-col items-stretch' : 'flex-wrap justify-end',
+          !isArmed && 'pointer-events-none',
+        )}
       >
         {actions}
       </div>

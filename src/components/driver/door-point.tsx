@@ -4,7 +4,7 @@ import { Button } from '@/components/common/button';
 import { ConfirmPanel } from '@/components/common/confirm-panel';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { CustomerCard } from '@/domain/customers/customer-book';
-import { doorPointReadyAt } from '@/domain/customers/door-point';
+import { DOOR_POINT_WAIT_SECONDS, doorPointReadyAt } from '@/domain/customers/door-point';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
@@ -15,6 +15,7 @@ import { requestCurrentPosition } from '@/lib/geolocation';
 import { ICON_STROKE } from '@/lib/icons';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { useSecondsUntil } from '@/lib/use-seconds-until';
 
 type DoorPointProps = {
   distributor: { id: string; name: string };
@@ -27,13 +28,13 @@ type DoorPointProps = {
   card: CustomerCard;
 };
 
-const LINE =
-  'h-auto min-h-12 w-full justify-center rounded-lg px-3 py-2 text-center text-[0.9375rem] text-balance whitespace-normal lg:w-fit';
+// Secondary to "Cómo llegar" (ink) but never faint: a contoured card-white button in ink, 56 px.
+const LINE = 'h-auto min-h-14 w-full rounded-lg py-3 text-balance whitespace-normal lg:w-fit';
 
 /**
  * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one reading of the GPS, never tracking.
  * The tap first says what the location is for, and only "Tomar la ubicación" makes the browser
- * ask for the permission (tracking-pwa §1). A quiet, soft button: below the way to get there and far from "Entregado".
+ * ask for the permission (tracking-pwa §1). Below the way to get there, far from "Entregado".
  */
 export function DoorPoint(props: DoorPointProps) {
   const { distributor, order, actor, isWritable, contactPhone, card } = props;
@@ -43,6 +44,9 @@ export function DoorPoint(props: DoorPointProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
+  // PLAN 4.9: a point is saved again 30 s after the last one at the soonest; the button counts down.
+  const readyAt = doorPointReadyAt(savedAt ?? card.pointAt);
+  const waitLeft = useSecondsUntil(readyAt, DOOR_POINT_WAIT_SECONDS);
 
   const take = () =>
     void run(async () => {
@@ -62,7 +66,6 @@ export function DoorPoint(props: DoorPointProps) {
         });
         setSavedAt(new Date());
       } catch (error) {
-        const readyAt = doorPointReadyAt(savedAt ?? card.pointAt);
         setProblem(
           describeDoorPointError(
             error,
@@ -74,20 +77,22 @@ export function DoorPoint(props: DoorPointProps) {
     });
 
   return (
-    <div className="flex flex-col gap-3">
+    // Room under it on a phone: the bar of "Entregado" is pinned over the bottom of the screen.
+    <div className="flex flex-col gap-3 max-lg:mb-6">
       {savedAt && !problem && <InlineAlert tone="success">{DOOR_COPY.saved}</InlineAlert>}
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {isAsking ? (
         <ConfirmPanel
           title={DOOR_COPY.button}
+          stacked
           onEscape={() => setAsking(false)}
+          className="scroll-mb-[calc(var(--bottom-nav-height)+10rem)]"
           actions={
             <>
-              <Button variant="line" onClick={() => setAsking(false)}>
-                {DOOR_COPY.notNow}
-              </Button>
               <Button
                 variant="ink"
+                size="lg"
+                className="h-14 w-full rounded-lg"
                 loading={isRunning}
                 loadingLabel={DOOR_COPY.locating}
                 disabled={!isOnline}
@@ -95,6 +100,13 @@ export function DoorPoint(props: DoorPointProps) {
               >
                 {DOOR_COPY.go}
               </Button>
+              <button
+                type="button"
+                className="min-h-11 self-center rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                onClick={() => setAsking(false)}
+              >
+                {DOOR_COPY.notNow}
+              </button>
             </>
           }
         >
@@ -104,9 +116,22 @@ export function DoorPoint(props: DoorPointProps) {
           )}
         </ConfirmPanel>
       ) : (
-        <Button variant="soft" size="md" className={LINE} onClick={() => setAsking(true)}>
+        <Button
+          variant="line"
+          size="lg"
+          className={LINE}
+          disabled={waitLeft > 0}
+          focusableWhenDisabled={waitLeft > 0}
+          onClick={() => setAsking(true)}
+        >
           <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
-          {DOOR_COPY.button}
+          {waitLeft > 0 ? (
+            <span role="timer" className="tabular-nums">
+              {DOOR_COPY.waiting(waitLeft)}
+            </span>
+          ) : (
+            DOOR_COPY.button
+          )}
         </Button>
       )}
       <p className="text-base text-muted-foreground">{DOOR_COPY.under(distributor.name)}</p>

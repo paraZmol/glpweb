@@ -107,6 +107,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
               canWrite={canWrite}
               card={open.card}
               phone={open.phone}
+              expiredSince={null}
               onSaved={() => {
                 close();
                 reload();

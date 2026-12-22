@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerCard } from '../../domain/customers/customer-book';
-import { cardLabel, cardReplacesTyped, isCardInForm } from './phone-order-book';
+import { cardLabel, cardReplacesTyped, isCardInForm, replacedFields } from './phone-order-book';
 import { EMPTY_PHONE_ORDER } from './phone-order-form';
 
 // PLAN 4.9: the card of the number typed fills the phone order, never over what was written.
@@ -79,5 +79,19 @@ describe('cardLabel', () => {
   it('names the card, or gives the phone when it has no name', () => {
     expect(cardLabel(CARD, '900 000 052')).toBe('R. Vecina');
     expect(cardLabel(AT_THE_DOOR, '900 000 052')).toBe('900 000 052');
+  });
+});
+
+describe('replacedFields', () => {
+  it('lists what would change, before and after, and nothing typed the same', () => {
+    const typed = { ...TYPED, name: 'Otra persona', addressLine: 'Jr. Ficticio 45', point: PIN };
+    expect(replacedFields(typed, CARD)).toEqual([
+      { label: 'Nombre', typed: 'Otra persona', fromCard: 'R. Vecina' },
+    ]);
+  });
+
+  it('names the pin when it would move', () => {
+    const typed = { ...TYPED, point: { lat: -12.1, lng: -77.02 } };
+    expect(replacedFields(typed, CARD).map((field) => field.label)).toEqual(['Punto']);
   });
 });

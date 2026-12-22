@@ -7,7 +7,12 @@ import { InlineAlert } from '@/components/common/inline-alert';
 import type { CustomerCard } from '@/domain/customers/customer-book';
 import { formatPhone } from '@/domain/tenancy/contact-links';
 import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
-import { cardLabel, cardReplacesTyped, isCardInForm } from '@/features/orders/phone-order-book';
+import {
+  cardLabel,
+  cardReplacesTyped,
+  isCardInForm,
+  replacedFields,
+} from '@/features/orders/phone-order-book';
 import { type PhoneOrderForm, phoneOrderPatchOfCard } from '@/features/orders/phone-order-form';
 import { ICON_STROKE } from '@/lib/icons';
 import type { ReloadableResource } from '@/lib/use-async-resource';
@@ -57,7 +62,8 @@ export function PhoneOrderBookOffer({ card, form, change }: BookOfferProps) {
         onEscape={() => setAsking(false)}
         actions={
           <>
-            <Button variant="line" onClick={() => setAsking(false)}>
+            {/* The way back takes the focus: a quick Enter keeps what was typed. */}
+            <Button variant="line" autoFocus onClick={() => setAsking(false)}>
               {PHONE_BOOK_COPY.keep}
             </Button>
             <Button variant="ink" onClick={use}>
@@ -67,28 +73,42 @@ export function PhoneOrderBookOffer({ card, form, change }: BookOfferProps) {
         }
       >
         <p className="mt-1 text-sm text-muted-foreground">{PHONE_BOOK_COPY.replaceEffect}</p>
+        <ul className="mt-2 flex flex-col gap-1 text-sm">
+          {replacedFields(form, found).map((field) => (
+            <li key={field.label} className="wrap-anywhere">
+              <span className="font-semibold">{field.label}</span> · Escrito: {field.typed} →
+              Libreta: {field.fromCard}
+            </li>
+          ))}
+        </ul>
       </ConfirmPanel>
     );
   }
+  // One line right under the phone (the rest of the form must stay in view on a phone), then
+  // what §3b of docs/legal/avisos-pedidos.md asks the staff to do.
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-flame-soft p-3.5 text-flame-text">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <BookUser aria-hidden="true" className="mt-0.5 size-5 shrink-0" strokeWidth={ICON_STROKE} />
-        <div className="min-w-0 text-[0.9375rem]">
-          <p className="font-semibold">{PHONE_BOOK_COPY.found}</p>
-          <p className="mt-1">
-            {PHONE_BOOK_COPY.forgetWhen} {PHONE_BOOK_COPY.forget}
-          </p>
-        </div>
+    <div role="status" className="rounded-lg bg-flame-soft px-3 py-2 text-flame-text">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="flex min-w-0 items-center gap-2 font-semibold">
+          <BookUser aria-hidden="true" className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
+          <span className="wrap-anywhere">{PHONE_BOOK_COPY.strip(who)}</span>
+        </p>
+        <Button
+          variant="line"
+          size="sm"
+          onClick={() => (cardReplacesTyped(form, found) ? setAsking(true) : use())}
+        >
+          {PHONE_BOOK_COPY.applyShort}
+          <span className="sr-only"> de {who}</span>
+        </Button>
       </div>
-      <Button
-        variant="line"
-        size="sm"
-        className="self-start"
-        onClick={() => (cardReplacesTyped(form, found) ? setAsking(true) : use())}
-      >
-        {PHONE_BOOK_COPY.use(who)}
-      </Button>
+      <p className="mt-1 text-sm">{PHONE_BOOK_COPY.found}</p>
+      <details className="text-sm">
+        <summary className="cursor-pointer py-1 font-semibold">
+          {PHONE_BOOK_COPY.forgetWhen}
+        </summary>
+        <p>{PHONE_BOOK_COPY.forget}</p>
+      </details>
     </div>
   );
 }

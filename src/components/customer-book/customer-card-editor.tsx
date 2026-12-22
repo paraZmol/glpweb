@@ -3,7 +3,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { TextField } from '@/components/common/text-field';
-import { PinPicker } from '@/components/map/pin-picker';
 import {
   CUSTOMER_ADDRESS_MAX_LENGTH,
   CUSTOMER_NAME_MAX_LENGTH,
@@ -12,14 +11,17 @@ import {
   type CustomerCardForm,
   formOfCard,
 } from '@/domain/customers/customer-book';
+import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { InvalidInputError } from '@/domain/tenancy/errors';
 import { formatPhone } from '@/domain/tenancy/contact-links';
 import type { OfficeActor } from '@/features/customers/block-actions';
 import { saveCard } from '@/features/customers/book-actions';
 import { BOOK_COPY } from '@/features/customers/book-messages';
 import { describeTenancyError, fieldMessagesOf } from '@/features/tenancy/tenancy-messages';
+import { formatDate } from '@/lib/format-date';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { CustomerCardPin } from './customer-card-pin';
 
 type CustomerCardEditorProps = {
   distributorId: string;
@@ -28,6 +30,8 @@ type CustomerCardEditorProps = {
   /** The card to edit, or null to create the card of `phone`. */
   card: CustomerCard | null;
   phone: string;
+  /** Since when the card has no orders, when that is more than a year (legal §3b); else null. */
+  expiredSince: Date | null;
   onSaved: () => void;
   onClose: () => void;
 };
@@ -46,7 +50,7 @@ const emptyForm = (phone: string): CustomerCardForm => ({
  * The phone is the card itself: it does not change here.
  */
 export function CustomerCardEditor(props: CustomerCardEditorProps) {
-  const { distributorId, actor, canWrite, card, phone, onSaved, onClose } = props;
+  const { distributorId, actor, canWrite, card, phone, expiredSince, onSaved, onClose } = props;
   const [form, setForm] = useState(() => (card ? formOfCard(card) : emptyForm(phone)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -89,6 +93,11 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
         <p className="font-semibold tabular-nums">{formatPhone(form.phone)}</p>
       </div>
       {!canWrite && <InlineAlert tone="danger">{BOOK_COPY.readOnly}</InlineAlert>}
+      {expiredSince && (
+        <InlineAlert tone="warning">
+          {BOOK_COPY.expired(formatDate(expiredSince, DEFAULT_TIMEZONE))}
+        </InlineAlert>
+      )}
       <p className="text-sm text-muted-foreground">{BOOK_COPY.fieldsNotice}</p>
       {/* The search of the pin is a form of its own: only the fields are this one. */}
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-5">
@@ -106,23 +115,13 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
           {...field('reference')}
         />
       </form>
-      <div className="flex flex-col gap-3">
-        <h3 className="font-heading text-lg font-bold">Punto de la puerta (opcional)</h3>
-        <p className="text-sm text-muted-foreground">{BOOK_COPY.searchNotice}</p>
-        {canWrite ? (
-          <PinPicker
-            point={form.point}
-            onChange={(point) => change({ point })}
-            canLocate={false}
-            typedAddress={form.addressLine}
-            {...(errors.point ? { error: errors.point } : {})}
-          />
-        ) : (
-          <p className="text-sm font-semibold">
-            {form.point ? BOOK_COPY.withPoint : BOOK_COPY.withoutPoint}
-          </p>
-        )}
-      </div>
+      <CustomerCardPin
+        point={form.point}
+        typedAddress={form.addressLine}
+        canWrite={canWrite}
+        error={errors.point}
+        onChange={(point) => change({ point })}
+      />
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {canWrite && !isOnline && (
         <InlineAlert tone="info">Sin conexión: no se puede guardar ahora.</InlineAlert>

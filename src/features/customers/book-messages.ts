@@ -54,6 +54,8 @@ export const PHONE_BOOK_COPY = {
   forgetWhen: 'Si pide que la borren:',
   forget: 'Bórrala desde la libreta al terminar la llamada.',
   use: (who: string) => `Usar los datos de ${who}`,
+  strip: (who: string) => `En la libreta: ${who}`,
+  applyShort: 'Usar los datos',
   replaceQuestion: '¿Reemplazar lo que ya escribiste?',
   replaceEffect:
     'Se cambian el nombre, la dirección, la referencia y el punto por los de la libreta. El carrito no cambia.',
@@ -79,6 +81,7 @@ export const DOOR_COPY = {
   go: 'Tomar la ubicación',
   notNow: 'Ahora no',
   locating: 'Buscando tu ubicación…',
+  waiting: (seconds: number) => `Disponible en ${seconds} s`,
   saved: 'Punto guardado.',
   savedLink: 'Cómo llegar al punto guardado',
 } as const;

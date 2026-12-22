@@ -23,6 +23,30 @@ export function cardReplacesTyped(form: PhoneOrderForm, card: CustomerCard): boo
   return replacesText || replacesPoint;
 }
 
+export interface ReplacedField {
+  label: string;
+  typed: string;
+  fromCard: string;
+}
+
+const LABELS = { name: 'Nombre', addressLine: 'Dirección', reference: 'Referencia' } as const;
+
+/** What using the card would replace, before and after: what the question shows. */
+export function replacedFields(form: PhoneOrderForm, card: CustomerCard): ReplacedField[] {
+  const patch = phoneOrderPatchOfCard(card);
+  const texts = TEXT_FIELDS.flatMap((field) => {
+    const next = patch[field];
+    const typed = form[field].trim();
+    return next !== undefined && typed !== '' && typed !== next
+      ? [{ label: LABELS[field], typed, fromCard: next }]
+      : [];
+  });
+  const next = patch.point;
+  const movesPin = next !== undefined && form.point !== null && !samePoint(form.point, next);
+  const pin = { label: 'Punto', typed: 'el que marcaste', fromCard: 'el de la libreta' };
+  return movesPin ? [...texts, pin] : texts;
+}
+
 /** Whether the form already holds everything the card has (used, or typed the same). */
 export function isCardInForm(form: PhoneOrderForm, card: CustomerCard): boolean {
   const patch = phoneOrderPatchOfCard(card);
