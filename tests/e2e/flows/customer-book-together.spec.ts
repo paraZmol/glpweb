@@ -181,7 +181,8 @@ test('the point driver A saves at the door reaches the book, the next call and d
   expect((await readDocument(cardPath(shop)))?.point).toEqual(pointOf(door));
   await accept(two.page);
   const saved = two.page.getByRole('link', { name: new RegExp(SAVED_LINK) });
-  await expect(saved).toHaveAttribute('href', new RegExp(String(door.latitude).slice(0, 8)));
+  // Rounded as the link writes it: -6.7680999… is written -6.768100 (a cut of the digits failed).
+  await expect(saved).toHaveAttribute('href', new RegExp(door.latitude.toFixed(4)));
 
   // A third call: using the card brings the point of the door.
   await central.page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
