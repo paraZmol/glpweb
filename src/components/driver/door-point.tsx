@@ -6,6 +6,7 @@ import type { CustomerCard } from '@/domain/customers/customer-book';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
 import { DOOR_COPY } from '@/features/customers/book-messages';
+import { useFocusBack } from '@/lib/use-focus-back';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { DoorButton } from './door-button';
 import { useDoorPoint } from './use-door-point';
@@ -43,6 +44,13 @@ export function DoorPoint(props: DoorPointProps) {
     contactPhone,
     card,
   });
+  // Whatever closes the question (Esc, "Reintentar", "Guardar igual"), the keyboard goes back to
+  // the button, which then says what follows: searching, or the wait before the next point.
+  const [doorRef, armDoor] = useFocusBack<HTMLButtonElement>();
+  const back = (then: () => void) => () => {
+    armDoor();
+    then();
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -58,13 +66,13 @@ export function DoorPoint(props: DoorPointProps) {
         <ConfirmPanel
           className={CLEAR_OF_THE_BAR}
           title={DOOR_COPY.imprecise(door.doubtfulMeters)}
-          onEscape={door.dismiss}
+          onEscape={back(door.dismiss)}
           actions={
             <>
-              <Button variant="line" size="lg" onClick={door.take}>
+              <Button variant="line" size="lg" onClick={back(door.take)}>
                 {DOOR_COPY.retry}
               </Button>
-              <Button variant="ink" size="lg" disabled={!isOnline} onClick={door.saveAnyway}>
+              <Button variant="ink" size="lg" disabled={!isOnline} onClick={back(door.saveAnyway)}>
                 {DOOR_COPY.saveAnyway}
               </Button>
             </>
@@ -74,6 +82,7 @@ export function DoorPoint(props: DoorPointProps) {
         </ConfirmPanel>
       ) : (
         <DoorButton
+          ref={doorRef}
           isRunning={door.isRunning}
           waitLeft={door.waitLeft}
           isOnline={isOnline}

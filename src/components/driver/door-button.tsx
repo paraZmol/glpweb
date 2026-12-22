@@ -1,4 +1,5 @@
 import { LoaderCircle, MapPinPlus } from 'lucide-react';
+import type { Ref } from 'react';
 import { Button } from '@/components/common/button';
 import { DOOR_COPY } from '@/features/customers/book-messages';
 import { ICON_STROKE } from '@/lib/icons';
@@ -13,6 +14,7 @@ type DoorButtonProps = {
   /** The id of the text under it, which says what the one reading is for. */
   describedBy: string;
   onTake: () => void;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 // Secondary to "Cómo llegar" (ink) but never faint: a contoured card-white button in ink, 56 px.
@@ -32,12 +34,14 @@ export function DoorButton({
   isOnline,
   describedBy,
   onTake,
+  ref,
 }: DoorButtonProps) {
   const isWaiting = waitLeft > 0;
   const waiting = DOOR_COPY.waiting(waitLeft);
   const isOff = isWaiting || !isOnline;
   return (
     <Button
+      ref={ref}
       variant="line"
       size="lg"
       className={cn(LINE, isRunning && BUSY)}
