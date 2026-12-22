@@ -21,6 +21,7 @@ import {
   staffOf,
 } from '../support/own-shop-orders';
 import type { OwnDistributor } from '../support/own-distributor';
+import { isInPlainView } from '../support/in-plain-view';
 import { DENIED, directRead, tokenOf } from '../support/plant-walk';
 import { signInAs, signInAsSeedUser } from '../support/sign-in';
 
@@ -196,7 +197,8 @@ test('a second tab at the door reads a time that is still to come', async ({
   expect((await readDocument(cardPath(shop)))?.pointBy).toBe(shop.person('uno').uid);
 
   await button(second, DOOR_BUTTON).click();
-  const alert = second.getByRole('alert');
+  // Too soon is a warning (a status), not an error: the point is there.
+  const alert = second.getByRole('status').filter({ hasText: /se guardó hace unos segundos/ });
   await expect(alert).toBeVisible();
   const text = await alert.innerText();
   expect.soft(text).not.toContain('..');
@@ -222,4 +224,50 @@ test('a very long name stays inside the card being edited at 1440', async ({
   expect(await heading.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
     1,
   );
+});
+
+// ux-reviewer, 2026-12-22: with a long book the editor, pinned at the top, was taller than the
+// window and «Guardar ficha» could not be reached at 1440.
+test('with many cards the editor at 1440 scrolls on its own and «Guardar ficha» is reached', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await writeCard(shop);
+  const others = Array.from(
+    { length: 24 },
+    (_, index) => `9000002${String(index).padStart(2, '0')}`,
+  );
+  await Promise.all(
+    others.map((phone) =>
+      writeDocument(`distributors/${shop.id}/customers/${phone}`, {
+        phone,
+        name: `Z. Ficha ${phone}`,
+        addressLine: 'Av. Ficha 9',
+        reference: null,
+        point: null,
+        pointBy: null,
+        pointAt: null,
+        updatedBy: shop.founder.uid,
+        updatedAt: new Date(),
+        consentBy: shop.founder.uid,
+        consentAt: new Date(),
+        lastOrderAt: new Date(),
+      }),
+    ),
+  );
+  const central = await staffOf(actors, shop, 'central', '/central');
+  await stubMapServices(central.page);
+  await central.page.goto('/central/pedidos');
+  await button(central.page, 'Libreta').click();
+  await button(central.page, /^Editar la ficha de Z\. Ficha Paseo/).click();
+  const save = button(central.page, 'Guardar ficha');
+  await expect(save).toBeVisible();
+  const scrolled = () => central.page.evaluate(() => window.scrollY);
+  const before = await scrolled();
+
+  await save.scrollIntoViewIfNeeded();
+
+  await expect.poll(() => isInPlainView(save)).toBe(true);
+  // The editor scrolled, not the page: the list stays where it was.
+  expect(await scrolled()).toBe(before);
 });
