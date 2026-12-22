@@ -68,8 +68,24 @@ test('a new order tells the free driver once; reloading tells nothing, also of a
   // The device still keeps the list with one order: the second one comes with the server's answer.
   await lookAway(page, 'hidden');
   await sendOrderTo(second.page, shop);
+  // Failed once on GitHub only (2026-12-21: no card at all after the reload) and never here, even
+  // with a slowed browser: if it happens again, the error says what the screen and the console
+  // showed instead of the list.
+  const consoleLines: string[] = [];
+  page.on('console', (message) => consoleLines.push(`${message.type()}: ${message.text()}`));
   await page.reload();
-  await expect(pendingCards(page)).toHaveCount(2);
+  await expect(pendingCards(page))
+    .toHaveCount(2)
+    .catch(async (error: Error) => {
+      const shown = await page
+        .locator('main')
+        .innerText()
+        .catch(() => '(no main)');
+      const logged = consoleLines.slice(-10).join('\n');
+      throw new Error(
+        `${error.message}\nOn screen: ${shown.slice(0, 600)}\nConsole: ${logged.slice(0, 1200)}`,
+      );
+    });
   await touchScreen(page);
   expect(await noticedBy(page)).toEqual(nothing);
 
