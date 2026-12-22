@@ -13,11 +13,16 @@ type CustomerCardEditorActionsProps = {
   onClose: () => void;
 };
 
+const PINNED =
+  'flex flex-col gap-5 lg:sticky lg:bottom-0 lg:z-10 lg:-mx-7 lg:-mb-7 lg:rounded-b-lg lg:border-t lg:bg-card lg:px-7 lg:py-4';
+
 /** "Guardar ficha" and the way back, with what stops the save right over them. */
 export function CustomerCardEditorActions(props: CustomerCardEditorActionsProps) {
   const { formId, canWrite, isOnline, isRunning, problem, onClose } = props;
   return (
-    <>
+    // Desktop: pinned at the foot of the panel, over the map, so the wheel over the map (which
+    // zooms it) is never the only way down to "Guardar ficha".
+    <div className={PINNED}>
       {canWrite && !isOnline && (
         <InlineAlert tone="info">Sin conexión: no se puede guardar ahora.</InlineAlert>
       )}
@@ -40,6 +45,6 @@ export function CustomerCardEditorActions(props: CustomerCardEditorActionsProps)
           {canWrite ? 'Cancelar' : BOOK_COPY.back}
         </Button>
       </div>
-    </>
+    </div>
   );
 }

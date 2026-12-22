@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import type { RefObject } from 'react';
 import { CHIP_CLASS } from '@/components/catalog/weight-choice';
 import { TextField } from '@/components/common/text-field';
 import { Panel } from '@/components/layout/page-header';
@@ -15,6 +16,8 @@ const FOCUS =
 
 type CustomerBookSearchProps = {
   distributorName: string;
+  /** The search field: the keyboard comes back to it when a card is deleted. */
+  fieldRef: RefObject<HTMLInputElement | null>;
   query: string;
   onQuery: (query: string) => void;
   /** A whole phone is being looked up in the whole book. */
@@ -30,7 +33,7 @@ type CustomerBookSearchProps = {
  * "Vencidas (N)".
  */
 export function CustomerBookSearch(props: CustomerBookSearchProps) {
-  const { distributorName, query, onQuery, isSearching, expiredCount } = props;
+  const { distributorName, fieldRef, query, onQuery, isSearching, expiredCount } = props;
   const { onlyExpired, onOnlyExpired } = props;
   const chip = (isExpired: boolean, label: string) => (
     <button
@@ -50,6 +53,7 @@ export function CustomerBookSearch(props: CustomerBookSearchProps) {
         <p className="mt-1 text-sm text-muted-foreground">{BOOK_COPY.lead}</p>
       </div>
       <TextField
+        ref={fieldRef}
         label={BOOK_COPY.searchLabel}
         name="bookSearch"
         type="search"

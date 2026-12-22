@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { ConfirmPanel } from '@/components/common/confirm-panel';
-import { InlineAlert } from '@/components/common/inline-alert';
 import { type CustomerCard, expiredSinceOf } from '@/domain/customers/customer-book';
 import { formatPhone } from '@/domain/tenancy/contact-links';
 import type { OfficeActor } from '@/features/customers/block-actions';
-import { removeCard } from '@/features/customers/book-actions';
 import { BOOK_COPY } from '@/features/customers/book-messages';
-import { describeTenancyError } from '@/features/tenancy/tenancy-messages';
-import { useAsyncAction } from '@/lib/use-async-action';
-import { useOnlineStatus } from '@/lib/use-online-status';
+import { useFocusBack } from '@/lib/use-focus-back';
 import { cn } from '@/lib/utils';
+import { CustomerCardRemove } from './customer-card-remove';
 import { ExpiredTag, PointTag } from './customer-card-tags';
 
 type CustomerCardRowProps = {
@@ -39,10 +34,10 @@ export function CustomerCardRow(props: CustomerCardRowProps) {
   const { distributorId, card, actor, canWrite, now, isOpen, onEdit, onRemoved } = props;
   const { takesFocus, onFocused } = props;
   const [isAsking, setAsking] = useState(false);
+  // Deleted: gone at once, while the book is read again (the old copy stays on screen meanwhile).
+  const [isGone, setGone] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const isOnline = useOnlineStatus();
-  const { isRunning, run } = useAsyncAction();
+  const [removeRef, armRemove] = useFocusBack<HTMLButtonElement>();
   const who = nameOfCard(card);
   // The long text of legal §3b lives in the editor; the row carries only the mark.
   const isExpired = expiredSinceOf(card, now) !== null;
@@ -53,23 +48,11 @@ export function CustomerCardRow(props: CustomerCardRowProps) {
     onFocused();
   }, [takesFocus, onFocused]);
 
+  if (isGone) return null;
   const back = () => {
+    armRemove();
     setAsking(false);
-    setProblem(null);
   };
-
-  const confirm = () =>
-    void run(async () => {
-      setProblem(null);
-      try {
-        await removeCard(distributorId, actor, card);
-        toast.success(BOOK_COPY.removed);
-        onRemoved();
-      } catch (error) {
-        // The question stays open with what failed: the person tries again or goes back.
-        setProblem(describeTenancyError(error));
-      }
-    });
 
   return (
     <li
@@ -99,7 +82,7 @@ export function CustomerCardRow(props: CustomerCardRowProps) {
               <span className="sr-only"> la ficha de {who}</span>
             </Button>
             {canWrite && (
-              <Button variant="line" size="sm" onClick={() => setAsking(true)}>
+              <Button ref={removeRef} variant="line" size="sm" onClick={() => setAsking(true)}>
                 {BOOK_COPY.remove}
                 <span className="sr-only"> la ficha de {who}</span>
               </Button>
@@ -108,36 +91,17 @@ export function CustomerCardRow(props: CustomerCardRowProps) {
         )}
       </div>
       {isAsking && (
-        <ConfirmPanel
-          title={BOOK_COPY.removeQuestion(who)}
-          onEscape={() => back()}
-          actions={
-            <>
-              <Button variant="line" onClick={() => back()}>
-                Volver
-              </Button>
-              <Button
-                variant="ink"
-                loading={isRunning}
-                loadingLabel="Borrando…"
-                disabled={!isOnline}
-                onClick={confirm}
-              >
-                {BOOK_COPY.removeConfirm}
-              </Button>
-            </>
-          }
-        >
-          <p className="mt-1 text-sm text-muted-foreground">{BOOK_COPY.removeEffect}</p>
-          {problem && (
-            <InlineAlert tone="error" className="mt-3">
-              {problem}
-            </InlineAlert>
-          )}
-          {!isOnline && (
-            <p className="mt-2 text-sm font-semibold">Sin conexión: no se puede borrar ahora.</p>
-          )}
-        </ConfirmPanel>
+        <CustomerCardRemove
+          distributorId={distributorId}
+          actor={actor}
+          card={card}
+          who={who}
+          onBack={back}
+          onRemoved={() => {
+            setGone(true);
+            onRemoved();
+          }}
+        />
       )}
     </li>
   );

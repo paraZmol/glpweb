@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AsyncResource } from './use-async-resource';
+import type { AsyncResource, ReloadableResource } from './use-async-resource';
 
 interface Kept<T> {
   key: string | null;
@@ -24,4 +24,18 @@ export function useLastReady<T>(
   if (resource.status === 'ready') return { data: resource.data, isRefreshing: false };
   const old = kept?.key === key && resource.status === 'loading' ? kept.data : null;
   return { data: old, isRefreshing: old !== null };
+}
+
+/**
+ * `useLastReady` for a part that takes the resource itself: while it loads again, the last copy
+ * for the same `key` stands in as ready, so whatever the person had open on it (a question, the
+ * focus) is not replaced by a skeleton.
+ */
+export function useKeptResource<T>(
+  resource: ReloadableResource<T>,
+  key: string | null,
+): ReloadableResource<T> {
+  const { data, isRefreshing } = useLastReady(resource, key);
+  if (!isRefreshing || data === null) return resource;
+  return { status: 'ready', data, reload: resource.reload };
 }

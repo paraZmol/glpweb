@@ -1,11 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Panel } from '@/components/layout/page-header';
 import { type CustomerCard, customerIdOf, expiredSinceOf } from '@/domain/customers/customer-book';
 import type { OfficeActor } from '@/features/customers/block-actions';
 import { BOOK_COPY } from '@/features/customers/book-messages';
 import { useCustomerCard, useCustomerCards } from '@/features/customers/use-customer-book';
-import type { ReloadableResource } from '@/lib/use-async-resource';
+import { useFitToWindow } from '@/lib/use-fit-to-window';
+import { useKeptResource } from '@/lib/use-last-ready';
 import { cn } from '@/lib/utils';
+import { asList, onlyExpiredOf } from './book-lists';
 import { CustomerBookList } from './customer-book-list';
 import { CustomerBookSearch } from './customer-book-search';
 import { CustomerCardEditor } from './customer-card-editor';
@@ -20,23 +22,6 @@ type CustomerBookProps = {
 /** What the editor holds: a stored card, or the phone of a card to create. */
 type Open = { card: CustomerCard | null; phone: string };
 
-/** The one card of a whole phone, as a list of none or one. */
-function asList(
-  found: ReloadableResource<CustomerCard | null>,
-): ReloadableResource<CustomerCard[]> {
-  if (found.status !== 'ready') return found;
-  return { ...found, data: found.data ? [found.data] : [] };
-}
-
-/** Only the cards a year without orders, when the filter "Vencidas" is on. */
-function onlyExpiredOf(
-  page: ReloadableResource<CustomerCard[]>,
-  now: Date,
-): ReloadableResource<CustomerCard[]> {
-  if (page.status !== 'ready') return page;
-  return { ...page, data: page.data.filter((card) => expiredSinceOf(card, now) !== null) };
-}
-
 /**
  * "Libreta" (PLAN 4.9): the cards of the callers of the distributor, for the owner and the
  * central. Phone: the list, and the editor in its place. Desktop: the list and the editor side by
@@ -49,9 +34,16 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
   // The card whose editor just closed: its "Editar" takes the focus back.
   const [focusPhone, setFocusPhone] = useState<string | null>(null);
   const [now] = useState(() => new Date());
-  const page = useCustomerCards(distributor.id);
-  const found = useCustomerCard(distributor.id, query);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const fitRef = useFitToWindow<HTMLDivElement>();
   const phone = customerIdOf(query);
+  // Read again on a return or after a change: the list stays on screen meanwhile (its open
+  // question, its focus), instead of turning back into its skeleton.
+  const page = useKeptResource(useCustomerCards(distributor.id), distributor.id);
+  const found = useKeptResource(
+    useCustomerCard(distributor.id, query),
+    phone ? `${distributor.id}:${phone}` : null,
+  );
   const expired = onlyExpiredOf(page, now);
   const expiredCount = expired.status === 'ready' ? expired.data.length : 0;
   const isOnlyExpired = onlyExpired && expiredCount > 0;
@@ -75,8 +67,10 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
     focusPhone,
     onFocused,
     onEdit: (card: CustomerCard) => setOpen({ card, phone: card.phone }),
+    // The row is gone: the keyboard goes back to the search, at the head of the list.
     onRemoved: () => {
       if (open) setOpen(null);
+      searchRef.current?.focus();
       reload();
     },
   };
@@ -86,6 +80,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
       <div className={cn('flex min-w-0 flex-col gap-4', open && 'max-lg:hidden')}>
         <CustomerBookSearch
           distributorName={distributor.name}
+          fieldRef={searchRef}
           query={query}
           onQuery={(next) => {
             setQuery(next);
@@ -105,8 +100,11 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
           onCreate={(newPhone) => setOpen({ card: null, phone: newPhone })}
         />
       </div>
-      {/* Taller than the window with a long card: it scrolls on its own, "Guardar ficha" in reach. */}
+      {/* Taller than the window with a long card: it scrolls on its own, "Guardar ficha" in reach.
+          Another card starts at its top (a key per card: its scroll does not carry over). */}
       <div
+        key={open?.phone ?? ''}
+        ref={fitRef}
         className={cn(
           'lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:p-2',
           !open && 'max-lg:hidden',
