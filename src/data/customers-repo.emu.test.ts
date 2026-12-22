@@ -270,7 +270,8 @@ describe('a driver at the door', () => {
     await saveDoorPoint(doorPoint);
 
     const refusal = await saveDoorPoint(doorPoint).catch((error: unknown) => error);
-    expect(refusal).toEqual(new DoorPointError('tooSoon'));
+    expect(refusal).toBeInstanceOf(DoorPointError);
+    expect((refusal as DoorPointError).reason).toBe('tooSoon');
     // It names when the stored point was saved, so the screen counts the wait from it.
     expect((refusal as DoorPointError).lastPointAt).toBeInstanceOf(Date);
   });
