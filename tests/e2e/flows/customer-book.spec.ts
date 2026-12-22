@@ -214,3 +214,35 @@ test('an order of the app never offers the door nor the saved point, even with a
   await expect(button(driver.page, /^Entregado/)).toBeVisible();
   expect([customer.actor, driver].flatMap((person) => person.errors)).toEqual([]);
 });
+
+// ux-reviewer, 2026-12-22 (decision 22): after "Usar los datos" another mobile kept the data of the
+// card, which "Guardar en la libreta" would have kept under that other number.
+test('another mobile after using a card empties what the card filled in, the pin too', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const card = {
+    ...cardOf(shop, '900000076', 'Z. Ficha Otra', new Date()),
+    reference: 'Portón azul',
+    point: { lat: shop.plant.latitude + 0.001, lng: shop.plant.longitude },
+  };
+  await writeDocument(`distributors/${shop.id}/customers/900000076`, card);
+  const central = await staffOf(actors, shop, 'central', '/central');
+  await stubMapServices(central.page);
+  await central.page.goto('/central/pedidos');
+  await openPhoneOrder(central.page);
+  const field = (label: string) => central.page.getByLabel(label, { exact: true });
+
+  await field('Celular').fill('900000076');
+  await button(central.page, 'Usar los datos de Z. Ficha Otra').click();
+  await expect(field('Nombre de quien llama')).toHaveValue('Z. Ficha Otra');
+  await expect(central.page.getByText(/^Coordenadas: /)).toBeVisible();
+  await field('Referencia (opcional)').fill('Portón azul, segundo piso');
+  await field('Celular').fill('900000077');
+
+  await expect(field('Nombre de quien llama')).toHaveValue('');
+  await expect(field('Dirección')).toHaveValue('');
+  await expect(field('Referencia (opcional)')).toHaveValue('Portón azul, segundo piso');
+  await expect(central.page.getByText(/^Coordenadas: /)).toHaveCount(0);
+  expect(central.errors).toEqual([]);
+});

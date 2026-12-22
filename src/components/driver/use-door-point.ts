@@ -27,7 +27,11 @@ export type DoorPointInput = {
   card: Pick<CustomerCard, 'pointAt'>;
 };
 
+/** What went wrong, and whether it is only a wait (said as a warning, not as an error). */
+export type DoorProblem = { text: string; isWait: boolean };
+
 const metersOf = (reading: GeoReading) => Math.round(reading.accuracyMeters ?? 0);
+const failure = (text: string): DoorProblem => ({ text, isWait: false });
 const isDeviceOnline = () => typeof navigator === 'undefined' || navigator.onLine;
 
 /**
@@ -40,7 +44,7 @@ export function useDoorPoint(input: DoorPointInput) {
   // meanwhile (another tab). The card is not read again; the wait counts from it.
   const [lastPointAt, setLastPointAt] = useState<Date | null>(null);
   const [isSaved, setSaved] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<DoorProblem | null>(null);
   const [doubtful, setDoubtful] = useState<GeoReading | null>(null);
   const { isRunning, run } = useAsyncAction();
   const isLocatingRef = useRef(false);
@@ -59,13 +63,17 @@ export function useDoorPoint(input: DoorPointInput) {
   const failed = (error: unknown, wasOnline: boolean) => {
     setSaved(false);
     // The write left with signal and no answer came back: it may be on the server.
-    if (error instanceof OfflineError && wasOnline) return setProblem(DOOR_COPY.unknown);
-    const fresher = error instanceof DoorPointError ? error.lastPointAt : null;
+    if (error instanceof OfflineError && wasOnline) return setProblem(failure(DOOR_COPY.unknown));
+    const refusal = error instanceof DoorPointError ? error : null;
+    const fresher = refusal?.lastPointAt ?? null;
     if (fresher) setLastPointAt(fresher);
     const nextAt = doorPointReadyAt(fresher ?? pointAt);
-    setProblem(
-      describeDoorPointError(error, nextAt ? formatTime(nextAt, DEFAULT_TIMEZONE) : undefined),
-    );
+    const readyAt = nextAt ? formatTime(nextAt, DEFAULT_TIMEZONE) : undefined;
+    // Too soon is no failure: the point is there, the button counts down to the next one.
+    setProblem({
+      text: describeDoorPointError(error, readyAt),
+      isWait: refusal?.reason === 'tooSoon',
+    });
   };
 
   const save = async (point: GeoPoint) => {
@@ -108,7 +116,7 @@ export function useDoorPoint(input: DoorPointInput) {
         const quality = doorReadingQuality(reading.accuracyMeters);
         if (quality === 'good') return await save(reading.point);
         if (quality === 'doubtful') return setDoubtful(reading);
-        setProblem(DOOR_COPY.tooWide(metersOf(reading)));
+        setProblem(failure(DOOR_COPY.tooWide(metersOf(reading))));
       } catch (error) {
         failed(error, isDeviceOnline());
       }

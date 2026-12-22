@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { PinMap } from '@/components/map/pin-map';
 import { parseCoordinates } from '@/domain/geo/coordinates';
@@ -28,6 +28,18 @@ export default function PointPicker({ startPoint, onChoose }: PointPickerProps) 
   const isReduced = useReducedMotion() ?? false;
   const [draft, setDraft] = useState<GeoPoint | null>(startPoint);
   const [error, setError] = useState<string | undefined>();
+  const answerRef = useRef<HTMLDivElement>(null);
+  const shownDraft = useRef(draft);
+  // The tap is answered under the map: once the line has grown to say so, it and its button come
+  // into view, never hidden under the edge of a phone (ux-reviewer, 2026-12-22).
+  useEffect(() => {
+    if (shownDraft.current === draft) return;
+    shownDraft.current = draft;
+    answerRef.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: isReduced ? 'auto' : 'smooth',
+    });
+  }, [draft, isReduced]);
   const place = (point: GeoPoint) => {
     setDraft(point);
     setError(undefined);
@@ -40,20 +52,29 @@ export default function PointPicker({ startPoint, onChoose }: PointPickerProps) 
 
   return (
     <m.div {...listItemVariants(0, isReduced)} className="flex flex-col gap-3">
-      <PinMap point={draft} onPick={place} />
-      <p aria-live="polite" className="text-sm">
-        {draft ? (
-          'Marca puesta. Arrástrala o toca otro lugar para moverla.'
-        ) : (
-          <span className={error ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
-            {error ?? 'Toca el mapa en el lugar de tu casa.'}
-          </span>
-        )}
-      </p>
-      <Button variant="ink" onClick={() => (draft ? onChoose(draft) : setError(NO_MARK_YET))}>
-        <Check aria-hidden="true" strokeWidth={ICON_STROKE} />
-        Buscar desde este punto
-      </Button>
+      <PinMap
+        point={draft}
+        onPick={place}
+        belowMap={
+          <div ref={answerRef} className="flex scroll-mb-4 flex-col gap-3 py-1">
+            <p aria-live="polite" className="text-sm">
+              {draft ? (
+                'Marca puesta. Arrástrala o toca otro lugar para moverla.'
+              ) : (
+                <span
+                  className={error ? 'font-semibold text-destructive' : 'text-muted-foreground'}
+                >
+                  {error ?? 'Toca el mapa en el lugar de tu casa.'}
+                </span>
+              )}
+            </p>
+            <Button variant="ink" onClick={() => (draft ? onChoose(draft) : setError(NO_MARK_YET))}>
+              <Check aria-hidden="true" strokeWidth={ICON_STROKE} />
+              Buscar desde este punto
+            </Button>
+          </div>
+        }
+      />
       <ManualLocation onSubmit={typed} startsOpen={false} />
     </m.div>
   );

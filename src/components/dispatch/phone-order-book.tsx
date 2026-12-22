@@ -10,9 +10,10 @@ import {
   cardLabel,
   cardReplacesTyped,
   isCardInForm,
+  phoneOrderUseCard,
   replacedFields,
 } from '@/features/orders/phone-order-book';
-import { type PhoneOrderForm, phoneOrderPatchOfCard } from '@/features/orders/phone-order-form';
+import type { PhoneOrderForm } from '@/features/orders/phone-order-form';
 import { ICON_STROKE } from '@/lib/icons';
 import type { ReloadableResource } from '@/lib/use-async-resource';
 
@@ -52,7 +53,7 @@ export function PhoneOrderBookOffer({ card, form, change }: BookOfferProps) {
   const who = cardLabel(found, formatPhone(found.phone));
   const use = () => {
     setAsking(false);
-    change({ ...phoneOrderPatchOfCard(found), cardPoint: found.point });
+    change(phoneOrderUseCard(found));
   };
   if (isAsking) {
     return (

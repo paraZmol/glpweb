@@ -5,6 +5,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { type Actors, runOncePerActorDevices, test } from '../support/actors';
 import { patchDocument, readDocument, writeDocument } from '../support/emulator-admin';
+import { isInPlainView } from '../support/in-plain-view';
 import { carrying, orderPath, pendingCards } from '../support/own-shop-orders';
 import { loseAnswerOfNextCommit, restoreSignal, slowThreeG, streetScene } from './street';
 
@@ -111,6 +112,8 @@ test('a double tap on a slow GPS asks once and saves once', async ({ actors }, t
   const { page, door, good, storedPoint } = await atTheDoor(actors, testInfo);
   await manualGps(page);
   await door.getByRole('button', { name: BUTTON }).dblclick();
+  // Said in words next to the ring, not with the ring alone (ux-reviewer, 2026-12-22).
+  await expect(door.getByText(LOCATING)).toBeVisible();
   await door.getByRole('button', { name: LOCATING }).click({ force: true });
   expect(await page.evaluate(() => (window as unknown as Gps).gpsCalls)).toBe(1);
   await answerGps(page, nearby(good));
@@ -169,6 +172,22 @@ test('"Entregado" while the GPS still searches delivers and leaves the point alo
   expect((await readDocument(orderPath(shop, orderId)))?.status).toBe('delivered');
   expect(await storedPoint()).toEqual(good);
   expect(driver.errors).toEqual([]);
+});
+
+// ux-reviewer, 2026-12-22: at 390 x 844 the bar of "Entregado" covered the door and its question.
+test('at the door the button is seen whole without scrolling, and so is the doubtful question', async ({
+  actors,
+}, testInfo) => {
+  const { page, door, good } = await atTheDoor(actors, testInfo);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => isInPlainView(door.getByRole('button', { name: BUTTON }))).toBe(true);
+  await manualGps(page);
+  await door.getByRole('button', { name: BUTTON }).click();
+  await answerGps(page, nearby(good), 65);
+  for (const answer of ['Volver a intentar', 'Guardar igual']) {
+    const control = door.getByRole('button', { name: answer });
+    await expect.poll(() => isInPlainView(control), { message: answer }).toBe(true);
+  }
 });
 
 test('a reading 500 m wide and 2 km away must not replace a good point unasked', async ({

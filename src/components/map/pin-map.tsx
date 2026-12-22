@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone } from '@/components/common/skeleton';
 import type { GeoPoint } from '@/domain/geo/distance';
@@ -18,6 +18,8 @@ export const TILES_FAILED_TEXT =
 type PinMapProps = {
   point: GeoPoint | null;
   onPick: (point: GeoPoint) => void;
+  /** What answers the tap (the mark, the button that uses it): right under the map, before the notice. */
+  belowMap?: ReactNode;
   className?: string;
 };
 
@@ -25,7 +27,7 @@ type PinMapProps = {
  * The map where the person taps or drags the pin (PLAN 4.1). The library is a separate download
  * that starts when this appears; if it never arrives the rest of the picker keeps working.
  */
-export function PinMap({ point, onPick, className }: PinMapProps) {
+export function PinMap({ point, onPick, belowMap, className }: PinMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<PinMapHandle | null>(null);
   const startPoint = useRef(point);
@@ -74,7 +76,14 @@ export function PinMap({ point, onPick, className }: PinMapProps) {
     handleRef.current?.setPin(point);
   }, [point, status]);
 
-  if (status === 'failed') return <InlineAlert tone="info">{MAP_FAILED_TEXT}</InlineAlert>;
+  if (status === 'failed') {
+    return (
+      <div className={cn('flex flex-col gap-2', className)}>
+        <InlineAlert tone="info">{MAP_FAILED_TEXT}</InlineAlert>
+        {belowMap}
+      </div>
+    );
+  }
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       <div className="relative">
@@ -86,6 +95,7 @@ export function PinMap({ point, onPick, className }: PinMapProps) {
         />
         {status === 'loading' && <Bone className="absolute inset-0 rounded-lg" />}
       </div>
+      {belowMap}
       <p className="text-xs text-muted-foreground">
         Mapa de OpenStreetMap: tu navegador le pide las imágenes de la zona que ves, y le llegan tu
         dirección IP y esa zona. Hornilla no le envía el punto guardado.

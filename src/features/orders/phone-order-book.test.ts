@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerCard } from '../../domain/customers/customer-book';
-import { cardLabel, cardReplacesTyped, isCardInForm, replacedFields } from './phone-order-book';
+import {
+  cardLabel,
+  cardReplacesTyped,
+  isCardInForm,
+  phoneOrderPatchOfPhone,
+  phoneOrderUseCard,
+  replacedFields,
+} from './phone-order-book';
 import { EMPTY_PHONE_ORDER } from './phone-order-form';
 
 // PLAN 4.9: the card of the number typed fills the phone order, never over what was written.
@@ -93,5 +100,53 @@ describe('replacedFields', () => {
   it('names the pin when it would move', () => {
     const typed = { ...TYPED, point: { lat: -12.1, lng: -77.02 } };
     expect(replacedFields(typed, CARD).map((field) => field.label)).toEqual(['Punto']);
+  });
+});
+
+describe('phoneOrderPatchOfPhone', () => {
+  // ux-reviewer, 2026-12-22: the data of one card stayed under another number (decision 22).
+  const USED = { ...TYPED, ...phoneOrderUseCard(CARD) };
+
+  it('empties what the card filled in and nobody edited, the pin included', () => {
+    expect(phoneOrderPatchOfPhone(USED, '900000053')).toEqual({
+      phone: '900000053',
+      name: '',
+      addressLine: '',
+      reference: '',
+      point: null,
+      cardPoint: null,
+      fromCard: null,
+    });
+  });
+
+  it('keeps what was edited after using the card', () => {
+    const edited = { ...USED, name: 'R. Vecina Ruiz', point: { lat: -12.04, lng: -77.02 } };
+    const patch = phoneOrderPatchOfPhone(edited, '90000005');
+    expect(patch).not.toHaveProperty('name');
+    expect(patch).not.toHaveProperty('point');
+    expect(patch).toMatchObject({ addressLine: '', reference: '', fromCard: null });
+  });
+
+  it('changes nothing else when the same number is written otherwise', () => {
+    expect(phoneOrderPatchOfPhone(USED, '900 000 052')).toEqual({ phone: '900 000 052' });
+  });
+
+  it('leaves alone a form the book never filled', () => {
+    const typed = { ...TYPED, name: 'Ana', addressLine: 'Av. Uno 1', point: PIN };
+    expect(phoneOrderPatchOfPhone(typed, '900000053')).toEqual({
+      phone: '900000053',
+      cardPoint: null,
+      fromCard: null,
+    });
+  });
+
+  it('empties only the pin of a card a driver created at the door', () => {
+    const used = { ...TYPED, name: 'Ana', ...phoneOrderUseCard(AT_THE_DOOR) };
+    expect(phoneOrderPatchOfPhone(used, '900000053')).toEqual({
+      phone: '900000053',
+      point: null,
+      cardPoint: null,
+      fromCard: null,
+    });
   });
 });

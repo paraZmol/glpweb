@@ -105,8 +105,12 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
           onCreate={(newPhone) => setOpen({ card: null, phone: newPhone })}
         />
       </div>
+      {/* Taller than the window with a long card: it scrolls on its own, "Guardar ficha" in reach. */}
       <div
-        className={cn('lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)]', !open && 'max-lg:hidden')}
+        className={cn(
+          'lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:p-2',
+          !open && 'max-lg:hidden',
+        )}
       >
         <Panel dense>
           {open ? (

@@ -1,4 +1,4 @@
-import type { CustomerCard } from '../../domain/customers/customer-book';
+import { type CustomerCard, customerIdOf } from '../../domain/customers/customer-book';
 import type { GeoPoint } from '../../domain/geo/distance';
 import { type PhoneOrderForm, phoneOrderPatchOfCard } from './phone-order-form';
 
@@ -58,3 +58,31 @@ export function isCardInForm(form: PhoneOrderForm, card: CustomerCard): boolean 
 
 /** What the offer calls the card: its name, or the phone when a driver created it at a door. */
 export const cardLabel = (card: CustomerCard, phone: string): string => card.name ?? phone;
+
+/** "Usar los datos": what the card fills in, and the record of it (its pin, what it filled). */
+export function phoneOrderUseCard(card: CustomerCard): Partial<PhoneOrderForm> {
+  const { phone, ...filled } = phoneOrderPatchOfCard(card);
+  return { phone, ...filled, cardPoint: card.point, fromCard: filled };
+}
+
+/**
+ * The mobile typed changes (PLAN 4.9). Another number is another person: whatever a card filled in
+ * and nobody edited since is emptied, the pin included, so "Guardar en la libreta" can never keep
+ * the data of one card under another number. The same number written otherwise changes nothing.
+ */
+export function phoneOrderPatchOfPhone(
+  form: PhoneOrderForm,
+  phone: string,
+): Partial<PhoneOrderForm> {
+  const before = customerIdOf(form.phone);
+  if (before !== null && customerIdOf(phone) === before) return { phone };
+  const patch: Partial<PhoneOrderForm> = { phone, cardPoint: null, fromCard: null };
+  const filled = form.fromCard;
+  if (filled === null) return patch;
+  for (const field of TEXT_FIELDS) {
+    if (filled[field] !== undefined && form[field] === filled[field]) patch[field] = '';
+  }
+  const pin = filled.point;
+  if (pin !== undefined && samePoint(form.point, pin)) patch.point = null;
+  return patch;
+}

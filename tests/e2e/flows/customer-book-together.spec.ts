@@ -34,6 +34,9 @@ const SAVE = 'Guardar en la libreta de clientes';
 const DOOR_BUTTON = 'Estoy en la puerta: guardar este punto';
 const SAVED_LINK = 'Cómo llegar al punto guardado';
 const SAVED = /^Punto guardado\. .+ lo usará para sus próximas/;
+// Too soon is a warning (a status), not an error: the point is there.
+const JUST_SAVED = /se guardó hace unos segundos/;
+const justSaved = (page: Page) => page.getByRole('status').filter({ hasText: JUST_SAVED });
 
 const cardPath = (shop: OwnDistributor) => `distributors/${shop.id}/customers/${PHONE_NUMBER}`;
 const ordersPath = (shop: OwnDistributor) => `distributors/${shop.id}/orders`;
@@ -397,7 +400,8 @@ test('two drivers with orders of the same number save at once: one point wins, s
   const { shop, central, one, two } = await twoAtTheDoor(actors, testInfo);
   await Promise.all([button(one.page, DOOR_BUTTON).click(), button(two.page, DOOR_BUTTON).click()]);
   for (const driver of [one, two]) {
-    await expect(driver.page.getByText(SAVED).or(driver.page.getByRole('alert'))).toBeVisible();
+    const told = driver.page.getByRole('alert').or(justSaved(driver.page));
+    await expect(driver.page.getByText(SAVED).or(told)).toBeVisible();
   }
   const winners =
     (await one.page.getByText(SAVED).count()) + (await two.page.getByText(SAVED).count());
@@ -417,7 +421,8 @@ test('the second driver, seconds later, is told it was just saved', async ({
   await button(one.page, DOOR_BUTTON).click();
   await expect(one.page.getByText(SAVED)).toBeVisible();
   await button(two.page, DOOR_BUTTON).click();
-  await expect(two.page.getByRole('alert')).toContainText(/se guardó hace unos segundos/);
+  await expect(justSaved(two.page)).toBeVisible();
+  await expect(two.page.getByRole('alert')).toHaveCount(0);
   expect((await readDocument(cardPath(shop)))?.point).toEqual(pointOf(doorOf(shop)));
 });
 
@@ -429,7 +434,7 @@ test('the wait told to the second driver does not name a time already past', asy
   await button(one.page, DOOR_BUTTON).click();
   await expect(one.page.getByText(SAVED)).toBeVisible();
   await button(two.page, DOOR_BUTTON).click();
-  const alert = two.page.getByRole('alert');
+  const alert = justSaved(two.page);
   await expect(alert).toBeVisible();
   const told = /desde las (\d{1,2}):(\d{2})/.exec(await alert.innerText());
   const now = new Intl.DateTimeFormat('en-US', {
@@ -470,8 +475,9 @@ test('two drivers at the same instant: the one that loses is told it was just sa
   await button(one.page, DOOR_BUTTON).click();
   await expect(one.page.getByText(SAVED)).toBeVisible();
   release();
-  await expect(two.page.getByRole('alert')).toBeVisible();
-  await expect(two.page.getByRole('alert')).not.toContainText('No tienes permiso', {
+  const told = two.page.getByRole('alert').or(justSaved(two.page));
+  await expect(told).toBeVisible();
+  await expect(told).not.toContainText('No tienes permiso', {
     timeout: 2_000,
   });
 });

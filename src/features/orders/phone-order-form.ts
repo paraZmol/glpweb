@@ -32,7 +32,17 @@ export interface PhoneOrderForm {
    * the point saved on the card (`isPinMovedFrom`); otherwise the card keeps its point.
    */
   cardPoint: GeoPoint | null;
+  /**
+   * What "Usar los datos" filled in, as it filled it, or null: changing the mobile empties every
+   * field that still says it, since another number is another person (`phoneOrderPatchOfPhone`).
+   */
+  fromCard: CardFill | null;
 }
+
+/** The fields a card of the book fills in. */
+export type CardFill = Partial<
+  Pick<PhoneOrderForm, 'name' | 'addressLine' | 'reference' | 'point'>
+>;
 
 export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   name: '',
@@ -44,6 +54,7 @@ export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   informed: false,
   saveToBook: false,
   cardPoint: null,
+  fromCard: null,
 };
 
 export type PhoneOrderErrors = FormErrors<
@@ -140,7 +151,7 @@ export const phoneOrderTotal = (
  * reference and pin, each only when the card has it. The phone is the card's, normalized. The
  * staff still checks it with the caller: nothing is sent until "Registrar".
  */
-export function phoneOrderPatchOfCard(card: CustomerCard): Partial<PhoneOrderForm> {
+export function phoneOrderPatchOfCard(card: CustomerCard): { phone: string } & CardFill {
   return {
     phone: card.phone,
     ...(card.name === null ? {} : { name: card.name }),
