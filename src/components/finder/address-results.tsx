@@ -83,14 +83,14 @@ export function AddressResults({
   }
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h3
+      <h2
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
         className="text-sm font-semibold text-muted-foreground"
       >
         {count === 1 ? '1 resultado: tócalo para elegirlo' : `${count} resultados: toca el tuyo`}
-      </h3>
+      </h2>
       <ul className="flex flex-col gap-2">
         {state.matches.map((match) => {
           const isChosen = match.label === chosenLabel;
