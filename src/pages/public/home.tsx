@@ -4,6 +4,7 @@ import { ComingNext } from '@/components/finder/coming-next';
 import { DistributorFinder } from '@/components/finder/distributor-finder';
 import { LocationField } from '@/components/finder/location-field';
 import { OwnersBand } from '@/components/finder/owners-band';
+import { useRevealResults } from '@/components/finder/use-reveal-results';
 import { FaqList } from '@/components/landing/faq-list';
 import { HOME_FAQ } from '@/components/landing/home-faq';
 import { RefillOrFull } from '@/components/landing/refill-or-full';
@@ -53,6 +54,7 @@ export function HomePage() {
   usePageTitle('');
   useScrollToHash();
   const delivery = useDeliveryLocation();
+  useRevealResults(delivery.location, FINDER_ANCHOR);
 
   return (
     <>

@@ -10,6 +10,7 @@ import {
   PARK_LABEL,
   searchHomeAddress,
 } from './support/home-point';
+import { isInPlainView } from './support/in-plain-view';
 import { dismissStorageNotice } from './support/storage-notice';
 
 test.skip(
@@ -141,7 +142,10 @@ test('a tapped result is the point at once, named by its address, also on the ne
   await expect(page.getByRole('heading', { name: /^1 resultado/ })).toBeFocused();
   await page.getByRole('button', { name: PARK_LABEL }).click();
 
-  await expect(page.getByRole('heading', { name: 'Llegan a tu punto' })).toBeVisible();
+  // The list comes into view by itself (ux-reviewer, 2026-12-22: at 1440 it stayed at the edge).
+  await expect(page.getByRole('heading', { name: 'Llegan a tu punto' })).toBeInViewport({
+    ratio: 1,
+  });
   await expect(page.getByRole('article').first()).toContainText(a.name);
   await expect(where(page)).toContainText(PARK_LABEL);
   await expect(page.getByRole('group', { name: /Mapa para marcar/ })).toHaveCount(0);
@@ -205,4 +209,29 @@ test('a tap on the map is a point too; without one the button says what is missi
   await page.getByRole('button', { name: CONFIRM_POINT }).click();
 
   await expect(where(page)).toContainText('Punto marcado en el mapa');
+});
+
+// ux-reviewer, 2026-12-22: after the tap the line and its button stayed under the edge.
+const tapTheMapAndSeeTheAnswer = async (page: Page) => {
+  await page.goto('/');
+  await openHomeMap(page);
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await page.getByRole('group', { name: /Mapa para marcar/ }).click();
+  await expect(page.getByText('Marca puesta.')).toBeInViewport({ ratio: 1 });
+  const confirm = page.getByRole('button', { name: CONFIRM_POINT });
+  await expect.poll(() => isInPlainView(confirm)).toBe(true);
+};
+
+test('a tap on the map brings its answer and "Buscar desde este punto" into view', async ({
+  page,
+}) => {
+  await tapTheMapAndSeeTheAnswer(page);
+});
+
+test.describe('on a small phone', () => {
+  test.use({ viewport: { width: 360, height: 640 } });
+
+  test('a tap on the map brings its answer into view at 360 × 640 as well', async ({ page }) => {
+    await tapTheMapAndSeeTheAnswer(page);
+  });
 });
