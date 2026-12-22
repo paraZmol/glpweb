@@ -1,5 +1,5 @@
 import { Phone } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { Suspense } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
@@ -16,7 +16,7 @@ import { usePhoneDraft } from '@/features/orders/use-phone-order';
 import { DiscardPhoneOrder } from './discard-phone-order';
 import { OrdersBody } from './orders-body';
 import { OrdersOtherTab, OTHER_TAB_LOADING } from './orders-other-tab-lazy';
-import { OrdersTabs, type OrdersTab } from './orders-tabs';
+import { OrdersTabs, useOrdersTab } from './orders-tabs';
 import { type SideView, viewOf } from './side-view';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
 import { useFormEntry } from './use-form-entry';
@@ -51,7 +51,7 @@ export function OrdersPage() {
   const isOnline = useOnlineStatus();
   const distributorId = current.status === 'ready' ? current.distributor.id : null;
   const board = useOrdersBoard(distributorId);
-  const [tab, setTab] = useState<OrdersTab>('orders');
+  const [tab, setTab] = useOrdersTab();
   // The order or the phone form is a step of the history: "back" closes it, and opening another
   // replaces it instead of piling steps up.
   const entry = useFormEntry('ordersSide', distributorId);

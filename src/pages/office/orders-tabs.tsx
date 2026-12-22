@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from 'react-router';
 import { cn } from '@/lib/utils';
 
 export type OrdersTab = 'orders' | 'ratings' | 'blocked' | 'book';
@@ -15,6 +16,39 @@ const TABS: readonly { id: OrdersTab; label: string }[] = [
  */
 function scrollIntoRow(tab: HTMLButtonElement | null) {
   tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// The tab lives in the address (`?tab=libreta`): a reload or a shared link opens the same one.
+const TAB_PARAM = 'tab';
+const SLUGS: Record<OrdersTab, string | null> = {
+  orders: null,
+  ratings: 'calificaciones',
+  blocked: 'bloqueadas',
+  book: 'libreta',
+};
+
+/**
+ * The tab of `/central/pedidos`, read from and written to the address. Changing it replaces the
+ * entry and keeps its state, so an open side form (`useFormEntry`) stays open.
+ */
+export function useOrdersTab(): [OrdersTab, (tab: OrdersTab) => void] {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const slug = new URLSearchParams(location.search).get(TAB_PARAM);
+  const tab = TABS.find((each) => SLUGS[each.id] === slug)?.id ?? 'orders';
+  const setTab = (next: OrdersTab) => {
+    if (next === tab) return;
+    const params = new URLSearchParams(location.search);
+    const nextSlug = SLUGS[next];
+    if (nextSlug) params.set(TAB_PARAM, nextSlug);
+    else params.delete(TAB_PARAM);
+    const search = params.toString();
+    void navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : '' },
+      { replace: true, state: location.state },
+    );
+  };
+  return [tab, setTab];
 }
 
 type OrdersTabsProps = {

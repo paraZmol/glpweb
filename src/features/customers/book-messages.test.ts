@@ -16,13 +16,19 @@ describe('describeDoorPointError', () => {
   });
 
   it('says from when the point can be saved again', () => {
-    expect(describeDoorPointError(new DoorPointError('tooSoon'), '7:01 p. m.')).toContain(
-      'desde las 7:01 p. m.',
+    expect(describeDoorPointError(new DoorPointError('tooSoon'), '7:01 p. m.')).toMatch(
+      /desde las 7:01 p\. m\.$/,
+    );
+  });
+
+  it('says the card is gone when it was deleted with the driver at the door', () => {
+    expect(describeDoorPointError(new DoorPointError('noCard'))).toBe(
+      'Esta persona ya no está en la libreta: el punto no se guardó.',
     );
   });
 
   it('falls back to a general refusal for a reason without its own words', () => {
-    expect(describeDoorPointError(new DoorPointError('noCard'))).toBe(
+    expect(describeDoorPointError(new DoorPointError('appOrder'))).toBe(
       'En este pedido no se puede guardar el punto.',
     );
   });

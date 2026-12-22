@@ -1,7 +1,5 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/common/button';
-import { InlineAlert } from '@/components/common/inline-alert';
 import { TextField } from '@/components/common/text-field';
 import {
   CUSTOMER_ADDRESS_MAX_LENGTH,
@@ -11,20 +9,22 @@ import {
   type CustomerCardForm,
   formOfCard,
 } from '@/domain/customers/customer-book';
-import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { InvalidInputError } from '@/domain/tenancy/errors';
-import { formatPhone } from '@/domain/tenancy/contact-links';
 import type { OfficeActor } from '@/features/customers/block-actions';
 import { saveCard } from '@/features/customers/book-actions';
 import { BOOK_COPY } from '@/features/customers/book-messages';
 import { describeTenancyError, fieldMessagesOf } from '@/features/tenancy/tenancy-messages';
-import { formatDate } from '@/lib/format-date';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { PhoneOrderSaveToBook } from '@/components/dispatch/phone-order-book';
+import { CustomerCardEditorActions } from './customer-card-editor-actions';
+import { CustomerCardEditorHead } from './customer-card-editor-head';
 import { CustomerCardPin } from './customer-card-pin';
+import { useCardConsent } from './use-card-consent';
 
 type CustomerCardEditorProps = {
   distributorId: string;
+  distributorName: string;
   actor: OfficeActor;
   canWrite: boolean;
   /** The card to edit, or null to create the card of `phone`. */
@@ -51,9 +51,11 @@ const emptyForm = (phone: string): CustomerCardForm => ({
  */
 export function CustomerCardEditor(props: CustomerCardEditorProps) {
   const { distributorId, actor, canWrite, card, phone, expiredSince, onSaved, onClose } = props;
+  const { distributorName } = props;
   const [form, setForm] = useState(() => (card ? formOfCard(card) : emptyForm(phone)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
+  const consent = useCardConsent();
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const formId = useId();
@@ -71,6 +73,7 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canWrite || !isOnline) return;
+    if (!card && consent.isMissing()) return;
     void run(async () => {
       setProblem(null);
       try {
@@ -86,18 +89,13 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-extrabold outline-none">
-          {card ? (card.name ?? BOOK_COPY.noName) : BOOK_COPY.create}
-        </h2>
-        <p className="font-semibold tabular-nums">{formatPhone(form.phone)}</p>
-      </div>
-      {!canWrite && <InlineAlert tone="danger">{BOOK_COPY.readOnly}</InlineAlert>}
-      {expiredSince && (
-        <InlineAlert tone="warning">
-          {BOOK_COPY.expired(formatDate(expiredSince, DEFAULT_TIMEZONE))}
-        </InlineAlert>
-      )}
+      <CustomerCardEditorHead
+        title={card ? (card.name ?? BOOK_COPY.noName) : BOOK_COPY.create}
+        phone={form.phone}
+        canWrite={canWrite}
+        expiredSince={expiredSince}
+        headingRef={headingRef}
+      />
       <p className="text-sm text-muted-foreground">{BOOK_COPY.fieldsNotice}</p>
       {/* The search of the pin is a form of its own: only the fields are this one. */}
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-5">
@@ -122,28 +120,25 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
         error={errors.point}
         onChange={(point) => change({ point })}
       />
-      {canWrite && !isOnline && (
-        <InlineAlert tone="info">Sin conexión: no se puede guardar ahora.</InlineAlert>
+      {/* A new card: the person must have said yes to the script of legal §3b first. */}
+      {canWrite && !card && (
+        <PhoneOrderSaveToBook
+          checked={consent.checked}
+          distributorName={distributorName}
+          withOrder={false}
+          error={consent.error}
+          boxRef={consent.boxRef}
+          onChange={consent.onChange}
+        />
       )}
-      {/* Right over "Guardar ficha", where the eyes are after the tap. */}
-      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
-      <div className="flex flex-wrap gap-3">
-        {canWrite && (
-          <Button
-            type="submit"
-            form={formId}
-            variant="ink"
-            loading={isRunning}
-            loadingLabel="Guardando…"
-            disabled={!isOnline}
-          >
-            Guardar ficha
-          </Button>
-        )}
-        <Button variant="line" onClick={onClose}>
-          {canWrite ? 'Cancelar' : BOOK_COPY.back}
-        </Button>
-      </div>
+      <CustomerCardEditorActions
+        formId={formId}
+        canWrite={canWrite}
+        isOnline={isOnline}
+        isRunning={isRunning}
+        problem={problem}
+        onClose={onClose}
+      />
     </div>
   );
 }

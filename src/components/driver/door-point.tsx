@@ -3,7 +3,11 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { CustomerCard } from '@/domain/customers/customer-book';
-import { DOOR_POINT_WAIT_SECONDS, doorPointReadyAt } from '@/domain/customers/door-point';
+import {
+  DOOR_POINT_WAIT_SECONDS,
+  DoorPointError,
+  doorPointReadyAt,
+} from '@/domain/customers/door-point';
 import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
@@ -39,13 +43,16 @@ const LINE =
 export function DoorPoint(props: DoorPointProps) {
   const { distributor, order, actor, isWritable, contactPhone, card } = props;
   const underId = useId();
-  // When this screen last saved the point: the card is not read again, and the wait counts from it.
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // The newest point this screen knows of: the one it saved, or the one the server said was saved
+  // meanwhile (another tab). The card is not read again; the wait counts from it.
+  const [lastPointAt, setLastPointAt] = useState<Date | null>(null);
+  const [isSaved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   // PLAN 4.9: a point is saved again 30 s after the last one at the soonest; the button counts down.
-  const readyAt = doorPointReadyAt(savedAt ?? card.pointAt);
+  const pointAt = lastPointAt ?? card.pointAt;
+  const readyAt = doorPointReadyAt(pointAt);
   const waitLeft = useSecondsUntil(readyAt, DOOR_POINT_WAIT_SECONDS);
 
   const take = () =>
@@ -61,16 +68,18 @@ export function DoorPoint(props: DoorPointProps) {
           carried: { order, contactPhone },
           phone: contactPhone,
           point,
-          card: { pointAt: savedAt ?? card.pointAt },
+          card: { pointAt },
           now: new Date(),
         });
-        setSavedAt(new Date());
+        setLastPointAt(new Date());
+        setSaved(true);
       } catch (error) {
+        setSaved(false);
+        const fresher = error instanceof DoorPointError ? error.lastPointAt : null;
+        if (fresher) setLastPointAt(fresher);
+        const nextAt = doorPointReadyAt(fresher ?? pointAt);
         setProblem(
-          describeDoorPointError(
-            error,
-            readyAt ? formatTime(readyAt, DEFAULT_TIMEZONE) : undefined,
-          ),
+          describeDoorPointError(error, nextAt ? formatTime(nextAt, DEFAULT_TIMEZONE) : undefined),
         );
       }
     });
@@ -78,7 +87,7 @@ export function DoorPoint(props: DoorPointProps) {
   return (
     // Room under it on a phone: the bar of "Entregado" is pinned over the bottom of the screen.
     <div className="flex flex-col gap-3 max-lg:mb-6">
-      {savedAt && !problem && (
+      {isSaved && !problem && (
         <InlineAlert tone="success">{DOOR_COPY.saved(distributor.name)}</InlineAlert>
       )}
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}

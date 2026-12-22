@@ -104,7 +104,14 @@ export function doorPointRefusal(attempt: DoorPointAttempt): DoorPointRefusal | 
 }
 
 export class DoorPointError extends DomainError {
-  constructor(readonly reason: DoorPointRefusal) {
+  /**
+   * `lastPointAt`: with `tooSoon` from the server, when the stored point was saved (another tab or
+   * device may have saved it after this screen read the card), so the wait is told right.
+   */
+  constructor(
+    readonly reason: DoorPointRefusal,
+    readonly lastPointAt: Date | null = null,
+  ) {
     super(`The point at the door cannot be saved: ${reason}`);
   }
 }

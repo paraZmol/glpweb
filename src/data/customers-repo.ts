@@ -122,7 +122,7 @@ export function saveDoorPoint(save: DoorPointSave): Promise<void> {
       const stored = await readCardIn(tx, d, phone);
       if (stored === null) throw new DoorPointError('noCard');
       const readyAt = doorPointReadyAt(stored.pointAt);
-      if (readyAt && new Date() <= readyAt) throw new DoorPointError('tooSoon');
+      if (readyAt && new Date() <= readyAt) throw new DoorPointError('tooSoon', stored.pointAt);
       tx.update(doc(db, paths.customer(d, phone)), {
         point,
         pointBy: driverUid,

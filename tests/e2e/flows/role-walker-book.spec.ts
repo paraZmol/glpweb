@@ -136,10 +136,6 @@ test('suspended with the screens open: the book is only read and the door button
 test('a number pasted with spaces in the search of the book is searched whole', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'MEDIO: «900 000 081» is cut to «9000000»: the card is not found and there is no way to create it',
-  );
   const shop = await ownShop(testInfo);
   const central = await staffOf(actors, shop, 'central', '/central');
   await central.page.goto('/central/pedidos');
@@ -154,10 +150,6 @@ test('a number pasted with spaces in the search of the book is searched whole', 
 test('creating a card from the book reminds the office to ask the person first', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'MEDIO: «Crear ficha» records consentBy/consentAt without asking or saying anything about the permission',
-  );
   const shop = await ownShop(testInfo);
   const central = await staffOf(actors, shop, 'central', '/central');
   await stubMapServices(central.page);
@@ -167,15 +159,24 @@ test('creating a card from the book reminds the office to ask the person first',
   await button(central.page, 'Crear ficha').click();
   await expect(central.page.getByLabel('Nombre')).toBeVisible();
   await expect(central.page.getByRole('checkbox')).not.toHaveCount(0, { timeout: 5_000 });
+  // The box is required here: «Guardar ficha» says what is missing until it is ticked.
+  await central.page.getByLabel('Nombre').fill('Z. Ficha Nueva');
+  await button(central.page, 'Guardar ficha').click();
+  const box = central.page.getByLabel('Guardar en la libreta de clientes');
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expect.poll(() => readDocument(cardPath(shop))).toBeNull();
+  await box.check();
+  await button(central.page, 'Guardar ficha').click();
+  await expect(central.page.getByText('Ficha guardada.')).toBeVisible();
+  expect(await readDocument(cardPath(shop))).toMatchObject({
+    consentBy: shop.person('central').uid,
+  });
 });
 
 test('a second tab at the door reads a time that is still to come', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'MEDIO: the stale tab says «Podrás guardarlo otra vez desde las <past time>», with «a. m..»',
-  );
   const shop = await ownShop(testInfo);
   await approveShiftOf(shop, 'uno');
   await writeCard(shop);
@@ -209,7 +210,6 @@ test('a second tab at the door reads a time that is still to come', async ({
 test('a very long name stays inside the card being edited at 1440', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'BAJO: a long name without spaces runs out of the editor heading');
   const shop = await ownShop(testInfo);
   await writeCard(shop, `Z. ${'Muylarga'.repeat(9)}`);
   const central = await staffOf(actors, shop, 'central', '/central');

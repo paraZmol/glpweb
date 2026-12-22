@@ -101,6 +101,7 @@ const GPS_MESSAGES: Record<GeolocationFailureReason, string> = {
 const DOOR_REFUSALS: Partial<Record<DoorPointRefusal, string>> = {
   readOnly: 'La distribuidora está en solo lectura: por ahora no se guardan puntos.',
   notYourOrder: 'Este pedido ya no es tuyo: el punto no se guardó.',
+  noCard: 'Esta persona ya no está en la libreta: el punto no se guardó.',
   notArrived: 'Primero marca «Llegué»: el punto se guarda en la puerta.',
   otherPhone: 'El punto solo se guarda para el celular de este pedido.',
   tooSoon: 'Este punto se guardó hace unos segundos. Espera un momento y vuelve a intentar.',
@@ -116,7 +117,9 @@ const DOOR_REFUSED = 'En este pedido no se puede guardar el punto.';
 export function describeDoorPointError(error: unknown, readyAt?: string): string {
   if (error instanceof GeolocationFailure) return GPS_MESSAGES[error.reason];
   if (error instanceof DoorPointError && error.reason === 'tooSoon' && readyAt) {
-    return `Este punto se guardó hace unos segundos. Podrás guardarlo otra vez desde las ${readyAt}.`;
+    // "10:15 a. m." already ends in a period: never "a. m..".
+    const end = readyAt.endsWith('.') ? '' : '.';
+    return `Este punto se guardó hace unos segundos. Podrás guardarlo otra vez desde las ${readyAt}${end}`;
   }
   if (error instanceof DoorPointError) return DOOR_REFUSALS[error.reason] ?? DOOR_REFUSED;
   if (error instanceof OfflineError) {

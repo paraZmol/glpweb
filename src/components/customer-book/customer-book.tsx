@@ -87,7 +87,12 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
         <CustomerBookSearch
           distributorName={distributor.name}
           query={query}
-          onQuery={setQuery}
+          onQuery={(next) => {
+            setQuery(next);
+            // Another whole number is another person: the card open before closes.
+            const nextPhone = customerIdOf(next);
+            if (open && nextPhone && nextPhone !== open.phone) setOpen(null);
+          }}
           isSearching={phone !== null && found.status === 'loading'}
           expiredCount={expiredCount}
           onlyExpired={isOnlyExpired}
@@ -108,6 +113,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
             <CustomerCardEditor
               key={open.phone}
               distributorId={distributor.id}
+              distributorName={distributor.name}
               actor={actor}
               canWrite={canWrite}
               card={open.card}
