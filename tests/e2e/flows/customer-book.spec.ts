@@ -6,9 +6,11 @@ import { stubMapServices } from '../support/order-fixtures';
 import {
   approveShiftOf,
   carrying,
+  customerOf,
   h1,
   ownShop,
   pendingCards,
+  sendOrderTo,
   staffOf,
 } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
@@ -28,6 +30,27 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const INFORMED = 'Ya le avisé a la persona que sus datos se anotan.';
 const SAVE = 'Guardar en la libreta de clientes';
 const CALLER = { name: 'Z. Libreta Flujo', phone: '900000073', address: 'Jr. Libreta 12' };
+const DOOR_BUTTON = 'Estoy en la puerta: guardar este punto';
+const SAVED_LINK = 'Cómo llegar al punto guardado';
+const MONTH_MS = 31 * 24 * 60 * 60 * 1000;
+
+/** A card of the book written straight into the emulator, as the office would have saved it. */
+function cardOf(shop: { founder: { uid: string } }, phone: string, name: string, at: Date) {
+  return {
+    phone,
+    name,
+    addressLine: 'Av. Ficha 3',
+    reference: null,
+    point: null,
+    pointBy: null,
+    pointAt: null,
+    updatedBy: shop.founder.uid,
+    updatedAt: at,
+    consentBy: shop.founder.uid,
+    consentAt: at,
+    lastOrderAt: at,
+  };
+}
 
 async function openPhoneOrder(page: Page) {
   await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
@@ -70,7 +93,8 @@ test('a caller kept in the book fills the next call, and the driver at the door 
   // PLAN 4.9: a point is saved again 30 s after the last one at the soonest; the call was not now.
   await patchDocument(cardPath, { pointAt: new Date(Date.now() - 60_000) });
 
-  // The driver takes it to the door and saves the point there: it says why before the GPS.
+  // The driver takes it to the door and saves the point there with one tap: why it takes the
+  // location is written under the button before the browser asks (docs/legal §3b).
   await pendingCards(driver.page)
     .first()
     .getByRole('button', { name: /^Aceptar/ })
@@ -79,10 +103,13 @@ test('a caller kept in the book fills the next call, and the driver at the door 
   await button(driver.page, 'Voy en camino').click();
   await button(driver.page, 'Llegué').click();
   await expect(carrying(driver.page, 'Llegaste')).toBeVisible();
-  await button(driver.page, 'Estoy en la puerta: guardar este punto').click();
-  await expect(driver.page.getByText(/toma una sola vez la ubicación/)).toBeVisible();
-  await button(driver.page, 'Tomar la ubicación').click();
-  await expect(driver.page.getByText('Punto guardado.')).toBeVisible();
+  await expect(
+    driver.page.getByText(/^Úsalo solo frente a la puerta de este cliente\. Hornilla toma/),
+  ).toBeVisible();
+  await button(driver.page, DOOR_BUTTON).click();
+  await expect(
+    driver.page.getByText(/^Punto guardado\. .+ lo usará para sus próximas/),
+  ).toBeVisible();
   await expect(button(driver.page, /^Entregado/)).toBeVisible();
   await expect
     .poll(async () => (await readDocument(cardPath))?.point)
@@ -109,35 +136,41 @@ test('the owner edits and deletes a card in the book, and a driver cannot open i
   const shop = await ownShop(testInfo);
   const phone = '900000074';
   const cardPath = `distributors/${shop.id}/customers/${phone}`;
-  const at = new Date();
-  await writeDocument(cardPath, {
-    phone,
-    name: 'Z. Ficha Flujo',
-    addressLine: 'Av. Ficha 3',
-    reference: null,
-    point: null,
-    pointBy: null,
-    pointAt: null,
-    updatedBy: shop.founder.uid,
-    updatedAt: at,
-    consentBy: shop.founder.uid,
-    consentAt: at,
-    lastOrderAt: at,
-  });
+  const oldPath = `distributors/${shop.id}/customers/900000075`;
+  await writeDocument(cardPath, cardOf(shop, phone, 'Z. Ficha Flujo', new Date()));
+  // Legal §3b: a card 12 months without orders is marked, and the office deletes it.
+  const yearAgo = new Date(Date.now() - 13 * MONTH_MS);
+  await writeDocument(oldPath, cardOf(shop, '900000075', 'Z. Ficha Vieja', yearAgo));
   const owner = await actors.open(DESKTOP);
   await signInAs(owner.page, shop.founder, '/central');
   await owner.page.goto('/central/pedidos');
   await button(owner.page, 'Libreta').click();
   await expect(owner.page.getByRole('heading', { name: /^Libreta de clientes de / })).toBeVisible();
+  await button(owner.page, 'Vencidas (1)').click();
+  const rows = owner.page.getByRole('list', { name: 'Fichas de la libreta' }).getByRole('listitem');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Vencida');
+  const editOld = button(owner.page, 'Editar la ficha de Z. Ficha Vieja');
+  await editOld.click();
+  await expect(
+    owner.page.getByText(/^Sin pedidos desde .+ Si ya no te pide, bórrala\.$/),
+  ).toBeVisible();
+  await button(owner.page, 'Cancelar').click();
+  await expect(editOld).toBeFocused();
+  await button(owner.page, 'Borrar la ficha de Z. Ficha Vieja').click();
+  await button(owner.page, 'Borrar de la libreta').click();
+  await expect.poll(() => readDocument(oldPath)).toBeNull();
+  await expect(button(owner.page, /^Vencidas/)).toHaveCount(0);
   await button(owner.page, 'Editar la ficha de Z. Ficha Flujo').click();
   await owner.page.getByLabel('Referencia (opcional)').fill('Tercer piso');
   await button(owner.page, 'Guardar ficha').click();
   await expect(owner.page.getByText('Ficha guardada.')).toBeVisible();
+  await expect(button(owner.page, 'Editar la ficha de Z. Ficha Flujo')).toBeFocused();
   await expect.poll(async () => (await readDocument(cardPath))?.reference).toBe('Tercer piso');
 
   await button(owner.page, 'Borrar la ficha de Z. Ficha Flujo').click();
   await button(owner.page, 'Borrar de la libreta').click();
-  await expect(owner.page.getByText('Ficha borrada.')).toBeVisible();
+  await expect(owner.page.getByText('Ficha borrada.').last()).toBeVisible();
   await expect.poll(() => readDocument(cardPath)).toBeNull();
   await expect(owner.page.getByText('La libreta está vacía.')).toBeVisible();
 
@@ -147,4 +180,37 @@ test('the owner edits and deletes a card in the book, and a driver cannot open i
   await expect(h1(driver.page, 'Esta parte no es para tu cuenta.')).toBeVisible();
   await expect(driver.page.getByText('Libreta')).toHaveCount(0);
   expect([owner, driver].flatMap((person) => person.errors)).toEqual([]);
+});
+
+test('an order of the app never offers the door nor the saved point, even with a card of its phone', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await approveShiftOf(shop, 'uno');
+  const customer = await customerOf(actors, shop, testInfo);
+  // A card of the same phone, with a point far from the pin of the order: an app order must not
+  // lead to it (PLAN 4.9: the customer typed that phone, nobody checked it was theirs).
+  const far = { lat: shop.plant.latitude + 0.003, lng: shop.plant.longitude + 0.003 };
+  await writeDocument(`distributors/${shop.id}/customers/${customer.account.phone}`, {
+    ...cardOf(shop, customer.account.phone, 'Z. Ficha Ajena', new Date()),
+    point: far,
+    pointBy: shop.founder.uid,
+    pointAt: new Date(Date.now() - 60_000),
+  });
+  const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  await sendOrderTo(customer.actor.page, shop);
+
+  await pendingCards(driver.page)
+    .first()
+    .getByRole('button', { name: /^Aceptar/ })
+    .click();
+  await button(driver.page, 'Voy en camino').click();
+  await button(driver.page, 'Llegué').click();
+  await expect(carrying(driver.page, 'Llegaste')).toBeVisible();
+  await expect(driver.page.getByRole('link', { name: /^Cómo llegar/ })).toHaveCount(1);
+  await expect(button(driver.page, /Estoy en la puerta/)).toHaveCount(0);
+  await expect(driver.page.getByRole('link', { name: new RegExp(SAVED_LINK) })).toHaveCount(0);
+  await expect(button(driver.page, /^Entregado/)).toBeVisible();
+  expect([customer.actor, driver].flatMap((person) => person.errors)).toEqual([]);
 });
