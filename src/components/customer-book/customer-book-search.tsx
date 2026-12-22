@@ -2,15 +2,14 @@ import { Search } from 'lucide-react';
 import { CHIP_CLASS } from '@/components/catalog/weight-choice';
 import { TextField } from '@/components/common/text-field';
 import { Panel } from '@/components/layout/page-header';
-import { PERUVIAN_MOBILE_DIGITS } from '@/domain/tenancy/contact';
 import { BOOK_COPY } from '@/features/customers/book-messages';
+import { searchDigitsOf } from '@/features/customers/search-digits';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
 // The chips are toggles that filter (aria-pressed), drawn like the chosen chip of a choice.
 const PRESSED =
   'aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:inset-ring-foreground';
-const NON_DIGITS = /\D/g;
 const FOCUS =
   'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid';
 
@@ -56,9 +55,8 @@ export function CustomerBookSearch(props: CustomerBookSearchProps) {
         type="search"
         inputMode="tel"
         autoComplete="off"
-        maxLength={PERUVIAN_MOBILE_DIGITS}
         value={query}
-        onChange={(event) => onQuery(event.target.value.replace(NON_DIGITS, ''))}
+        onChange={(event) => onQuery(searchDigitsOf(event.target.value))}
         hint={<span role="status">{isSearching ? BOOK_COPY.searching : BOOK_COPY.searchHint}</span>}
         trailing={
           <Search
