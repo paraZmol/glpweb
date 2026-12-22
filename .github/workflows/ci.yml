@@ -14,7 +14,7 @@ jobs:
   # Two jobs side by side: in one, check and every flow took up to 40 minutes, the limit.
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       # Actions are pinned to a commit, not to a tag somebody could move (docs/PLAN.md 2.11).
       # Each SHA is the commit its version tag pointed at in the official repository on
@@ -38,7 +38,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       # The same pinned actions as `check`: change both jobs together.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -69,3 +69,14 @@ jobs:
         env:
           E2E_EMULATORS: 'true'
           E2E_LANE: '1'
+      # A flow that fails only here (PLAN §11, 2026-12-22): its trace (steps, network, console,
+      # screenshots), kept 7 days. Only what the seeded emulators hold: invented data.
+      - if: ${{ !success() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: failed-flows
+          path: |
+            test-results/
+            test-results-1/
+          retention-days: 7
+          if-no-files-found: ignore

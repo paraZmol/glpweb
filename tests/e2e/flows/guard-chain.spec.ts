@@ -7,6 +7,7 @@ import {
   uniqueTag,
 } from '../support/emulator-admin';
 import { expectDeviceCleared } from '../support/device-storage';
+import { explainFailure, watchConsole } from '../support/screen-diagnosis';
 import { signInAs, signInHere } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 
@@ -70,6 +71,7 @@ for (const [profile, title] of PENDING_ACCEPTANCES) {
     page,
   }, testInfo) => {
     const account = await createTestAccount(uniqueTag(testInfo), { profile });
+    const consoleLines = watchConsole(page);
     await signInAs(page, account, '/aceptar-terminos');
     await expect(heading(page)).toHaveText(title);
     await expect(page.getByRole('checkbox', { name: TERMS_BOX })).not.toBeChecked();
@@ -91,17 +93,11 @@ for (const [profile, title] of PENDING_ACCEPTANCES) {
     await page.getByRole('checkbox', { name: PRIVACY_BOX }).check();
     await page.getByRole('button', { name: 'Aceptar y continuar' }).click();
 
-    // Failed once on GitHub only (2026-12-21) and never here, even with a slowed browser: if it
-    // happens again, the annotation says what the screen showed instead of /inicio.
+    // Failed on GitHub only (2026-12-21 and 2026-12-22: still on the acceptance after 15 s) and never
+    // here, even with a slowed browser: the error says what the screen and the console showed.
     await expect(page)
       .toHaveURL(/\/inicio$/)
-      .catch(async (error: Error) => {
-        const shown = await page
-          .locator('main')
-          .innerText()
-          .catch(() => '(no main)');
-        throw new Error(`${error.message}\nOn screen: ${shown.slice(0, 600)}`);
-      });
+      .catch(explainFailure(page, consoleLines));
     await expect(heading(page)).toContainText('Hola');
     expect(await readDocument(`users/${account.uid}`)).toMatchObject({
       terms: { version: CURRENT_TERMS },
