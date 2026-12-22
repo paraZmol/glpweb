@@ -272,7 +272,7 @@ test('a trial that ended leaves the search once the platform opens "Pruebas por 
   expect(admin.errors).toEqual([]);
 });
 
-test('the accounts with terms 0.9 accepted go through /aceptar-terminos and come back to their area', async ({
+test('the accounts with terms 0.10 accepted go through /aceptar-terminos and come back to their area', async ({
   actors,
 }, testInfo) => {
   const shop = await ownDistributor(uniqueTag(testInfo), {
@@ -284,12 +284,12 @@ test('the accounts with terms 0.9 accepted go through /aceptar-terminos and come
     [shop.person('central'), '/central'],
   ] as const) {
     await patchDocument(`users/${account.uid}`, {
-      terms: { version: '0.9', acceptedAt: new Date(Date.now() - 60_000) },
+      terms: { version: '0.10', acceptedAt: new Date(Date.now() - 60_000) },
     });
-    await deleteDocument(`users/${account.uid}/acceptances/terms-0.10`);
+    await deleteDocument(`users/${account.uid}/acceptances/terms-0.11`);
     const person = await actors.open(DESKTOP);
     await signInAs(person.page, account, '/aceptar-terminos');
-    await shot(person.page, `terms-010-${account === shop.founder ? 'owner' : 'central'}-1440`);
+    await shot(person.page, `terms-011-${account === shop.founder ? 'owner' : 'central'}-1440`);
     await person.page.getByRole('checkbox', { name: /Acepto los Términos y condiciones/ }).check();
     // Privacy is current: only the terms box exists, or both.
     const privacy = person.page.getByRole('checkbox', { name: /Leí la Política de privacidad/ });
@@ -297,7 +297,7 @@ test('the accounts with terms 0.9 accepted go through /aceptar-terminos and come
     await button(person.page, 'Aceptar y continuar').click();
     await expect(person.page).toHaveURL(new RegExp(`${area}$`));
     expect(await readDocument(`users/${account.uid}`)).toMatchObject({
-      terms: { version: '0.10' },
+      terms: { version: '0.11' },
     });
     expect(person.errors).toEqual([]);
   }

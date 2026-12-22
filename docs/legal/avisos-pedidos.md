@@ -93,7 +93,8 @@ Solo después se marca la casilla de arriba. Hecho en la pantalla el 2026-12-05.
 La libreta es de la distribuidora (responsable); Hornilla solo la aloja (encargada) [confirmar con
 un profesional]. Guardar a alguien va más allá de entregar el pedido de hoy, así que se pide su
 permiso de palabra y la casilla **sigue sin marcar**. **Ninguna de estas pantallas debe usarse con
-personas reales hasta publicar la privacidad 0.12 y los términos 0.11 (sección 11).**
+personas reales antes de que la privacidad 0.12 y los términos 0.11 estén publicados en la
+aplicación (en el código desde el 2026-12-21, sección 11) y revisados por un profesional (10.2).**
 
 **En el pedido por teléfono, si el número no está en la libreta.** El guion de la sección 3 sigue
 igual y, solo si la central quiere guardarlo, añade:
@@ -101,24 +102,24 @@ igual y, solo si la central quiere guardarlo, añade:
 6. Solo si dice que sí, se marca la casilla.
 
 - Casilla, sin marcar y nunca obligatoria: `Guardar en la libreta de clientes`.
-- Debajo, siempre visible: `Márcala solo si la persona dijo que sí después de oír que se guarda, para qué y que puede pedir que la borres. Si no, el pedido se registra igual y sus datos no quedan en la libreta.`
+- Debajo, siempre visible, una línea: `Márcala solo si la persona dijo que sí después de oír el texto.` (revisión del 2026-12-21, propuesta (a) de ux-reviewer).
+- Desplegable con el guion (punto 5), con el resumen `Leer a la persona antes de marcar`; dentro, después del guion: `Si no acepta, el pedido se registra igual y sus datos no quedan en la libreta.` El guion no puede quedar fuera de la vista de quien marca: si el desplegable está cerrado, la línea de arriba remite a él.
 - Si la persona dice que no, o no se le preguntó, la casilla queda sin marcar: no se insiste.
 
 **En el pedido por teléfono, si el número ya está en la libreta** (los campos se llenan solos):
-- `Este número está en la libreta. Pide a la persona que te diga su nombre y su dirección y compáralos: no los leas tú primero.` (evita que quien llama con un número ajeno se entere de dónde vive otra persona).
+- `Este número está en la libreta. Pídele su nombre y su dirección y compáralos; no se los leas tú.` (versión corta del 2026-12-21, propuesta (b) de ux-reviewer; evita que quien llama con un número ajeno se entere de dónde vive otra persona).
 - Si la persona corrige un dato y la casilla está marcada, se guarda lo nuevo. Si pide que la borren: `Bórrala desde la libreta al terminar la llamada.`
 
 **Pantalla de la libreta (titular y central).**
 - Encabezado: `Libreta de clientes de [Distribuidora]. Solo para quien aceptó que lo guardes. La ven el titular y la central; el repartidor ve solo la ficha del pedido que lleva. Si alguien te pide corregir o borrar sus datos, hazlo ese mismo día.`
 - Junto a los campos: `Anota solo lo necesario para entregar. No escribas DNI, correo, deudas ni opiniones sobre la persona.` (la referencia es texto libre: «moroso» o «agresivo» no van ahí).
-- Ficha sin pedidos hace más de un año (cuando exista el dato, sección 11): `Sin pedidos desde [fecha]. Si ya no te pide, bórrala.`
+- Ficha sin pedidos hace más de un año (dato `lastOrderAt`, sección 11): `Sin pedidos desde [fecha]. Si ya no te pide, bórrala.`
 - Borrar: `¿Borrar a [nombre] de la libreta?` / `Se borran su nombre, su dirección, su referencia y el punto de su puerta. Sus pedidos no cambian.` / botón `Borrar de la libreta` / después `Ficha borrada.` Una ficha creada en la puerta sin nombre se muestra con su número en grupos de tres cifras.
 - Si un mapa o la búsqueda de direcciones aparecen en la ficha: `La búsqueda envía lo que escribes a OpenStreetMap. Escribe solo la dirección, sin nombres.`
 
 **Repartidor, en la puerta** (pedido suyo en `arrived`).
-- Antes del primer uso, al tocar el botón y antes de pedir el permiso: `Para guardar esta puerta, Hornilla toma una sola vez la ubicación de tu celular. No se guarda tu recorrido. Si no la das, la entrega sigue igual.`
-- Botón `Estoy en la puerta: guardar este punto`; debajo: `Úsalo solo frente a la puerta de este cliente. [Distribuidora] lo usará para sus próximas entregas.` Después: `Punto guardado.`
-- **Solo debe ofrecerse si la ficha ya existe** (la persona aceptó la libreta). Hoy las reglas dejan crearla desde la puerta: ver sección 11, punto 1.
+- Botón `Estoy en la puerta: guardar este punto`, de un solo toque (revisión del 2026-12-21, propuesta (c) de ux-reviewer). Debajo, siempre visible antes de tocarlo: `Úsalo solo frente a la puerta de este cliente. Hornilla toma una sola vez la ubicación de tu celular para guardarla; no se guarda tu recorrido. Si no la das, la entrega sigue igual.` Después: `Punto guardado.` La explicación queda así antes del permiso del navegador sin guardar en el celular que ya se vio (no hace falta declarar nada nuevo en cookies). La frase `[Distribuidora] lo usará para sus próximas entregas` puede ir en la confirmación: `Punto guardado. [Distribuidora] lo usará para sus próximas entregas.`
+- **Solo se ofrece si la ficha ya existe** (la persona aceptó la libreta): las reglas lo exigen desde el 2026-12-21 (sección 11, punto 1).
 - `Cómo llegar al punto guardado` sigue el aviso de la sección 6 (abre la app de mapas del celular con ese punto).
 
 ## 4. Cancelar y sus motivos
@@ -399,9 +400,26 @@ ya la mostraba a la central y la Política de privacidad (fila «Estado de la di
 5. Las demás pantallas de la oficina conservan `…hasta regularizar el plan.`, que con la prueba
    terminada (sin plan nunca contratado) suena a deuda. Propuesta: `…hasta activar el plan.`
 
-## 11. Libreta y buscador con mapa: cambios pendientes en los documentos (pasos 4.8 y 4.9, revisión del 2026-12-21)
+## 11. Libreta y buscador con mapa: cambios en los documentos (pasos 4.8 y 4.9, revisión del 2026-12-21)
 
-**No aplicados**: cambiar `privacidad.md` o `terminos.md` exige versión nueva, una edición en
+**Aplicados el 2026-12-21** (rama `fase-4/libreta-clientes`): privacidad 0.12, términos 0.11 y
+cookies 0.9, con sus ediciones, constantes, listas de las reglas, semilla y tests; las versiones
+anteriores dejan de poder aceptarse. Los textos publicados describen la app con las dos ramas
+(`fase-4/libreta-clientes` y `fase-4/buscador-direccion`) unidas; si una se une sin la otra, los
+documentos prometen algo que no está (el buscador con dirección y mapa, o la libreta). Además de lo
+de abajo, se añadió: el texto de la dirección elegida que el buscador guarda en el dispositivo
+(`label` de `hornilla.lastLocation`, hasta 160 caracteres, más preciso que el punto redondeado), que
+la caché de búsquedas solo vive en la memoria de la pestaña, el autocompletar del navegador en el
+campo de dirección, y "Cómo llegar al punto guardado". Los puntos 1 a 3 de abajo ya están en el
+código (PLAN §11, 2026-12-21).
+
+**Fichas antiguas sin constancia** (rules-breaker, 2026-12-21): `consentBy` y `consentAt` solo se
+escriben al crear la ficha; una ficha creada antes, sin ellos, no puede recibirlos con una edición.
+Para que tenga constancia hay que borrarla y crearla de nuevo, preguntando otra vez a la persona.
+Hoy solo existen fichas de prueba; si alguna vez se importa una libreta o se migra una ficha vieja,
+vale lo mismo: sin constancia no hay prueba del permiso [confirmar con un profesional].
+
+Texto original de la revisión: cambiar `privacidad.md` o `terminos.md` exige versión nueva, una edición en
 `src/domain/legal/text-editions.ts`, la constante de `versions.ts` y la lista de
 `firebase/firestore.rules`, y deja de poder aceptarse la versión anterior (reaceptación). Lo hace
 quien construye, en el mismo cambio que las pantallas, con este texto. `cookies.md` no se acepta,
@@ -437,6 +455,12 @@ Correcciones de código que pide esta revisión (para quien construye):
 - §7: `Si una distribuidora te guardó en su libreta, pídele que corrija o borre tus datos (te los borra al momento desde la aplicación). También puedes pedirlo a [correo de contacto]: lo trasladamos a la distribuidora [confirmar con un profesional si Hornilla debe borrarla directamente].`
 
 **Términos 0.11**, sección de la distribuidora (junto a §5 punto 7, pedidos por teléfono): `La distribuidora puede guardar en Hornilla una libreta de quienes le piden por teléfono. Antes de guardar a alguien le pide permiso y le dice para qué, quién lo ve, cuánto se conserva y que puede pedir el borrado; no guarda a quien no aceptó, borra o corrige a quien se lo pida y no anota más que lo necesario para entregar. Es responsable de esa libreta [y de inscribirla donde la ley lo pida: confirmar con un profesional]; Hornilla solo la guarda por su cuenta, no la usa para otro fin y no la entrega a terceros salvo a los proveedores de la Política de privacidad §5.`
+
+**Textos cortos del buscador de la portada (4.8, revisión del 2026-12-21)**, en
+`src/components/finder/address-question.tsx` de `fase-4/buscador-direccion`:
+- Línea bajo el campo: `Buscamos tu dirección en OpenStreetMap. No enviamos tu nombre ni tu cuenta.` (propuesta (d) de ux-reviewer aceptada en parte: se acorta, pero se nombra a OpenStreetMap; "un servicio de mapas" esconde al tercero que recibe el texto en el momento en que se escribe).
+- `Más sobre privacidad`, tercer párrafo: `El punto que elijas, y la dirección si la buscaste, quedan solo en este dispositivo, no en tu cuenta, hasta 30 días o hasta que cierres sesión o toques «Olvidar esta ubicación».`
+- Los otros dos párrafos y `FINDER_GEOLOCATION_FAILURE_TEXT` quedan como están.
 
 **Cookies 0.9**: en la copia local de quien trabaja en una distribuidora, añadir `si eres titular o central, las fichas de la libreta de clientes que abriste (nombre, celular, dirección y punto de su puerta); si eres repartidor, la ficha del pedido que llevaste`, y en el párrafo del mapa: el mapa aparece también en el buscador de la portada (4.8), el pedido por teléfono y la libreta, y tampoco guarda nada. La caché de búsquedas de `src/lib/map/address-search.ts` vive solo en la memoria de la pestaña: no se declara como almacenamiento.
 

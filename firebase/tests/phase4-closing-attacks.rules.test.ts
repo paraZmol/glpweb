@@ -854,17 +854,17 @@ describe('7. versions of the legal texts that no longer count', () => {
     return batch.commit();
   }
 
-  it('control: a new profile accepts terms 0.10 and privacy 0.11', async () => {
-    await assertSucceeds(signUp('newcomer', { terms: '0.10', privacy: '0.11' }));
+  it('control: a new profile accepts terms 0.11 and privacy 0.12', async () => {
+    await assertSucceeds(signUp('newcomer', { terms: '0.11', privacy: '0.12' }));
   });
 
   it.each([
-    { terms: '0.9', privacy: '0.11' },
-    { terms: '0.10', privacy: '0.10' },
-    { terms: '0.10', privacy: '0.9' },
+    { terms: '0.10', privacy: '0.12' },
     { terms: '0.11', privacy: '0.11' },
-    { terms: '0.1', privacy: '0.11' },
-    { terms: '0.10 ', privacy: '0.11' },
+    { terms: '0.11', privacy: '0.10' },
+    { terms: '0.12', privacy: '0.12' },
+    { terms: '0.1', privacy: '0.12' },
+    { terms: '0.11 ', privacy: '0.12' },
   ])('refuses a new profile with terms $terms and privacy $privacy', async (versions) => {
     await assertFails(signUp('newcomer', versions));
   });

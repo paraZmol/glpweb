@@ -306,7 +306,7 @@ const OLD = { version: '0.1', acceptedAt: new Date(Date.now() - 60_000) };
 
 for (const [terms, privacy] of [
   ['0.0', '0.0'],
-  ['0.9', '0.10'],
+  ['0.10', '0.11'],
 ]) {
   test(`a driver on terms ${terms} and privacy ${privacy} goes through the new ones and lands on /reparto`, async ({
     actors,
@@ -344,8 +344,8 @@ for (const [terms, privacy] of [
     await expect(page).toHaveURL(/\/reparto$/);
     await expect(h1(page, /./)).toBeVisible();
     expect(await readDocument(`users/${uno.uid}`)).toMatchObject({
-      terms: { version: '0.10' },
-      privacy: { version: '0.11' },
+      terms: { version: '0.11' },
+      privacy: { version: '0.12' },
     });
     expect(driver.errors).toEqual([]);
   });

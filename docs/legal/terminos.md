@@ -1,6 +1,6 @@
 # Términos y condiciones de Hornilla
 
-> **BORRADOR v0.10 (2026-12-21) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.11 (2026-12-21) — pendiente de revisión por un profesional antes del lanzamiento.**
 > Los datos entre corchetes se completan cuando exista la razón social. Este texto se muestra en
 > la aplicación marcado como borrador en revisión (paso 2.7 del plan) y su número de versión queda
 > registrado con cada aceptación. Mientras queden corchetes en la sección 1 no debe registrarse a
@@ -13,9 +13,10 @@
 > Hornilla al público se publicará una versión revisada por un profesional y se pedirá aceptarla
 > de nuevo para seguir usando la aplicación. Hoy la aplicación permite ingresar con una cuenta de
 > Google, guardar direcciones de entrega, registrar una distribuidora, buscar las distribuidoras
-> que llegan a un punto y ver su página con sus productos y precios. El personal de una
+> que llegan a una dirección o un punto y ver su página con sus productos y precios. El personal de una
 > distribuidora puede además registrar sus vehículos, llevar su stock de planta, crear
-> promociones, anotar los pedidos que le hacen por teléfono, aprobar la salida de sus repartidores
+> promociones, anotar los pedidos que le hacen por teléfono, llevar una libreta de quienes le
+> piden por teléfono y aceptan que los guarde, aprobar la salida de sus repartidores
 > y seguir cada pedido hasta su entrega. Los clientes todavía no pueden hacer pedidos desde la
 > aplicación: cuando puedan, funcionará como dicen las secciones 4 y 5. El seguimiento del
 > repartidor en el mapa todavía no funciona (sección 6).
@@ -173,6 +174,14 @@ Nada de lo anterior limita los derechos que la ley reconoce a los consumidores.
 7. La distribuidora puede anotar en Hornilla los pedidos que le hacen por teléfono, también de
    personas sin cuenta. Es ella quien le dice a esa persona el precio y el tiempo estimado y quien
    le avisa de que anota sus datos para entregarle el pedido.
+   La distribuidora puede guardar en Hornilla una libreta de quienes le piden por teléfono. Antes
+   de guardar a alguien le pide permiso y le dice para qué, quién lo ve, cuánto se conserva y que
+   puede pedir el borrado; no guarda a quien no aceptó, borra o corrige a quien se lo pida y no
+   anota más que lo necesario para entregar. Su repartidor solo puede guardar el punto de la puerta
+   de quien ya está en la libreta, frente a esa puerta y en un pedido por teléfono que lleva. La
+   distribuidora es responsable de esa libreta [y de inscribirla donde la ley lo pida: confirmar
+   con un profesional]; Hornilla solo la guarda por su cuenta, no la usa para otro fin y no la
+   entrega a terceros salvo a los proveedores de la Política de privacidad, sección 5.
 8. Con un pedido entregado, el cliente con cuenta puede calificar, una sola vez y si quiere, cómo lo
    trató la persona que se lo llevó. La calificación la ven solo ese cliente y los titulares y la
    central de esa distribuidora; no se publica, y ningún repartidor la ve ni sabe quién la puso. Lo
@@ -202,8 +211,11 @@ Nada de lo anterior limita los derechos que la ley reconoce a los consumidores.
 
 ## 6. Ubicación
 Para mostrar qué distribuidoras llegan hasta ti, la aplicación usa el punto que le des: la
-ubicación de tu dispositivo, solo si tocas "Usar mi ubicación" y lo permites, o unas coordenadas
-escritas a mano. Ese punto se queda en tu dispositivo. La dirección de entrega de un pedido (la
+dirección que buscas y eliges, el punto que marcas en el mapa, la ubicación de tu dispositivo,
+solo si tocas "Usar mi ubicación" y lo permites, o unas coordenadas escritas a mano. Ese punto, y
+la dirección que elegiste, se quedan en tu dispositivo; la búsqueda y el mapa los da un tercero,
+OpenStreetMap, que recibe lo que escribes y la zona que miras. Hornilla no garantiza que la
+búsqueda encuentre tu dirección ni que el punto sea exacto: revísalo antes de usarlo. La dirección de entrega de un pedido (la
 que eliges entre tus direcciones o la que dictas por teléfono) la ven la distribuidora y, mientras
 lleva tu pedido, su repartidor. El seguimiento del repartidor en el mapa todavía no funciona;
 cuando exista, usará su ubicación solo durante su jornada. El detalle está en la Política de
@@ -298,6 +310,7 @@ requieren aceptación para seguir usándola.
 Estos términos se rigen por las leyes de la República del Perú.
 
 ## Historial de cambios
+- 0.11 (2026-12-21): pasos 4.8 y 4.9 del plan (sustituye a la 0.10, que deja de poder aceptarse). Sección 5, punto 7: la libreta de clientes de la distribuidora (permiso previo de cada persona, lo que debe decirle, borrar o corregir a pedido, solo lo necesario, el repartidor solo pone el punto de quien ya está en la libreta, y que la distribuidora responde por ella mientras Hornilla solo la guarda). Sección 6: el punto también sale de buscar la dirección o del mapa, la dirección elegida se queda en el dispositivo, OpenStreetMap recibe lo que se escribe y la zona del mapa, y el punto debe revisarse. La nota inicial nombra la libreta.
 - 0.10 (2026-12-21): fase 9 del plan (activación del plan y avisos; sustituye a la 0.9, que deja de poder aceptarse). Sección 10: el pago pendiente del plan contratado es una tercera causa de solo lectura, con las mismas consecuencias que el fin de la prueba y la suspensión, y ocurre en el momento en que Hornilla lo marca; el aviso en la pantalla de inicio del panel a titulares y central (desde 7 días antes del fin de la prueba, con la prueba terminada o con un pago pendiente), solo dentro de la aplicación; Hornilla activa el plan y marca o quita el pago pendiente a mano, sin cobros automáticos ni medios de pago guardados; el aviso previo a marcar un pago pendiente queda por definir. Corrige quién ve la situación de la distribuidora con Hornilla: todo su personal (la 0.9 decía «solo quien registró la distribuidora», en contra de la Política de privacidad); el RUC, la razón social y el registro de Osinergmin siguen viéndolos solo quien la registró y la administración de Hornilla.
 - 0.9 (2026-12-16): fase 5 del plan (jornada, cobro y liquidación; sustituye a la 0.8, que deja de poder aceptarse; antes estos cambios figuraban dentro de la 0.8). Sección 5, punto 10: el número de Yape o Plin de la distribuidora, que Hornilla no comprueba, el pago directo a ella y que Hornilla no emite comprobante (se pide a la distribuidora). Sección 10: la jornada y la liquidación son registros internos, quién los ve, que el titular puede corregir los kilometrajes al liquidar (se guardan el declarado y el final) y que lo que la distribuidora haga con ellos respecto de su personal lo decide y responde ella.
 - 0.8 (2026-12-13): decisiones del usuario del 2026-12-13 (pasos 4.2, 4.4 y 4.6 del plan). La nota
