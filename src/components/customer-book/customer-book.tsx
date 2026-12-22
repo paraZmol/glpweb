@@ -84,8 +84,10 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
           query={query}
           onQuery={(next) => {
             setQuery(next);
-            // Another whole number is another person: the card open before closes.
+            // Another whole number is another person: the card open before closes. A whole number
+            // is looked up in the whole book, so "Vencidas" goes off rather than stay lit over it.
             const nextPhone = customerIdOf(next);
+            if (nextPhone) setOnlyExpired(false);
             if (open && nextPhone && nextPhone !== open.phone) setOpen(null);
           }}
           isSearching={phone !== null && found.status === 'loading'}
