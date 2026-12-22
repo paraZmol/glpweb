@@ -279,7 +279,7 @@ test('with many cards the editor at 1440 scrolls on its own and «Guardar ficha�
   expect(await scrolled()).toBe(before);
 });
 
-// Last walk before merging 4.8 and 4.9 (2026-12-22).
+// Last walk before merging 4.8 and 4.9 (2026-12-22); its five findings were fixed the same day.
 
 test('nobody outside the office of A writes or deletes a card with a modified client', async ({
   actors,
@@ -343,11 +343,6 @@ test('another account in the same tab sees nothing of the book of the one before
 });
 
 test('saving a card with no name takes the person to the name', async ({ actors }, testInfo) => {
-  test.fail(
-    true,
-    'role-walker 2026-12-22 (MEDIO): the error is written at the top of the form, out of sight, ' +
-      'and «Guardar ficha» looks like it does nothing',
-  );
   const shop = await ownShop(testInfo);
   const central = await actors.open(PHONE);
   await signInAs(central.page, shop.person('central'), '/central');
@@ -361,15 +356,34 @@ test('saving a card with no name takes the person to the name', async ({ actors 
   await expect(central.page.getByText('Completa este dato.')).toBeAttached();
 
   await expect(central.page.getByLabel('Nombre')).toBeFocused({ timeout: 3_000 });
+  await expect.poll(() => isInPlainView(central.page.getByLabel('Nombre'))).toBe(true);
+});
+
+test('saving a new card with nothing done says every miss at once, from the name', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const central = await actors.open(PHONE);
+  await signInAs(central.page, shop.person('central'), '/central');
+  await stubMapServices(central.page);
+  await central.page.goto('/central/pedidos');
+  await button(central.page, 'Libreta').click();
+  await central.page.getByRole('searchbox').fill(PHONE_NUMBER);
+  await button(central.page, 'Crear ficha').click();
+
+  await button(central.page, 'Guardar ficha').click();
+
+  const name = central.page.getByLabel('Nombre');
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  const box = central.page.getByLabel('Guardar en la libreta de clientes');
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expect.poll(() => isInPlainView(name)).toBe(true);
 });
 
 test('«Vencidas» does not stay pressed over a card that is not expired', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'role-walker 2026-12-22 (BAJO): the search by nine digits ignores the filter, which stays lit',
-  );
   const shop = await ownShop(testInfo);
   await writeCard(shop);
   const old = new Date(Date.now() - 400 * 86_400_000);
@@ -403,10 +417,6 @@ test('«Vencidas» does not stay pressed over a card that is not expired', async
 test('after saving the door point its link and its button say so without a reload', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'role-walker 2026-12-22 (BAJO): «Cómo llegar al punto guardado» only shows after a reload',
-  );
   const shop = await ownShop(testInfo);
   await approveShiftOf(shop, 'uno');
   await writeCard(shop);
@@ -429,10 +439,6 @@ test('after saving the door point its link and its button say so without a reloa
 test('the door button still says what it is while it counts down after a reload', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'role-walker 2026-12-22 (BAJO): the button reads only «Disponible en 25 s», available what?',
-  );
   const shop = await ownShop(testInfo);
   await approveShiftOf(shop, 'uno');
   await writeCard(shop);
@@ -474,10 +480,6 @@ test('at 360x640 the refusal of the GPS is read whole above the delivery bar', a
 test('at 360x640, with a long address, the refusal of the GPS is still read whole', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'role-walker 2026-12-22 (BAJO): the last line of the refusal falls behind the delivery bar',
-  );
   const shop = await ownShop(testInfo);
   await approveShiftOf(shop, 'uno');
   await writeCard(shop);
