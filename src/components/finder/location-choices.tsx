@@ -14,6 +14,8 @@ import { AddressResults, MapBones, PointPicker } from './finder-downloads';
 const WHY =
   'Tu ubicación se usa solo para ver qué distribuidoras llegan hasta ti. Queda en este dispositivo, no en tu cuenta.';
 
+const LOCATING = 'Buscando tu ubicación…';
+
 type LocationChoicesProps = {
   delivery: DeliveryLocation;
   lookup: AddressLookup;
@@ -82,16 +84,22 @@ export function LocationChoices({
             {FINDER_GEOLOCATION_FAILURE_TEXT[locateState.reason]}
           </InlineAlert>
         )}
-        <Button
-          variant="line"
-          aria-describedby={whyId}
-          loading={showsSearching}
-          loadingLabel="Buscando tu ubicación…"
-          onClick={isLocating ? undefined : locate}
-        >
-          <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
-          Usar mi ubicación
-        </Button>
+        <div className="flex flex-col gap-1">
+          <Button
+            variant="line"
+            aria-describedby={whyId}
+            loading={showsSearching}
+            loadingLabel={LOCATING}
+            onClick={isLocating ? undefined : locate}
+          >
+            <LocateFixed aria-hidden="true" strokeWidth={ICON_STROKE} />
+            Usar mi ubicación
+          </Button>
+          {/* The ring alone says nothing: the search of the GPS can take seconds. */}
+          <p role="status" className="text-center text-sm font-semibold">
+            {showsSearching ? LOCATING : ''}
+          </p>
+        </div>
         <Button
           variant="quiet"
           className="self-start px-2"
