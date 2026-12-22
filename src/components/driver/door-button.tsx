@@ -48,8 +48,8 @@ export function DoorButton({
       disabled={isRunning || isOff}
       focusableWhenDisabled={isRunning || isOff}
       aria-busy={isRunning || undefined}
-      // The countdown is a timer, which lends no name to the button: it is said here.
-      aria-label={isWaiting && !isRunning ? waiting : undefined}
+      // The countdown is a timer, which lends no name to the button: the name says both.
+      aria-label={isWaiting && !isRunning ? `${DOOR_COPY.button}. ${waiting}` : undefined}
       aria-describedby={describedBy}
       onClick={onTake}
     >
@@ -57,13 +57,15 @@ export function DoorButton({
       <span className="grid">
         <span className={cn(LAYER, isRunning && 'invisible')}>
           <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
-          {isWaiting ? (
-            <span role="timer" className="tabular-nums">
-              {waiting}
-            </span>
-          ) : (
-            DOOR_COPY.button
-          )}
+          {/* While it waits it still says what it is; the countdown goes under its name. */}
+          <span className="flex flex-col items-center">
+            {DOOR_COPY.button}
+            {isWaiting && (
+              <span role="timer" className="text-base font-semibold tabular-nums">
+                {waiting}
+              </span>
+            )}
+          </span>
         </span>
         <span className={cn(LAYER, !isRunning && 'invisible')}>
           <LoaderCircle aria-hidden="true" className="animate-spin" strokeWidth={ICON_STROKE} />

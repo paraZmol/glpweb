@@ -306,7 +306,7 @@ test('the door: axe while searching, asking and counting down; where the focus g
   await page.keyboard.press('Enter');
   await expect(page.locator('[aria-busy="true"]')).toBeVisible();
   // Its name follows its face: searching, then the wait before the next point.
-  const doorAnyFace = button(page, /^(Estoy en la puerta|Buscando tu ubicación|Disponible en)/);
+  const doorAnyFace = button(page, /^(Estoy en la puerta|Buscando tu ubicación)/);
   await expect(doorAnyFace, 'searching, the button keeps the focus').toBeFocused();
   await expectNoViolationsEverywhere(page, 'the door searching the GPS');
   await page.setViewportSize(PHONE.viewport);
@@ -328,7 +328,7 @@ test('the door: axe while searching, asking and counting down; where the focus g
   await page.keyboard.press('Enter');
   await expect(page.getByRole('timer')).toBeVisible();
   await expect(doorAnyFace, 'saved, the focus is on the button that counts down').toBeFocused();
-  await expect(button(page, /^Disponible en/)).toBeVisible();
+  await expect(button(page, /^Estoy en la puerta.*Disponible en/)).toBeVisible();
   await expectNoViolationsEverywhere(page, 'the door counting down');
   expect(driver.errors).toEqual([]);
 });
