@@ -54,19 +54,19 @@ export interface CustomerCard {
 export const CARD_RETENTION_MONTHS = 12;
 
 /**
- * Whether the card went `CARD_RETENTION_MONTHS` calendar months without orders, counted from
- * `lastOrderAt` (or `updatedAt` on a card without it). No server deletes it: the book marks it
- * and the office deletes it. A card with neither date is not judged.
+ * Since when the card has no orders, if that is `CARD_RETENTION_MONTHS` calendar months or more,
+ * counted from `lastOrderAt` (or `updatedAt` on a card without it); else null. No server deletes
+ * it: the book marks it and the office deletes it. A card with neither date is not judged.
  */
-export function isExpiredCard(
+export function expiredSinceOf(
   card: Pick<CustomerCard, 'lastOrderAt' | 'updatedAt'>,
   now: Date,
-): boolean {
+): Date | null {
   const since = card.lastOrderAt ?? card.updatedAt;
-  if (since === null) return false;
+  if (since === null) return null;
   const expiresAt = new Date(since);
   expiresAt.setUTCMonth(expiresAt.getUTCMonth() + CARD_RETENTION_MONTHS);
-  return now >= expiresAt;
+  return now >= expiresAt ? since : null;
 }
 
 /** What the office saves; texts already trimmed, empty optional texts as null. */

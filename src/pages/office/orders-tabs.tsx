@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 export type OrdersTab = 'orders' | 'ratings' | 'blocked' | 'book';
@@ -10,6 +9,14 @@ const TABS: readonly { id: OrdersTab; label: string }[] = [
   { id: 'book', label: 'Libreta' },
 ];
 
+/**
+ * On a narrow phone the row scrolls: the chosen tab is brought into view. One function for every
+ * render, so React calls it only when the ref moves to another tab (or the row mounts).
+ */
+function scrollIntoRow(tab: HTMLButtonElement | null) {
+  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 type OrdersTabsProps = {
   value: OrdersTab;
   onChange: (tab: OrdersTab) => void;
@@ -20,12 +27,6 @@ type OrdersTabsProps = {
  * this distributor blocked, or its book of customers (PLAN 4.9).
  */
 export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
-  const activeRef = useRef<HTMLButtonElement>(null);
-  // On a narrow phone the row scrolls: the chosen tab is always brought into view.
-  useEffect(
-    () => activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
-    [value],
-  );
   return (
     <div className="relative -mx-4 sm:mx-0">
       <div
@@ -36,7 +37,7 @@ export function OrdersTabs({ value, onChange }: OrdersTabsProps) {
         {TABS.map((tab) => (
           <button
             key={tab.id}
-            ref={tab.id === value ? activeRef : undefined}
+            ref={tab.id === value ? scrollIntoRow : undefined}
             type="button"
             aria-pressed={tab.id === value}
             onClick={() => onChange(tab.id)}

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bookCardOfPhoneOrder,
   canKeepCustomerBook,
+  expiredSinceOf,
   CARD_RETENTION_MONTHS,
   CUSTOMER_ADDRESS_MAX_LENGTH,
   CUSTOMER_NAME_MAX_LENGTH,
@@ -12,7 +13,6 @@ import {
   customerIdOf,
   formOfCard,
   isCustomerId,
-  isExpiredCard,
   isPinMovedFrom,
   pointChangeOf,
   prepareCustomerCard,
@@ -192,24 +192,24 @@ describe('isPinMovedFrom', () => {
   });
 });
 
-describe('isExpiredCard', () => {
+describe('expiredSinceOf', () => {
   const lastOrderAt = new Date('2026-01-31T12:00:00Z');
 
   it(`expires ${CARD_RETENTION_MONTHS} calendar months after the last order, not before`, () => {
     const card = { lastOrderAt, updatedAt: null };
-    expect(isExpiredCard(card, new Date('2027-01-31T11:59:59Z'))).toBe(false);
-    expect(isExpiredCard(card, new Date('2027-01-31T12:00:00Z'))).toBe(true);
+    expect(expiredSinceOf(card, new Date('2027-01-31T11:59:59Z'))).toBeNull();
+    expect(expiredSinceOf(card, new Date('2027-01-31T12:00:00Z'))).toEqual(lastOrderAt);
   });
 
   it('counts from the last edit on a card older than lastOrderAt, and never judges no date', () => {
     const now = new Date('2027-02-01T00:00:00Z');
-    expect(isExpiredCard({ lastOrderAt: null, updatedAt: lastOrderAt }, now)).toBe(true);
-    expect(isExpiredCard({ lastOrderAt: null, updatedAt: null }, now)).toBe(false);
+    expect(expiredSinceOf({ lastOrderAt: null, updatedAt: lastOrderAt }, now)).toEqual(lastOrderAt);
+    expect(expiredSinceOf({ lastOrderAt: null, updatedAt: null }, now)).toBeNull();
   });
 
   it('is renewed by a later order', () => {
     const card = { lastOrderAt: new Date('2026-12-01T12:00:00Z'), updatedAt: lastOrderAt };
-    expect(isExpiredCard(card, new Date('2027-02-01T00:00:00Z'))).toBe(false);
+    expect(expiredSinceOf(card, new Date('2027-02-01T00:00:00Z'))).toBeNull();
   });
 });
 

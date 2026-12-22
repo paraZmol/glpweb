@@ -18,6 +18,9 @@ export type BookRows = {
   now: Date;
   /** The phone of the card open in the editor, if any. */
   openPhone: string | null;
+  /** The phone of the card whose editor just closed: its "Editar" takes the focus back. */
+  focusPhone: string | null;
+  onFocused: () => void;
   onEdit: (card: CustomerCard) => void;
   onRemoved: () => void;
 };
@@ -47,7 +50,8 @@ function emptyCopy({ phone, digits }: CustomerBookListProps['search']) {
 }
 
 /** The cards of the book (latest first), with what to say when there are none. */
-export function CustomerBookList({ cards, search, onCreate, ...rows }: CustomerBookListProps) {
+export function CustomerBookList(props: CustomerBookListProps) {
+  const { cards, search, onCreate, openPhone, focusPhone, ...rows } = props;
   const isOnline = useOnlineStatus();
   if (cards.status === 'error') {
     const isOffline = !isOnline || cards.error instanceof OfflineError;
@@ -96,7 +100,8 @@ export function CustomerBookList({ cards, search, onCreate, ...rows }: CustomerB
           <CustomerCardRow
             key={card.id}
             card={card}
-            isOpen={rows.openPhone === card.phone}
+            isOpen={openPhone === card.phone}
+            takesFocus={focusPhone === card.phone}
             {...rows}
           />
         ))}

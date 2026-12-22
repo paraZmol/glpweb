@@ -1,15 +1,13 @@
-import { Search } from 'lucide-react';
-import { useState } from 'react';
-import { TextField } from '@/components/common/text-field';
+import { useCallback, useState } from 'react';
 import { Panel } from '@/components/layout/page-header';
-import { type CustomerCard, customerIdOf } from '@/domain/customers/customer-book';
+import { type CustomerCard, customerIdOf, expiredSinceOf } from '@/domain/customers/customer-book';
 import type { OfficeActor } from '@/features/customers/block-actions';
 import { BOOK_COPY } from '@/features/customers/book-messages';
 import { useCustomerCard, useCustomerCards } from '@/features/customers/use-customer-book';
-import { ICON_STROKE } from '@/lib/icons';
 import type { ReloadableResource } from '@/lib/use-async-resource';
 import { cn } from '@/lib/utils';
 import { CustomerBookList } from './customer-book-list';
+import { CustomerBookSearch } from './customer-book-search';
 import { CustomerCardEditor } from './customer-card-editor';
 
 type CustomerBookProps = {
@@ -22,14 +20,21 @@ type CustomerBookProps = {
 /** What the editor holds: a stored card, or the phone of a card to create. */
 type Open = { card: CustomerCard | null; phone: string };
 
-const NON_DIGITS = /\D/g;
-
 /** The one card of a whole phone, as a list of none or one. */
 function asList(
   found: ReloadableResource<CustomerCard | null>,
 ): ReloadableResource<CustomerCard[]> {
   if (found.status !== 'ready') return found;
   return { ...found, data: found.data ? [found.data] : [] };
+}
+
+/** Only the cards a year without orders, when the filter "Vencidas" is on. */
+function onlyExpiredOf(
+  page: ReloadableResource<CustomerCard[]>,
+  now: Date,
+): ReloadableResource<CustomerCard[]> {
+  if (page.status !== 'ready') return page;
+  return { ...page, data: page.data.filter((card) => expiredSinceOf(card, now) !== null) };
 }
 
 /**
@@ -40,24 +45,38 @@ function asList(
 export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Open | null>(null);
+  const [onlyExpired, setOnlyExpired] = useState(false);
+  // The card whose editor just closed: its "Editar" takes the focus back.
+  const [focusPhone, setFocusPhone] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   const page = useCustomerCards(distributor.id);
   const found = useCustomerCard(distributor.id, query);
   const phone = customerIdOf(query);
+  const expired = onlyExpiredOf(page, now);
+  const expiredCount = expired.status === 'ready' ? expired.data.length : 0;
+  const isOnlyExpired = onlyExpired && expiredCount > 0;
+  const onFocused = useCallback(() => setFocusPhone(null), []);
   const reload = () => {
     page.reload();
     found.reload();
   };
-  const close = () => setOpen(null);
+  // Back to the list: the focus returns to the row of the card (none to return to when nothing
+  // was created).
+  const close = (isSaved: boolean) => {
+    if (open && (open.card || isSaved)) setFocusPhone(open.phone);
+    setOpen(null);
+  };
   const rows = {
     distributorId: distributor.id,
     actor,
     canWrite,
     now,
     openPhone: open?.phone ?? null,
+    focusPhone,
+    onFocused,
     onEdit: (card: CustomerCard) => setOpen({ card, phone: card.phone }),
     onRemoved: () => {
-      if (open) close();
+      if (open) setOpen(null);
       reload();
     },
   };
@@ -65,33 +84,19 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_30rem] lg:items-start lg:gap-6">
       <div className={cn('flex min-w-0 flex-col gap-4', open && 'max-lg:hidden')}>
-        <Panel dense className="flex flex-col gap-4">
-          <div>
-            <h2 className="text-xl font-extrabold">{BOOK_COPY.heading(distributor.name)}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{BOOK_COPY.lead}</p>
-          </div>
-          <TextField
-            label={BOOK_COPY.searchLabel}
-            name="bookSearch"
-            type="search"
-            inputMode="tel"
-            autoComplete="off"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            hint={BOOK_COPY.searchHint}
-            trailing={
-              <Search
-                aria-hidden="true"
-                className="mr-3 size-5 text-muted-foreground"
-                strokeWidth={ICON_STROKE}
-              />
-            }
-          />
-        </Panel>
+        <CustomerBookSearch
+          distributorName={distributor.name}
+          query={query}
+          onQuery={setQuery}
+          isSearching={phone !== null && found.status === 'loading'}
+          expiredCount={expiredCount}
+          onlyExpired={isOnlyExpired}
+          onOnlyExpired={setOnlyExpired}
+        />
         <CustomerBookList
           {...rows}
-          cards={phone ? asList(found) : page}
-          search={{ phone, digits: phone ? '' : query.replace(NON_DIGITS, '') }}
+          cards={phone ? asList(found) : isOnlyExpired ? expired : page}
+          search={{ phone, digits: phone ? '' : query }}
           onCreate={(newPhone) => setOpen({ card: null, phone: newPhone })}
         />
       </div>
@@ -107,12 +112,12 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
               canWrite={canWrite}
               card={open.card}
               phone={open.phone}
-              expiredSince={null}
+              expiredSince={open.card ? expiredSinceOf(open.card, now) : null}
               onSaved={() => {
-                close();
+                close(true);
                 reload();
               }}
-              onClose={close}
+              onClose={() => close(false)}
             />
           ) : (
             <p className="text-muted-foreground">{BOOK_COPY.pickHint}</p>

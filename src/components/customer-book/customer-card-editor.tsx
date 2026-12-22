@@ -122,10 +122,11 @@ export function CustomerCardEditor(props: CustomerCardEditorProps) {
         error={errors.point}
         onChange={(point) => change({ point })}
       />
-      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {canWrite && !isOnline && (
         <InlineAlert tone="info">Sin conexión: no se puede guardar ahora.</InlineAlert>
       )}
+      {/* Right over "Guardar ficha", where the eyes are after the tap. */}
+      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       <div className="flex flex-wrap gap-3">
         {canWrite && (
           <Button

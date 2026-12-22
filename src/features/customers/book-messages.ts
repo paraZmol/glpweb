@@ -18,6 +18,9 @@ export const BOOK_COPY = {
     'La búsqueda envía lo que escribes a OpenStreetMap. Escribe solo la dirección, sin nombres.',
   searchLabel: 'Buscar por celular',
   searchHint: 'Con los nueve dígitos se busca en toda la libreta.',
+  searching: 'Buscando…',
+  filterAll: 'Todas',
+  filterExpired: (count: number) => `Vencidas (${count})`,
   empty: 'La libreta está vacía.',
   emptyHint:
     'Se llena desde el pedido por teléfono, cuando la persona acepta y marcas «Guardar en la libreta de clientes».',
@@ -39,6 +42,7 @@ export const BOOK_COPY = {
   saved: 'Ficha guardada.',
   noName: 'Sin nombre',
   expired: (date: string) => `Sin pedidos desde ${date}. Si ya no te pide, bórrala.`,
+  expiredTag: 'Vencida',
   withPoint: 'Con punto',
   withoutPoint: 'Sin punto',
   readOnly:
@@ -50,7 +54,7 @@ export const BOOK_COPY = {
 /** The phone order: the card of the number typed, and the box that keeps the caller. */
 export const PHONE_BOOK_COPY = {
   found:
-    'Este número está en la libreta. Pide a la persona que te diga su nombre y su dirección y compáralos: no los leas tú primero.',
+    'Este número está en la libreta. Pídele su nombre y su dirección y compáralos; no se los leas tú.',
   forgetWhen: 'Si pide que la borren:',
   forget: 'Bórrala desde la libreta al terminar la llamada.',
   use: (who: string) => `Usar los datos de ${who}`,
@@ -66,23 +70,22 @@ export const PHONE_BOOK_COPY = {
   retry: 'Buscar otra vez',
   script: (distributor: string) =>
     `¿Quieres que ${distributor} guarde tu nombre, tu dirección y el punto de tu puerta para tus próximos pedidos? Así no tienes que dictarlos otra vez. Los ven solo ${distributor} y el repartidor que te lleve el gas, y los borramos si pasa un año sin que nos pidas o cuando tú nos digas. Es opcional: si no quieres, igual te llevamos el pedido.`,
-  scriptTitle: 'Antes de marcar, pregunta:',
+  scriptTitle: 'Leer a la persona antes de marcar',
+  scriptAfter: 'Si no acepta, el pedido se registra igual y sus datos no quedan en la libreta.',
   saveLabel: 'Guardar en la libreta de clientes',
-  saveHint:
-    'Márcala solo si la persona dijo que sí después de oír que se guarda, para qué y que puede pedir que la borres. Si no, el pedido se registra igual y sus datos no quedan en la libreta.',
+  saveHint: 'Márcala solo si la persona dijo que sí después de oír el texto.',
 } as const;
 
-/** The driver at the door (one GPS reading, said before the browser asks). */
+/** The driver at the door: one tap, one GPS reading, said under the button before the browser asks. */
 export const DOOR_COPY = {
   button: 'Estoy en la puerta: guardar este punto',
-  under: (distributor: string) =>
-    `Úsalo solo frente a la puerta de este cliente. ${distributor} lo usará para sus próximas entregas.`,
-  why: 'Para guardar esta puerta, Hornilla toma una sola vez la ubicación de tu celular. No se guarda tu recorrido. Si no la das, la entrega sigue igual.',
-  go: 'Tomar la ubicación',
-  notNow: 'Ahora no',
+  under:
+    'Úsalo solo frente a la puerta de este cliente. Hornilla toma una sola vez la ubicación de tu celular para guardarla; no se guarda tu recorrido. Si no la das, la entrega sigue igual.',
   locating: 'Buscando tu ubicación…',
+  offline: 'Sin conexión: no se puede guardar ahora.',
   waiting: (seconds: number) => `Disponible en ${seconds} s`,
-  saved: 'Punto guardado.',
+  saved: (distributor: string) =>
+    `Punto guardado. ${distributor} lo usará para sus próximas entregas.`,
   savedLink: 'Cómo llegar al punto guardado',
 } as const;
 
