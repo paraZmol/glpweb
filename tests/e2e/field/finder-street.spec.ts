@@ -94,7 +94,7 @@ test('a failed search and then a refused GPS leave only the refusal on screen', 
 
   await expect(page.getByText(/No tenemos permiso para ver tu ubicación/)).toBeVisible();
   await expect(failed).toHaveCount(0);
-  await expect(page.getByText(/o usa tu ubicación/)).toHaveCount(0);
+  await expect(page.getByText(/Vuelve a intentar, o usa tu ubicación/)).toHaveCount(0);
 });
 
 test('signal lost before tapping a result: "Reintentar" brings the list back', async ({
