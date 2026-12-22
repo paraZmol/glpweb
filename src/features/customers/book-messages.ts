@@ -84,7 +84,8 @@ export const DOOR_COPY = {
   locating: 'Buscando tu ubicación…',
   offline: 'Sin conexión: no se puede guardar ahora.',
   waiting: (seconds: number) => `Disponible en ${seconds} s`,
-  imprecise: (meters: number) => `La señal es imprecisa (±${meters} m). ¿Guardar igual?`,
+  imprecise: (meters: number) =>
+    `La señal es imprecisa (±${meters} m): el punto podría quedar lejos de la puerta. ¿Guardar igual?`,
   saveAnyway: 'Guardar igual',
   retry: 'Volver a intentar',
   tooWide: (meters: number) =>

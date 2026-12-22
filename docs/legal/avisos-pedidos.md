@@ -143,10 +143,10 @@ igual y, solo si la central quiere guardarlo, añade:
   envía** (solo se escriben `lat` y `lng`, comprobado en `src/data/customers-repo.ts`): no es un
   dato nuevo y la privacidad 0.12 no cambia. Hasta ±30 m se guarda; de 30 a 100 m pregunta; más de
   100 m no guarda. Textos:
-  - Pregunta: `La señal es imprecisa (±[N] m). ¿Guardar igual?` con `Volver a intentar` y
-    `Guardar igual`. **Cambio propuesto** (principio de calidad, art. 8 de la Ley N.º 29733: los
-    datos deben ser exactos; [confirmar con un profesional], pregunta 115): decir la consecuencia,
-    `La señal es imprecisa (±[N] m): el punto podría quedar lejos de la puerta. ¿Guardar igual?`.
+  - Pregunta: `La señal es imprecisa (±[N] m): el punto podría quedar lejos de la puerta. ¿Guardar igual?`
+    con `Volver a intentar` y `Guardar igual`. Dice la consecuencia por el principio de calidad
+    (art. 8 de la Ley N.º 29733: los datos deben ser exactos; [confirmar con un profesional],
+    pregunta 115); aplicado el 2026-12-22 (antes: `La señal es imprecisa (±[N] m). ¿Guardar igual?`).
     `Volver a intentar` toma otra lectura solo porque la persona tocó el botón: sigue siendo una
     lectura por toque, como dice la privacidad §4.
   - Más de 100 m: `La señal del GPS es muy imprecisa (±[N] m): el punto no se guardó. Espera un momento o sal a la calle y vuelve a intentar.` Visto bueno.
