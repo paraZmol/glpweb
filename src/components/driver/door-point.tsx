@@ -28,7 +28,8 @@ type DoorPointProps = {
 };
 
 // Secondary to "Cómo llegar" (ink) but never faint: a contoured card-white button in ink, 56 px.
-const LINE = 'h-auto min-h-14 w-full rounded-lg border-2 border-foreground py-3 inset-ring-0 text-balance whitespace-normal lg:w-fit';
+const LINE =
+  'h-auto min-h-14 w-full rounded-lg border-2 border-foreground py-3 inset-ring-0 text-balance whitespace-normal lg:w-fit';
 
 /**
  * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one tap, one reading of the GPS, never
