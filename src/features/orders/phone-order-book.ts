@@ -86,3 +86,8 @@ export function phoneOrderPatchOfPhone(
   if (pin !== undefined && samePoint(form.point, pin)) patch.point = null;
   return patch;
 }
+
+/** Whether a patch of `phoneOrderPatchOfPhone` emptied something a card had filled in. */
+export function clearsCardData(patch: Partial<PhoneOrderForm>): boolean {
+  return TEXT_FIELDS.some((field) => field in patch) || 'point' in patch;
+}

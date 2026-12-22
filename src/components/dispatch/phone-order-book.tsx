@@ -15,6 +15,7 @@ import {
 } from '@/features/orders/phone-order-book';
 import type { PhoneOrderForm } from '@/features/orders/phone-order-form';
 import { ICON_STROKE } from '@/lib/icons';
+import { useFocusBack } from '@/lib/use-focus-back';
 import type { ReloadableResource } from '@/lib/use-async-resource';
 
 type BookOfferProps = {
@@ -30,6 +31,12 @@ type BookOfferProps = {
  */
 export function PhoneOrderBookOffer({ card, form, change }: BookOfferProps) {
   const [isAsking, setAsking] = useState(false);
+  // Kept as it was (Esc, "Mantener lo escrito"): the keyboard goes back to "Usar los datos".
+  const [applyRef, armApply] = useFocusBack<HTMLButtonElement>();
+  const keep = () => {
+    armApply();
+    setAsking(false);
+  };
   if (card.status === 'error') {
     return (
       <InlineAlert tone="info">
@@ -59,11 +66,11 @@ export function PhoneOrderBookOffer({ card, form, change }: BookOfferProps) {
     return (
       <ConfirmPanel
         title={PHONE_BOOK_COPY.replaceQuestion}
-        onEscape={() => setAsking(false)}
+        onEscape={keep}
         actions={
           <>
             {/* The way back takes the focus: a quick Enter keeps what was typed. */}
-            <Button variant="line" autoFocus onClick={() => setAsking(false)}>
+            <Button variant="line" autoFocus onClick={keep}>
               {PHONE_BOOK_COPY.keep}
             </Button>
             <Button variant="ink" onClick={use}>
@@ -94,6 +101,7 @@ export function PhoneOrderBookOffer({ card, form, change }: BookOfferProps) {
           <span className="wrap-anywhere">{PHONE_BOOK_COPY.strip(who)}</span>
         </p>
         <Button
+          ref={applyRef}
           variant="line"
           size="sm"
           onClick={() => (cardReplacesTyped(form, found) ? setAsking(true) : use())}

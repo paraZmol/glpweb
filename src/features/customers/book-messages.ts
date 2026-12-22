@@ -66,6 +66,7 @@ export const PHONE_BOOK_COPY = {
   applied: 'Datos de la libreta: compáralos con lo que diga la persona.',
   failed: 'No pudimos revisar la libreta. Puedes seguir anotando.',
   retry: 'Buscar otra vez',
+  cleared: 'Quitamos los datos de la ficha anterior.',
   script: (distributor: string) =>
     `¿Quieres que ${distributor} guarde tu nombre, tu dirección y el punto de tu puerta para tus próximos pedidos? Así no tienes que dictarlos otra vez. Los ven solo ${distributor} y el repartidor que te lleve el gas, y los borramos si pasa un año sin que nos pidas o cuando tú nos digas. Es opcional: si no quieres, igual te llevamos el pedido.`,
   scriptTitle: 'Leer a la persona antes de marcar',

@@ -3,6 +3,7 @@ import type { CustomerCard } from '../../domain/customers/customer-book';
 import {
   cardLabel,
   cardReplacesTyped,
+  clearsCardData,
   isCardInForm,
   phoneOrderPatchOfPhone,
   phoneOrderUseCard,
@@ -148,5 +149,20 @@ describe('phoneOrderPatchOfPhone', () => {
       cardPoint: null,
       fromCard: null,
     });
+  });
+});
+
+describe('clearsCardData', () => {
+  // ux-reviewer, 2026-12-22: the form emptied itself in silence; now a line says so.
+  const USED = { ...TYPED, ...phoneOrderUseCard(CARD) };
+  const AT_THE_DOOR_USED = { ...TYPED, ...phoneOrderUseCard(AT_THE_DOOR) };
+
+  it.each([
+    ['the card filled the form', true, phoneOrderPatchOfPhone(USED, '900000053')],
+    ['a door card, only its pin', true, phoneOrderPatchOfPhone(AT_THE_DOOR_USED, '9')],
+    ['the book never filled it', false, phoneOrderPatchOfPhone(TYPED, '900000053')],
+    ['the same number written otherwise', false, phoneOrderPatchOfPhone(USED, '900 000 052')],
+  ])('%s: %s', (_case, expected, patch) => {
+    expect(clearsCardData(patch)).toBe(expected);
   });
 });

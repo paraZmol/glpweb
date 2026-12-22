@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { type RefObject, useState } from 'react';
 import { TextField } from '@/components/common/text-field';
 import {
   ADDRESS_LINE_MAX_LENGTH,
@@ -7,7 +7,9 @@ import {
 } from '@/domain/tenancy/constants';
 import { customerIdOf } from '@/domain/customers/customer-book';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
-import { phoneOrderPatchOfPhone } from '@/features/orders/phone-order-book';
+import { useKeptResource } from '@/lib/use-last-ready';
+import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
+import { clearsCardData, phoneOrderPatchOfPhone } from '@/features/orders/phone-order-book';
 import type { PhoneOrderErrors, PhoneOrderForm } from '@/features/orders/phone-order-form';
 import { PhoneOrderBookOffer } from './phone-order-book';
 import { PhoneOrderSaveToBook } from './phone-order-save-to-book';
@@ -29,7 +31,15 @@ type PhoneOrderFieldsProps = {
  */
 export function PhoneOrderFields(props: PhoneOrderFieldsProps) {
   const { distributor, form, errors, change, nameRef } = props;
-  const card = useCustomerCard(distributor.id, form.phone);
+  const phone = customerIdOf(form.phone);
+  // Read again on a return to the window: the offer (and its open question) stays meanwhile.
+  const card = useKeptResource(
+    useCustomerCard(distributor.id, form.phone),
+    phone ? `${distributor.id}:${phone}` : null,
+  );
+  // Another number emptied what a card had filled in: said under the field, until a card fills it again.
+  const [hasCleared, setCleared] = useState(false);
+  const isClearedShown = hasCleared && form.fromCard === null;
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -49,18 +59,24 @@ export function PhoneOrderFields(props: PhoneOrderFieldsProps) {
           inputMode="tel"
           value={form.phone}
           // Another number is another person: what the previous card filled in goes with it.
-          onChange={(event) => change(phoneOrderPatchOfPhone(form, event.target.value))}
+          onChange={(event) => {
+            const patch = phoneOrderPatchOfPhone(form, event.target.value);
+            if (clearsCardData(patch)) setCleared(true);
+            change(patch);
+          }}
           error={errors.phone}
-          hint="Nueve dígitos, empieza con 9."
+          hint={
+            <>
+              Nueve dígitos, empieza con 9.
+              <span role="status" className="block font-semibold text-foreground">
+                {isClearedShown ? PHONE_BOOK_COPY.cleared : ''}
+              </span>
+            </>
+          }
         />
       </div>
       {/* A new number is a new offer: an open question never carries over to it. */}
-      <PhoneOrderBookOffer
-        key={customerIdOf(form.phone) ?? ''}
-        card={card}
-        form={form}
-        change={change}
-      />
+      <PhoneOrderBookOffer key={phone ?? ''} card={card} form={form} change={change} />
       <TextField
         label="Dirección"
         name="addressLine"
