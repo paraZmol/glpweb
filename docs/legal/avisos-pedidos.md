@@ -2,12 +2,13 @@
 
 > Textos para pegar en las pantallas de pedidos. **No es un documento legal versionado** (no se
 > acepta ni se muestra en `/terminos`): son los avisos que deben coincidir con
-> `docs/legal/privacidad.md` (0.10) y `docs/legal/terminos.md` (0.9). Si cambia uno de esos, se
+> `docs/legal/privacidad.md` (0.12), `docs/legal/terminos.md` (0.11) y `docs/legal/cookies.md` (0.9). Si cambia uno de esos, se
 > revisan estos. Borrador pendiente de revisión por un profesional. Lo que va entre `[ ]` lo
 > pone la pantalla con datos reales. Revisión de cumplimiento del 2026-11-22, puesta al día el 2026-11-28 (contacto del pedido aparte y jornadas) y el 2026-12-05 (avisos del formulario más cortos, condiciones plegadas; aprobados por revisión legal), y el 2026-12-13 (la calificación es de la entrega y el repartidor no la ve; términos 0.8 y privacidad 0.9: promociones en el pedido, bloqueo, botón «Llamar al…»).
 > Puesto al día el 2026-12-15 con la fase 5 (sección 9: Yape o Plin, comprobante, pausa, cierre y liquidación de la jornada).
 > Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma) y revisado por `legal-compliance` el 2026-12-21 (sección 10.3: cambios a los textos y términos 0.10, aplicados el mismo día).
 > Puesto al día el 2026-12-21 con los pasos 4.8 y 4.9 (sección 3b: libreta de clientes; sección 11: cambios pendientes en privacidad, términos y cookies, que exigen versión nueva y reaceptación).
+> Revisado por `legal-compliance` el 2026-12-22 (sección 3b: textos nuevos de la ficha creada en la libreta, de la búsqueda y del punto de la puerta con la precisión del GPS; sección 11: mensajes de sin conexión del buscador). Privacidad 0.12, términos 0.11 y cookies 0.9 siguen describiendo la app: no cambian.
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -116,10 +117,46 @@ igual y, solo si la central quiere guardarlo, añade:
 - Ficha sin pedidos hace más de un año (dato `lastOrderAt`, sección 11): `Sin pedidos desde [fecha]. Si ya no te pide, bórrala.`
 - Borrar: `¿Borrar a [nombre] de la libreta?` / `Se borran su nombre, su dirección, su referencia y el punto de su puerta. Sus pedidos no cambian.` / botón `Borrar de la libreta` / después `Ficha borrada.` Una ficha creada en la puerta sin nombre se muestra con su número en grupos de tres cifras.
 - Si un mapa o la búsqueda de direcciones aparecen en la ficha: `La búsqueda envía lo que escribes a OpenStreetMap. Escribe solo la dirección, sin nombres.`
+- **Crear ficha desde la libreta** (revisión del 2026-12-22, hallazgo de role-walker): la ficha
+  nueva guarda quién confirmó el permiso y cuándo, así que exige el mismo permiso que el pedido por
+  teléfono. El editor muestra el desplegable `Leer a la persona antes de marcar` con el guion del
+  punto 5 (sin la línea `Si no acepta…`, porque ahí no se anota ningún pedido), la casilla sin
+  marcar `Guardar en la libreta de clientes` y debajo `Márcala solo si la persona dijo que sí
+  después de oír el texto.` Si se toca «Guardar ficha» sin marcarla, no se guarda y esa misma línea
+  aparece como error junto a la casilla. Visto bueno: el error no empuja a marcar, repite la
+  condición. Editar una ficha existente no vuelve a pedir la casilla (la constancia ya existe y no
+  cambia).
+- Búsqueda y filtro: `Buscar por celular` / `Con los nueve dígitos se busca en toda la libreta.` /
+  `Buscando…`; filtros `Todas` y `Vencidas (N)`; en la fila, la marca `Vencida` (el texto largo
+  `Sin pedidos desde [fecha]…` queda en el editor). Visto bueno.
+- Sin conexión: `Sin conexión: no se puede guardar ahora.` y `Sin conexión: no se puede borrar
+  ahora.` Visto bueno.
+- Al editar una ficha sin mover el pin, se conserva el punto guardado y su firma (quién y cuándo),
+  aunque un repartidor lo haya guardado mientras la ficha estaba abierta (PLAN §11, 2026-12-22).
+  Es lo que dice la privacidad 0.12 §2 («quién puso el punto … y cuándo»).
 
 **Repartidor, en la puerta** (pedido suyo en `arrived`).
 - Botón `Estoy en la puerta: guardar este punto`, de un solo toque (revisión del 2026-12-21, propuesta (c) de ux-reviewer). Debajo, siempre visible antes de tocarlo: `Úsalo solo frente a la puerta de este cliente. Hornilla toma una sola vez la ubicación de tu celular para guardarla; no se guarda tu recorrido. Si no la das, la entrega sigue igual.` Después: `Punto guardado.` La explicación queda así antes del permiso del navegador sin guardar en el celular que ya se vio (no hace falta declarar nada nuevo en cookies). La frase `[Distribuidora] lo usará para sus próximas entregas` puede ir en la confirmación: `Punto guardado. [Distribuidora] lo usará para sus próximas entregas.`
 - **Solo se ofrece si la ficha ya existe** (la persona aceptó la libreta): las reglas lo exigen desde el 2026-12-21 (sección 11, punto 1).
+- **Precisión de la lectura** (field-tester, PLAN §11 2026-12-22). El celular dice cuántos metros
+  puede estar errada la lectura; la app lo usa en ese momento para decidir y **no lo guarda ni lo
+  envía** (solo se escriben `lat` y `lng`, comprobado en `src/data/customers-repo.ts`): no es un
+  dato nuevo y la privacidad 0.12 no cambia. Hasta ±30 m se guarda; de 30 a 100 m pregunta; más de
+  100 m no guarda. Textos:
+  - Pregunta: `La señal es imprecisa (±[N] m). ¿Guardar igual?` con `Volver a intentar` y
+    `Guardar igual`. **Cambio propuesto** (principio de calidad, art. 8 de la Ley N.º 29733: los
+    datos deben ser exactos; [confirmar con un profesional], pregunta 115): decir la consecuencia,
+    `La señal es imprecisa (±[N] m): el punto podría quedar lejos de la puerta. ¿Guardar igual?`.
+    `Volver a intentar` toma otra lectura solo porque la persona tocó el botón: sigue siendo una
+    lectura por toque, como dice la privacidad §4.
+  - Más de 100 m: `La señal del GPS es muy imprecisa (±[N] m): el punto no se guardó. Espera un momento o sal a la calle y vuelve a intentar.` Visto bueno.
+- Otros mensajes del botón, con visto bueno: `Buscando tu ubicación…`; `Disponible en [N] s`;
+  `Sin conexión: no se puede guardar ahora.`; `No sabemos si se guardó: revisa tu conexión.`;
+  `El punto de la puerta no se guardó: la ubicación llegó tarde.` (si sale de la pantalla mientras
+  el GPS busca, la lectura se descarta, no se guarda); `Este punto se guardó hace unos segundos.
+  Podrás guardarlo otra vez desde las [hora].` (no dice quién lo guardó); `Esta persona ya no está
+  en la libreta: el punto no se guardó.` (la ficha se borró mientras llevaba el pedido: el
+  repartidor ya la conocía y no se le muestra nada más de ella).
 - `Cómo llegar al punto guardado` sigue el aviso de la sección 6 (abre la app de mapas del celular con ese punto).
 
 ## 4. Cancelar y sus motivos
@@ -461,6 +498,7 @@ Correcciones de código que pide esta revisión (para quien construye):
 - Línea bajo el campo: `Buscamos tu dirección en OpenStreetMap. No enviamos tu nombre ni tu cuenta.` (propuesta (d) de ux-reviewer aceptada en parte: se acorta, pero se nombra a OpenStreetMap; "un servicio de mapas" esconde al tercero que recibe el texto en el momento en que se escribe).
 - `Más sobre privacidad`, tercer párrafo: `El punto que elijas, y la dirección si la buscaste, quedan solo en este dispositivo, no en tu cuenta, hasta 30 días o hasta que cierres sesión o toques «Olvidar esta ubicación».`
 - Los otros dos párrafos y `FINDER_GEOLOCATION_FAILURE_TEXT` quedan como están.
+- Sin conexión (field-tester, 2026-12-22), con visto bueno: `Sin conexión.` / `No pudimos cargar la búsqueda de distribuidoras. Tu ubicación sigue guardada: vuelve a intentar cuando tengas señal.` con `Reintentar` («guardada» es en este dispositivo, como dice cookies 0.9); `Sin conexión: la búsqueda necesita internet.`; `No pudimos abrir el buscador (revisa tu conexión). Toca «Buscar» otra vez cuando tengas señal.`; `No pudimos abrir el mapa (revisa tu conexión). Ciérralo y vuelve a abrirlo cuando tengas señal.` La lista que se muestra sin conexión sale de la copia local ya declarada en cookies 0.9 (fichas públicas de distribuidoras).
 
 **Cookies 0.9**: en la copia local de quien trabaja en una distribuidora, añadir `si eres titular o central, las fichas de la libreta de clientes que abriste (nombre, celular, dirección y punto de su puerta); si eres repartidor, la ficha del pedido que llevaste`, y en el párrafo del mapa: el mapa aparece también en el buscador de la portada (4.8), el pedido por teléfono y la libreta, y tampoco guarda nada. La caché de búsquedas de `src/lib/map/address-search.ts` vive solo en la memoria de la pestaña: no se declara como almacenamiento.
 
