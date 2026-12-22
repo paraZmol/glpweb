@@ -1,5 +1,5 @@
 import { LoaderCircle, MapPinPlus } from 'lucide-react';
-import type { Ref } from 'react';
+import { type Ref, useId } from 'react';
 import { Button } from '@/components/common/button';
 import { DOOR_COPY } from '@/features/customers/book-messages';
 import { ICON_STROKE } from '@/lib/icons';
@@ -39,6 +39,8 @@ export function DoorButton({
   const isWaiting = waitLeft > 0;
   const waiting = DOOR_COPY.waiting(waitLeft);
   const isOff = isWaiting || !isOnline;
+  const nameId = useId();
+  const timerId = useId();
   return (
     <Button
       ref={ref}
@@ -48,8 +50,8 @@ export function DoorButton({
       disabled={isRunning || isOff}
       focusableWhenDisabled={isRunning || isOff}
       aria-busy={isRunning || undefined}
-      // The countdown is a timer, which lends no name to the button: the name says both.
-      aria-label={isWaiting && !isRunning ? `${DOOR_COPY.button}. ${waiting}` : undefined}
+      // The countdown is a timer, which lends no name to the button: the name reads both texts.
+      aria-labelledby={isWaiting && !isRunning ? `${nameId} ${timerId}` : undefined}
       aria-describedby={describedBy}
       onClick={onTake}
     >
@@ -59,9 +61,11 @@ export function DoorButton({
           <MapPinPlus aria-hidden="true" strokeWidth={ICON_STROKE} />
           {/* While it waits it still says what it is; the countdown goes under its name. */}
           <span className="flex flex-col items-center">
-            {DOOR_COPY.button}
+            <span id={nameId}>{DOOR_COPY.button}</span>
+            {/* A space between the two texts: read as words, not "puntoDisponible". */}
+            {isWaiting && ' '}
             {isWaiting && (
-              <span role="timer" className="text-base font-semibold tabular-nums">
+              <span id={timerId} role="timer" className="text-base font-semibold tabular-nums">
                 {waiting}
               </span>
             )}
