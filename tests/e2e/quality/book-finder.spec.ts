@@ -55,15 +55,6 @@ async function settledCardReads(page: Page, reads: FirestoreReads): Promise<numb
   return cardReads(reads);
 }
 
-/** What has the focus, as a person with a screen reader would be told. */
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const element = document.activeElement;
-    if (!element || element === document.body) return 'body';
-    const text = element.getAttribute('aria-label') ?? element.textContent ?? '';
-    return `${element.tagName.toLowerCase()} ${text.replace(/\s+/g, ' ').trim().slice(0, 60)}`;
-  });
-
 test('reads: the book brings at most 50 cards and the phone search reads only a whole number', async ({
   actors,
 }, testInfo) => {
@@ -98,6 +89,12 @@ test('reads: the book brings at most 50 cards and the phone search reads only a 
   await page.getByRole('searchbox').fill('');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   const returned = await settledCardReads(page, reads);
+  expect(returned, 'a return within a minute reads the book again').toBe(searched);
+  await button(page, 'En curso').click();
+  await button(page, 'Libreta').click();
+  await expect(page.getByRole('list', { name: 'Fichas de la libreta' })).toBeVisible();
+  const reopened = await settledCardReads(page, reads);
+  expect(reopened, 'the tab opened again within a minute reads the book again').toBe(searched);
   await page.goto('/central/pedidos');
   await button(page, 'Pedido por teléfono').first().click();
   await expect(page.getByLabel('Nombre de quien llama')).toBeFocused();
@@ -113,7 +110,7 @@ test('reads: the book brings at most 50 cards and the phone search reads only a 
     'reads',
     `book opened ${opened}; whole number +${searched - opened}; one return to the window +${
       returned - searched
-    }; phone order, whole number +${inCall - before} (0 for each of the first 8 digits)`,
+    }; the tab again +${reopened - returned}; phone order, whole number +${inCall - before} (0 for each of the first 8 digits)`,
   );
 });
 
@@ -149,20 +146,19 @@ test('the book: axe in four looks, and the focus on edit, close and delete', asy
   await page.keyboard.press('Enter');
   const question = page.getByRole('group').filter({ has: button(page, 'Borrar de la libreta') });
   await expect(question.first()).toBeVisible();
-  reportMeasure(testInfo, 'focus', `delete asked: ${await focused(page)}`);
+  await expect(question.first(), 'the question takes the focus').toBeFocused();
   await expectNoViolationsEverywhere(page, 'the delete question');
   await page.setViewportSize(DESKTOP.viewport);
   await page.keyboard.press('Escape');
-  await expect.soft(button(page, 'Borrar de la libreta'), 'Esc closes').toHaveCount(0);
-  reportMeasure(testInfo, 'focus', `delete cancelled with Esc: ${await focused(page)}`);
+  await expect(button(page, 'Borrar de la libreta'), 'Esc closes').toHaveCount(0);
+  await expect(remove, 'Esc gives the focus back to "Borrar"').toBeFocused();
 
   await remove.focus();
   await page.keyboard.press('Enter');
   await button(page, 'Borrar de la libreta').focus();
   await page.keyboard.press('Enter');
   await expect(edit).toHaveCount(0);
-  await page.waitForTimeout(600);
-  reportMeasure(testInfo, 'focus', `card deleted: ${await focused(page)}`);
+  await expect(page.getByRole('searchbox'), 'deleted, the focus goes to the search').toBeFocused();
 
   await button(page, /^Pedido por teléfono/)
     .first()
@@ -172,23 +168,22 @@ test('the book: axe in four looks, and the focus on edit, close and delete', asy
   await expect(button(page, /^Usar los datos de/)).toBeVisible();
   await expectNoViolationsEverywhere(page, 'the phone order with the strip of the book');
   await page.setViewportSize(DESKTOP.viewport);
-  await button(page, /^Usar los datos de/).focus();
+  const apply = button(page, /^Usar los datos de/);
+  await apply.focus();
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(700);
-  reportMeasure(testInfo, 'focus', `replace question: ${await focused(page)}`);
+  await expect(button(page, 'Mantener lo escrito'), 'the way back takes the focus').toBeFocused();
   await expectNoViolationsEverywhere(page, 'the replace question');
   await page.setViewportSize(DESKTOP.viewport);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  reportMeasure(testInfo, 'focus', `replace cancelled with Esc: ${await focused(page)}`);
+  await expect(button(page, 'Mantener lo escrito')).toHaveCount(0);
+  await expect(apply, 'Esc gives the focus back to "Usar los datos"').toBeFocused();
 });
 
 // Finding of 2026-12-22 (perf-a11y-auditor): the question takes the place of the button that
-// asked, and Esc leaves the focus on the page. Turns green once fixed.
+// asked, and Esc left the focus on the page. Fixed the same day.
 test('the book: Esc on the delete question gives the focus back to "Borrar"', async ({
   actors,
 }, testInfo) => {
-  test.fail();
   const shop = await ownShop(testInfo);
   await writeCard(shop, PHONE_NUMBER, CARD_NAME);
   const central = await actors.open(DESKTOP);
@@ -239,20 +234,21 @@ const releaseGps = (page: Page, lat: number, lng: number, meters: number) =>
 
 test('the finder: axe and focus with results, the map and the search of the GPS', async ({
   actors,
-}, testInfo) => {
+}) => {
   const visitor = await actors.open(PHONE);
   const { page } = visitor;
   await holdTheGps(page);
   await page.goto('/');
   await searchHomeAddress(page, 'Parque Uno, Lima');
   await expect(button(page, PARK_LABEL)).toBeVisible();
-  reportMeasure(testInfo, 'focus', `results arrived: ${await focused(page)}`);
+  const results = page.getByRole('heading', { level: 2, name: /resultado/ });
+  await expect(results, 'the results take the focus').toBeFocused();
   await expectNoViolationsEverywhere(page, 'the address results');
   await page.setViewportSize(PHONE.viewport);
   await button(page, PARK_LABEL).focus();
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(1_200);
-  reportMeasure(testInfo, 'focus', `result chosen: ${await focused(page)}`);
+  const onFocus = page.locator(':focus');
+  await expect(onFocus, 'the place chosen takes the focus').toHaveText(/^Parque Uno/);
 
   const change = button(page, 'Cambiar');
   await change.focus();
@@ -262,28 +258,14 @@ test('the finder: axe and focus with results, the map and the search of the GPS'
   await page.setViewportSize(PHONE.viewport);
   await button(page, 'Buscar desde este punto').focus();
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(1_200);
-  reportMeasure(testInfo, 'focus', `point of the map chosen: ${await focused(page)}`);
+  await expect(onFocus, 'the point chosen takes the focus').toHaveText('Punto marcado en el mapa');
 
   await button(page, 'Cambiar').click();
   await button(page, 'Usar mi ubicación').focus();
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(800);
-  const announced = await page.evaluate(() =>
-    [...document.querySelectorAll('[role=status],[role=alert],[aria-live]')]
-      .map((node) => node.textContent ?? '')
-      .filter((text) => /Buscando tu ubicación/.test(text)),
-  );
-  const shown = await page
-    .getByText('Buscando tu ubicación…')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => (node.closest('.sr-only') ? 'screen reader only' : 'visible')),
-    );
-  reportMeasure(
-    testInfo,
-    'locating',
-    `home finder: text ${shown.join(',') || 'none'}; live regions that say it: ${announced.length}; focus: ${await focused(page)}`,
-  );
+  // perf-a11y-auditor, 2026-12-22: the ring alone said nothing to whoever looks.
+  const line = page.getByRole('status').filter({ hasText: 'Buscando tu ubicación…' });
+  await expect(line, 'a visible line under the button says it, in a live region').toBeVisible();
   await expectNoViolationsEverywhere(page, 'the finder searching the GPS');
   expect(visitor.errors).toEqual([]);
 });
@@ -323,20 +305,21 @@ test('the door: axe while searching, asking and counting down; where the focus g
   await door.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('[aria-busy="true"]')).toBeVisible();
-  reportMeasure(testInfo, 'focus', `door searching: ${await focused(page)}`);
+  // Its name follows its face: searching, then the wait before the next point.
+  const doorAnyFace = button(page, /^(Estoy en la puerta|Buscando tu ubicación|Disponible en)/);
+  await expect(doorAnyFace, 'searching, the button keeps the focus').toBeFocused();
   await expectNoViolationsEverywhere(page, 'the door searching the GPS');
   await page.setViewportSize(PHONE.viewport);
 
   const lat = shop.plant.latitude + 0.002;
   await releaseGps(page, lat, shop.plant.longitude, 60);
   await expect(button(page, 'Guardar igual')).toBeVisible();
-  await page.waitForTimeout(700);
-  reportMeasure(testInfo, 'focus', `doubtful question: ${await focused(page)}`);
+  const doubt = page.getByRole('group').filter({ has: button(page, 'Guardar igual') });
+  await expect(doubt, 'the question takes the focus').toBeFocused();
   await expectNoViolationsEverywhere(page, 'the doubtful question');
   await page.setViewportSize(PHONE.viewport);
   await page.keyboard.press('Escape');
-  await expect(door).toBeVisible();
-  reportMeasure(testInfo, 'focus', `doubtful question closed with Esc: ${await focused(page)}`);
+  await expect(door, 'Esc gives the focus back to the button').toBeFocused();
 
   await door.focus();
   await page.keyboard.press('Enter');
@@ -344,7 +327,8 @@ test('the door: axe while searching, asking and counting down; where the focus g
   await button(page, 'Guardar igual').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('timer')).toBeVisible();
-  reportMeasure(testInfo, 'focus', `point saved: ${await focused(page)}`);
+  await expect(doorAnyFace, 'saved, the focus is on the button that counts down').toBeFocused();
+  await expect(button(page, /^Disponible en/)).toBeVisible();
   await expectNoViolationsEverywhere(page, 'the door counting down');
   expect(driver.errors).toEqual([]);
 });
