@@ -65,8 +65,14 @@ jobs:
         run: npm run e2e
       # Every flow, against the seeded emulators, half on each machine. Three workers: with more,
       # the browsers that load the app cold at the same moment time out for reasons that are not
-      # the app's.
-      - run: npx playwright test --workers=3 --grep-invert @alone --shard=${{ matrix.shard }}/2
+      # the app's. Each device is halved on its own: a shard counts the tests a device skips, and
+      # most multi-actor flows run on the desktop only, so halving both together left one machine
+      # with 5 minutes of work and the other with 30.
+      - run: npx playwright test --project=escritorio --workers=3 --grep-invert @alone --shard=${{ matrix.shard }}/2
+        env:
+          E2E_EMULATORS: 'true'
+      - if: ${{ !cancelled() }}
+        run: npx playwright test --project=movil --workers=3 --grep-invert @alone --shard=${{ matrix.shard }}/2 --output=test-results-movil
         env:
           E2E_EMULATORS: 'true'
       # What times the main thread runs with nothing beside it: sharing the machine with three
@@ -85,6 +91,7 @@ jobs:
           name: failed-flows-${{ matrix.shard }}
           path: |
             test-results/
+            test-results-movil/
             test-results-1/
           retention-days: 7
           if-no-files-found: ignore
