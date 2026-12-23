@@ -200,9 +200,9 @@ test('a second tab at the door reads a time that is still to come', async ({
   await second.goto('/reparto');
   await expect(carrying(second, 'Llegaste')).toBeVisible();
   // The card comes after the order: read once the first tab saved, it would count down and the
-  // tap would wait it out and save (CI, 2026-12-22). Enabled, no countdown: it read the old one.
-  await expect(button(second, DOOR_BUTTON)).toBeEnabled();
-  await expect(second.getByRole('timer')).toHaveCount(0);
+  // tap would wait it out and save (CI, 2026-12-22). Enabled, its name without the countdown
+  // ("Disponible en…"): it read the old one.
+  await expect(second.getByRole('button', { name: DOOR_BUTTON, exact: true })).toBeEnabled();
   await button(driver.page, DOOR_BUTTON).click();
   await expect(driver.page.getByText(/^Punto guardado\./)).toBeVisible();
   expect((await readDocument(cardPath(shop)))?.pointBy).toBe(shop.person('uno').uid);
