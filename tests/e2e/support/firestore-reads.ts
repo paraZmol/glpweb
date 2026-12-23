@@ -9,12 +9,13 @@ import { expect, type Page } from '@playwright/test';
  * messages. It counts what arrives, not what the SDK serves from its local cache (that costs
  * nothing), so it is the number the quota sees. Call it BEFORE the first `goto`.
  *
- * It also follows the queries themselves, by the `targetChange` messages of the same answers:
- * the server acknowledges each query (`ADD`), says when it has sent all its documents
- * (`CURRENT`) and, for a one-time read (`getDocs`), when it is done with it (`REMOVE`). That is
- * how a test knows a load has finished without waiting a fixed time. What each query is comes
- * from the requests the page sends on the same channel (`addTarget`, `removeTarget`), so a test
- * can also wait until one listener in particular is up to date (`liveQueryOf`).
+ * It also follows the queries themselves: a query is open from the moment the SDK sends it
+ * (`addTarget` in the body of a request to the same channel), before the server acknowledges it
+ * (`ADD`), until the server says it has sent all its documents (`CURRENT`) or, for a one-time read
+ * (`getDocs`), that it is done with it (`REMOVE`), or the SDK withdraws it (`removeTarget`). That
+ * is how a test knows a load has finished without waiting a fixed time, also one that has just
+ * left and is still on its way to the server. The same requests say what each query reads, so a
+ * test can also wait until one listener in particular is up to date (`liveQueryOf`).
  *
  * A copy of a document that one query already received, unchanged (same `updateTime`), is not
  * counted again. Firestore sends a query only what changed, but the emulator starts a query over
@@ -60,8 +61,13 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
             isCurrent: false,
             isRemoved: false,
           });
+          // Unanswered from the moment it leaves, also while still on its way to the server.
+          counter.open.add(addTarget.targetId);
         }
-        if (removeTarget !== undefined) queryOf(removeTarget).isRemoved = true;
+        if (removeTarget !== undefined) {
+          queryOf(removeTarget).isRemoved = true;
+          counter.open.delete(removeTarget);
+        }
       }
     };
     interface ListenMessage {
@@ -204,7 +210,7 @@ export interface FirestoreReads {
   total: () => Promise<number>;
   /** One-time reads (`getDocs`, `getDoc`) the server has finished answering. */
   finishedReads: () => Promise<number>;
-  /** Queries the server acknowledged and has not finished answering yet. */
+  /** Queries the SDK sent that the server has not finished answering yet. */
   unansweredQueries: () => Promise<number>;
   /** Streaming requests the SDK opened: more than usual means a stream was cut and reopened. */
   listenRequests: () => Promise<number>;

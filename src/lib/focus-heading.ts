@@ -20,10 +20,14 @@ export interface HeadingPage<H extends Heading = Heading> {
  * Waits for the heading of the page that is arriving and gives it the focus. The `h1`s already
  * on screen when it starts belong to the page that is leaving (the page transition keeps it while
  * it fades out): focusing one of them would lose the focus to `<body>` when it unmounts. Gives up
- * after `HEADING_WAIT_MS`, or as soon as the person acts (their own focus wins). Returns what
- * stops the wait, for an effect cleanup (navigating again stops it too).
+ * after `waitMs` (`HEADING_WAIT_MS` unless the caller knows the page may take longer), or as soon
+ * as the person acts (their own focus wins). Returns what stops the wait, for an effect cleanup
+ * (navigating again stops it too).
  */
-export function focusArrivingHeading<H extends Heading>(page: HeadingPage<H>): () => void {
+export function focusArrivingHeading<H extends Heading>(
+  page: HeadingPage<H>,
+  waitMs = HEADING_WAIT_MS,
+): () => void {
   const leaving = new Set(page.headings());
   const stops: Array<() => void> = [];
   const stop = () => stops.splice(0).forEach((run) => run());
@@ -34,7 +38,7 @@ export function focusArrivingHeading<H extends Heading>(page: HeadingPage<H>): (
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   };
-  const timer = setTimeout(stop, HEADING_WAIT_MS);
+  const timer = setTimeout(stop, waitMs);
   stops.push(() => clearTimeout(timer), page.onChange(look), page.onPersonActs(stop));
   look();
   return stop;
@@ -57,8 +61,9 @@ const browserPage: HeadingPage<HTMLElement> = {
 
 /**
  * Moves the keyboard and the screen reader to the heading of the page that is arriving (a route
- * change moves none by itself). Call it right after the route changes.
+ * change moves none by itself). Call it right after the route changes; `waitMs` for a page that
+ * the person is known to be waiting for, on a screen that says so (the panel after joining).
  */
-export function focusHeadingWhenShown(): () => void {
-  return focusArrivingHeading(browserPage);
+export function focusHeadingWhenShown(waitMs = HEADING_WAIT_MS): () => void {
+  return focusArrivingHeading(browserPage, waitMs);
 }

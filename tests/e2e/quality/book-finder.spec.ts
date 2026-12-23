@@ -48,9 +48,16 @@ async function writeCard(shop: OwnDistributor, phone: string, name: string, ageD
 const cardReads = async (reads: FirestoreReads) =>
   (await reads.documentNames()).filter((name) => name.includes('/customers/')).length;
 
-/** The card documents that arrive once nothing is left to answer. */
+/**
+ * The card documents that arrived once every query the page sent is answered. The book reads at
+ * once (no delay after a key): two frames let the last action render and its effects ask, and a
+ * query counts as unanswered from the moment the SDK sends it. The counts only grow, so a read
+ * that left later still shows in the next count of the test.
+ */
 async function settledCardReads(page: Page, reads: FirestoreReads): Promise<number> {
-  await page.waitForTimeout(800);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   await expect.poll(reads.unansweredQueries).toBe(0);
   return cardReads(reads);
 }

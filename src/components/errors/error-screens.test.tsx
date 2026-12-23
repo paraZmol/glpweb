@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
 import { ErrorState } from '../common/state-views';
 import { ServiceBusyError } from '../../domain/tenancy/errors';
+import { noteSignedIn } from '../../lib/session-hint';
 import { ErrorFrame } from './error-frame';
 import { ForbiddenScreen } from './forbidden-screen';
-import { BusyScreen, NewVersionScreen, OfflineScreen, ServerErrorScreen } from './failure-screens';
+import {
+  BusyScreen,
+  NewVersionScreen,
+  OfflineScreen,
+  PartFailedScreen,
+  ServerErrorScreen,
+} from './failure-screens';
 
 const show = (screen: React.ReactElement) => renderStatic(<ErrorFrame>{screen}</ErrorFrame>);
 const h1Of = (html: string) => textOf(html.match(/<h1\b.*?<\/h1>/s)?.[0] ?? '');
@@ -48,6 +55,14 @@ describe('the failure screens', () => {
     expect(textOf(html)).toContain('Actualizar');
   });
 
+  it('a part that did not arrive names both causes without asserting either', () => {
+    const html = show(<PartFailedScreen />);
+
+    expect(h1Of(html)).toBe('No pudimos abrir esta pantalla.');
+    expect(textOf(html)).toContain('puede ser la señal o una versión nueva');
+    expect(textOf(html)).toContain('Reintentar');
+  });
+
   it('without a connection offers "Reintentar"', () => {
     const html = show(<OfflineScreen />);
 
@@ -66,6 +81,7 @@ describe('the failure screens', () => {
     const screens = {
       server: <ServerErrorScreen />,
       version: <NewVersionScreen />,
+      partFailed: <PartFailedScreen />,
       offline: <OfflineScreen />,
       busy: <BusyScreen />,
     };
@@ -76,6 +92,47 @@ describe('the failure screens', () => {
       expect(count(html, /<main\b[^>]*id="contenido"/)).toBe(1);
       expect(tags(html, 'div').filter((tag) => tag.includes('lg:hidden'))).toHaveLength(1);
     }
+  });
+});
+
+describe('the ways on of a failure screen (ux-reviewer, 2026-12-23)', () => {
+  afterEach(() => noteSignedIn(false));
+
+  it('leads a visitor to the front page', () => {
+    const html = show(<PartFailedScreen />);
+
+    expect(html).toContain('href="/"');
+    expect(textOf(html)).toContain('Ir al inicio');
+  });
+
+  it('leads an account this tab saw signed in to its own home, never to the front page', () => {
+    noteSignedIn(true);
+
+    const html = show(<ServerErrorScreen />);
+
+    expect(html).toContain('href="/app"');
+    expect(textOf(html)).toContain('Ir a mi inicio');
+    expect(textOf(html)).not.toContain('Volver al inicio');
+  });
+
+  it('the headline can take the focus, so it is not left on the page', () => {
+    expect(tags(show(<NewVersionScreen />), 'h1')[0]).toContain('tabindex="-1"');
+  });
+
+  it('stacks the ways on a phone, and "Reintentar" keeps its busy width on a desktop', () => {
+    const html = show(<ServerErrorScreen />);
+    const [retry = '', ...others] = tags(html, 'button');
+    const home = tags(html, 'a').find((tag) => tag.includes('href="/"')) ?? '';
+
+    expect(others).toHaveLength(0);
+    expect(retry).toContain('w-full sm:w-auto');
+    expect(retry).toContain('sm:min-w-56');
+    expect(home).toContain('w-full sm:w-auto');
+  });
+
+  it('only "Sin conexión" asks the offline strip to step aside', () => {
+    expect(show(<OfflineScreen />)).toContain('data-offline-screen');
+    expect(show(<PartFailedScreen />)).not.toContain('data-offline-screen');
   });
 });
 
