@@ -384,7 +384,9 @@ Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 - ~~**MEDIO** (DU, CE) — Libreta: si otra persona borra la ficha mientras está abierta en
   «Editar», «Guardar ficha» la vuelve a crear con el permiso firmado por quien guarda~~
   **Arreglado**: no se guarda nada, se lee «Esta ficha ya no está en la libreta: alguien la
-  borró. No se guardó nada.», el editor se cierra y la lista se relee.
+  borró. No se guardó nada.», el editor se cierra y la lista se relee. Igual en el pedido por
+  teléfono (legal-compliance): si la ficha estaba al buscar el número y se borra mientras se
+  anota, el pedido se registra sin volver a crearla y la central lo lee en un aviso.
 - ~~**MEDIO** (CL con sesión) — `/unirme`: «Actualizar» de la franja «Hay una versión nueva de
   Hornilla.» pierde la invitación~~ **Arreglado**: la página vuelve a cargar con la invitación
   a la vista.

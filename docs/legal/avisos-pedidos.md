@@ -9,6 +9,7 @@
 > Puesto al día el 2026-12-20 con la fase 9 (sección 10: aviso del plan en la oficina y decisiones de la plataforma) y revisado por `legal-compliance` el 2026-12-21 (sección 10.3: cambios a los textos y términos 0.10, aplicados el mismo día).
 > Puesto al día el 2026-12-21 con los pasos 4.8 y 4.9 (sección 3b: libreta de clientes; sección 11: cambios pendientes en privacidad, términos y cookies, que exigen versión nueva y reaceptación).
 > Revisado por `legal-compliance` el 2026-12-22 (sección 3b: textos nuevos de la ficha creada en la libreta, de la búsqueda —un solo aviso en la ficha— y del punto de la puerta con la precisión del GPS; sección 11: mensajes de sin conexión del buscador). Privacidad 0.12, términos 0.11 y cookies 0.9 siguen describiendo la app: no cambian.
+> Revisado por `legal-compliance` el 2026-12-23 (§3b: ficha borrada mientras se edita o se anota un pedido). Privacidad 0.12, términos 0.11 y cookies 0.9 no cambian.
 > Reglas: ninguna casilla marcada de antemano, enlaces legibles, y cada texto debe seguir siendo
 > cierto aunque el usuario no lea nada más.
 
@@ -110,6 +111,7 @@ igual y, solo si la central quiere guardarlo, añade:
 **En el pedido por teléfono, si el número ya está en la libreta** (los campos se llenan solos):
 - `Este número está en la libreta. Pídele su nombre y su dirección y compáralos; no se los leas tú.` (versión corta del 2026-12-21, propuesta (b) de ux-reviewer; evita que quien llama con un número ajeno se entere de dónde vive otra persona).
 - Si la persona corrige un dato y la casilla está marcada, se guarda lo nuevo. Si pide que la borren: `Bórrala desde la libreta al terminar la llamada.`
+- Si la ficha se borra mientras se anota el pedido, el pedido se registra pero la ficha no se vuelve a crear: `El pedido se registró. La ficha de este número se borró mientras anotabas y no se volvió a guardar. Si la persona quiere estar en la libreta, pregúntale otra vez y créala desde la libreta.` Para guardarla otra vez hay que leer el punto 5 y que la persona diga que sí.
 
 **Pantalla de la libreta (titular y central).**
 - Encabezado: `Libreta de clientes de [Distribuidora]. Solo para quien aceptó que lo guardes. La ven el titular y la central; el repartidor ve solo la ficha del pedido que lleva. Si alguien te pide corregir o borrar sus datos, hazlo ese mismo día.`
@@ -136,7 +138,10 @@ igual y, solo si la central quiere guardarlo, añade:
   después de oír el texto.` Si se toca «Guardar ficha» sin marcarla, no se guarda y esa misma línea
   aparece como error junto a la casilla. Visto bueno: el error no empuja a marcar, repite la
   condición. Editar una ficha existente no vuelve a pedir la casilla (la constancia ya existe y no
-  cambia).
+  cambia). Si la ficha abierta se borró mientras se editaba, no se guarda nada y la pantalla dice:
+  `Esta ficha ya no está en la libreta: alguien la borró. No se guardó nada.` y cierra el editor
+  (role-walker, 2026-12-23). Guardarla otra vez dejaría la constancia de un permiso que nadie
+  confirmó.
 - Búsqueda y filtro: `Buscar por celular` / `Con los nueve dígitos se busca en toda la libreta.` /
   `Buscando…`; filtros `Todas` y `Vencidas (N)`; en la fila, la marca `Vencida` (el texto largo
   `Sin pedidos desde [fecha]…` queda en el editor). Visto bueno.
