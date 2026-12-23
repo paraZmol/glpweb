@@ -71,10 +71,13 @@ jobs:
       - run: npx playwright test --project=escritorio --workers=3 --grep-invert @alone --shard=${{ matrix.shard }}/2
         env:
           E2E_EMULATORS: 'true'
+      # On a lane of its own, like @alone below: the emulators of the step before can still hold
+      # the ports of lane 0.
       - if: ${{ !cancelled() }}
-        run: npx playwright test --project=movil --workers=3 --grep-invert @alone --shard=${{ matrix.shard }}/2 --output=test-results-movil
+        run: npx playwright test --project=movil --workers=3 --grep-invert @alone --shard=${{ matrix.shard }}/2
         env:
           E2E_EMULATORS: 'true'
+          E2E_LANE: '2'
       # What times the main thread runs with nothing beside it: sharing the machine with three
       # more browsers, it measured them too. Same limits; it runs even if a flow failed. On a lane
       # of its own: the emulators of the step before can still hold the ports of lane 0.
@@ -91,7 +94,7 @@ jobs:
           name: failed-flows-${{ matrix.shard }}
           path: |
             test-results/
-            test-results-movil/
+            test-results-2/
             test-results-1/
           retention-days: 7
           if-no-files-found: ignore
