@@ -9,10 +9,12 @@ import type { Page } from '@playwright/test';
  * messages. It counts what arrives, not what the SDK serves from its local cache (that costs
  * nothing), so it is the number the quota sees. Call it BEFORE the first `goto`.
  *
- * It also follows the queries themselves, by the `targetChange` messages of the same answers:
- * the server acknowledges each query (`ADD`), says when it has sent all its documents
- * (`CURRENT`) and, for a one-time read (`getDocs`), when it is done with it (`REMOVE`). That is
- * how a test knows a load has finished without waiting a fixed time.
+ * It also follows the queries themselves: a query is open from the moment the SDK sends it
+ * (`addTarget` in the body of a request to the same channel), before the server acknowledges it
+ * (`ADD`), until the server says it has sent all its documents (`CURRENT`) or, for a one-time read
+ * (`getDocs`), that it is done with it (`REMOVE`), or the SDK withdraws it (`removeTarget`). That
+ * is how a test knows a load has finished without waiting a fixed time, also one that has just
+ * left and is still on its way to the server.
  *
  * A copy of a document that one query already received, unchanged (same `updateTime`), is not
  * counted again. Firestore sends a query only what changed, but the emulator starts a query over
@@ -83,11 +85,33 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
         }
       }
     };
+    // What the SDK sends on the channel: form fields `reqN___data__`, each one JSON message.
+    const onSent = (body: string) => {
+      for (const [key, value] of new URLSearchParams(body)) {
+        if (!/^req\d+___data__$/.test(key)) continue;
+        try {
+          const message = JSON.parse(value) as {
+            addTarget?: { targetId?: number };
+            removeTarget?: number;
+          };
+          if (typeof message.addTarget?.targetId === 'number') {
+            counter.open.add(message.addTarget.targetId);
+          }
+          if (typeof message.removeTarget === 'number') counter.open.delete(message.removeTarget);
+        } catch {
+          counter.unreadable += 1;
+        }
+      }
+    };
     const originalFetch = window.fetch.bind(window);
     window.fetch = async (input, init) => {
-      const response = await originalFetch(input, init);
       const url =
         typeof input === 'string' ? input : input instanceof Request ? input.url : `${input}`;
+      // The SDK hands over a ready `Request`; its body is read from a copy before it leaves.
+      if (url.includes('/Listen/channel') && input instanceof Request && input.method === 'POST') {
+        onSent(await input.clone().text());
+      }
+      const response = await originalFetch(input, init);
       if (url.includes('/Listen/channel') && response.body) {
         counter.requests += 1;
         const reader = response.clone().body?.getReader();
@@ -149,7 +173,7 @@ export interface FirestoreReads {
   total: () => Promise<number>;
   /** One-time reads (`getDocs`, `getDoc`) the server has finished answering. */
   finishedReads: () => Promise<number>;
-  /** Queries the server acknowledged and has not finished answering yet. */
+  /** Queries the SDK sent that the server has not finished answering yet. */
   unansweredQueries: () => Promise<number>;
   /** Streaming requests the SDK opened: more than usual means a stream was cut and reopened. */
   listenRequests: () => Promise<number>;
