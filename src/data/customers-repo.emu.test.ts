@@ -16,7 +16,7 @@ import {
   saveCustomerCard,
   saveDoorPoint,
 } from './customers-repo';
-import { changeOrderStatus, takePhoneOrder } from './orders-repo';
+import { changeOrderStatus, getOrder, takePhoneOrder } from './orders-repo';
 
 const { a: A, b: B } = SEED_DISTRIBUTORS;
 const { ownerA, dispatcherA, driverA, ownerB } = SEED_USERS;
@@ -35,7 +35,9 @@ const FORM = {
   point: NEAR,
 };
 
-const phoneCall = (change: { saveToBook?: boolean; customerPhone?: string } = {}) =>
+const phoneCall = (
+  change: { saveToBook?: boolean; customerPhone?: string; cardSeen?: boolean } = {},
+) =>
   takePhoneOrder({
     distributorId: A.id,
     authorUid: dispatcherA.uid,
@@ -201,8 +203,9 @@ describe('the card goes with the phone order', () => {
   it('saves who called in the book with the order when asked', async () => {
     await signInAs(dispatcherA);
 
-    await phoneCall({ saveToBook: true });
+    const taken = await phoneCall({ saveToBook: true });
 
+    expect(taken.isCardGone).toBe(false);
     expect(await getCustomerCard(A.id, '900000061')).toMatchObject({
       name: 'R. Vecina',
       addressLine: 'Jr. Ficticio 45',
@@ -210,6 +213,19 @@ describe('the card goes with the phone order', () => {
       point: NEAR,
       updatedBy: dispatcherA.uid,
     });
+  });
+
+  // Legal §3b, 2026-12-23: the office saw the card and did not ask again; it was deleted meanwhile.
+  it('takes the order but does not bring back a card seen at the lookup and deleted since', async () => {
+    await signInAs(dispatcherA);
+    await saveCard(A.id, DISPATCHER, FORM);
+    await removeCard(A.id, DISPATCHER, { id: '900000061' });
+
+    const taken = await phoneCall({ saveToBook: true, cardSeen: true });
+
+    expect(taken.isCardGone).toBe(true);
+    expect(await getOrder(A.id, taken.orderId)).not.toBeNull();
+    expect(await getCustomerCard(A.id, '900000061')).toBeNull();
   });
 
   it('leaves the book alone when not asked', async () => {

@@ -1,7 +1,12 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { type Actor, type Actors, DESKTOP, runOncePerActorDevices, test } from '../support/actors';
 import { placePin } from '../support/central-pin';
-import { countDocuments, readDocument, writeDocument } from '../support/emulator-admin';
+import {
+  countDocuments,
+  deleteDocument,
+  readDocument,
+  writeDocument,
+} from '../support/emulator-admin';
 import { comeBackUntil } from '../support/flow-helpers';
 import { stubMapServices } from '../support/order-fixtures';
 import type { OwnDistributor } from '../support/own-distributor';
@@ -306,6 +311,29 @@ test('the central deletes the card while the driver is at the door: the tap does
   await expect(button(one.page, /^Entregado/)).toBeVisible();
   expect(await readDocument(cardPath(shop))).toBeNull();
   expect(errorsOf(central, one)).toEqual([]);
+});
+
+// Legal §3b, 2026-12-23: the number was in the book, so nobody asked the person again.
+test('a card deleted while the call is noted is not brought back by the order, which says so', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  await seedCard(shop, 'Z. Ficha Anotada');
+  const central = await centralOf(actors, shop);
+  await fillCall(central.page, shop, { name: 'Z. Ficha Anotada', save: true });
+  await expect(
+    central.page.getByText('Este número está en la libreta.', { exact: false }),
+  ).toBeVisible();
+  await deleteDocument(cardPath(shop));
+
+  await button(central.page, 'Registrar pedido').click();
+
+  await expect(central.page.getByText(/^Registraste el pedido #/).last()).toBeVisible();
+  await expect(
+    central.page.getByText('La ficha de este número se borró mientras anotabas', { exact: false }),
+  ).toBeVisible();
+  expect(await countDocuments(ordersPath(shop))).toBe(1);
+  expect(await readDocument(cardPath(shop))).toBeNull();
 });
 
 test('delete and door tap at the same instant: the card stays deleted', async ({

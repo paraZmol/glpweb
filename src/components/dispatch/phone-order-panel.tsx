@@ -36,7 +36,8 @@ type PhoneOrderPanelProps = {
   draft: PhoneDraft;
   /** Asks to throw the order away (the page asks first if something was typed). */
   onDiscard: () => void;
-  onPlaced: (orderId: string) => void;
+  /** `isCardGone`: see `PhoneOrderInput.onPlaced`. */
+  onPlaced: (orderId: string, isCardGone: boolean) => void;
 };
 
 const FORM_ID = 'phone-order-form';

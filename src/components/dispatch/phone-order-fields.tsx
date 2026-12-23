@@ -1,4 +1,4 @@
-import { type RefObject, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 import { TextField } from '@/components/common/text-field';
 import {
   ADDRESS_LINE_MAX_LENGTH,
@@ -9,7 +9,11 @@ import { customerIdOf } from '@/domain/customers/customer-book';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
 import { useKeptResource } from '@/lib/use-last-ready';
 import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
-import { clearsCardData, phoneOrderPatchOfPhone } from '@/features/orders/phone-order-book';
+import {
+  clearsCardData,
+  phoneOrderCardFound,
+  phoneOrderPatchOfPhone,
+} from '@/features/orders/phone-order-book';
 import type { PhoneOrderErrors, PhoneOrderForm } from '@/features/orders/phone-order-form';
 import { PhoneOrderBookOffer } from './phone-order-book';
 import { PhoneOrderSaveToBook } from './phone-order-save-to-book';
@@ -37,6 +41,12 @@ export function PhoneOrderFields(props: PhoneOrderFieldsProps) {
     useCustomerCard(distributor.id, form.phone),
     phone ? `${distributor.id}:${phone}` : null,
   );
+  // A card found is remembered for the call: the person already said yes (legal §3b).
+  const foundPhone = card.status === 'ready' ? (card.data?.phone ?? null) : null;
+  useEffect(() => {
+    const patch = foundPhone && phoneOrderCardFound(form, foundPhone);
+    if (patch) change(patch);
+  }, [foundPhone, form, change]);
   // Another number emptied what a card had filled in: said under the field, until a card fills it again.
   const [hasCleared, setCleared] = useState(false);
   const isClearedShown = hasCleared && form.fromCard === null;

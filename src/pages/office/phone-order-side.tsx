@@ -15,7 +15,7 @@ type PhoneOrderSideProps = {
   products: readonly Product[] | null;
   draft: PhoneDraft;
   onDiscard: () => void;
-  onPlaced: (orderId: string) => void;
+  onPlaced: (orderId: string, isCardGone: boolean) => void;
 };
 
 /** Nothing to apply: the promotions could not be read. */

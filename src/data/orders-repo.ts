@@ -400,6 +400,22 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
    * the card already has. Left out, the card keeps its point (`bookCardOfPhoneOrder`).
    */
   pinMoved?: boolean;
+  /**
+   * The lookup of the number found its card when the call was taken: the person already said
+   * yes to the book, and the office did not ask again. If that card is gone by now (deleted
+   * meanwhile), saving it would record a yes nobody heard: the order is taken without it.
+   */
+  cardSeen?: boolean;
+}
+
+/** What `takePhoneOrder` did. */
+export interface PhoneOrderTaken {
+  orderId: string;
+  /**
+   * The card seen when the call was taken was deleted meanwhile and was not saved again
+   * (`cardSeen`): to keep the caller, the office asks again and creates it from the book.
+   */
+  isCardGone: boolean;
 }
 
 /**
@@ -407,19 +423,22 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
  * `MAX_PHONE_ORDER_CYLINDERS`, and outside the coverage circle when it must be — the order then
  * says so (`outsideCoverage`, "Fuera de tu zona"; user, 2026-10-16). The promotions in force
  * apply on their own, as in the app (marketing D14). Same transaction as `placeAppOrder`, without
- * a live order. Throws `OrderNotCreatedError` (`notAllowed` for a driver, `readOnly`, the lines),
+ * a live order. With `saveToBook`, a card seen at the lookup and gone by now is not written again
+ * (`isCardGone`; legal §3b, 2026-12-23). Throws `OrderNotCreatedError` (`notAllowed` for a driver, `readOnly`, the lines),
  * `PricesChangedError`, `PermissionDeniedError`, `OrderRushError` or `OfflineError`. Cost: 3 reads + one per
  * product and per promotion taken (+1 with a reserved id), and 3 writes + one per promotion; the rules add 4 + 4 + one
  * per product + one per promotion, and 1 + one per product for each promotion. Saving to the
  * book adds 1 read and 1 write (its rule reads the member and the control the order already
  * reads: no new document for the cap of 20).
  */
-export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string> {
+export async function takePhoneOrder(request: PhoneOrderRequest): Promise<PhoneOrderTaken> {
   const { distributorId: d, authorUid } = request;
+  let isCardGone = false;
   const orderRef = request.orderId
     ? doc(db, paths.orders(d), request.orderId)
     : doc(collection(db, paths.orders(d)));
   await runCreation(createWith, async (tx) => {
+    isCardGone = false;
     if (request.orderId && (await tx.get(orderRef)).exists()) return;
     const author = await tx.get(doc(db, paths.member(d, authorUid)).withConverter(memberConverter));
     if (!author.exists() || !author.data().active) throw new PermissionDeniedError();
@@ -453,12 +472,13 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
       byRole,
       authorUid,
     });
-    if (request.saveToBook) {
+    isCardGone = request.saveToBook === true && request.cardSeen === true && stored === null;
+    if (request.saveToBook && !isCardGone) {
       const card = bookCardOfPhoneOrder(request, stored, request.pinMoved ?? false);
       writeCardIn(tx, { distributorId: d, authorUid, card, stored, withOrder: true });
     }
   });
-  return orderRef.id;
+  return { orderId: orderRef.id, isCardGone };
 }
 
 /** A fresh order id for a form to keep across retries (see `PhoneOrderRequest.orderId`). */

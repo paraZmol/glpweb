@@ -5,6 +5,8 @@ import {
   cardReplacesTyped,
   clearsCardData,
   isCardInForm,
+  isCardSeen,
+  phoneOrderCardFound,
   phoneOrderPatchOfPhone,
   phoneOrderUseCard,
   replacedFields,
@@ -164,5 +166,23 @@ describe('clearsCardData', () => {
     ['the same number written otherwise', false, phoneOrderPatchOfPhone(USED, '900 000 052')],
   ])('%s: %s', (_case, expected, patch) => {
     expect(clearsCardData(patch)).toBe(expected);
+  });
+});
+
+// Legal §3b, 2026-12-23: a card found at the lookup and deleted before registering is not saved
+// again, since the office did not ask the person this time.
+describe('the cards found during the call', () => {
+  it('remembers a card found once, also after another number', () => {
+    const found = { ...TYPED, ...phoneOrderCardFound(TYPED, '900000052') };
+    const other = { ...found, ...phoneOrderPatchOfPhone(found, '900000053') };
+
+    expect(phoneOrderCardFound(found, '900000052')).toBeNull();
+    expect(isCardSeen({ ...other, phone: '900 000 052' })).toBe(true);
+    expect(isCardSeen(other)).toBe(false);
+  });
+
+  it('says no card was seen when the lookup never found one', () => {
+    expect(isCardSeen({ ...TYPED, phone: '900000052' })).toBe(false);
+    expect(isCardSeen({ ...TYPED, phone: '9' })).toBe(false);
   });
 });

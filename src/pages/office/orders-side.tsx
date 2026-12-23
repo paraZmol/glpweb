@@ -9,6 +9,7 @@ import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
 import type { PhoneDraft } from '@/features/orders/use-phone-order';
 import type { Distributor } from '@/domain/tenancy/types';
+import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
 import { driverOptions } from '@/features/shifts/dispatch-drivers';
 import { shortOrderId } from '@/features/orders/office-board';
 import { toast } from 'sonner';
@@ -79,8 +80,12 @@ export function OrdersSide({
           products={board.products}
           draft={draft}
           onDiscard={onClose}
-          onPlaced={(orderId) => {
+          onPlaced={(orderId, isCardGone) => {
             toast.success(`Registraste el pedido ${shortOrderId(orderId)}.`);
+            // Legal §3b: the card is not saved again without the person's yes. Stays until closed.
+            if (isCardGone) {
+              toast.warning(PHONE_BOOK_COPY.cardGone, { duration: Infinity, closeButton: true });
+            }
             onPlaced(orderId);
             onOpen({ kind: 'order', id: orderId });
           }}

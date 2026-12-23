@@ -300,7 +300,7 @@ describe('the office', () => {
   it('takes a phone order outside the circle, flagged as such, above the customer cap', async () => {
     await signInAs(dispatcherA);
 
-    const id = await takePhoneOrder({
+    const { orderId: id } = await takePhoneOrder({
       distributorId: A.id,
       authorUid: dispatcherA.uid,
       customerName: 'T. Restaurante',
@@ -334,8 +334,8 @@ describe('the office', () => {
       shownTotalCents: 4800,
     };
 
-    const first = await takePhoneOrder(call);
-    const retry = await takePhoneOrder(call);
+    const { orderId: first } = await takePhoneOrder(call);
+    const { orderId: retry } = await takePhoneOrder(call);
 
     expect(retry).toBe(first);
     expect(first).toBe(call.orderId);
@@ -345,7 +345,7 @@ describe('the office', () => {
   it('takes a phone order with the promotion in force, as the customer would get it', async () => {
     await signInAs(dispatcherA);
 
-    const id = await takePhoneOrder({
+    const { orderId: id } = await takePhoneOrder({
       distributorId: A.id,
       authorUid: dispatcherA.uid,
       customerName: 'T. Cliente',
@@ -378,7 +378,7 @@ describe('the office', () => {
   it('takes a phone order at list price when the form could not read the promotions', async () => {
     await signInAs(dispatcherA);
 
-    const id = await takePhoneOrder({
+    const { orderId: id } = await takePhoneOrder({
       distributorId: A.id,
       authorUid: dispatcherA.uid,
       customerName: 'T. Cliente',
@@ -560,7 +560,7 @@ describe('the office', () => {
       new OrderTransitionError('driverBusy'),
     );
     await freeDriverA();
-    const tooMuch = await takePhoneOrder({
+    const { orderId: tooMuch } = await takePhoneOrder({
       distributorId: A.id,
       authorUid: ownerA.uid,
       customerName: 'T. Restaurante',
@@ -857,7 +857,7 @@ describe('the live board of the office', () => {
       [SEED_ORDER_IDS.pendingPhoneA, SEED_ORDER_IDS.assignedA].sort(),
     );
 
-    const created = await phoneOrder('T. Nuevo');
+    const { orderId: created } = await phoneOrder('T. Nuevo');
     await vi.waitFor(() => expect(seen.at(-1)).toContain(created), { timeout: 15_000 });
 
     first.stop();
