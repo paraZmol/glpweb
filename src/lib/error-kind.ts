@@ -1,4 +1,5 @@
 import { OfflineError, ServiceBusyError } from '@/domain/tenancy/errors';
+import { reloadKeepingFragment } from './address-fragment';
 import { activateWaitingWorker } from './pwa/waiting-worker';
 
 /**
@@ -53,5 +54,5 @@ export async function reloadForUpdate(): Promise<void> {
   }
   // A waiting service worker reloads the page itself once it takes over (PLAN 7.2).
   if (await activateWaitingWorker()) return;
-  window.location.reload();
+  reloadKeepingFragment();
 }

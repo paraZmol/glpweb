@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type AddressBar, dropAddressFragment } from './address-fragment';
+import {
+  type AddressBar,
+  dropAddressFragment,
+  keepFragmentOnReload,
+  reloadKeepingFragment,
+} from './address-fragment';
 
 function barAt(pathname: string, search: string, hash: string) {
   const replaceState = vi.fn();
@@ -27,5 +32,35 @@ describe('dropAddressFragment', () => {
     dropAddressFragment(bar);
 
     expect(replaceState).not.toHaveBeenCalled();
+  });
+});
+
+// Role-walker 2026-12-23: "Actualizar" of a new version on /unirme lost the invitation.
+describe('reloadKeepingFragment', () => {
+  const reloadingBar = () => {
+    const { bar, replaceState, state } = barAt('/unirme', '', '');
+    const reload = vi.fn();
+    return { bar: { ...bar, location: { ...bar.location, reload } }, replaceState, reload, state };
+  };
+
+  it('puts the kept fragment back in the address before reloading', () => {
+    const forget = keepFragmentOnReload('#d=seed-dist-a&c=Code');
+    const { bar, replaceState, reload, state } = reloadingBar();
+
+    reloadKeepingFragment(bar);
+
+    expect(replaceState).toHaveBeenCalledWith(state, '', '/unirme#d=seed-dist-a&c=Code');
+    expect(reload).toHaveBeenCalledOnce();
+    forget();
+  });
+
+  it('reloads the address as it is once the page forgot the fragment', () => {
+    keepFragmentOnReload('#d=seed-dist-a&c=Code')();
+    const { bar, replaceState, reload } = reloadingBar();
+
+    reloadKeepingFragment(bar);
+
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

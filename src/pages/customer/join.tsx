@@ -13,7 +13,7 @@ import { joinWithInvite } from '@/features/staff/staff-actions';
 import { describeJoinError } from '@/features/staff/staff-messages';
 import { useInvite } from '@/features/staff/use-staff';
 import { rememberDistributor } from '@/features/tenancy/selection-storage';
-import { dropAddressFragment } from '@/lib/address-fragment';
+import { dropAddressFragment, keepFragmentOnReload } from '@/lib/address-fragment';
 import { usePageTitle } from '@/lib/page-title';
 import { AREA_HOME } from '@/lib/routes';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -47,6 +47,8 @@ export function JoinPage() {
   useEffect(() => {
     if (hash !== '') dropAddressFragment();
   }, [hash]);
+  // "Actualizar" of a new version reloads the page: the code goes back to the address first.
+  useEffect(() => keepFragmentOnReload(linkHash), [linkHash]);
   const invite = useInvite(ref);
   const { session, profile, current } = useAccount();
   const navigate = useNavigate();
@@ -54,8 +56,10 @@ export function JoinPage() {
   const { isRunning, run } = useAsyncAction();
   const [now] = useState(() => new Date());
   // A refusal of the attempt itself (another account used it a moment before, it was withdrawn
-  // meanwhile): it takes the screen like the same refusal found on arrival.
-  const [failure, setFailure] = useState<Error | null>(null);
+  // meanwhile): it takes the screen like the same refusal found on arrival. It belongs to the
+  // invitation it was tried on: another link opened in this tab starts clean.
+  const [attempt, setAttempt] = useState<{ linkHash: string; error: Error } | null>(null);
+  const failure = attempt?.linkHash === linkHash ? attempt.error : null;
   // Joined, and on the way to the new panel: this screen stays until its files arrive, and the
   // account read again is by then a member, which it must not answer as a refusal.
   const [hasJoined, setJoined] = useState(false);
@@ -118,14 +122,14 @@ export function JoinPage() {
 
   const join = () =>
     void run(async () => {
-      setFailure(null);
+      setAttempt(null);
       try {
         const joined = await joinWithInvite(ref, session);
         toast.success(`Te uniste a ${found.distributorName} como ${ROLE_LABELS[joined.role]}.`);
         setJoined(true);
         enter(joined.distributorId, joined.role);
-      } catch (attempt) {
-        setFailure(attempt instanceof Error ? attempt : new Error(String(attempt)));
+      } catch (error) {
+        setAttempt({ linkHash, error: error instanceof Error ? error : new Error(String(error)) });
       }
     });
 

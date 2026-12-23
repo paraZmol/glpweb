@@ -14,3 +14,30 @@ export function dropAddressFragment(bar: AddressBar = window): void {
   if (bar.location.hash === '') return;
   bar.history.replaceState(bar.history.state, '', bar.location.pathname + bar.location.search);
 }
+
+/** The fragment a reload by the app must put back first; in memory only, never stored. */
+let fragmentForReload = '';
+
+/**
+ * While a page holds a secret fragment it took out of the address bar, a reload the app starts
+ * ("Actualizar" of a new version) puts it back just before, so the page that loads finds it
+ * again (role-walker, 2026-12-23). Returns the function that forgets it, for the page to call
+ * when it goes.
+ */
+export function keepFragmentOnReload(hash: string): () => void {
+  fragmentForReload = hash;
+  return () => {
+    if (fragmentForReload === hash) fragmentForReload = '';
+  };
+}
+
+/** `location.reload()`, with the fragment kept by `keepFragmentOnReload` back in the address. */
+export function reloadKeepingFragment(
+  bar: AddressBar & { location: Pick<Location, 'reload'> } = window,
+): void {
+  if (fragmentForReload !== '' && bar.location.hash === '') {
+    const { pathname, search } = bar.location;
+    bar.history.replaceState(bar.history.state, '', pathname + search + fragmentForReload);
+  }
+  bar.location.reload();
+}

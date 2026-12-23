@@ -2,6 +2,7 @@
 // opens without a connection, and tells when a new version is waiting. It never stores data of
 // a person: only build files (vite.config.ts, `workbox`). Loaded after the first paint, and
 // registered by hand: the few lines below weigh less than `workbox-window`.
+import { reloadKeepingFragment } from '../address-fragment';
 import { createUpdateChecks, UPDATE_CHECK_MS } from './update-checks';
 import { activateWaitingWorker } from './waiting-worker';
 
@@ -68,5 +69,5 @@ export function startServiceWorker(): void {
  * already activated it, nothing is waiting any more: a plain reload brings the new version.
  */
 export async function updateToNewVersion(): Promise<void> {
-  if (!(await activateWaitingWorker())) window.location.reload();
+  if (!(await activateWaitingWorker())) reloadKeepingFragment();
 }
