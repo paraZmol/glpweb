@@ -16,6 +16,7 @@ import { JoinCard } from './join-card';
 import { BROKEN_LINK } from './join-copy';
 import { JoinRefused } from './join-stop';
 import { JoinShell } from './join-switch';
+import { InviteUnread } from './join-unread';
 
 // Invented data: the repository is public.
 const CREATED = new Date('2026-10-15T15:00:00Z');
@@ -257,5 +258,28 @@ describe('the screen an invitation link opens', () => {
 
     expect(textOf(html)).toContain('Cambiar de cuenta');
     expect(textOf(html)).not.toContain('Salir');
+  });
+});
+
+describe('an invitation that could not be read (ux-reviewer, 2026-12-23)', () => {
+  const unread = (isOnline: boolean) =>
+    renderStatic(<InviteUnread isOnline={isOnline} error={new Error('x')} onRetry={() => {}} />);
+
+  it('without a connection says it itself, so the offline strip steps aside', () => {
+    const html = unread(false);
+
+    expect(textOf(html)).toContain('Sin conexión.');
+    expect(html).toContain('data-offline-screen');
+  });
+
+  it('with a connection leaves the strip alone', () => {
+    const html = unread(true);
+
+    expect(textOf(html)).toContain('No pudimos abrir la invitación.');
+    expect(html).not.toContain('data-offline-screen');
+  });
+
+  it('its headline can take the focus from the skeleton it replaces', () => {
+    expect(tags(unread(false), 'h1')[0]).toContain('tabindex="-1"');
   });
 });

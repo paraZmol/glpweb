@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ErrorState } from '@/components/common/state-views';
 import { ROLE_LABELS } from '@/components/layout/role-labels';
 import { areaForRole } from '@/domain/auth/access';
 import { InviteNotFoundError } from '@/domain/staff/errors';
@@ -24,6 +23,7 @@ import { JoinFrame, JoinSkeleton } from './join-frame';
 import { isInvitationRefusal } from './join-copy';
 import { useKeptInviteHash } from './join-link';
 import { BrokenLink, JoinRefused } from './join-stop';
+import { InviteUnread } from './join-unread';
 import { panelOf, refusalOf, useJoinFailure } from './use-join-failure';
 
 /**
@@ -75,13 +75,7 @@ export function JoinPage() {
   if (invite.status === 'error') {
     return (
       <JoinFrame explains={false}>
-        <ErrorState
-          titleLevel={1}
-          title={isOnline ? 'No pudimos abrir la invitación.' : 'Sin conexión.'}
-          description="Para ver la invitación necesitas internet. Vuelve a intentar en un momento."
-          onRetry={invite.reload}
-          error={invite.error}
-        />
+        <InviteUnread isOnline={isOnline} error={invite.error} onRetry={invite.reload} />
       </JoinFrame>
     );
   }
