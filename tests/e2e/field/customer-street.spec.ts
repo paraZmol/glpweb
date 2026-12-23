@@ -3,6 +3,7 @@ import { runOncePerActorDevices, test } from '../support/actors';
 import { countDocuments, readDocument } from '../support/emulator-admin';
 import { customerOf, orderPath, ownShop } from '../support/own-shop-orders';
 import type { OwnDistributor } from '../support/own-distributor';
+import { answerAsRemovedByDeploy } from '../support/removed-by-deploy';
 import {
   FIRESTORE_WRITES,
   loseAnswerOfNextCommit,
@@ -196,7 +197,7 @@ test('a new version published while the order is in course: the screen asks to u
   // The next part of the app the customer opens no longer downloads: a deploy replaced it.
   let isBroken = true;
   await page.route(/\/assets\/.*\.js$/, (route) =>
-    isBroken ? route.abort('failed') : route.continue(),
+    isBroken ? answerAsRemovedByDeploy(route) : route.continue(),
   );
 
   await page.getByRole('link', { name: 'Contacto y reclamos' }).click();

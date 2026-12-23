@@ -4,6 +4,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { type Device, DESKTOP, PHONE, test } from '../support/actors';
+import { answerAsRemovedByDeploy } from '../support/removed-by-deploy';
 import { signInAsSeedUser } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 
@@ -74,7 +75,7 @@ for (const scheme of SCHEMES) {
       await expect(heading(page)).toContainText('Pide tu gas');
       let isBroken = true;
       await page.route(/\/assets\/.*\.js$/, (route) =>
-        isBroken ? route.abort('failed') : route.continue(),
+        isBroken ? answerAsRemovedByDeploy(route) : route.continue(),
       );
 
       await page.getByRole('link', { name: 'Ingresar' }).first().click();

@@ -1,17 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouteError } from 'react-router';
 import { ErrorFrame } from '@/components/errors/error-frame';
+import { LoadingRegion } from '@/components/common/skeleton';
 import {
   BusyScreen,
   NewVersionScreen,
   OfflineScreen,
+  PartFailedScreen,
   ServerErrorScreen,
 } from '@/components/errors/failure-screens';
-import { errorKindOf, type ErrorKind } from '@/lib/error-kind';
+import { errorKindOf, type ErrorKind, isPartGone } from '@/lib/error-kind';
 import { useOnlineStatus } from '@/lib/use-online-status';
 
-function ScreenFor({ kind }: { kind: ErrorKind }) {
+/** While `checking`, the frame alone: the answer takes a moment (motion-system §2, 300 ms). */
+function ScreenFor({ kind }: { kind: ErrorKind | 'checking' }) {
+  if (kind === 'checking') return <LoadingRegion label="Revisando qué pasó" className="flex-1" />;
   if (kind === 'busy') return <BusyScreen />;
+  if (kind === 'partFailed') return <PartFailedScreen />;
   if (kind === 'offline') return <OfflineScreen />;
   if (kind === 'newVersion') return <NewVersionScreen />;
   return <ServerErrorScreen />;
@@ -32,22 +37,41 @@ function DevDetails({ error }: { error: unknown }) {
   );
 }
 
+type Decision = { error: unknown; kind: ErrorKind; isChecked: boolean };
+
 /**
  * The kind is decided by the connection at the moment of the failure and kept: when the signal
  * comes back, "Sin conexión" must stay as it is (its button retries), not turn into a new version.
+ * A part that did not download online is checked once: only a file no longer published is a new
+ * version; anything else may be the signal, and the screen says both (2026-12-23).
  */
-function useKindWhenItFailed(error: unknown): ErrorKind {
+function useKindWhenItFailed(error: unknown): ErrorKind | 'checking' {
   const isOnline = useOnlineStatus();
-  const [decided, setDecided] = useState({ error, kind: errorKindOf(error, isOnline) });
-  if (decided.error === error) return decided.kind;
-  const next = { error, kind: errorKindOf(error, isOnline) };
-  setDecided(next);
-  return next.kind;
+  const decide = (): Decision => ({ error, kind: errorKindOf(error, isOnline), isChecked: false });
+  const [decided, setDecided] = useState(decide);
+  let current = decided;
+  if (decided.error !== error) {
+    current = decide();
+    setDecided(current);
+  }
+  const mustCheck = current.kind === 'partFailed' && !current.isChecked;
+  useEffect(() => {
+    if (!mustCheck) return undefined;
+    let isLive = true;
+    void isPartGone(error).then((isGone) => {
+      if (isLive)
+        setDecided({ error, kind: isGone ? 'newVersion' : 'partFailed', isChecked: true });
+    });
+    return () => {
+      isLive = false;
+    };
+  }, [error, mustCheck]);
+  return mustCheck ? 'checking' : current.kind;
 }
 
 /**
  * Shown when a screen cannot be drawn (PLAN 4.7): a part of the app that did not download (a new
- * version, or no connection), a service with no room left, or a plain failure. Each has its own
+ * version, no connection, or either), a service with no room left, or a plain failure. Each has its own
  * words; none shows the technical message to the person.
  */
 export function RouteError() {

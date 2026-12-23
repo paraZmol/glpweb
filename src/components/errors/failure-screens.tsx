@@ -85,6 +85,31 @@ export function NewVersionScreen() {
   );
 }
 
+/**
+ * A part of the app did not download although the device reports a connection, and nothing shows
+ * that a new version replaced it: a weak signal or a new version, so it says both (2026-12-23).
+ * Retrying lets a waiting new version take over, if there is one.
+ */
+export function PartFailedScreen() {
+  usePageTitle('No se pudo abrir');
+  return (
+    <ErrorScreen
+      title={
+        <>
+          No pudimos abrir esta <Highlight>pantalla.</Highlight>
+        </>
+      }
+      description="No terminó de llegar a este dispositivo: puede ser la señal o una versión nueva de Hornilla. Vuelve a intentar; tus datos siguen guardados."
+      actions={
+        <>
+          <RetryButton onClick={() => void reloadForUpdate()} />
+          <HomeLink label="Ir al inicio" />
+        </>
+      }
+    />
+  );
+}
+
 /** The app opened without a connection and what this screen needs is not on the device. */
 export function OfflineScreen() {
   usePageTitle('Sin conexión');

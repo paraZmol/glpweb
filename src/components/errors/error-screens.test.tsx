@@ -4,7 +4,13 @@ import { ErrorState } from '../common/state-views';
 import { ServiceBusyError } from '../../domain/tenancy/errors';
 import { ErrorFrame } from './error-frame';
 import { ForbiddenScreen } from './forbidden-screen';
-import { BusyScreen, NewVersionScreen, OfflineScreen, ServerErrorScreen } from './failure-screens';
+import {
+  BusyScreen,
+  NewVersionScreen,
+  OfflineScreen,
+  PartFailedScreen,
+  ServerErrorScreen,
+} from './failure-screens';
 
 const show = (screen: React.ReactElement) => renderStatic(<ErrorFrame>{screen}</ErrorFrame>);
 const h1Of = (html: string) => textOf(html.match(/<h1\b.*?<\/h1>/s)?.[0] ?? '');
@@ -48,6 +54,14 @@ describe('the failure screens', () => {
     expect(textOf(html)).toContain('Actualizar');
   });
 
+  it('a part that did not arrive names both causes without asserting either', () => {
+    const html = show(<PartFailedScreen />);
+
+    expect(h1Of(html)).toBe('No pudimos abrir esta pantalla.');
+    expect(textOf(html)).toContain('puede ser la señal o una versión nueva');
+    expect(textOf(html)).toContain('Reintentar');
+  });
+
   it('without a connection offers "Reintentar"', () => {
     const html = show(<OfflineScreen />);
 
@@ -66,6 +80,7 @@ describe('the failure screens', () => {
     const screens = {
       server: <ServerErrorScreen />,
       version: <NewVersionScreen />,
+      partFailed: <PartFailedScreen />,
       offline: <OfflineScreen />,
       busy: <BusyScreen />,
     };
