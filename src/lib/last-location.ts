@@ -13,12 +13,20 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const LOCATION_MAX_AGE_DAYS = 30;
 
 export const LOCATION_SOURCES = ['device', 'manual'] as const;
-/** Where the point came from: the device said it, or the person typed it. */
+/**
+ * Where the point came from: the device said it, or the person chose it (an address found, a pin
+ * on the map or typed coordinates; PLAN 4.8 kept the old name so no stored point is lost).
+ */
 export type LocationSource = (typeof LOCATION_SOURCES)[number];
+
+/** The longest address text kept: what the geocoder gives is capped the same. */
+export const LABEL_MAX_LENGTH = 160;
 
 export interface RememberedLocation {
   point: GeoPoint;
   source: LocationSource;
+  /** The address the person chose in the search (PLAN 4.8); optional, older points have none. */
+  label?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,12 +53,14 @@ export function parseRememberedLocation(
   try {
     const stored: unknown = JSON.parse(raw);
     if (!isRecord(stored)) return null;
-    const { lat, lng, source, savedAt } = stored;
+    const { lat, lng, source, savedAt, label } = stored;
     if (typeof lat !== 'number' || typeof lng !== 'number') return null;
     if (!isFresh(savedAt, nowMs)) return null;
     const isKnownSource = (LOCATION_SOURCES as readonly unknown[]).includes(source);
     if (!isKnownSource || !isValidGeoPoint({ lat, lng })) return null;
-    return { point: { lat, lng }, source: source as LocationSource };
+    const known = { point: { lat, lng }, source: source as LocationSource };
+    const text = typeof label === 'string' ? label.trim().slice(0, LABEL_MAX_LENGTH) : '';
+    return text ? { ...known, label: text } : known;
   } catch {
     return null;
   }
@@ -64,8 +74,17 @@ export function roundedPoint(point: GeoPoint): GeoPoint {
   };
 }
 
-export function serializeLocation({ point, source }: RememberedLocation, nowMs: number): string {
-  return JSON.stringify({ ...roundedPoint(point), source, savedAt: nowMs });
+export function serializeLocation(
+  { point, source, label }: RememberedLocation,
+  nowMs: number,
+): string {
+  const text = label?.trim().slice(0, LABEL_MAX_LENGTH);
+  return JSON.stringify({
+    ...roundedPoint(point),
+    source,
+    savedAt: nowMs,
+    ...(text ? { label: text } : {}),
+  });
 }
 
 /** The remembered point, or null; one that expired or cannot be read is removed on the spot. */

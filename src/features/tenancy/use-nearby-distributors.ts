@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { type GeoPoint, isValidGeoPoint } from '../../domain/geo/distance';
+import { OfflineError } from '../../domain/tenancy/errors';
 import { findNearbyDistributors, type NearbyDistributor } from '../../domain/tenancy/nearby';
 import { type ReloadableResource, useAsyncResource } from '../../lib/use-async-resource';
 import { forgetVisibleDistributors, loadVisibleDistributors } from './visible-distributors';
@@ -28,5 +30,17 @@ export function useNearbyDistributors(
     forgetVisibleDistributors();
     resource.reload();
   };
+  // Out of reach: it tries again by itself as soon as the signal is back, not before.
+  const isWaitingForSignal = resource.status === 'error' && resource.error instanceof OfflineError;
+  const { reload: reloadResource } = resource;
+  useEffect(() => {
+    if (!isWaitingForSignal) return undefined;
+    const retry = () => {
+      forgetVisibleDistributors();
+      reloadResource();
+    };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [isWaitingForSignal, reloadResource]);
   return { ...resource, reload };
 }

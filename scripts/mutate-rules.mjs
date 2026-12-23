@@ -5491,6 +5491,183 @@ const MUTANTS = [
     "\n          && value.split(';').size() <= 100;",
     ';',
   ],
+  // PLAN 4.9 (user 2026-12-21; security-auditor and legal-compliance the same day): the book
+  // of customers; firebase/tests/customers.rules.test.ts. CU11 and CU12 (the card a driver
+  // created at a door) no longer apply: a driver creates no card.
+  [
+    'CU01',
+    'the driver reads every card',
+    "|| (holdsRole(held, ['driver']) && carriesThisPhone(['assigned', 'onTheWay', 'arrived']));",
+    "|| holdsRole(held, ['driver']);",
+  ],
+  [
+    'CU02',
+    'any member lists the book',
+    "allow list: if hasRole(d, ['owner', 'dispatcher'])\n          && request.query.limit <= 50;",
+    'allow list: if isStaff(d)\n          && request.query.limit <= 50;',
+  ],
+  [
+    'CU03',
+    'the book listed without a cap',
+    "allow list: if hasRole(d, ['owner', 'dispatcher'])\n          && request.query.limit <= 50;",
+    "allow list: if hasRole(d, ['owner', 'dispatcher']);",
+  ],
+  [
+    'CU04',
+    'a card created while read-only',
+    '          && isNewOfficeCard(request.resource.data)\n          && writable(d);',
+    '          && isNewOfficeCard(request.resource.data);',
+  ],
+  [
+    'CU05',
+    'a card edited while read-only',
+    '          && editsCard(member(d), request.resource.data)\n          && writable(d);',
+    '          && editsCard(member(d), request.resource.data);',
+  ],
+  [
+    'CU06',
+    'a card deleted while read-only, or by a driver',
+    "allow delete: if writable(d) && hasRole(d, ['owner', 'dispatcher']);",
+    'allow delete: if isStaff(d);',
+  ],
+  [
+    'CU07',
+    'the driver saves the point before arriving',
+    "savesDoorPoint(data) && carriesThisPhone(['arrived']);",
+    "savesDoorPoint(data) && carriesThisPhone(['assigned', 'onTheWay', 'arrived']);",
+  ],
+  [
+    'CU08',
+    'the driver at the door of an order of another driver',
+    "          return order.driverUid == request.auth.uid\n            && order.origin == 'phone'",
+    "          return order.origin == 'phone'",
+  ],
+  [
+    'CU09',
+    'the driver writes the card of any phone',
+    '/orderContacts/$(orderId)).data.customerPhone == phone;',
+    '/orderContacts/$(orderId)).data.customerPhone is string;',
+  ],
+  [
+    'CU10',
+    'the driver changes more than the point',
+    "return onlyChanges(['point', 'pointBy', 'pointAt']) && isSignedPoint(data)\n",
+    'return isSignedPoint(data)\n',
+  ],
+  [
+    'CU13',
+    'a point signed by someone else',
+    '            && data.pointBy == request.auth.uid\n            && data.pointAt == request.time;',
+    '            && data.pointAt == request.time;',
+  ],
+  [
+    'CU14',
+    'a point dated by the client',
+    '            && data.pointBy == request.auth.uid\n            && data.pointAt == request.time;',
+    '            && data.pointBy == request.auth.uid;',
+  ],
+  [
+    'CU15',
+    'a point that did not move re-signed',
+    '            ? data.pointBy == stored.pointBy && data.pointAt == stored.pointAt',
+    '            ? true',
+  ],
+  [
+    'CU16',
+    'a removed point keeps its signature',
+    '              ? data.pointBy == null && data.pointAt == null',
+    '              ? true',
+  ],
+  [
+    'CU17',
+    'a card whose phone is not its id',
+    'return data.phone == phone && isPhone(phone)',
+    'return isPhone(data.phone)',
+  ],
+  [
+    'CU18',
+    'a card without a name from the office',
+    '            && isVisibleText(data.name, 1, 80)\n            && (data.addressLine == null',
+    '            && (data.addressLine == null',
+  ],
+  [
+    'CU19',
+    'an address longer than an order takes',
+    '            && (data.addressLine == null || isVisibleText(data.addressLine, 1, 160))',
+    '            && (data.addressLine == null || isVisibleText(data.addressLine, 1, 161))',
+  ],
+  [
+    'CU20',
+    'a reference of invisible text',
+    '            && (data.reference == null || isVisibleText(data.reference, 1, 160))\n            && data.updatedBy == request.auth.uid',
+    '            && (data.reference == null || data.reference is string)\n            && data.updatedBy == request.auth.uid',
+  ],
+  [
+    'CU21',
+    'a card saved in the name of someone else',
+    '            && data.updatedBy == request.auth.uid\n            && data.updatedAt == request.time;',
+    '            && data.updatedAt == request.time;',
+  ],
+  [
+    'CU22',
+    'a new card with extra fields',
+    '        function isNewOfficeCard(data) {\n          return hasExactly(data, [',
+    '        function isNewOfficeCard(data) {\n          return data.keys().hasAll([',
+  ],
+  [
+    'CU23',
+    'the driver reads or writes the card of the phone an app customer typed',
+    "            && order.origin == 'phone'\n",
+    '',
+  ],
+  [
+    'CU24',
+    'the driver saves the point again and again',
+    '              || request.time > resource.data.pointAt + duration.time(0, 0, 30, 0));',
+    '              || true);',
+  ],
+  [
+    'CU25',
+    'the consent recorded in the name of someone else',
+    '            && data.consentBy == request.auth.uid\n',
+    '',
+  ],
+  [
+    'CU26',
+    'the consent dated by the client',
+    '            && data.consentAt == request.time\n',
+    '',
+  ],
+  [
+    'CU27',
+    'the consent rewritten by an edit',
+    "            && unchanged(['consentBy', 'consentAt'])\n",
+    '',
+  ],
+  [
+    'CU28',
+    'the last order moved to any date by an edit',
+    "            && (unchanged(['lastOrderAt']) || data.lastOrderAt == request.time);",
+    "            && (unchanged(['lastOrderAt']) || data.lastOrderAt is timestamp);",
+  ],
+  [
+    'CU29',
+    'a new card that does not start the 12 months now',
+    '            && data.lastOrderAt == request.time;\n        }',
+    '            && data.lastOrderAt is timestamp;\n        }',
+  ],
+  [
+    'CU30',
+    'the driver creates a card at the door',
+    "        allow create: if hasRole(d, ['owner', 'dispatcher'])\n          && isNewOfficeCard(request.resource.data)",
+    "        allow create: if (hasRole(d, ['driver']) && carriesThisPhone(['arrived']) && isSignedPoint(request.resource.data))\n          || hasRole(d, ['owner', 'dispatcher'])\n          && isNewOfficeCard(request.resource.data)",
+  ],
+  [
+    'CU31',
+    'an edit with extra fields',
+    "'updatedBy', 'updatedAt', 'consentBy', 'consentAt', 'lastOrderAt'\n            ])\n            && isCardBody(data)\n            && signsPoint(data, resource.data)",
+    "'updatedBy', 'updatedAt', 'consentBy', 'consentAt', 'lastOrderAt', 'notes'\n            ])\n            && isCardBody(data)\n            && signsPoint(data, resource.data)",
+  ],
 ];
 
 /**

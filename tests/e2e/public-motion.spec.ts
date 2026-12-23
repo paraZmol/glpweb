@@ -4,7 +4,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const PAGES = [
-  { path: '/', firstView: 'Usar mi ubicación' },
+  { path: '/', firstView: '¿En qué dirección estás?' },
   { path: '/para-distribuidoras', firstView: 'Registrar mi distribuidora' },
 ];
 

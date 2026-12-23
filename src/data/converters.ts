@@ -6,6 +6,7 @@ import {
 } from 'firebase/firestore';
 import { defaultProductName, type Product } from '../domain/catalog/product';
 import type { BlockedCustomer } from '../domain/customers/blocking';
+import type { CustomerCard } from '../domain/customers/customer-book';
 import { SALE_MODES } from '../domain/catalog/sale-mode';
 import { PROMOTION_TYPES, type Promotion, type PromotionDeal } from '../domain/pricing/promotion';
 import type { Helper } from '../domain/staff/helper';
@@ -623,6 +624,31 @@ export const parseBlockedCustomer: Parser<BlockedCustomer> = (id, path, data) =>
   };
 };
 
+/**
+ * `customers/{phone}` (PLAN 4.9): a card of the book. Optional texts and the fields added later
+ * read as null; a malformed point reads as none.
+ */
+export const parseCustomerCard: Parser<CustomerCard> = (id, path, data) => {
+  const read = new FieldReader(path, data);
+  const point = toGeoPoint(data.point) ?? null;
+  return {
+    id,
+    phone: read.text('phone', id),
+    name: read.textOrNull('name'),
+    addressLine: read.textOrNull('addressLine'),
+    reference: read.textOrNull('reference'),
+    point,
+    pointBy: point ? read.textOrNull('pointBy') : null,
+    pointAt: point ? read.dateOrNull('pointAt') : null,
+    updatedBy: read.textOrNull('updatedBy'),
+    updatedAt: read.dateOrNull('updatedAt'),
+    // Added with the review of legal-compliance (2026-12-21): absent in older cards.
+    consentBy: read.textOrNull('consentBy'),
+    consentAt: read.dateOrNull('consentAt'),
+    lastOrderAt: read.dateOrNull('lastOrderAt'),
+  };
+};
+
 function aboveOrNull(value: number | null, floor: number): number | null {
   return value !== null && value > floor ? value : null;
 }
@@ -664,3 +690,4 @@ export const orderLogEntryConverter = readOnlyConverter(parseOrderLogEntry);
 export const orderContactConverter = readOnlyConverter(parseOrderContact);
 export const blockedCustomerConverter = readOnlyConverter(parseBlockedCustomer);
 export const deliveryRatingConverter = readOnlyConverter(parseDeliveryRating);
+export const customerCardConverter = readOnlyConverter(parseCustomerCard);

@@ -22,21 +22,36 @@ function reasonOf(error: GeolocationPositionError): GeolocationFailureReason {
   return error.code === TIMED_OUT ? 'timeout' : 'unavailable';
 }
 
+/** A reading of the GPS: the point and how wide it may be off, in metres (null if not said). */
+export interface GeoReading {
+  point: GeoPoint;
+  accuracyMeters: number | null;
+}
+
 /**
- * One reading of where the device is. CALLING THIS IS WHAT MAKES THE BROWSER ASK FOR THE
- * PERMISSION: only call it from the handler of a button the person tapped, after the screen
- * said what the location is for (tracking-pwa §1). Rejects with `GeolocationFailure`.
+ * One reading of where the device is, with its accuracy. CALLING THIS IS WHAT MAKES THE BROWSER
+ * ASK FOR THE PERMISSION: only call it from the handler of a button the person tapped, after the
+ * screen said what the location is for (tracking-pwa §1). Rejects with `GeolocationFailure`.
  */
-export function requestCurrentPosition(): Promise<GeoPoint> {
+export function requestCurrentReading(): Promise<GeoReading> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       reject(new GeolocationFailure('unsupported'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
+      ({ coords }) =>
+        resolve({
+          point: { lat: coords.latitude, lng: coords.longitude },
+          accuracyMeters: Number.isFinite(coords.accuracy) ? coords.accuracy : null,
+        }),
       (error) => reject(new GeolocationFailure(reasonOf(error))),
       { enableHighAccuracy: true, timeout: TIMEOUT_MS, maximumAge: MAX_AGE_MS },
     );
   });
+}
+
+/** `requestCurrentReading` for who only needs the point. Same rules for when to call it. */
+export async function requestCurrentPosition(): Promise<GeoPoint> {
+  return (await requestCurrentReading()).point;
 }

@@ -54,6 +54,22 @@ export default defineConfig({
     // `vite preview` of the E2E run only: a new worker version per browser context.
     e2eWorkerVersions(),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // What the home already needs (the entry's static imports) travels in two files instead
+        // of fifty: the same code compresses better and costs fewer requests on a slow phone.
+        // Libraries apart, so most releases of ours do not make anybody download them again.
+        // Lazy chunks are untouched: `$initial` never pulls in code behind an `import()`.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', tags: ['$initial'], test: /node_modules/, priority: 2 },
+            { name: 'shell', tags: ['$initial'], priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

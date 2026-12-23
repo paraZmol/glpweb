@@ -222,18 +222,18 @@ test('the dispatcher on a phone never sees an S/ nor a CSV button, with any rang
   expect(person.errors).toEqual([]);
 });
 
-test('privacy 0.11: an owner with the old edition re-accepts on entering and comes back to the reports', async ({
+test('privacy 0.12: an owner with the old edition re-accepts on entering and comes back to the reports', async ({
   actors,
 }, testInfo) => {
   const shop = await ownShop(testInfo);
-  const old = { version: '0.10', acceptedAt: new Date(Date.now() - 60_000) };
+  const old = { version: '0.11', acceptedAt: new Date(Date.now() - 60_000) };
   await patchDocument(`users/${shop.founder.uid}`, { privacy: old });
-  await deleteDocument(`users/${shop.founder.uid}/acceptances/privacy-0.11`);
+  await deleteDocument(`users/${shop.founder.uid}/acceptances/privacy-0.12`);
   const owner = await actors.open(DESKTOP);
   const { page } = owner;
   await signInAs(page, shop.founder, '/aceptar-terminos');
   await expect(h1(page)).toHaveText('Actualizamos la política de privacidad.');
-  await expect(page.getByText(/versión 0\.11/).first()).toBeVisible();
+  await expect(page.getByText(/versión 0\.12/).first()).toBeVisible();
   await page.screenshot({ path: '.private/capturas-reportes/privacidad-0-11-1440.png' });
   // Going round the notice by typing the address does not work either.
   await page.goto(REPORTS);

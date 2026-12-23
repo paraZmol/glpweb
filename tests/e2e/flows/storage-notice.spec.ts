@@ -37,7 +37,10 @@ async function expectUncovered(page: Page, control: Locator): Promise<void> {
   await expect.poll(isOnTop, { message: 'something lies over the control' }).toBe(true);
 }
 
-test('home: "Usar mi ubicación" is free, and it searches', async ({ page, context }) => {
+test('home: "Buscar" is in the first view, "Usar mi ubicación" is free, and it searches', async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({
     latitude: SEED_CUSTOMER_LOCATION.lat,
@@ -45,12 +48,15 @@ test('home: "Usar mi ubicación" is free, and it searches', async ({ page, conte
   });
   await page.goto('/');
   const locate = page.getByRole('button', { name: 'Usar mi ubicación' });
+  const search = page.getByRole('button', { name: 'Buscar', exact: true });
 
-  // The notice opens the first view and does not push the way in out of it: the whole button
-  // shows without scrolling, at 390 × 844 too (ux-reviewer, 2026-10-12), with nothing over it.
+  // The notice opens the first view and does not push the way in out of it: the address box and
+  // its button show whole without scrolling, at 390 × 844 too (ux-reviewer, 2026-10-12; the
+  // address comes first since PLAN 4.8), with nothing over them.
   await expect(notice(page)).toBeInViewport();
-  await expect(locate).toBeInViewport({ ratio: 1 });
+  await expect(search).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expectUncovered(page, search);
   await expectUncovered(page, locate);
   await locate.click();
 

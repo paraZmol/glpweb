@@ -3,6 +3,7 @@ import type { Product } from '../../domain/catalog/product';
 import type { GeoPoint } from '../../domain/geo/distance';
 import { PricesChangedError } from '../../domain/orders/errors';
 import type { Promotion } from '../../domain/pricing/promotion';
+import { isPinMovedFrom } from '../../domain/customers/customer-book';
 import { isOutsideCoverage } from '../../domain/orders/creation';
 import { useAsyncAction } from '../../lib/use-async-action';
 import { reserveOrderId, takePhoneOrder } from './order-actions';
@@ -97,6 +98,10 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
           lines: form.cart,
           promotions,
           shownTotalCents: pricing.totals.totalCents,
+          saveToBook: form.saveToBook,
+          pinMoved:
+            form.cardPoint !== null &&
+            isPinMovedFrom(form.cardPoint, checked.contact.address.point),
           ...checked.contact,
         });
         hasPlaced.current = true;

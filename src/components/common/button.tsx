@@ -74,7 +74,8 @@ export function Button({
       {...props}
       disabled={disabled || loading}
       focusableWhenDisabled={loading || focusableWhenDisabled}
-      aria-busy={loading || undefined}
+      // A caller that draws its own busy face (the door button) says it itself.
+      aria-busy={loading || props['aria-busy']}
       className={cn(
         BASE,
         VARIANTS[variant ?? 'primary'],

@@ -31,6 +31,7 @@ import {
   DistributorLimitError,
   FoundingBlockedError,
   NothingChangedError,
+  OfflineError,
   PermissionDeniedError,
   ProfileRequiredError,
   SlugTakenError,
@@ -393,6 +394,9 @@ export function listVisibleDistributors(
     const all = collection(db, paths.distributors()).withConverter(publicDistributorConverter);
     const listed = where('acceptingOrders', '==', true);
     const snapshot = await getDocs(query(all, listed, limit(max)));
+    // Nothing kept on the device and the server out of reach is not "nobody delivers here"
+    // (field-tester, 2026-12-22): a list kept from before is still shown.
+    if (snapshot.empty && snapshot.metadata.fromCache) throw new OfflineError();
     return snapshot.docs.map((distributor) => distributor.data());
   });
 }

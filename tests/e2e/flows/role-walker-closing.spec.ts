@@ -303,10 +303,13 @@ test('a driver who ordered for itself and delivered it is not asked to rate; pro
 const TERMS_BOX = /Acepto los Términos y condiciones/;
 const PRIVACY_BOX = /Leí la Política de privacidad/;
 const OLD = { version: '0.1', acceptedAt: new Date(Date.now() - 60_000) };
+// The editions in force (src/domain/legal/versions.ts): every seeded account holds their history.
+const CURRENT_TERMS = '0.11';
+const CURRENT_PRIVACY = '0.12';
 
 for (const [terms, privacy] of [
   ['0.0', '0.0'],
-  ['0.9', '0.10'],
+  ['0.10', '0.11'],
 ]) {
   test(`a driver on terms ${terms} and privacy ${privacy} goes through the new ones and lands on /reparto`, async ({
     actors,
@@ -318,8 +321,8 @@ for (const [terms, privacy] of [
       privacy: { ...OLD, version: privacy },
     });
     // The account never held the current editions: no line of history for them either.
-    await deleteDocument(`users/${uno.uid}/acceptances/terms-0.10`);
-    await deleteDocument(`users/${uno.uid}/acceptances/privacy-0.11`);
+    await deleteDocument(`users/${uno.uid}/acceptances/terms-${CURRENT_TERMS}`);
+    await deleteDocument(`users/${uno.uid}/acceptances/privacy-${CURRENT_PRIVACY}`);
     // What the app left when that edition was accepted: one line of history per text.
     await writeDocument(`users/${uno.uid}/acceptances/terms-${terms}`, {
       document: 'terms',
@@ -344,8 +347,8 @@ for (const [terms, privacy] of [
     await expect(page).toHaveURL(/\/reparto$/);
     await expect(h1(page, /./)).toBeVisible();
     expect(await readDocument(`users/${uno.uid}`)).toMatchObject({
-      terms: { version: '0.10' },
-      privacy: { version: '0.11' },
+      terms: { version: CURRENT_TERMS },
+      privacy: { version: CURRENT_PRIVACY },
     });
     expect(driver.errors).toEqual([]);
   });
@@ -361,8 +364,8 @@ test('a customer whose terms became outdated with the form open is not left with
   await expect(page.getByRole('radio', { name: /Casa/ })).toBeChecked();
   await patchDocument(`users/${account.uid}`, { terms: OLD, privacy: OLD });
   // As a new edition leaves it: never accepted, so no line of history for the current ones.
-  await deleteDocument(`users/${account.uid}/acceptances/terms-0.10`);
-  await deleteDocument(`users/${account.uid}/acceptances/privacy-0.11`);
+  await deleteDocument(`users/${account.uid}/acceptances/terms-${CURRENT_TERMS}`);
+  await deleteDocument(`users/${account.uid}/acceptances/privacy-${CURRENT_PRIVACY}`);
   await button(page, ORDER_BUTTON).click();
   await expect(rawError(page)).toHaveCount(0);
   await expect(page.getByText('Enviando tu pedido…')).toHaveCount(0);

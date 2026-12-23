@@ -64,7 +64,11 @@ describe('home with the finder (PLAN 2.6)', () => {
     expect(text).toContain('Entregar en');
     expect(reason).toBeGreaterThan(-1);
     expect(reason).toBeLessThan(text.indexOf('Usar mi ubicación'));
-    expect(text).toContain('Escribir las coordenadas');
+    // PLAN 4.8: the address comes first, for whoever does not use the GPS; the map, only when
+    // opened, with the coordinates inside it.
+    expect(text.indexOf('¿En qué dirección estás?')).toBeLessThan(reason);
+    expect(text).toContain('Marcar en el mapa');
+    expect(text).not.toContain('Tengo las coordenadas');
   });
 
   it('shows the state without a location instead of an empty list or a spinner', () => {
@@ -242,8 +246,8 @@ describe('legal pages (PLAN 2.7)', () => {
   // The date in the header of each document (docs/legal), as the page writes it.
   const PUBLISHED = {
     terms: '21 de diciembre de 2026',
-    privacy: '16 de diciembre de 2026',
-    cookies: '17 de diciembre de 2026',
+    privacy: '21 de diciembre de 2026',
+    cookies: '21 de diciembre de 2026',
   } as const;
 
   it.each(PAGES)('%s shows its document under the draft banner', (path, page, title, id) => {

@@ -56,6 +56,9 @@ export function JoinPage() {
   // A refusal of the attempt itself (another account used it a moment before, it was withdrawn
   // meanwhile): it takes the screen like the same refusal found on arrival.
   const [failure, setFailure] = useState<Error | null>(null);
+  // Joined, and on the way to the new panel: this screen stays until its files arrive, and the
+  // account read again is by then a member, which it must not answer as a refusal.
+  const [hasJoined, setJoined] = useState(false);
 
   const enter = (distributorId: string, role: MemberRole) => {
     if (current.status === 'ready') current.select(distributorId);
@@ -86,10 +89,10 @@ export function JoinPage() {
       </JoinFrame>
     );
   }
-  if (invite.status !== 'ready' || memberships === null) {
+  if (hasJoined || invite.status !== 'ready' || memberships === null) {
     return (
       <JoinFrame>
-        <JoinSkeleton />
+        <JoinSkeleton label={hasJoined ? 'Entrando a tu panel' : undefined} />
       </JoinFrame>
     );
   }
@@ -119,6 +122,7 @@ export function JoinPage() {
       try {
         const joined = await joinWithInvite(ref, session);
         toast.success(`Te uniste a ${found.distributorName} como ${ROLE_LABELS[joined.role]}.`);
+        setJoined(true);
         enter(joined.distributorId, joined.role);
       } catch (attempt) {
         setFailure(attempt instanceof Error ? attempt : new Error(String(attempt)));

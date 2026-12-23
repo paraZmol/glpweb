@@ -1,11 +1,9 @@
 import { Phone } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
-import { BlockedAccountsList } from '@/components/dispatch/blocked-accounts-list';
-import { RatingsList } from '@/components/dispatch/ratings-list';
 import { RefreshLine } from '@/components/orders/refresh-line';
 import { PageHeader } from '@/components/layout/page-header';
 import { OfflineError } from '@/domain/tenancy/errors';
@@ -17,7 +15,8 @@ import { useOfficeNotices } from '@/features/notices/use-notices';
 import { usePhoneDraft } from '@/features/orders/use-phone-order';
 import { DiscardPhoneOrder } from './discard-phone-order';
 import { OrdersBody } from './orders-body';
-import { OrdersTabs, type OrdersTab } from './orders-tabs';
+import { OrdersOtherTab, OTHER_TAB_LOADING } from './orders-other-tab-lazy';
+import { OrdersTabs, useOrdersTab } from './orders-tabs';
 import { type SideView, viewOf } from './side-view';
 import { isSuspended, SuspendedNotice } from './read-only-notice';
 import { useFormEntry } from './use-form-entry';
@@ -42,7 +41,7 @@ function OrdersPageSkeleton() {
  * waited against what it promised, and the order that is open beside them: contact, products,
  * log, and assigning, passing it to another driver or cancelling it. The same screen takes the
  * order of a call, shows the ratings customers gave to the deliveries (never to a driver) and
- * lists the accounts blocked from the app. The board is live while the tab
+ * lists the accounts blocked from the app and the book of customers (PLAN 4.9). The board is live while the tab
  * is visible. The owner and the dispatcher only; a read-only distributor shows it all without a
  * control to change anything (blocking an account is still allowed).
  */
@@ -52,7 +51,7 @@ export function OrdersPage() {
   const isOnline = useOnlineStatus();
   const distributorId = current.status === 'ready' ? current.distributor.id : null;
   const board = useOrdersBoard(distributorId);
-  const [tab, setTab] = useState<OrdersTab>('orders');
+  const [tab, setTab] = useOrdersTab();
   // The order or the phone form is a step of the history: "back" closes it, and opening another
   // replaces it instead of piling steps up.
   const entry = useFormEntry('ordersSide', distributorId);
@@ -103,10 +102,10 @@ export function OrdersPage() {
         <DiscardPhoneOrder onKeep={guard.keep} onDiscard={() => guard.discard(draft.reset)} />
       )}
       <OrdersTabs value={tab} onChange={setTab} />
-      {tab === 'blocked' ? (
-        <BlockedAccountsList distributorId={distributor.id} actor={actor} canWrite={isWritable} />
-      ) : tab === 'ratings' ? (
-        <RatingsList distributorId={distributor.id} readerUid={actor.uid} />
+      {tab !== 'orders' ? (
+        <Suspense fallback={OTHER_TAB_LOADING}>
+          <OrdersOtherTab tab={tab} distributor={distributor} actor={actor} canWrite={isWritable} />
+        </Suspense>
       ) : hasFailed ? (
         <ErrorState
           title={isOnline ? 'No pudimos cargar los pedidos.' : 'Sin conexión.'}

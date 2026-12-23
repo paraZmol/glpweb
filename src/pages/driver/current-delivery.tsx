@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { DeliveryAction } from '@/components/driver/delivery-action';
 import { CurrentOrder } from '@/components/driver/current-order';
+import { DoorPoint } from '@/components/driver/door-point';
 import { RefreshLine } from '@/components/orders/refresh-line';
 import { formatMoney } from '@/domain/money/format';
 import type { Order } from '@/domain/orders/order';
@@ -15,6 +16,9 @@ import {
   isStaleDeliveryError,
 } from '@/features/orders/driver-messages';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
+import { useCustomerCard } from '@/features/customers/use-customer-book';
+import { useLastReady } from '@/lib/use-last-ready';
+import { readsCustomerCard } from '@/domain/customers/door-point';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
@@ -43,6 +47,15 @@ export function CurrentDelivery({
   onStale,
 }: CurrentDeliveryProps) {
   const contact = useOrderContact(distributor.id, order.id);
+  const phone = contact.status === 'ready' ? (contact.data?.customerPhone ?? '') : '';
+  // PLAN 4.9: only a phone order leads to the book (in an app order the customer typed the phone).
+  const readsCard =
+    actor.role !== 'customer' &&
+    readsCustomerCard({ uid: actor.uid, role: actor.role }, phone, { order, contactPhone: phone });
+  const card = useCustomerCard(readsCard ? distributor.id : null, phone);
+  // Read again when the driver comes back to the screen (the GPS prompt does that): the card
+  // held meanwhile keeps "Estoy en la puerta" mounted while its reading is on its way.
+  const stored = useLastReady(card, readsCard ? `${distributor.id}:${phone}` : null).data;
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +102,23 @@ export function CurrentDelivery({
         order={order}
         contact={contact}
         distributor={distributor}
+        savedPoint={stored?.point ?? null}
+        door={
+          stored &&
+          order.status === 'arrived' &&
+          isWritable && (
+            <DoorPoint
+              distributor={distributor}
+              order={order}
+              actor={actor}
+              isWritable={isWritable}
+              contactPhone={phone}
+              card={stored}
+              // "Cómo llegar al punto guardado" shows the new point without a reload.
+              onSaved={card.reload}
+            />
+          )
+        }
         action={
           move && (
             // A new step is a new payment form: the fields never carry over.

@@ -51,6 +51,13 @@ export const leafletProvider: MapProvider = {
       report(event.latlng);
     });
 
+    // A zoom animation (the wheel, a pinch) ends on a 250 ms timer that Leaflet does not cancel
+    // on remove(): removed mid-zoom, that timer reads the panes already gone and throws
+    // "_leaflet_pos". So a map removed while zooming is removed once that zoom ends.
+    let isZooming = false;
+    map.on('zoomanim', () => (isZooming = true));
+    map.on('zoomend', () => (isZooming = false));
+
     return {
       setPin(point) {
         if (!point) {
@@ -62,7 +69,9 @@ export const leafletProvider: MapProvider = {
         map.setView([point.lat, point.lng], Math.max(map.getZoom(), PIN_ZOOM));
       },
       destroy() {
-        map.remove();
+        map.stop();
+        if (isZooming) map.once('zoomend', () => map.remove());
+        else map.remove();
       },
     };
   },

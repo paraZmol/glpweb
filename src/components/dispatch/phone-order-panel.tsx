@@ -1,12 +1,11 @@
 import { type FormEvent, useCallback, useEffect, useRef } from 'react';
-import { Button } from '@/components/common/button';
-import { InlineAlert } from '@/components/common/inline-alert';
 import type { Product } from '@/domain/catalog/product';
 import { promisedMinutesFor } from '@/domain/orders/creation';
 import type { Promotion } from '@/domain/pricing/promotion';
 import { type PhoneDraft, usePhoneOrder } from '@/features/orders/use-phone-order';
 import { useFocusFirstInvalid } from '@/lib/use-focus-first-invalid';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { PhoneOrderActions } from './phone-order-actions';
 import { PhoneOrderFields } from './phone-order-fields';
 import { PhoneOrderCart } from './phone-order-cart';
 import { PhoneOrderIntro, type PromotionsRetry } from './phone-order-notices';
@@ -95,7 +94,13 @@ export function PhoneOrderPanel({
           another one: only the fields are this form, and "Registrar pedido" points at it by id. */}
       <PhoneOrderIntro name={distributor.name} phone={distributor.contactPhone} />
       <form id={FORM_ID} noValidate onSubmit={submit} className="flex flex-col gap-5">
-        <PhoneOrderFields form={form} errors={errors} change={change} nameRef={nameRef} />
+        <PhoneOrderFields
+          distributor={distributor}
+          form={form}
+          errors={errors}
+          change={change}
+          nameRef={nameRef}
+        />
       </form>
       <div
         data-invalid={errors.point ? 'true' : undefined}
@@ -126,24 +131,13 @@ export function PhoneOrderPanel({
           distributorName={distributor.name}
         />
       )}
-      {order.problem && <InlineAlert tone="error">{order.problem}</InlineAlert>}
-      {!isOnline && (
-        <InlineAlert tone="info">Sin conexión: no se puede registrar ahora.</InlineAlert>
-      )}
-      <div className="flex flex-wrap gap-3">
-        <Button
-          type="submit"
-          form={FORM_ID}
-          loading={order.isSending}
-          loadingLabel="Registrando…"
-          disabled={!isOnline}
-        >
-          Registrar pedido
-        </Button>
-        <Button variant="line" onClick={onDiscard}>
-          Descartar
-        </Button>
-      </div>
+      <PhoneOrderActions
+        formId={FORM_ID}
+        problem={order.problem}
+        isOnline={isOnline}
+        isSending={order.isSending}
+        onDiscard={onDiscard}
+      />
     </div>
   );
 }

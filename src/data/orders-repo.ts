@@ -14,6 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 import type { Product } from '../domain/catalog/product';
+import { bookCardOfPhoneOrder } from '../domain/customers/customer-book';
 import { ORDER_HISTORY_LIMIT, ORDERS_QUERY_LIMIT } from '../domain/orders/constants';
 import {
   creationRefusal,
@@ -65,6 +66,7 @@ import {
 } from './order-promotions';
 import { paths } from './paths';
 import { shiftConverter } from './shift-converters';
+import { readCardIn, writeCardIn } from './customers-repo';
 
 export type Transaction = Parameters<Parameters<typeof runTransaction>[1]>[0];
 
@@ -388,6 +390,16 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
   orderId?: string;
   /** The owner or the dispatcher taking the call. */
   authorUid: string;
+  /**
+   * Also save who called in the book of customers (PLAN 4.9), in the same transaction: the card
+   * of that phone is created, or edited keeping a point that did not move (`writeCardIn`).
+   */
+  saveToBook?: boolean;
+  /**
+   * The office moved the pin on purpose (`isPinMovedFrom`): only then does it replace a point
+   * the card already has. Left out, the card keeps its point (`bookCardOfPhoneOrder`).
+   */
+  pinMoved?: boolean;
 }
 
 /**
@@ -398,7 +410,9 @@ export interface PhoneOrderRequest extends ContactDetails, OrderPricingRequest {
  * a live order. Throws `OrderNotCreatedError` (`notAllowed` for a driver, `readOnly`, the lines),
  * `PricesChangedError`, `PermissionDeniedError`, `OrderRushError` or `OfflineError`. Cost: 3 reads + one per
  * product and per promotion taken (+1 with a reserved id), and 3 writes + one per promotion; the rules add 4 + 4 + one
- * per product + one per promotion, and 1 + one per product for each promotion.
+ * per product + one per promotion, and 1 + one per product for each promotion. Saving to the
+ * book adds 1 read and 1 write (its rule reads the member and the control the order already
+ * reads: no new document for the cap of 20).
  */
 export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string> {
   const { distributorId: d, authorUid } = request;
@@ -430,6 +444,7 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
     if (refusal) throw new OrderNotCreatedError(refusal);
     const byRole = author.data().role;
     const priced = await priceWithPromotions(tx, d, { ...request, products }, new Date());
+    const stored = request.saveToBook ? await readCardIn(tx, d, request.customerPhone) : null;
     writeNewOrder(tx, orderRef, {
       request,
       profile,
@@ -438,6 +453,10 @@ export async function takePhoneOrder(request: PhoneOrderRequest): Promise<string
       byRole,
       authorUid,
     });
+    if (request.saveToBook) {
+      const card = bookCardOfPhoneOrder(request, stored, request.pinMoved ?? false);
+      writeCardIn(tx, { distributorId: d, authorUid, card, stored, withOrder: true });
+    }
   });
   return orderRef.id;
 }

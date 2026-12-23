@@ -437,7 +437,8 @@ describe('everything not opened yet stays closed', () => {
     'stockMovements/Movement00000000000A/notes/n1',
     // Opened in PLAN 3.1 (catalog.rules.test.ts); what hangs below a product stays closed.
     'products/p00/history/h1',
-    'customers/c1',
+    // Opened in PLAN 4.9 (customers.rules.test.ts); what hangs below a card stays closed.
+    'customers/900000002/notes/n1',
     // Opened in PLAN 4.3 (orders.rules.test.ts); what hangs below an order or its log stays closed.
     'orders/o1/notes/n1',
     'orders/o1/history/h1/notes/n1',

@@ -1,6 +1,6 @@
 # Cookies y almacenamiento en tu dispositivo
 
-> **BORRADOR v0.8 (2026-12-17) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.9 (2026-12-21) — pendiente de revisión por un profesional antes del lanzamiento.**
 
 Hornilla guarda en tu navegador solo lo necesario para funcionar. **No usa cookies de publicidad
 ni de seguimiento, ni herramientas de analítica de terceros.**
@@ -10,8 +10,8 @@ ni de seguimiento, ni herramientas de analítica de terceros.**
 | Qué | Para qué | Cuánto dura |
 |---|---|---|
 | Sesión iniciada | No pedirte ingresar con Google cada vez | Hasta que cierres sesión |
-| Copia local de tus datos recientes (tu perfil, las distribuidoras que consultaste con sus productos y precios, tus direcciones guardadas y, cuando existan los pedidos, tus pedidos con su contacto: nombre, celular y dirección). Si trabajas en una distribuidora, también lo que abriste de su panel según tu rol: por ejemplo su personal, sus promociones, sus vehículos y, si eres titular o central, su stock y su bitácora de ajustes con el nombre de quien hizo cada uno; si eres repartidor, además, cuando existan, las jornadas (con tu nombre, el vehículo, el ayudante, la carga y el kilometraje) y, de las que se liquidaron, su liquidación (lo que devolviste, lo que se contó, el kilometraje declarado y el final, y la nota), que también guarda así el titular, junto con la lista de jornadas liquidadas (el titular y la central, sin dinero) y el último kilometraje de los vehículos, los pedidos que leíste y el contacto y la bitácora de los que llevaste. Un dato que dejas de poder leer (por ejemplo, el contacto de un pedido ya entregado) no se borra de la copia en ese momento: se borra al cerrar sesión | Abrir rápido, funcionar con mala señal y gastar menos datos | Hasta que cierres sesión: al cerrarla se borra de este dispositivo. Si el navegador no deja borrarla en ese momento, se borra la próxima vez que abras Hornilla, antes de usarla. Si usas Hornilla sin cuenta, la copia solo contiene fichas públicas de distribuidoras y los productos y precios que publican, y dura hasta que borres los datos del sitio |
-| Último punto desde el que buscaste distribuidoras: sus coordenadas, redondeadas a tres decimales (unos cien metros), la fecha y la hora en que se guardó y si las dio tu dispositivo o las escribiste. Se guarda aunque no tengas cuenta | Mostrarte otra vez quién llega hasta ahí sin volver a preguntártelo | Hasta que toques "Olvidar esta ubicación", busques desde otro punto (que lo reemplaza) o cierres sesión. Con cuenta o sin ella, caduca a los 30 días de haberse guardado: volver a ver la lista no renueva ese plazo. Pasado el plazo se borra la siguiente vez que abres el buscador de Hornilla; si no vuelves a abrirlo, queda sin usar hasta que borres los datos del sitio |
+| Copia local de tus datos recientes (tu perfil, las distribuidoras que consultaste con sus productos y precios, tus direcciones guardadas y, cuando existan los pedidos, tus pedidos con su contacto: nombre, celular y dirección). Si trabajas en una distribuidora, también lo que abriste de su panel según tu rol: por ejemplo su personal, sus promociones, sus vehículos y, si eres titular o central, su stock, su bitácora de ajustes con el nombre de quien hizo cada uno y las fichas de la libreta de clientes que abriste (nombre, celular, dirección, referencia y punto de su puerta); si eres repartidor, la ficha de la libreta del pedido por teléfono que llevaste; si eres repartidor, además, cuando existan, las jornadas (con tu nombre, el vehículo, el ayudante, la carga y el kilometraje) y, de las que se liquidaron, su liquidación (lo que devolviste, lo que se contó, el kilometraje declarado y el final, y la nota), que también guarda así el titular, junto con la lista de jornadas liquidadas (el titular y la central, sin dinero) y el último kilometraje de los vehículos, los pedidos que leíste y el contacto y la bitácora de los que llevaste. Un dato que dejas de poder leer (por ejemplo, el contacto de un pedido ya entregado) no se borra de la copia en ese momento: se borra al cerrar sesión | Abrir rápido, funcionar con mala señal y gastar menos datos | Hasta que cierres sesión: al cerrarla se borra de este dispositivo. Si el navegador no deja borrarla en ese momento, se borra la próxima vez que abras Hornilla, antes de usarla. Si usas Hornilla sin cuenta, la copia solo contiene fichas públicas de distribuidoras y los productos y precios que publican, y dura hasta que borres los datos del sitio |
+| Último punto desde el que buscaste distribuidoras: sus coordenadas, redondeadas a tres decimales (unos cien metros), la fecha y la hora en que se guardó, si las dio tu dispositivo o las elegiste tú (buscando la dirección, en el mapa o escribiéndolas) y, si buscaste tu dirección, el texto de la dirección que elegiste (hasta 160 caracteres; es más preciso que el punto redondeado). Se guarda aunque no tengas cuenta | Mostrarte otra vez quién llega hasta ahí sin volver a preguntártelo | Hasta que toques "Olvidar esta ubicación", busques desde otro punto (que lo reemplaza) o cierres sesión. Con cuenta o sin ella, caduca a los 30 días de haberse guardado: volver a ver la lista no renueva ese plazo. Pasado el plazo se borra la siguiente vez que abres el buscador de Hornilla; si no vuelves a abrirlo, queda sin usar hasta que borres los datos del sitio |
 | Distribuidora elegida, junto con el identificador interno de tu cuenta (solo si trabajas en una distribuidora) | Abrir tu panel en la última distribuidora que elegiste | Hasta que elijas otra o cierres sesión |
 | Marca interna de la sesión en este dispositivo (un código al azar, que no te identifica) | Saber qué copia local hay que borrar al cerrar sesión y terminar de borrarla si quedó pendiente | Hasta que se borra la copia local |
 | Marca de que ya viste el aviso de almacenamiento | No mostrártelo cada vez | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
@@ -21,16 +21,22 @@ ni de seguimiento, ni herramientas de analítica de terceros.**
 
 El modo claro u oscuro no se guarda: la aplicación sigue el ajuste de tu dispositivo.
 
-El último punto de búsqueda se queda en tu dispositivo: no se guarda en tu cuenta ni se envía a
-Hornilla. La lista de distribuidoras se descarga igual para todos y es tu navegador el que calcula
+El último punto de búsqueda, con la dirección elegida, se queda en tu dispositivo: no se guarda
+en tu cuenta ni se envía a Hornilla. La lista de distribuidoras se descarga igual para todos y es tu navegador el que calcula
 cuáles llegan hasta ese punto.
 
-El mapa de "Tus direcciones" no guarda nada tuyo: la biblioteca que lo dibuja no usa cookies ni
+El mapa no guarda nada tuyo, ni en "Tus direcciones" ni en el buscador de la portada, el pedido por
+teléfono o la libreta de clientes: la biblioteca que lo dibuja no usa cookies ni
 almacenamiento. Las imágenes del mapa las pide tu navegador a OpenStreetMap y las guarda en su
 caché normal de imágenes, como cualquier página, hasta que el navegador la vacíe; OpenStreetMap
 es un tercero que recibe esas peticiones, no una herramienta de seguimiento de Hornilla (ver la
 política de privacidad, sección 5). Hornilla no guarda tu último mapa ni tus búsquedas de
-direcciones.
+direcciones: los resultados de una búsqueda se recuerdan solo en la memoria de la pestaña abierta,
+para no repetirla, y desaparecen al cerrarla o recargarla. La única dirección que se guarda es la
+que elegiste en el buscador de la portada, como parte del último punto de búsqueda (arriba). El
+campo de dirección del buscador permite que tu navegador te sugiera direcciones que él mismo tenga
+guardadas (autocompletar); esas sugerencias son del navegador, y lo que haya en el campo no sale
+de tu dispositivo hasta que tocas "Buscar".
 
 Si la aplicación no puede cargar una parte de sí misma porque salió una versión nueva, ofrece un
 botón para actualizar y, al tocarlo, guarda en el almacenamiento de sesión de la pestaña la hora
@@ -68,7 +74,7 @@ Todavía no existe. Esta página se actualizará antes de activarlo:
 
 ## Qué puedes hacer
 - Tocar "Cambiar" y luego "Olvidar esta ubicación" en el buscador borra el último punto de
-  búsqueda, tengas o no cuenta.
+  búsqueda y la dirección elegida, tengas o no cuenta.
 - Cerrar sesión borra de este dispositivo la sesión iniciada, la copia local de tus datos, la
   distribuidora elegida y el último punto de búsqueda, también en las otras pestañas de
   Hornilla que tengas abiertas. Solo queda
@@ -85,8 +91,9 @@ Todavía no existe. Esta página se actualizará antes de activarlo:
   normal del navegador y no sobrescribe el disco: si quieres más seguridad, borra además los
   datos del sitio.
 - El permiso de ubicación solo se pide cuando tocas "Usar mi ubicación" (en el buscador o al
-  registrar una distribuidora), después de leer para qué se usa. Puedes negarlo y escribir el
-  punto a mano: la aplicación funciona igual. Se concede y se retira desde tu navegador o celular.
+  registrar una distribuidora) o, si eres repartidor, "Estoy en la puerta: guardar este punto",
+  después de leer para qué se usa. Puedes negarlo y buscar tu dirección, marcarla en el mapa o
+  escribir el punto a mano: la aplicación funciona igual. Se concede y se retira desde tu navegador o celular.
 - El permiso de avisos todavía no se pide.
 
 ## Aviso en la aplicación
@@ -95,6 +102,13 @@ con enlace a esta página, y no un panel de consentimiento. **Si en el futuro se
 publicidad, antes se pedirá tu consentimiento expreso** y esta página se actualizará.
 
 ## Historial de cambios
+- 0.9 (2026-12-21): pasos 4.8 y 4.9 del plan. El último punto de búsqueda guarda además, si
+  buscaste tu dirección, el texto de la dirección elegida, que se borra con él. La copia local de
+  titulares y central incluye las fichas de la libreta de clientes que abrieron, y la del
+  repartidor, la del pedido por teléfono que llevó; se borra igual al cerrar sesión. El mapa
+  aparece también en el buscador de la portada, el pedido por teléfono y la libreta, y tampoco
+  guarda nada; los resultados de una búsqueda viven solo en la memoria de la pestaña. El permiso
+  de ubicación del repartidor en la puerta. No se añade ninguna cookie, analítica ni tercero.
 - 0.8 (2026-12-17): pasos 7.1 y 7.2 del plan (aplicación instalable y sin conexión). Se declaran los
   archivos de la aplicación y algunas fotos, que guarda el trabajador de servicio en la caché del
   navegador (iguales para todos, sin datos personales ni de las cuentas; cerrar sesión no los

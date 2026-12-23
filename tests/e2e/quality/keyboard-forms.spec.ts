@@ -55,7 +55,7 @@ test('the phone order is completed with the keyboard alone, in the order of the 
   await page.keyboard.press('Space');
   await expect(informed).toBeChecked();
 
-  await tabTo(page, page.getByRole('button', { name: 'Escribir las coordenadas' }));
+  await tabTo(page, page.getByRole('button', { name: 'Tengo las coordenadas' }));
   await page.keyboard.press('Enter');
   await tabTo(page, page.getByLabel('Coordenadas del punto'));
   await page.keyboard.type('-12.0464, -77.0428');

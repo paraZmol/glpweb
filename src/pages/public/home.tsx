@@ -4,6 +4,7 @@ import { ComingNext } from '@/components/finder/coming-next';
 import { DistributorFinder } from '@/components/finder/distributor-finder';
 import { LocationField } from '@/components/finder/location-field';
 import { OwnersBand } from '@/components/finder/owners-band';
+import { useRevealResults } from '@/components/finder/use-reveal-results';
 import { FaqList } from '@/components/landing/faq-list';
 import { HOME_FAQ } from '@/components/landing/home-faq';
 import { RefillOrFull } from '@/components/landing/refill-or-full';
@@ -45,7 +46,7 @@ function HeroPhoto() {
 /**
  * Home of Hornilla for everybody, with or without a session (PLAN 2.6, 3.6): it speaks to whoever
  * buys gas and to whoever owns a distributor, then says where you are and who reaches you. Phone: stamp, headline, photo and the "Entregar en" card riding
- * on it; the photo is 4:3 and the card rides high so that "Usar mi ubicación" stays in the first
+ * on it; the photo is 4:3 and the card rides high so that the address box and "Buscar" (PLAN 4.8) stay in the first
  * view of a 390 × 844 phone, also with the storage notice open. Desktop: headline and card on the
  * left, photo on the right, results on a soft band.
  */
@@ -53,6 +54,7 @@ export function HomePage() {
   usePageTitle('');
   useScrollToHash();
   const delivery = useDeliveryLocation();
+  useRevealResults(delivery.location, FINDER_ANCHOR);
 
   return (
     <>

@@ -3,6 +3,7 @@ import { product } from '../../domain/orders/test-fixtures';
 import {
   EMPTY_PHONE_ORDER,
   isPhoneOrderStarted,
+  phoneOrderPatchOfCard,
   phoneOrderTotal,
   preparePhoneOrder,
 } from './phone-order-form';
@@ -94,5 +95,43 @@ describe('the form of an order taken by phone', () => {
     expect(isPhoneOrderStarted({ ...EMPTY_PHONE_ORDER, phone: '9' })).toBe(true);
     expect(isPhoneOrderStarted({ ...EMPTY_PHONE_ORDER, point: PIN })).toBe(true);
     expect(isPhoneOrderStarted({ ...EMPTY_PHONE_ORDER, cart: FILLED.cart })).toBe(true);
+  });
+});
+
+// PLAN 4.9: a card of the book fills the form in.
+describe('filling the form from a card of the book', () => {
+  const CARD = {
+    id: '900000052',
+    phone: '900000052',
+    name: 'R. Vecina',
+    addressLine: 'Jr. Ficticio 45',
+    reference: 'Portón verde',
+    point: PIN,
+    pointBy: 'driver-a',
+    pointAt: new Date('2026-12-01T15:00:00Z'),
+    updatedBy: 'dispatcher-a',
+    updatedAt: new Date('2026-12-01T14:00:00Z'),
+    consentBy: 'dispatcher-a',
+    consentAt: new Date('2026-12-01T14:00:00Z'),
+    lastOrderAt: new Date('2026-12-01T14:00:00Z'),
+  };
+
+  it('fills name, address, reference and pin', () => {
+    expect(phoneOrderPatchOfCard(CARD)).toEqual({
+      phone: '900000052',
+      name: 'R. Vecina',
+      addressLine: 'Jr. Ficticio 45',
+      reference: 'Portón verde',
+      point: PIN,
+    });
+  });
+
+  it('leaves alone what a card a driver created at the door does not have', () => {
+    const fromDoor = { ...CARD, name: null, addressLine: null, reference: null };
+    expect(phoneOrderPatchOfCard(fromDoor)).toEqual({ phone: '900000052', point: PIN });
+  });
+
+  it('does not count ticking "guardar en libreta" alone as a started order', () => {
+    expect(isPhoneOrderStarted({ ...EMPTY_PHONE_ORDER, saveToBook: true })).toBe(false);
   });
 });

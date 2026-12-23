@@ -34,7 +34,7 @@ function Results({ resource, isOnline, onRetry, now }: ResultsViewProps) {
         className="rounded-xl bg-card p-6 shadow-card"
         symbol={<GasCylinder weightKg={10} tone="mono" height={SYMBOL_PX} />}
         title="Dinos dónde y vemos quién llega."
-        description="Usa tu ubicación o escribe las coordenadas del punto: la lista aparece aquí, de la más cercana a la más lejana."
+        description="Escribe tu dirección o usa tu ubicación: la lista aparece aquí, de la más cercana a la más lejana."
       />
     );
   }

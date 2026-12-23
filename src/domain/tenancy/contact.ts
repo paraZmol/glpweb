@@ -1,4 +1,5 @@
 /** Peruvian mobile: nine digits starting with 9. Stored without prefix or separators. */
+export const PERUVIAN_MOBILE_DIGITS = 9;
 const PERUVIAN_MOBILE_PATTERN = /^9\d{8}$/;
 const PHONE_SEPARATORS = /[\s().-]/g;
 const COUNTRY_PREFIX = /^(?:\+51|0051|51(?=9\d{8}$))/;

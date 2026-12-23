@@ -505,17 +505,24 @@ test('the history lists only the customer’s own orders and each row opens its 
 }, testInfo) => {
   const tag = uniqueTag(testInfo);
   const account = await createTestAccount(tag);
+  const shop = await ownDistributor(tag, {
+    products: [{ id: 'p00', brand: 'Marca Uno', weightKg: 10, refillPriceCents: 4800 }],
+  });
   const id = uniqueAutoId('E2e');
-  await writeFinishedOrder(account, {
-    id,
+  const lines = [{ productId: 'p00', quantity: 1, unitPriceCents: 4800, name: 'Balón 10 kg' }];
+  await writeFinishedOrder(shop, account, { id, status: 'delivered', lines });
+  // Another customer of the same shop: its order must not show in this history.
+  const neighbour = await createTestAccount(`${tag}-vecina`);
+  await writeFinishedOrder(shop, neighbour, {
+    id: uniqueAutoId('E2e'),
     status: 'delivered',
-    lines: [{ productId: 'p00', quantity: 1, unitPriceCents: 4800, name: 'Balón 10 kg' }],
+    lines,
   });
   const person = await actors.open(PHONE);
   await signInAs(person.page, account, '/inicio');
-  await person.page.goto(`/pedidos?d=${NORTE.slug}`);
+  await person.page.goto(`/pedidos?d=${shop.slug}`);
   await expect(person.page.getByRole('article')).toHaveCount(1);
-  expect(await bodyText(person.page)).not.toContain('R. Vecina');
+  expect(await bodyText(person.page)).not.toContain(neighbour.displayName);
   await person.page.getByRole('article').first().getByRole('link').first().click();
   await expect(person.page).toHaveURL(new RegExp(`/pedidos/${id}`));
   await expect(person.page.getByRole('heading', { level: 1, name: 'Entregado.' })).toBeVisible();

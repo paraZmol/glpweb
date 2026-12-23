@@ -30,6 +30,7 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { CATALOG_QUERY_LIMIT } from '../../src/domain/catalog/constants';
 import { BLOCKED_CUSTOMERS_QUERY_LIMIT } from '../../src/domain/customers/blocking';
+import { CUSTOMERS_QUERY_LIMIT } from '../../src/domain/customers/customer-book';
 import { RATINGS_QUERY_LIMIT } from '../../src/domain/orders/rating';
 import { PROMOTIONS_QUERY_LIMIT } from '../../src/domain/pricing/constants';
 import { HELPERS_QUERY_LIMIT, INVITES_QUERY_LIMIT } from '../../src/domain/staff/constants';
@@ -115,6 +116,8 @@ import {
   shiftPath,
   storedShift,
 } from './shift-helpers';
+
+import { customerPath, officeCard, seedCard, seedCarried } from './customer-helpers';
 
 let env: RulesTestEnvironment;
 const OWNER = 'owner-a';
@@ -761,6 +764,60 @@ const BLOCKS: Case[] = [
   ],
 ];
 
+/** PLAN 4.9 (user, 2026-12-21): the book of customers. */
+const AT_THE_DOOR = orderId('door');
+const CARDS: Case[] = [
+  [
+    'save a card of the book (the owner)',
+    OWNER,
+    (db) => setDoc(doc(db, customerPath(A)), officeCard(OWNER)),
+  ],
+  [
+    'read a card of the book (the owner)',
+    OWNER,
+    async (db) => {
+      await seedCard(env);
+      return getDoc(doc(db, customerPath(A)));
+    },
+  ],
+  [
+    'list the book (the owner)',
+    OWNER,
+    (db) =>
+      getDocs(query(collection(db, `distributors/${A}/customers`), limit(CUSTOMERS_QUERY_LIMIT))),
+  ],
+  [
+    'delete a card of the book (the owner)',
+    OWNER,
+    async (db) => {
+      await seedCard(env);
+      return deleteDoc(doc(db, customerPath(A)));
+    },
+  ],
+  [
+    'read the card of the order it carries (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedCard(env);
+      await seedCarried(env, { id: AT_THE_DOOR, status: 'onTheWay' });
+      return getDoc(doc(db, customerPath(A)));
+    },
+  ],
+  [
+    'save the point at the door (a driver)',
+    'driver-a',
+    async (db) => {
+      await seedCard(env);
+      await seedCarried(env, { id: AT_THE_DOOR, status: 'arrived' });
+      return updateDoc(doc(db, customerPath(A)), {
+        point: { lat: -12.0561, lng: -77.0433 },
+        pointBy: 'driver-a',
+        pointAt: serverTimestamp(),
+      });
+    },
+  ],
+];
+
 /** PLAN 4.6 (user, 2026-12-13): the rating of a delivery, apart from the order. */
 const RATED = orderId('rated');
 const seedRating = async () => {
@@ -864,6 +921,7 @@ const CASES = [
   ...ORDERS,
   ...SHIFTS,
   ...BLOCKS,
+  ...CARDS,
   ...RATINGS,
   ...SUMMARIES,
 ];

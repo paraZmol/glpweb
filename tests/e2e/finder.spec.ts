@@ -1,5 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { SEED_CUSTOMER_LOCATION, SEED_DISTRIBUTORS } from '../seed/data';
+import {
+  ADDRESS_FIELD,
+  CONFIRM_POINT,
+  chooseHomePoint,
+  OPEN_MAP,
+  openHomeCoordinates,
+  openHomeMap,
+  PARK_LABEL,
+  searchHomeAddress,
+} from './support/home-point';
+import { isInPlainView } from './support/in-plain-view';
 import { dismissStorageNotice } from './support/storage-notice';
 
 test.skip(
@@ -60,7 +71,9 @@ test('remembers the location on the device for the next visit', async ({ page, c
   await page.reload();
 
   await expect(page.getByRole('article')).toHaveCount(2);
-  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText('-12.0500');
+  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
+    'Tu ubicación actual',
+  );
 });
 
 test('says that nobody delivers to a point outside every coverage', async ({ page, context }) => {
@@ -80,33 +93,145 @@ test('says that nobody delivers to a point outside every coverage', async ({ pag
   );
 });
 
-// The permission is asked only after the tap, and refusing it is not a dead end.
-test('works with the location permission denied: the point can be typed by hand', async ({
-  page,
-}) => {
+const GEOCODER = /^https:\/\/nominatim\.openstreetmap\.org\/search/;
+const where = (page: Page) => page.getByRole('region', { name: 'Dónde entregar' });
+
+// The permission is asked only after the tap, and refusing it leads to the address box.
+test('with the location permission denied, the address box takes over', async ({ page }) => {
   await page.goto('/');
 
   await page.getByRole('button', { name: 'Usar mi ubicación' }).click();
 
-  await expect(page.getByText(/No tenemos permiso para ver tu ubicación/)).toBeVisible();
-  await page
-    .getByLabel('Coordenadas del punto')
-    .fill(`${SEED_CUSTOMER_LOCATION.lat}, ${SEED_CUSTOMER_LOCATION.lng}`);
-  await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
+  await expect(page.getByText(/No tenemos permiso para ver tu ubicación/)).toContainText(
+    'Escribe tu dirección en el buscador',
+  );
+  await expect(page.getByLabel(ADDRESS_FIELD)).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Tengo las coordenadas' })).toHaveCount(0);
+});
+
+test('the typed coordinates are the last way, inside the map', async ({ page }) => {
+  await page.goto('/');
+  await chooseHomePoint(page, `${SEED_CUSTOMER_LOCATION.lat}, ${SEED_CUSTOMER_LOCATION.lng}`);
 
   await expect(page.getByRole('article')).toHaveCount(2);
-  await expect(page.getByRole('region', { name: 'Dónde entregar' })).toContainText(
-    'El punto que escribiste',
-  );
+  await expect(where(page)).toContainText('Punto marcado en el mapa');
 });
 
 test('refuses text that holds no coordinates, and says how they look', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Escribir las coordenadas' }).click();
+  await openHomeCoordinates(page);
 
   await page.getByLabel('Coordenadas del punto').fill('Jr. Los Cedros 245');
   await page.getByRole('button', { name: 'Ir a estas coordenadas' }).click();
 
   await expect(page.getByText(/No reconocimos esas coordenadas/)).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
+});
+
+// PLAN 4.8: whoever cannot use the GPS nor type coordinates writes the address.
+test('a tapped result is the point at once, named by its address, also on the next visit', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const searches: string[] = [];
+  page.on('request', (request) => {
+    if (GEOCODER.test(request.url())) searches.push(request.url());
+  });
+
+  await searchHomeAddress(page, 'Parque Uno, Lima');
+  await expect(page.getByRole('heading', { name: /^1 resultado/ })).toBeFocused();
+  await page.getByRole('button', { name: PARK_LABEL }).click();
+
+  // The list comes into view by itself (ux-reviewer, 2026-12-22: at 1440 it stayed at the edge).
+  await expect(page.getByRole('heading', { name: 'Llegan a tu punto' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('article').first()).toContainText(a.name);
+  await expect(where(page)).toContainText(PARK_LABEL);
+  await expect(page.getByRole('group', { name: /Mapa para marcar/ })).toHaveCount(0);
+  expect(searches).toHaveLength(1);
+  expect(searches[0]).toContain('q=Parque+Uno%2C+Lima');
+
+  await page.reload();
+  await expect(where(page)).toContainText(PARK_LABEL);
+  await where(page).getByRole('button', { name: 'Cambiar' }).click();
+  await expect(page.getByLabel(ADDRESS_FIELD)).toBeFocused();
+});
+
+test('nothing found: an example and the map; a failed search: retry or the GPS', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await searchHomeAddress(page, 'Parque Uno');
+  await expect(page.getByRole('button', { name: PARK_LABEL })).toBeVisible();
+  let answers = 0;
+  await page.route(GEOCODER, (route) => {
+    answers += 1;
+    return answers === 1
+      ? route.fulfill({ contentType: 'application/json', body: '[]' })
+      : route.fulfill({ status: 503, body: '' });
+  });
+  await page.getByLabel(ADDRESS_FIELD).fill('Calle que no existe 1');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'No encontramos esa dirección' }),
+  ).toContainText('solo con la calle y el distrito');
+
+  await expect(page.getByRole('button', { name: 'Buscar', exact: true })).not.toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+  await page.getByLabel(ADDRESS_FIELD).fill('Calle que no existe 2');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const failed = page.getByRole('alert').filter({ hasText: 'no responde' });
+  await expect(failed.getByRole('button', { name: 'Usar mi ubicación' })).toBeVisible();
+  await page.unroute(GEOCODER);
+  await page.route(GEOCODER, (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) }),
+  );
+  await failed.getByRole('button', { name: 'Reintentar' }).click();
+  const nothing = page.getByRole('status').filter({ hasText: 'No encontramos esa dirección' });
+  await nothing.getByRole('button', { name: OPEN_MAP }).click();
+  await expect(page.getByRole('group', { name: /Mapa para marcar/ })).toBeVisible();
+});
+
+test('a tap on the map is a point too; without one the button says what is missing', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openHomeMap(page);
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+
+  await page.getByRole('button', { name: CONFIRM_POINT }).click();
+  await expect(page.getByText(/Primero toca el mapa/)).toBeVisible();
+  await page.getByRole('group', { name: /Mapa para marcar/ }).click();
+  await expect(page.getByText('Marca puesta.')).toBeVisible();
+  await page.getByRole('button', { name: CONFIRM_POINT }).click();
+
+  await expect(where(page)).toContainText('Punto marcado en el mapa');
+});
+
+// ux-reviewer, 2026-12-22: after the tap the line and its button stayed under the edge.
+const tapTheMapAndSeeTheAnswer = async (page: Page) => {
+  await page.goto('/');
+  await openHomeMap(page);
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await page.getByRole('group', { name: /Mapa para marcar/ }).click();
+  await expect(page.getByText('Marca puesta.')).toBeInViewport({ ratio: 1 });
+  const confirm = page.getByRole('button', { name: CONFIRM_POINT });
+  await expect.poll(() => isInPlainView(confirm)).toBe(true);
+};
+
+test('a tap on the map brings its answer and "Buscar desde este punto" into view', async ({
+  page,
+}) => {
+  await tapTheMapAndSeeTheAnswer(page);
+});
+
+test.describe('on a small phone', () => {
+  test.use({ viewport: { width: 360, height: 640 } });
+
+  test('a tap on the map brings its answer into view at 360 × 640 as well', async ({ page }) => {
+    await tapTheMapAndSeeTheAnswer(page);
+  });
 });
