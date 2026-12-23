@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { HornillaLogo } from '@/components/brand/hornilla-logo';
 import { isServiceBusy } from '@/lib/error-kind';
 import { ICON_STROKE } from '@/lib/icons';
+import { useFocusOnMount } from '@/lib/use-focus-on-mount';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 
@@ -53,6 +54,8 @@ type ErrorStateProps = {
   secondaryAction?: ReactNode;
   /** `h1` when the error is the whole screen; `h2` (default) when it is part of one. */
   titleLevel?: 1 | 2;
+  /** The title takes the focus as it appears: the error replaced what held it. */
+  takesFocus?: boolean;
   className?: string;
 };
 
@@ -64,8 +67,10 @@ export function ErrorState({
   error,
   secondaryAction,
   titleLevel = 2,
+  takesFocus = false,
   className,
 }: ErrorStateProps) {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
   const isBusy = isServiceBusy(error);
   const Title = titleLevel === 1 ? 'h1' : 'h2';
   return (
@@ -75,7 +80,13 @@ export function ErrorState({
         className="size-8 text-state-danger-text"
         strokeWidth={ICON_STROKE}
       />
-      <Title className="mt-3 text-xl font-bold">{isBusy ? BUSY_TITLE : title}</Title>
+      <Title
+        ref={takesFocus ? heading : undefined}
+        tabIndex={takesFocus ? -1 : undefined}
+        className="mt-3 text-xl font-bold outline-none"
+      >
+        {isBusy ? BUSY_TITLE : title}
+      </Title>
       {(isBusy || description) && (
         <p className="mt-1.5 max-w-prose text-muted-foreground">
           {isBusy ? BUSY_DESCRIPTION : description}

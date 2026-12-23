@@ -79,7 +79,12 @@ export function JoinCard(props: JoinCardProps) {
         </dl>
         <SwitchAccountLink linkHash={linkHash} className="-mt-3" />
         {invite.email && <WhyYourEmail invitedBy={invite.invitedByName} />}
-        <FormStatus error={error} isOnline={isOnline} offlineText={OFFLINE_TEXT} />
+        {/* One notice at a time: an attempt refused for the connection already says it. */}
+        <FormStatus
+          error={error}
+          isOnline={isOnline || error !== undefined}
+          offlineText={OFFLINE_TEXT}
+        />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button
             type="button"
@@ -89,6 +94,8 @@ export function JoinCard(props: JoinCardProps) {
             loading={isRunning}
             loadingLabel="Uniéndote…"
             disabled={!isOnline}
+            // Losing the signal while standing on it must not drop the focus to the page.
+            focusableWhenDisabled
             onClick={onJoin}
           >
             Unirme a {name}

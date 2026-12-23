@@ -6,6 +6,7 @@ import {
   type Session,
   type SessionState,
 } from '../../domain/auth/session';
+import { noteSignedIn } from '../../lib/session-hint';
 import { handleSessionLost } from '../account/end-session';
 
 // One subscription to Firebase Auth for the whole app, shared by every `useSession()`.
@@ -31,6 +32,7 @@ function receive(session: Session | null) {
   // Token renewals of the same account arrive here too: marking twice changes nothing.
   if (session && !hasEnded) noteSessionStarted();
   state = session ? { status: 'signedIn', session } : { status: 'signedOut' };
+  noteSignedIn(session !== null);
   for (const notify of listeners) notify();
   // The data of the account that left must not stay on the device, however it left (PLAN 2.9).
   if (hasEnded) handleSessionLost();

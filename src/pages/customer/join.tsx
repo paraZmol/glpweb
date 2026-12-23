@@ -1,35 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ErrorState } from '@/components/common/state-views';
 import { ROLE_LABELS } from '@/components/layout/role-labels';
 import { areaForRole } from '@/domain/auth/access';
-import { AlreadyMemberError, InviteNotFoundError } from '@/domain/staff/errors';
-import { inviteRefusalFor, type Joiner } from '@/domain/staff/invite-input';
-import { type Invite, parseInviteFragment } from '@/domain/staff/invite';
-import type { Member, MemberRole } from '@/domain/tenancy/types';
+import { InviteNotFoundError } from '@/domain/staff/errors';
+import { parseInviteFragment } from '@/domain/staff/invite';
+import type { MemberRole } from '@/domain/tenancy/types';
 import { useAccount } from '@/features/account/account-context';
 import { joinWithInvite } from '@/features/staff/staff-actions';
 import { describeJoinError } from '@/features/staff/staff-messages';
 import { useInvite } from '@/features/staff/use-staff';
 import { rememberDistributor } from '@/features/tenancy/selection-storage';
 import { dropAddressFragment, keepFragmentOnReload } from '@/lib/address-fragment';
+import { focusHeadingWhenShown } from '@/lib/focus-heading';
 import { usePageTitle } from '@/lib/page-title';
 import { AREA_HOME } from '@/lib/routes';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { JoinCard } from './join-card';
+import { JoinEntering, PANEL_HEADING_WAIT_MS } from './join-entering';
 import { JoinFrame, JoinSkeleton } from './join-frame';
 import { isInvitationRefusal } from './join-copy';
 import { useKeptInviteHash } from './join-link';
 import { BrokenLink, JoinRefused } from './join-stop';
-
-/** Why the account cannot use the invitation as it stands, or null when it can. */
-function refusalOf(invite: Invite | null, member: Member | undefined, joiner: Joiner, now: Date) {
-  if (!invite) return new InviteNotFoundError();
-  if (member) return new AlreadyMemberError(member.active);
-  return inviteRefusalFor(invite, joiner, now);
-}
+import { InviteUnread } from './join-unread';
+import { panelOf, refusalOf, useJoinFailure } from './use-join-failure';
 
 /**
  * `/unirme` (PLAN 3.2): the screen an invitation link opens. The link carries the distributor
@@ -55,19 +50,19 @@ export function JoinPage() {
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [now] = useState(() => new Date());
-  // A refusal of the attempt itself (another account used it a moment before, it was withdrawn
-  // meanwhile): it takes the screen like the same refusal found on arrival. It belongs to the
-  // invitation it was tried on: another link opened in this tab starts clean.
-  const [attempt, setAttempt] = useState<{ linkHash: string; error: Error } | null>(null);
-  const failure = attempt?.linkHash === linkHash ? attempt.error : null;
+  // A refusal about the invitation takes the screen like the same refusal found on arrival. It
+  // belongs to the invitation it was tried on: another link opened in this tab starts clean.
+  const [failure, setFailure] = useJoinFailure(isOnline, linkHash);
   // Joined, and on the way to the new panel: this screen stays until its files arrive, and the
   // account read again is by then a member, which it must not answer as a refusal.
-  const [hasJoined, setJoined] = useState(false);
+  const [panelPath, setPanelPath] = useState<string | null>(null);
 
   const enter = (distributorId: string, role: MemberRole) => {
     if (current.status === 'ready') current.select(distributorId);
     else rememberDistributor(session.uid, distributorId);
     if (current.status === 'ready' || current.status === 'none') current.reload();
+    // The panel's heading takes the focus once it is on screen, as after any route change.
+    focusHeadingWhenShown(PANEL_HEADING_WAIT_MS);
     void navigate(AREA_HOME[areaForRole(role)], { replace: true });
   };
 
@@ -83,21 +78,13 @@ export function JoinPage() {
   if (invite.status === 'error') {
     return (
       <JoinFrame explains={false}>
-        <ErrorState
-          titleLevel={1}
-          title={isOnline ? 'No pudimos abrir la invitación.' : 'Sin conexión.'}
-          description="Para ver la invitación necesitas internet. Vuelve a intentar en un momento."
-          onRetry={invite.reload}
-          error={invite.error}
-        />
+        <InviteUnread isOnline={isOnline} error={invite.error} onRetry={invite.reload} />
       </JoinFrame>
     );
   }
-  if (hasJoined || invite.status !== 'ready' || memberships === null) {
+  if (panelPath || invite.status !== 'ready' || memberships === null) {
     return (
-      <JoinFrame>
-        <JoinSkeleton label={hasJoined ? 'Entrando a tu panel' : undefined} />
-      </JoinFrame>
+      <JoinFrame>{panelPath ? <JoinEntering panelPath={panelPath} /> : <JoinSkeleton />}</JoinFrame>
     );
   }
 
@@ -107,6 +94,7 @@ export function JoinPage() {
     (failure && isInvitationRefusal(failure) ? failure : null) ??
     refusalOf(found, member, { uid: session.uid, email: session.email ?? '' }, now);
   if (refusal || !found) {
+    const panel = panelOf(member, failure, found);
     return (
       <JoinFrame explains={false}>
         <JoinRefused
@@ -114,24 +102,27 @@ export function JoinPage() {
           refusal={refusal ?? new InviteNotFoundError()}
           distributorName={found?.distributorName ?? null}
           email={session.email}
-          onEnter={member?.active ? () => enter(member.distributorId, member.role) : undefined}
+          onEnter={panel ? () => enter(ref.distributorId, panel.role) : undefined}
         />
       </JoinFrame>
     );
   }
 
-  const join = () =>
+  const join = () => {
+    // "Unirme" stays focusable without a connection (`aria-disabled`): the press is ignored here.
+    if (!isOnline) return;
     void run(async () => {
-      setAttempt(null);
+      setFailure(null);
       try {
         const joined = await joinWithInvite(ref, session);
         toast.success(`Te uniste a ${found.distributorName} como ${ROLE_LABELS[joined.role]}.`);
-        setJoined(true);
+        setPanelPath(AREA_HOME[areaForRole(joined.role)]);
         enter(joined.distributorId, joined.role);
       } catch (error) {
-        setAttempt({ linkHash, error: error instanceof Error ? error : new Error(String(error)) });
+        setFailure(error instanceof Error ? error : new Error(String(error)));
       }
     });
+  };
 
   return (
     <JoinFrame>
