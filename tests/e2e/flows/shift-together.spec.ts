@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { readDocument, uniqueTag } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import {
   approveShiftOf,
   carrying,
@@ -14,7 +15,7 @@ import {
   pendingCards,
 } from '../support/own-shop-orders';
 import { openAs, plant } from '../support/plant-walk';
-import { signInAsSeedUser } from '../support/sign-in';
+import { signInAs, signInAsSeedUser } from '../support/sign-in';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -35,7 +36,9 @@ test('the driver asks to leave, two people of the office approve at once: one wi
   actors,
 }, testInfo) => {
   const shop = await plant(uniqueTag(testInfo));
-  const driver = await openAs(actors, shop, 'reparto', PHONE);
+  const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
+  await signInAs(driver.page, shop.person('reparto'), '/reparto');
   const central = await openAs(actors, shop, 'central', DESKTOP);
   const owner = await openAs(actors, shop, 'titular', DESKTOP);
   for (const person of [central, owner]) await person.page.goto('/central/jornadas');
@@ -54,6 +57,14 @@ test('the driver asks to leave, two people of the office approve at once: one wi
   await expect(
     driver.page.getByRole('heading', { name: 'Esperando que la central apruebe tu salida.' }),
   ).toBeVisible();
+  const shiftId = String(
+    (await readDocument(`distributors/${shop.id}/driverShifts/${shop.person('reparto').uid}`))
+      ?.shiftId,
+  );
+  // The screen shows the request from its own copy before its listener is up: the office decides
+  // only once the driver's screen listens, or the emulator may lose the answer (see
+  // `untilListening`).
+  await untilListening(driverReads, `/shifts/${shiftId}`);
   for (const person of [central, owner]) {
     await expect(person.page.getByText(shop.person('reparto').displayName).first()).toBeVisible();
     await expect(approve(person.page)).toBeEnabled();
@@ -80,10 +91,6 @@ test('the driver asks to leave, two people of the office approve at once: one wi
     type: 'winner',
     description: (await won(central.page).count()) === 1 ? 'central' : 'owner',
   });
-  const shiftId = String(
-    (await readDocument(`distributors/${shop.id}/driverShifts/${shop.person('reparto').uid}`))
-      ?.shiftId,
-  );
   expect(await readDocument(`distributors/${shop.id}/shifts/${shiftId}`)).toMatchObject({
     status: 'approved',
     approvedLoad: { p00: 2 },

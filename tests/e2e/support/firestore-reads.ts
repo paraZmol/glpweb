@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * Counts the documents Firestore sends to a page, which is what the free quota bills (one read
@@ -12,7 +12,9 @@ import type { Page } from '@playwright/test';
  * It also follows the queries themselves, by the `targetChange` messages of the same answers:
  * the server acknowledges each query (`ADD`), says when it has sent all its documents
  * (`CURRENT`) and, for a one-time read (`getDocs`), when it is done with it (`REMOVE`). That is
- * how a test knows a load has finished without waiting a fixed time.
+ * how a test knows a load has finished without waiting a fixed time. What each query is comes
+ * from the requests the page sends on the same channel (`addTarget`, `removeTarget`), so a test
+ * can also wait until one listener in particular is up to date (`liveQueryOf`).
  *
  * A copy of a document that one query already received, unchanged (same `updateTime`), is not
  * counted again. Firestore sends a query only what changed, but the emulator starts a query over
@@ -34,8 +36,29 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       unreadable: 0,
       /** `target|name|updateTime` of every copy counted. */
       seen: new Set<string>(),
+      /** Each query the page asked for, by id: what it reads and how far the server went. */
+      queries: {} as Record<number, { what: string; isCurrent: boolean; isRemoved: boolean }>,
     };
     (window as unknown as { hornillaReads: typeof counter }).hornillaReads = counter;
+    interface ListenRequest {
+      addTarget?: { targetId?: number; documents?: { documents?: string[] }; query?: unknown };
+      removeTarget?: number;
+    }
+    // Either side may come first: the request is read while its answer is already on the way.
+    const queryOf = (id: number) =>
+      (counter.queries[id] ??= { what: '', isCurrent: false, isRemoved: false });
+    // A request on the channel is a form whose `reqN___data__` fields each carry one message.
+    const readRequest = (body: string) => {
+      for (const [name, value] of new URLSearchParams(body)) {
+        if (!/^req\d+___data__$/.test(name)) continue;
+        const { addTarget, removeTarget } = JSON.parse(value) as ListenRequest;
+        if (addTarget?.targetId !== undefined) {
+          queryOf(addTarget.targetId).what =
+            addTarget.documents?.documents?.join(' ') ?? JSON.stringify(addTarget.query);
+        }
+        if (removeTarget !== undefined) queryOf(removeTarget).isRemoved = true;
+      }
+    };
     interface ListenMessage {
       documentChange?: { document?: { name?: string; updateTime?: string }; targetIds?: number[] };
       targetChange?: { targetChangeType?: string; targetIds?: number[] };
@@ -60,6 +83,8 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       targetIds = [],
     }: NonNullable<ListenMessage['targetChange']>) => {
       for (const id of targetIds) {
+        // The emulator starts a query over (RESET) now and then: it is up to date again at CURRENT.
+        if (type === 'CURRENT' || type === 'RESET') queryOf(id).isCurrent = type === 'CURRENT';
         if (type === 'ADD') counter.open.add(id);
         if (type === 'CURRENT' || type === 'REMOVE') counter.open.delete(id);
         if (type === 'REMOVE') counter.finished += 1;
@@ -85,9 +110,19 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     };
     const originalFetch = window.fetch.bind(window);
     window.fetch = async (input, init) => {
-      const response = await originalFetch(input, init);
       const url =
         typeof input === 'string' ? input : input instanceof Request ? input.url : `${input}`;
+      const isRequest =
+        input instanceof Request ? input.method === 'POST' : init?.method === 'POST';
+      if (url.includes('/Listen/channel') && isRequest) {
+        const body = input instanceof Request ? input.clone().text() : String(init?.body ?? '');
+        void Promise.resolve(body)
+          .then(readRequest)
+          .catch(() => {
+            counter.unreadable += 1;
+          });
+      }
+      const response = await originalFetch(input, init);
       if (url.includes('/Listen/channel') && response.body) {
         counter.requests += 1;
         const reader = response.clone().body?.getReader();
@@ -109,6 +144,7 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     };
   });
   type Counter = {
+    queries: Record<number, { what: string; isCurrent: boolean; isRemoved: boolean }>;
     documents: number;
     requests: number;
     finished: number;
@@ -141,6 +177,16 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     listenRequests: async () => (await counterOf()).requests,
     documentNames: async () => (await counterOf()).names,
     documentArrivals: async () => (await counterOf()).arrivals,
+    liveQueryOf: (part) =>
+      page.evaluate((wanted) => {
+        const counter = (window as unknown as { hornillaReads?: Counter }).hornillaReads;
+        const ids = Object.keys(counter?.queries ?? {})
+          .map(Number)
+          .filter((id) => counter?.queries[id]?.what.includes(wanted));
+        const newest = ids.length === 0 ? undefined : Math.max(...ids);
+        const query = newest === undefined ? undefined : counter?.queries[newest];
+        return query?.isCurrent && !query.isRemoved ? (newest ?? null) : null;
+      }, part),
   };
 }
 
@@ -160,4 +206,33 @@ export interface FirestoreReads {
    * last written: a new write by somebody else and a re-read of an old document tell apart.
    */
   documentArrivals: () => Promise<string[]>;
+  /**
+   * The id of the newest query whose request names `part` (a document path, a collection), when
+   * the server has sent it all it had (CURRENT) and the page still keeps it open; else null.
+   * A one-time read is also "live" for the instant between its last answer and its closing.
+   */
+  liveQueryOf: (part: string) => Promise<number | null>;
+}
+
+/**
+ * Waits until the page listens to `part` (see `liveQueryOf`) and the server has caught that
+ * listener up: from then on, a write by somebody else has to reach the page live. The Firestore
+ * emulator (1.20.2) can lose a write committed while it is still setting up a listener checked
+ * by the rules: it answers with the document as it was before that write and never sends the
+ * write (glpWEB, 2026-12-23). The same query must be seen live twice in a row, so the instant a
+ * one-time read of the same document stays open after its answer does not pass for it.
+ */
+export async function untilListening(reads: FirestoreReads, part: string): Promise<void> {
+  let previous: number | null = null;
+  await expect
+    .poll(
+      async () => {
+        const now = await reads.liveQueryOf(part);
+        const isSteady = now !== null && now === previous;
+        previous = now;
+        return isSteady;
+      },
+      { message: `the page never listened to ${part}` },
+    )
+    .toBe(true);
 }
