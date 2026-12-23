@@ -78,7 +78,7 @@ export function ErrorScreen(props: ErrorScreenProps) {
           {title}
         </h1>
         <p className="mt-5 max-w-120 text-lg text-muted-foreground lg:text-xl">{description}</p>
-        <div className="mt-8 flex flex-wrap gap-3">{actions}</div>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">{actions}</div>
       </section>
       <BigArt />
     </div>

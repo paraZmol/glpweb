@@ -18,10 +18,6 @@ for (const [code, path] of SCREENS) {
   test(`the two ways of the ${code} are stacked on a phone, like the other error screens`, async ({
     actors,
   }) => {
-    test.fail(
-      true,
-      '2026-12-23, BAJO: PLAN §11 says the buttons of the error screens stack at full width on a phone; 403 and 404 still sit side by side',
-    );
     const { page } = await actors.open(PHONE);
     await signInAsSeedUser(page, 'customer');
     await page.goto(path);
