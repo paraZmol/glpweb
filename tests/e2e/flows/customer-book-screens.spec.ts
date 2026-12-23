@@ -207,7 +207,9 @@ test('on a phone, the card fills the call; its point changes only if the pin is 
   await button(page, 'Usar los datos de Z. Pin Movido').click();
   await expect(page.getByLabel('Dirección', { exact: true })).toHaveValue('Av. Ficha 3');
   await placePin(page, `${moved.lat.toFixed(6)}, ${moved.lng.toFixed(6)}`);
-  await expect(page.getByText(`Coordenadas: ${moved.lat.toFixed(4)}`)).toBeVisible();
+  await expect(
+    page.getByText(`Coordenadas: ${Number(moved.lat.toFixed(6)).toFixed(4)}`),
+  ).toBeVisible();
   await page.getByLabel(SAVE).check();
   await registerCall(page, shop);
   const after = await readDocument(cardPath(shop));
