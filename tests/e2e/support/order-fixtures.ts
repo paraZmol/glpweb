@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { SEED_DISTRIBUTORS, type SeedUser } from '../../seed/data';
 import { deleteDocument, writeDocument } from './emulator-admin';
+import type { OwnDistributor } from './own-distributor';
 
 export const NORTE = SEED_DISTRIBUTORS.a;
 export const NORTE_PATH = `/d/${NORTE.slug}`;
@@ -47,9 +48,18 @@ interface FinishedOrder {
 /**
  * An order that is over, for a customer, as the seed writes one: lines, contact, a log entry per
  * change. No live order is left behind, so the customer may order again.
+ *
+ * Only for a shop of the test (`ownDistributor`), never seeded Norte: it is dated an hour ago,
+ * which in the first hour of a day in Peru is "yesterday", inside the days whose figures the
+ * report specs count (`report-range.ts`).
  */
-export async function writeFinishedOrder(account: SeedUser, order: FinishedOrder): Promise<void> {
-  const base = `distributors/${NORTE.id}`;
+export async function writeFinishedOrder(
+  shop: OwnDistributor,
+  account: SeedUser,
+  order: FinishedOrder,
+): Promise<void> {
+  const base = `distributors/${shop.id}`;
+  const point = { lat: shop.plant.latitude, lng: shop.plant.longitude };
   const createdAt = new Date(Date.now() - 60 * MINUTE_MS);
   const endedAt = new Date(createdAt.getTime() + 30 * MINUTE_MS);
   const lines = order.lines.map((line) => ({
@@ -72,7 +82,7 @@ export async function writeFinishedOrder(account: SeedUser, order: FinishedOrder
     status: order.status,
     origin: 'app',
     customerUid: account.uid,
-    zone: zoneOf(INSIDE),
+    zone: zoneOf(point),
     lines,
     currency: 'PEN',
     totalCents,
@@ -99,7 +109,7 @@ export async function writeFinishedOrder(account: SeedUser, order: FinishedOrder
     customerUid: account.uid,
     customerName: account.displayName,
     customerPhone: account.phone,
-    address: { point: INSIDE, line: 'Calle Casa 123', reference: null },
+    address: { point, line: 'Calle Casa 123', reference: null },
     createdAt,
   });
   const entry = { previousDriverUid: null, driverUid: null };

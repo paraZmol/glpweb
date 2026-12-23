@@ -2,7 +2,8 @@
 // it, rates it and asks for the same again. The map tiles and the geocoder are answered locally.
 // Runs at 390 and 1440 px, against an emulator build that has ordering open (the closed build is
 // tested in orders-closed.spec.ts).
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
+import { test } from '../support/actors';
 import {
   createTestAccount,
   readDocument,
@@ -17,6 +18,7 @@ import {
   stubMapServices,
   writeFinishedOrder,
 } from '../support/order-fixtures';
+import { ownDistributor } from '../support/own-distributor';
 import { signInAs, signInHere } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 
@@ -43,6 +45,18 @@ const addRefill = (page: Page, times: number, product = 'Balón 10 kg Marca Uno'
 
 const summary = (page: Page) => page.getByRole('region', { name: 'Tu pedido' });
 const orderIdOf = (page: Page) => new URL(page.url()).pathname.split('/').pop() ?? '';
+
+/**
+ * A shop of the test for the orders written already finished (`writeFinishedOrder`): the 10 kg
+ * refill on sale at S/ 48.00 and a 15 kg cylinder no longer sold.
+ */
+const shopWithHistory = (testInfo: TestInfo) =>
+  ownDistributor(uniqueTag(testInfo), {
+    products: [
+      { id: 'p00', brand: 'Marca Uno', weightKg: 10, refillPriceCents: 4800 },
+      { id: 'p04', brand: 'Marca Dos', weightKg: 15, refillPriceCents: 7000, active: false },
+    ],
+  });
 
 /** A customer with an address near the plant, signed in and standing on the order form. */
 async function openForm(page: Page, testInfo: Parameters<typeof uniqueTag>[0], cart = '') {
@@ -323,8 +337,9 @@ test('an order the distributor cancelled shows its reason, and the note comes fr
 }, testInfo) => {
   await dismissStorageNotice(page);
   const account = await createTestAccount(uniqueTag(testInfo));
+  const shop = await shopWithHistory(testInfo);
   const id = uniqueAutoId('E2e');
-  await writeFinishedOrder(account, {
+  await writeFinishedOrder(shop, account, {
     id,
     status: 'cancelled',
     reason: 'other',
@@ -332,10 +347,10 @@ test('an order the distributor cancelled shows its reason, and the note comes fr
     lines: [{ productId: 'p00', quantity: 1, unitPriceCents: 4800, name: 'Balón 10 kg' }],
   });
   await signInAs(page, account, '/inicio');
-  await page.goto(`/pedidos/${id}?d=${NORTE.slug}`);
+  await page.goto(`/pedidos/${id}?d=${shop.slug}`);
 
   await expect(
-    page.getByText('Gas Demo Norte canceló tu pedido. Motivo: Otro motivo: Cerramos por hoy'),
+    page.getByText(`${shop.name} canceló tu pedido. Motivo: Otro motivo: Cerramos por hoy`),
   ).toBeVisible();
 });
 
@@ -344,14 +359,15 @@ test('a delivered order is rated once, with the words of the notice', async ({
 }, testInfo) => {
   await dismissStorageNotice(page);
   const account = await createTestAccount(uniqueTag(testInfo));
+  const shop = await shopWithHistory(testInfo);
   const id = uniqueAutoId('E2e');
-  await writeFinishedOrder(account, {
+  await writeFinishedOrder(shop, account, {
     id,
     status: 'delivered',
     lines: [{ productId: 'p00', quantity: 2, unitPriceCents: 4800, name: 'Balón 10 kg' }],
   });
   await signInAs(page, account, '/inicio');
-  await page.goto(`/pedidos/${id}?d=${NORTE.slug}`);
+  await page.goto(`/pedidos/${id}?d=${shop.slug}`);
 
   // The rating is of the person who delivered, and that person never sees it (user, 2026-12-13).
   await expect(page.getByText('¿Cómo te trató la persona que te llevó el gas?')).toBeVisible();
@@ -367,12 +383,12 @@ test('a delivered order is rated once, with the words of the notice', async ({
   await expect(
     page.getByText('Calificaste la entrega. Quien te la entregó no ve tu calificación.'),
   ).toBeVisible();
-  expect(await readDocument(`distributors/${NORTE.id}/ratings/${id}`)).toMatchObject({
+  expect(await readDocument(`distributors/${shop.id}/ratings/${id}`)).toMatchObject({
     customerUid: account.uid,
     driverUid: 'driver-x',
     score: 4,
   });
-  expect(await readDocument(`distributors/${NORTE.id}/orders/${id}`)).not.toHaveProperty('rating');
+  expect(await readDocument(`distributors/${shop.id}/orders/${id}`)).not.toHaveProperty('rating');
 });
 
 test('"Pedir lo mismo" opens the form with what is still sold and sends nothing by itself', async ({
@@ -380,9 +396,10 @@ test('"Pedir lo mismo" opens the form with what is still sold and sends nothing 
 }, testInfo) => {
   await dismissStorageNotice(page);
   const account = await createTestAccount(uniqueTag(testInfo));
-  await saveAddress(account);
+  const shop = await shopWithHistory(testInfo);
+  await saveAddress(account, { lat: shop.plant.latitude, lng: shop.plant.longitude });
   const id = uniqueAutoId('E2e');
-  await writeFinishedOrder(account, {
+  await writeFinishedOrder(shop, account, {
     id,
     status: 'delivered',
     lines: [
@@ -391,7 +408,7 @@ test('"Pedir lo mismo" opens the form with what is still sold and sends nothing 
     ],
   });
   await signInAs(page, account, '/inicio');
-  await page.goto(`/pedidos?d=${NORTE.slug}`);
+  await page.goto(`/pedidos?d=${shop.slug}`);
   await expect(page.getByRole('heading', { name: 'Pedidos anteriores' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Pedir lo mismo' }).click();
@@ -399,11 +416,11 @@ test('"Pedir lo mismo" opens the form with what is still sold and sends nothing 
   await expect(page.getByText(/Balón 15 kg · Marca Uno, recarga/)).toBeVisible();
   await page.getByRole('button', { name: 'Seguir con lo demás' }).click();
 
-  await expect(page).toHaveURL(/\/d\/gas-demo-norte\/pedir\?c=p00-refill-2$/);
+  await expect(page).toHaveURL(new RegExp(`/d/${shop.slug}/pedir\\?c=p00-refill-2$`));
   // Today's price, not the one of the old order (S/ 40.00 then, S/ 48.00 now).
   await expect(summary(page).getByText('S/ 96.00').first()).toBeVisible();
   await expect(page.getByRole('button', { name: BUTTON, exact: true })).toBeEnabled();
-  expect(await readDocument(`distributors/${NORTE.id}/liveOrders/${account.uid}`)).toBeNull();
+  expect(await readDocument(`distributors/${shop.id}/liveOrders/${account.uid}`)).toBeNull();
 });
 
 test('without a connection the order cannot be sent and says why', async ({
