@@ -53,8 +53,13 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
         if (!/^req\d+___data__$/.test(name)) continue;
         const { addTarget, removeTarget } = JSON.parse(value) as ListenRequest;
         if (addTarget?.targetId !== undefined) {
-          queryOf(addTarget.targetId).what =
-            addTarget.documents?.documents?.join(' ') ?? JSON.stringify(addTarget.query);
+          // The SDK may reuse an id when it listens to the same thing again, or send it again
+          // when its stream restarts: the query is new until the server says CURRENT for it.
+          Object.assign(queryOf(addTarget.targetId), {
+            what: addTarget.documents?.documents?.join(' ') ?? JSON.stringify(addTarget.query),
+            isCurrent: false,
+            isRemoved: false,
+          });
         }
         if (removeTarget !== undefined) queryOf(removeTarget).isRemoved = true;
       }
@@ -84,7 +89,9 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     }: NonNullable<ListenMessage['targetChange']>) => {
       for (const id of targetIds) {
         // The emulator starts a query over (RESET) now and then: it is up to date again at CURRENT.
-        if (type === 'CURRENT' || type === 'RESET') queryOf(id).isCurrent = type === 'CURRENT';
+        if (type === 'CURRENT' || type === 'RESET' || type === 'REMOVE') {
+          queryOf(id).isCurrent = type === 'CURRENT';
+        }
         if (type === 'ADD') counter.open.add(id);
         if (type === 'CURRENT' || type === 'REMOVE') counter.open.delete(id);
         if (type === 'REMOVE') counter.finished += 1;
@@ -115,12 +122,14 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       const isRequest =
         input instanceof Request ? input.method === 'POST' : init?.method === 'POST';
       if (url.includes('/Listen/channel') && isRequest) {
-        const body = input instanceof Request ? input.clone().text() : String(init?.body ?? '');
-        void Promise.resolve(body)
-          .then(readRequest)
-          .catch(() => {
-            counter.unreadable += 1;
-          });
+        // Read before it is sent: an answer that comes back fast must find the query reset.
+        try {
+          readRequest(
+            input instanceof Request ? await input.clone().text() : String(init?.body ?? ''),
+          );
+        } catch {
+          counter.unreadable += 1;
+        }
       }
       const response = await originalFetch(input, init);
       if (url.includes('/Listen/channel') && response.body) {
