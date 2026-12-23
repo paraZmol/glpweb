@@ -29,6 +29,8 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       finished: 0,
       open: new Set<number>(),
       names: [] as string[],
+      /** One line per counted copy: when it arrived, under which query, last written when. */
+      arrivals: [] as string[],
       unreadable: 0,
       /** `target|name|updateTime` of every copy counted. */
       seen: new Set<string>(),
@@ -47,7 +49,11 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
       for (const copy of copies) counter.seen.add(copy);
       counter.documents += 1;
       // The path inside the database, which says what was read when a budget fails.
-      counter.names.push(document?.name?.replace(/^.*?\/documents\//, '') ?? '?');
+      const path = document?.name?.replace(/^.*?\/documents\//, '') ?? '?';
+      counter.names.push(path);
+      counter.arrivals.push(
+        `${path} (at ${Math.round(performance.now())} ms, query ${targetIds.join('+')}, written ${document?.updateTime})`,
+      );
     };
     const onTarget = ({
       targetChangeType: type,
@@ -108,6 +114,7 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     finished: number;
     open: Set<number>;
     names: string[];
+    arrivals: string[];
     unreadable: number;
   };
   const counterOf = () =>
@@ -119,6 +126,7 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
         unanswered: counter?.open.size ?? 0,
         requests: counter?.requests ?? 0,
         names: counter?.names ?? [],
+        arrivals: counter?.arrivals ?? [],
         unreadable: counter?.unreadable ?? 0,
       };
     });
@@ -132,6 +140,7 @@ export async function countFirestoreReads(page: Page): Promise<FirestoreReads> {
     unansweredQueries: async () => (await counterOf()).unanswered,
     listenRequests: async () => (await counterOf()).requests,
     documentNames: async () => (await counterOf()).names,
+    documentArrivals: async () => (await counterOf()).arrivals,
   };
 }
 
@@ -146,4 +155,9 @@ export interface FirestoreReads {
   listenRequests: () => Promise<number>;
   /** The path of each document that arrived, in order (a document read twice shows twice). */
   documentNames: () => Promise<string[]>;
+  /**
+   * The same, in the same order, with when each one arrived, under which query and when it was
+   * last written: a new write by somebody else and a re-read of an old document tell apart.
+   */
+  documentArrivals: () => Promise<string[]>;
 }
