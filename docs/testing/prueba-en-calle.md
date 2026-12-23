@@ -81,7 +81,8 @@ segundo plano, CPU 4x a 360 x 640, versión nueva). No se repite aquí.
     pedido se vea al instante.
 22. Tras una versión nueva publicada, con la app instalada abierta a mitad de un pedido, la pantalla
     "Hay una versión nueva de Hornilla" debe pedir **Actualizar** y no recargar sola. Al tocar, el
-    pedido sigue donde estaba.
+    pedido sigue donde estaba. Si en su lugar sale "No pudimos abrir esta pantalla." (en iPhone es
+    lo esperado: Safari no dice qué archivo faltó), anótalo y comprueba que "Reintentar" la abre.
 23. Sin datos y con la app instalada ya abierta antes, ábrela: hoy no hay service worker, así que
     sin conexión se espera "Sin conexión" y no la app. Anótalo como pendiente del paso 7.1.
 
