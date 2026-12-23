@@ -27,6 +27,8 @@ const OWNERS_ONLY = 'Esta parte es solo para quien es titular de la distribuidor
 const TERMS_BOX = /Acepto los Términos y condiciones/;
 const PRIVACY_BOX = /Leí la Política de privacidad/;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** How late the files of a panel arrive on the slow network of one test. */
+const SLOW_PANEL_MS = 3_000;
 const NOT_FOR_THIS_ACCOUNT = 'Esta invitación no es para esta cuenta.';
 
 const button = (page: Page | Locator, name: string | RegExp, exact = false) =>
@@ -212,6 +214,55 @@ test('an invitation tied to an address refuses another account and lets that one
   );
   await expect(right.page.getByText(OWNERS_ONLY)).toBeVisible();
   await expect(button(right.page, 'Crear invitación')).toHaveCount(0);
+});
+
+// Seen while looking into a CI failure: the new member was read back before the panel had
+// downloaded, and the screen answered a successful join with "Ya formas parte".
+test('while the panel is still downloading, joining never says the account was already in', async ({
+  actors,
+}, testInfo) => {
+  const code = uniqueAutoId('Slow');
+  const now = new Date();
+  await writeDocument(`distributors/${A.id}/invites/${code}`, {
+    role: 'driver',
+    email: null,
+    distributorName: A.name,
+    invitedByName: SEED_USERS.ownerA.displayName,
+    status: 'pending',
+    createdBy: SEED_USERS.ownerA.uid,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const newcomer = await createTestAccount(`${uniqueTag(testInfo)}-s`);
+  const actor = await actors.open(PHONE);
+  await signInAs(actor.page, newcomer, '/inicio');
+  await actor.page.goto(linkTo(code));
+  await expect(button(actor.page, `Unirme a ${A.name}`)).toBeVisible();
+  // A slow network: every file the panel still needs arrives some seconds after it is asked
+  // for, long after the account has been read again.
+  let arrival: Promise<void> | undefined;
+  await actor.page.route('**/assets/*.js', async (route) => {
+    arrival ??= new Promise((resolve) => setTimeout(resolve, SLOW_PANEL_MS));
+    await arrival;
+    await route.continue();
+  });
+  // Every headline the screen shows from now on, however briefly.
+  await actor.page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenHeadings: seen });
+    new MutationObserver(() => {
+      const text = document.querySelector('h1')?.textContent;
+      if (text && !seen.includes(text)) seen.push(text);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+
+  await button(actor.page, `Unirme a ${A.name}`).click();
+
+  await expect(actor.page).toHaveURL(/\/reparto$/);
+  const seen = await actor.page.evaluate(
+    () => (window as unknown as { seenHeadings: string[] }).seenHeadings,
+  );
+  expect(seen).not.toContain(`Ya formas parte de ${A.name}.`);
 });
 
 test('expired, withdrawn, used and broken invitations say so; a member is told it already is one', async ({

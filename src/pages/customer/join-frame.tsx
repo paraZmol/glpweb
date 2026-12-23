@@ -24,10 +24,10 @@ export function JoinFrame({
   );
 }
 
-export function JoinSkeleton() {
+export function JoinSkeleton({ label = 'Cargando la invitación' }: { label?: string }) {
   return (
     <LoadingRegion
-      label="Cargando la invitación"
+      label={label}
       className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-card lg:p-8"
     >
       <Bone className="size-12 rounded-lg" />
