@@ -97,6 +97,9 @@ test('the central blocks the account of an app order, the account is refused wit
   const listed = page.getByRole('listitem').filter({ hasText: account.displayName });
   await expect(listed).toContainText('Dos pedidos sin recibir');
   await expect(listed).toContainText('Bloqueada el');
+  // "Cuenta bloqueada." leaves by itself: a slow runner caught it half faded, which axe reads as
+  // low contrast (CI, 2026-12-23).
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await noViolations(page);
   await listed.getByRole('button', { name: /^Desbloquear/ }).click();
   const unblock = question(page, '¿Desbloquear esta cuenta?');
