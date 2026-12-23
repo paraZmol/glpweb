@@ -4,10 +4,9 @@ import { toast } from 'sonner';
 import { ErrorState } from '@/components/common/state-views';
 import { ROLE_LABELS } from '@/components/layout/role-labels';
 import { areaForRole } from '@/domain/auth/access';
-import { AlreadyMemberError, InviteNotFoundError } from '@/domain/staff/errors';
-import { inviteRefusalFor, type Joiner } from '@/domain/staff/invite-input';
-import { type Invite, parseInviteFragment } from '@/domain/staff/invite';
-import type { Member, MemberRole } from '@/domain/tenancy/types';
+import { InviteNotFoundError } from '@/domain/staff/errors';
+import { parseInviteFragment } from '@/domain/staff/invite';
+import type { MemberRole } from '@/domain/tenancy/types';
 import { useAccount } from '@/features/account/account-context';
 import { joinWithInvite } from '@/features/staff/staff-actions';
 import { describeJoinError } from '@/features/staff/staff-messages';
@@ -20,18 +19,12 @@ import { AREA_HOME } from '@/lib/routes';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { JoinCard } from './join-card';
+import { JoinEntering, PANEL_HEADING_WAIT_MS } from './join-entering';
 import { JoinFrame, JoinSkeleton } from './join-frame';
 import { isInvitationRefusal } from './join-copy';
 import { useKeptInviteHash } from './join-link';
 import { BrokenLink, JoinRefused } from './join-stop';
-import { panelOf, useJoinFailure } from './use-join-failure';
-
-/** Why the account cannot use the invitation as it stands, or null when it can. */
-function refusalOf(invite: Invite | null, member: Member | undefined, joiner: Joiner, now: Date) {
-  if (!invite) return new InviteNotFoundError();
-  if (member) return new AlreadyMemberError(member.active);
-  return inviteRefusalFor(invite, joiner, now);
-}
+import { panelOf, refusalOf, useJoinFailure } from './use-join-failure';
 
 /**
  * `/unirme` (PLAN 3.2): the screen an invitation link opens. The link carries the distributor
@@ -59,14 +52,14 @@ export function JoinPage() {
   const [failure, setFailure] = useJoinFailure(isOnline);
   // Joined, and on the way to the new panel: this screen stays until its files arrive, and the
   // account read again is by then a member, which it must not answer as a refusal.
-  const [hasJoined, setJoined] = useState(false);
+  const [panelPath, setPanelPath] = useState<string | null>(null);
 
   const enter = (distributorId: string, role: MemberRole) => {
     if (current.status === 'ready') current.select(distributorId);
     else rememberDistributor(session.uid, distributorId);
     if (current.status === 'ready' || current.status === 'none') current.reload();
     // The panel's heading takes the focus once it is on screen, as after any route change.
-    focusHeadingWhenShown();
+    focusHeadingWhenShown(PANEL_HEADING_WAIT_MS);
     void navigate(AREA_HOME[areaForRole(role)], { replace: true });
   };
 
@@ -92,11 +85,9 @@ export function JoinPage() {
       </JoinFrame>
     );
   }
-  if (hasJoined || invite.status !== 'ready' || memberships === null) {
+  if (panelPath || invite.status !== 'ready' || memberships === null) {
     return (
-      <JoinFrame>
-        {hasJoined ? <JoinSkeleton label="Entrando a tu panel" takesFocus /> : <JoinSkeleton />}
-      </JoinFrame>
+      <JoinFrame>{panelPath ? <JoinEntering panelPath={panelPath} /> : <JoinSkeleton />}</JoinFrame>
     );
   }
 
@@ -120,18 +111,21 @@ export function JoinPage() {
     );
   }
 
-  const join = () =>
+  const join = () => {
+    // "Unirme" stays focusable without a connection (`aria-disabled`): the press is ignored here.
+    if (!isOnline) return;
     void run(async () => {
       setFailure(null);
       try {
         const joined = await joinWithInvite(ref, session);
         toast.success(`Te uniste a ${found.distributorName} como ${ROLE_LABELS[joined.role]}.`);
-        setJoined(true);
+        setPanelPath(AREA_HOME[areaForRole(joined.role)]);
         enter(joined.distributorId, joined.role);
       } catch (attempt) {
         setFailure(attempt instanceof Error ? attempt : new Error(String(attempt)));
       }
     });
+  };
 
   return (
     <JoinFrame>

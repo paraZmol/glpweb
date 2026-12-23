@@ -233,6 +233,20 @@ describe('the screen an invitation link opens', () => {
     expect(textOf(html)).not.toContain('Qué pasa al unirte.');
   });
 
+  // A reload while the new panel was on its way lands here already joined (ux-reviewer, 12-23).
+  it('a link without its fragment offers home to whoever joined already', () => {
+    const html = renderStatic(<JoinPage />, {
+      path: ROUTES.join,
+      shell: <JoinShell />,
+      account: accountOf(),
+    });
+
+    expect(textOf(html)).toContain('Si recargaste la página, abre de nuevo el mismo enlace.');
+    expect(textOf(html)).toContain('Si ya te uniste, toca Ir a mi inicio.');
+    expect(html).toContain('href="/app"');
+    expect(textOf(html)).not.toContain('código de la invitación');
+  });
+
   // Its frame says what its way out does: sign out and come back with another account.
   it('offers "Cambiar de cuenta" in its frame instead of "Salir"', () => {
     const html = renderStatic(<JoinPage />, {

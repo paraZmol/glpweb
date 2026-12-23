@@ -82,6 +82,15 @@ describe('focusArrivingHeading (the new page heading takes the focus, PLAN 7.2)'
     expect(area.listeners()).toBe(0);
   });
 
+  it('waits longer when the caller says the page may take longer (the panel after joining)', () => {
+    const late = heading();
+    const area = fakePage([heading()]);
+    focusArrivingHeading(area.page, HEADING_WAIT_MS * 6);
+    vi.advanceTimersByTime(HEADING_WAIT_MS + 2_000);
+    area.show([late]);
+    expect(late.focus).toHaveBeenCalledOnce();
+  });
+
   it('gives up when the person acts first', () => {
     const arriving = heading();
     const area = fakePage([heading()]);

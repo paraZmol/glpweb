@@ -25,8 +25,11 @@ const joinButton = (page: Page) => page.getByRole('button', { name: `Unirme a ${
 const skeleton = (page: Page) =>
   page.getByRole('status').filter({ hasText: 'Entrando a tu panel' });
 
-/** A new account, on a phone, looking at an open driver invitation of its own. */
-async function invited(actors: Actors, tag: string) {
+/**
+ * A new account, on a phone, looking at an open driver invitation of its own. With `clock`, the
+ * page's timers can be moved forward (time still flows by itself).
+ */
+async function invited(actors: Actors, tag: string, { clock = false } = {}) {
   const code = uniqueAutoId('Join');
   const now = new Date();
   await writeDocument(`distributors/${A.id}/invites/${code}`, {
@@ -40,6 +43,7 @@ async function invited(actors: Actors, tag: string) {
     updatedAt: now,
   });
   const actor = await actors.open(PHONE);
+  if (clock) await actor.page.clock.install();
   await signInAs(actor.page, await createTestAccount(tag), '/inicio');
   const path = `/unirme#d=${A.id}&c=${code}`;
   await actor.page.goto(path);
@@ -47,13 +51,19 @@ async function invited(actors: Actors, tag: string) {
   return { ...actor, path };
 }
 
-/** Holds every script asked for from now on: the panel has not arrived yet. */
+/**
+ * Holds every script asked for from now on: the panel has not arrived yet. `letNewOnesThrough`
+ * keeps what is held stuck for good but serves what is asked for afterwards (a page loaded anew).
+ */
 async function holdPanelFiles(page: Page) {
   let open = () => {};
   const gate = new Promise<void>((resolve) => (open = resolve));
+  const stuck = new Promise<void>(() => {});
   let cut = false;
+  let isHolding = true;
   await page.route('**/assets/*.js', async (route) => {
-    await gate;
+    if (!isHolding) return route.continue();
+    await Promise.race([gate, stuck]);
     await (cut ? route.abort() : route.continue()).catch(() => {});
   });
   return {
@@ -62,6 +72,9 @@ async function holdPanelFiles(page: Page) {
       open();
     },
     release: open,
+    letNewOnesThrough: () => {
+      isHolding = false;
+    },
   };
 }
 
@@ -100,12 +113,16 @@ test('a second tab that presses "Unirme" after joining offers the panel it speak
   await expect(second.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
 });
 
-test('the keyboard focus is not dropped while entering the panel', async ({ actors }, testInfo) => {
-  const { page } = await invited(actors, uniqueTag(testInfo));
+test('the keyboard focus is not dropped while entering the panel, even a slow one', async ({
+  actors,
+}, testInfo) => {
+  const { page } = await invited(actors, uniqueTag(testInfo), { clock: true });
   const panel = await holdPanelFiles(page);
   await joinButton(page).focus();
   await page.keyboard.press('Enter');
   await expect(skeleton(page)).toBeFocused();
+  // Seven seconds on a weak signal: the wait for the panel's heading has not given up.
+  await page.clock.fastForward(7_000);
   panel.release();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
@@ -119,7 +136,9 @@ test('reloading the invitation does not say the link is missing a part', async (
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Abre otra vez el enlace de tu invitación.',
   );
-  await expect(page.getByText('basta con abrir de nuevo el mismo enlace')).toBeVisible();
+  await expect(
+    page.getByText('Si recargaste la página, abre de nuevo el mismo enlace.'),
+  ).toBeVisible();
   await expect(page.getByText('Le falta una parte', { exact: false })).toHaveCount(0);
 });
 
@@ -148,4 +167,51 @@ test('panel files that fail to arrive are not announced as a new version', async
     'No pudimos abrir esta pantalla.',
   );
   await expect(page.getByText('puede ser la señal o una versión nueva')).toBeVisible();
+});
+
+test('a panel that takes long to arrive: it says the joining is done and "Reintentar" gets in', async ({
+  actors,
+}, testInfo) => {
+  const { page } = await invited(actors, uniqueTag(testInfo), { clock: true });
+  const panel = await holdPanelFiles(page);
+  await joinButton(page).click();
+  await expect(skeleton(page)).toBeAttached();
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText('Ya te uniste. Está tardando por la señal.')).toBeVisible();
+  panel.letNewOnesThrough();
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page).toHaveURL(/\/reparto$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+});
+
+test('a reload while entering the panel leaves a way to it', async ({ actors }, testInfo) => {
+  const { page } = await invited(actors, uniqueTag(testInfo));
+  const panel = await holdPanelFiles(page);
+  await joinButton(page).click();
+  await expect(skeleton(page)).toBeAttached();
+  panel.letNewOnesThrough();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Abre otra vez el enlace de tu invitación.',
+  );
+  await expect(page.getByText('Si ya te uniste, toca Ir a mi inicio.')).toBeVisible();
+  await page.getByRole('link', { name: 'Ir a mi inicio' }).click();
+  await expect(page).toHaveURL(/\/reparto$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+});
+
+test('the signal drops with the focus on "Unirme": the focus stays and the press does nothing', async ({
+  actors,
+}, testInfo) => {
+  const { page, context } = await invited(actors, uniqueTag(testInfo));
+  await joinButton(page).focus();
+  await context.setOffline(true);
+  await expect(joinButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(joinButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Sin conexión: para unirte necesitas internet.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'No hay conexión.' })).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(joinButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(joinButton(page)).toBeFocused();
 });

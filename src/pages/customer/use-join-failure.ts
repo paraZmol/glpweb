@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlreadyMemberError } from '@/domain/staff/errors';
+import { AlreadyMemberError, InviteNotFoundError } from '@/domain/staff/errors';
 import type { Invite } from '@/domain/staff/invite';
+import { inviteRefusalFor, type Joiner } from '@/domain/staff/invite-input';
 import { OfflineError } from '@/domain/tenancy/errors';
 import type { Member, MemberRole } from '@/domain/tenancy/types';
 
@@ -34,4 +35,16 @@ export function panelOf(
     return { role: invite.role };
   }
   return null;
+}
+
+/** Why the account cannot use the invitation as it stands, or null when it can. */
+export function refusalOf(
+  invite: Invite | null,
+  member: Member | undefined,
+  joiner: Joiner,
+  now: Date,
+) {
+  if (!invite) return new InviteNotFoundError();
+  if (member) return new AlreadyMemberError(member.active);
+  return inviteRefusalFor(invite, joiner, now);
 }

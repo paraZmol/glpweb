@@ -94,6 +94,8 @@ export function JoinCard(props: JoinCardProps) {
             loading={isRunning}
             loadingLabel="Uniéndote…"
             disabled={!isOnline}
+            // Losing the signal while standing on it must not drop the focus to the page.
+            focusableWhenDisabled
             onClick={onJoin}
           >
             Unirme a {name}
