@@ -25,11 +25,8 @@ const joinButton = (page: Page) => page.getByRole('button', { name: `Unirme a ${
 const skeleton = (page: Page) =>
   page.getByRole('status').filter({ hasText: 'Entrando a tu panel' });
 
-/**
- * A new account, on a phone, looking at an open driver invitation of its own. With `clock`, the
- * page's timers can be moved forward (time still flows by itself).
- */
-async function invited(actors: Actors, tag: string, { clock = false } = {}) {
+/** An open driver invitation of distributor A, for any account; returns its code. */
+async function openInvite(): Promise<string> {
   const code = uniqueAutoId('Join');
   const now = new Date();
   await writeDocument(`distributors/${A.id}/invites/${code}`, {
@@ -42,6 +39,15 @@ async function invited(actors: Actors, tag: string, { clock = false } = {}) {
     createdAt: now,
     updatedAt: now,
   });
+  return code;
+}
+
+/**
+ * A new account, on a phone, looking at an open driver invitation of its own. With `clock`, the
+ * page's timers can be moved forward (time still flows by itself).
+ */
+async function invited(actors: Actors, tag: string, { clock = false } = {}) {
+  const code = await openInvite();
   const actor = await actors.open(PHONE);
   if (clock) await actor.page.clock.install();
   await signInAs(actor.page, await createTestAccount(tag), '/inicio');
@@ -214,4 +220,59 @@ test('the signal drops with the focus on "Unirme": the focus stays and the press
   await context.setOffline(false);
   await expect(joinButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(joinButton(page)).toBeFocused();
+});
+
+test('a key pressed while the panel takes long does not drop the focus when it arrives', async ({
+  actors,
+}, testInfo) => {
+  const { page } = await invited(actors, uniqueTag(testInfo), { clock: true });
+  const panel = await holdPanelFiles(page);
+  await joinButton(page).click();
+  await page.clock.fastForward(10_000);
+  const retry = page.getByRole('button', { name: 'Reintentar' });
+  await expect(retry).toBeVisible();
+  // Reaching "Reintentar" by keyboard stops the first wait for the panel's heading.
+  await retry.focus();
+  await page.keyboard.press('Shift');
+  panel.release();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
+test('"Reintentar" of a slow panel says on screen that it is retrying', async ({
+  actors,
+}, testInfo) => {
+  const { page } = await invited(actors, uniqueTag(testInfo), { clock: true });
+  const panel = await holdPanelFiles(page);
+  await joinButton(page).click();
+  await page.clock.fastForward(10_000);
+  const retry = page.getByRole('button', { name: 'Reintentar' });
+  await expect(retry).toBeVisible();
+  panel.letNewOnesThrough();
+  // The new address takes the page away at once: what the button holds is noted where it
+  // survives. All of it, so a spinner over a hidden "Reintentar" does not pass for the words.
+  await retry.evaluate((button: HTMLElement) => {
+    new MutationObserver(() => {
+      if (button.getAttribute('aria-busy') === 'true' && button.checkVisibility())
+        sessionStorage.setItem('e2e:retrying', button.textContent?.trim() ?? '');
+    }).observe(button, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  await retry.click();
+  await expect(page).toHaveURL(/\/reparto$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+  expect(await page.evaluate(() => sessionStorage.getItem('e2e:retrying'))).toBe('Reintentando…');
+});
+
+test('an invitation that cannot be read without a connection says it once, in focus', async ({
+  actors,
+}, testInfo) => {
+  const { page, context } = await invited(actors, uniqueTag(testInfo));
+  const another = await openInvite();
+  await context.setOffline(true);
+  await page.evaluate((hash) => (window.location.hash = hash), `#d=${A.id}&c=${another}`);
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Sin conexión.');
+  await expect(heading).toBeFocused();
+  // The screen says it itself: the strip "Mostrando lo último que se guardó" steps aside.
+  await expect(page.getByText('Mostrando lo último que se guardó')).toBeHidden();
 });
