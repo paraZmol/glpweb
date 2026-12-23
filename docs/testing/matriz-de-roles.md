@@ -377,6 +377,24 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
+(`fase-4/libreta-borrado`); siguen como tests normales en
+`tests/e2e/flows/role-walker-unirme-arreglos.spec.ts`:
+
+- ~~**MEDIO** (DU, CE) — Libreta: si otra persona borra la ficha mientras está abierta en
+  «Editar», «Guardar ficha» la vuelve a crear con el permiso firmado por quien guarda~~
+  **Arreglado**: no se guarda nada, se lee «Esta ficha ya no está en la libreta: alguien la
+  borró. No se guardó nada.», el editor se cierra y la lista se relee.
+- ~~**MEDIO** (CL con sesión) — `/unirme`: «Actualizar» de la franja «Hay una versión nueva de
+  Hornilla.» pierde la invitación~~ **Arreglado**: la página vuelve a cargar con la invitación
+  a la vista.
+- ~~**BAJO** (CL con sesión) — `/unirme`: tras el rechazo de una invitación de una distribuidora
+  suspendida, otra invitación abierta en la misma pestaña sigue mostrando «No pudimos usar la
+  invitación: …»~~ **Arreglado**: el aviso es de la invitación en la que se intentó.
+- ~~**BAJO** (DU suspendida o vencida) — `/distribuidora/nueva`: «Por ahora no puedes registrar
+  otra distribuidora.» es `h2` y la página no tiene `h1`~~ **Arreglado**: es el `h1` (también el
+  tope de 3 distribuidoras y «ya está creada»).
+
 Séptima pasada (2026-12-05, pantallas de la central y del reparto), con `test.fail` en
 `tests/e2e/flows/role-walker-staff-orders.spec.ts`:
 
@@ -481,3 +499,4 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-17 | No es una pasada: hallazgos del `ux-reviewer` sobre instalar y la versión nueva (7.1–7.2): botones de 56 px en la franja de las rutas del repartidor, texto de confirmación nuevo y foco devuelto, sin «Después» mientras actualiza, segunda traba con su línea, la franja entera al volver al inicio del área, la tarjeta de `/reparto` libre de la barra inferior a 360 px y el panel de `/cuenta` como otra vía del repartidor. Probadas en `tests/e2e/field/pwa.spec.ts` y `pwa-street.spec.ts`; sin recorrer todavía con `role-walker` | `fase-7/instalable` |
 | 2026-12-22 | Recorrido por rol previo a unir 4.8 y 4.9 (`role-walker-book.spec.ts`), a 390, 360 y 1440 px, claro y oscuro: fila del buscador por dirección y columna del super admin en la libreta |
 | 2026-12-23 | Pasada de `role-walker` solo sobre `/unirme` tras el esqueleto «Entrando a tu panel», a 390 y 1440 px, claro y oscuro, con red lenta, sin conexión, recarga, Atrás, doble pulsación y dos pestañas. Sin CRÍTICO ni ALTO; lo anotado queda en `tests/e2e/flows/role-walker-join.spec.ts`. No se repitieron los intentos directos con el SDK (no cambiaron reglas) | `fase-4/libreta-clientes` |
+| 2026-12-23 | Arreglos de la pasada sobre `/unirme` y la libreta (no es una pasada nueva): los cuatro de §4b del 2026-12-23 | `fase-4/libreta-borrado` |
