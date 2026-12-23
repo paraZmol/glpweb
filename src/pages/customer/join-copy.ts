@@ -8,11 +8,15 @@ import {
 } from '@/domain/staff/errors';
 import { INVITE_TTL_DAYS } from '@/domain/staff/constants';
 
-/** The broken link: the fragment is missing or is not an invitation. */
+/**
+ * No invitation in the address: the link arrived cut, or the page was reloaded or opened again
+ * after the code left the address bar (PLAN §11, 2026-10-16). The screen cannot tell which, so
+ * it asserts neither: opening the same link again settles both (2026-12-23).
+ */
 export const BROKEN_LINK = {
-  title: 'Este enlace de invitación no está completo.',
+  title: 'Abre otra vez el enlace de tu invitación.',
   description:
-    'Le falta una parte. Pide a quien te invitó que te lo envíe de nuevo y ábrelo entero, sin cortarlo.',
+    'Por seguridad, el código de la invitación no se queda en la dirección de esta página: si la recargaste, basta con abrir de nuevo el mismo enlace. Si al abrirlo vuelves a ver este aviso, el enlace llegó cortado: pide a quien te invitó que te lo envíe otra vez.',
 };
 
 const ASK_AGAIN = 'Pide una invitación nueva a quien te la envió.';

@@ -14,6 +14,7 @@ import { describeJoinError } from '@/features/staff/staff-messages';
 import { useInvite } from '@/features/staff/use-staff';
 import { rememberDistributor } from '@/features/tenancy/selection-storage';
 import { dropAddressFragment } from '@/lib/address-fragment';
+import { focusHeadingWhenShown } from '@/lib/focus-heading';
 import { usePageTitle } from '@/lib/page-title';
 import { AREA_HOME } from '@/lib/routes';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -23,6 +24,7 @@ import { JoinFrame, JoinSkeleton } from './join-frame';
 import { isInvitationRefusal } from './join-copy';
 import { useKeptInviteHash } from './join-link';
 import { BrokenLink, JoinRefused } from './join-stop';
+import { panelOf, useJoinFailure } from './use-join-failure';
 
 /** Why the account cannot use the invitation as it stands, or null when it can. */
 function refusalOf(invite: Invite | null, member: Member | undefined, joiner: Joiner, now: Date) {
@@ -53,9 +55,8 @@ export function JoinPage() {
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [now] = useState(() => new Date());
-  // A refusal of the attempt itself (another account used it a moment before, it was withdrawn
-  // meanwhile): it takes the screen like the same refusal found on arrival.
-  const [failure, setFailure] = useState<Error | null>(null);
+  // A refusal about the invitation takes the screen like the same refusal found on arrival.
+  const [failure, setFailure] = useJoinFailure(isOnline);
   // Joined, and on the way to the new panel: this screen stays until its files arrive, and the
   // account read again is by then a member, which it must not answer as a refusal.
   const [hasJoined, setJoined] = useState(false);
@@ -64,6 +65,8 @@ export function JoinPage() {
     if (current.status === 'ready') current.select(distributorId);
     else rememberDistributor(session.uid, distributorId);
     if (current.status === 'ready' || current.status === 'none') current.reload();
+    // The panel's heading takes the focus once it is on screen, as after any route change.
+    focusHeadingWhenShown();
     void navigate(AREA_HOME[areaForRole(role)], { replace: true });
   };
 
@@ -92,7 +95,7 @@ export function JoinPage() {
   if (hasJoined || invite.status !== 'ready' || memberships === null) {
     return (
       <JoinFrame>
-        <JoinSkeleton label={hasJoined ? 'Entrando a tu panel' : undefined} />
+        {hasJoined ? <JoinSkeleton label="Entrando a tu panel" takesFocus /> : <JoinSkeleton />}
       </JoinFrame>
     );
   }
@@ -103,6 +106,7 @@ export function JoinPage() {
     (failure && isInvitationRefusal(failure) ? failure : null) ??
     refusalOf(found, member, { uid: session.uid, email: session.email ?? '' }, now);
   if (refusal || !found) {
+    const panel = panelOf(member, failure, found);
     return (
       <JoinFrame explains={false}>
         <JoinRefused
@@ -110,7 +114,7 @@ export function JoinPage() {
           refusal={refusal ?? new InviteNotFoundError()}
           distributorName={found?.distributorName ?? null}
           email={session.email}
-          onEnter={member?.active ? () => enter(member.distributorId, member.role) : undefined}
+          onEnter={panel ? () => enter(ref.distributorId, panel.role) : undefined}
         />
       </JoinFrame>
     );

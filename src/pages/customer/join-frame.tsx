@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
+import { useFocusOnMount } from '@/lib/use-focus-on-mount';
 import { JoinAside } from './join-aside';
 
 /** The invitation and, beside it (under it on a phone), what joining means. */
@@ -24,11 +25,24 @@ export function JoinFrame({
   );
 }
 
-export function JoinSkeleton({ label = 'Cargando la invitación' }: { label?: string }) {
+/**
+ * The invitation on its way, or the new panel (`takesFocus`): the button pressed to join leaves the
+ * screen, so the keyboard and the screen reader stand on what is happening instead of on nothing.
+ */
+export function JoinSkeleton({
+  label = 'Cargando la invitación',
+  takesFocus = false,
+}: {
+  label?: string;
+  takesFocus?: boolean;
+}) {
+  const region = useFocusOnMount<HTMLDivElement>();
   return (
     <LoadingRegion
+      ref={takesFocus ? region : undefined}
+      tabIndex={takesFocus ? -1 : undefined}
       label={label}
-      className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-card lg:p-8"
+      className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-card outline-none lg:p-8"
     >
       <Bone className="size-12 rounded-lg" />
       <Bone className="h-10 w-4/5" />

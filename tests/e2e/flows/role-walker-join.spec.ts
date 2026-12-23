@@ -1,5 +1,6 @@
 // role-walker: joining by invitation (`/unirme`), walked on 2026-12-23 after the screen began to
-// keep a skeleton until the new panel arrives. Each `test.fail` is something a person ran into.
+// keep a skeleton until the new panel arrives. Each test is something a person ran into, fixed the
+// same day.
 import { expect, type Page } from '@playwright/test';
 import { SEED_DISTRIBUTORS, SEED_USERS } from '../../seed/data';
 import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/actors';
@@ -60,6 +61,7 @@ async function holdPanelFiles(page: Page) {
       cut = true;
       open();
     },
+    release: open,
   };
 }
 
@@ -83,7 +85,6 @@ test('the connection drops while entering the panel: it says so and "Reintentar"
 test('a second tab that presses "Unirme" after joining offers the panel it speaks of', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, '2026-12-23: it says "Entra a su panel desde aquí" over "Ir a mi inicio"');
   const { page, context, path } = await invited(actors, uniqueTag(testInfo));
   const second = await context.newPage();
   await second.goto(path);
@@ -94,37 +95,37 @@ test('a second tab that presses "Unirme" after joining offers the panel it speak
   await expect(second.getByRole('heading', { level: 1 })).toHaveText(
     `Ya formas parte de ${A.name}.`,
   );
-  await expect(second.getByRole('button', { name: 'Ir a mi panel' })).toBeVisible({
-    timeout: 5_000,
-  });
+  await second.getByRole('button', { name: 'Ir a mi panel' }).click();
+  await expect(second).toHaveURL(/\/reparto$/);
+  await expect(second.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
 });
 
 test('the keyboard focus is not dropped while entering the panel', async ({ actors }, testInfo) => {
-  test.fail(true, '2026-12-23: the focused button leaves the screen and focus falls to <body>');
   const { page } = await invited(actors, uniqueTag(testInfo));
-  await holdPanelFiles(page);
+  const panel = await holdPanelFiles(page);
   await joinButton(page).focus();
   await page.keyboard.press('Enter');
-  await expect(skeleton(page)).toBeAttached();
-  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+  await expect(skeleton(page)).toBeFocused();
+  panel.release();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
 test('reloading the invitation does not say the link is missing a part', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, '2026-12-23: the code left the address bar, and a reload blames the link');
   const { page } = await invited(actors, uniqueTag(testInfo));
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText('Le falta una parte', { exact: false })).toHaveCount(0, {
-    timeout: 5_000,
-  });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Abre otra vez el enlace de tu invitación.',
+  );
+  await expect(page.getByText('basta con abrir de nuevo el mismo enlace')).toBeVisible();
+  await expect(page.getByText('Le falta una parte', { exact: false })).toHaveCount(0);
 });
 
 test('the "no connection" refusal of an attempt goes away when the connection returns', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, '2026-12-23: "No hay conexión" stays on screen over an enabled button');
   const { page, context } = await invited(actors, uniqueTag(testInfo));
   await joinButton(page).click();
   await context.setOffline(true);
@@ -132,21 +133,19 @@ test('the "no connection" refusal of an attempt goes away when the connection re
   await expect(refusal).toBeVisible();
   await context.setOffline(false);
   await expect(joinButton(page)).toBeEnabled();
-  await expect(refusal).toHaveCount(0, { timeout: 5_000 });
+  await expect(refusal).toHaveCount(0);
 });
 
 test('panel files that fail to arrive are not announced as a new version', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, '2026-12-23: a failed download reads "Hay una versión nueva de Hornilla."');
   const { page } = await invited(actors, uniqueTag(testInfo));
   await page.route('**/assets/*.js', (route) => route.abort());
   await joinButton(page).click();
   await expect(page).toHaveURL(/\/reparto$/);
   await expect(skeleton(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(
-    'Hay una versión nueva de Hornilla.',
-    { timeout: 5_000 },
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'No pudimos abrir esta pantalla.',
   );
+  await expect(page.getByText('puede ser la señal o una versión nueva')).toBeVisible();
 });

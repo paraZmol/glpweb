@@ -333,7 +333,7 @@ test('expired, withdrawn, used and broken invitations say so; a member is told i
 
   // A link cut short, and a code nobody created.
   await visitor.page.goto('/unirme#d=seed-dist-a&c=corto');
-  await expect(heading(visitor.page)).toHaveText('Este enlace de invitación no está completo.');
+  await expect(heading(visitor.page)).toHaveText('Abre otra vez el enlace de tu invitación.');
   await visitor.page.goto(linkTo(uniqueAutoId('Nadie')));
   await expect(heading(visitor.page)).toHaveText(NOT_FOR_THIS_ACCOUNT);
 
