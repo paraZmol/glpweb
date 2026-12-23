@@ -205,6 +205,8 @@ test('a new version published while the order is in course: the screen asks to u
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Hay una versión nueva de Hornilla.',
   );
+  // Signed in, home is their own, not the front page (ux-reviewer, 2026-12-23).
+  await expect(page.getByRole('link', { name: 'Ir a mi inicio' })).toHaveAttribute('href', '/app');
   // It waits for the person: no reload by itself in the middle of an order.
   await page.waitForTimeout(2_000);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(

@@ -5,6 +5,7 @@ import {
   isChunkLoadError,
   isPartGone,
   reloadForUpdate,
+  reloadToRetry,
   updateAlreadyTried,
 } from './error-kind';
 
@@ -122,6 +123,15 @@ describe('the update mark', () => {
     expect(reload).toHaveBeenCalledOnce();
     expect(updateAlreadyTried()).toBe(true);
     expect(updateAlreadyTried(Date.now() + 61_000)).toBe(false);
+  });
+
+  it('a plain retry reloads without the mark: a later new version still offers "Actualizar"', async () => {
+    const reload = stubWindow();
+
+    await reloadToRetry();
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(updateAlreadyTried()).toBe(false);
   });
 
   it('still reloads when the storage is not available', async () => {

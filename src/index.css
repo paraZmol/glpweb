@@ -447,8 +447,12 @@ details[open] > .faq-answer {
 }
 
 /* The offline banner and the bottom bar announce themselves so the rest can make room. */
-:root:has([data-offline-banner]) {
+:root:has([data-offline-banner]):not(:has([data-offline-screen])) {
   --top-inset: 2.75rem;
+}
+/* The "Sin conexión" screen says it itself, and shows nothing saved: no strip above it. */
+body:has([data-offline-screen]) [data-offline-banner] {
+  display: none;
 }
 @media (width < 64rem) {
   :root:has([data-bottom-nav]) {

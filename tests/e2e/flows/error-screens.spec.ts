@@ -27,6 +27,49 @@ async function expectNoViolations(page: Page) {
   ).toEqual([]);
 }
 
+// ux-reviewer, 2026-12-23: what the person sees while the failed part is checked, and after
+// pressing "Reintentar" on a screen that says it may be the signal or a new version.
+test('a failed part is checked with words on screen, and "Reintentar" says it is retrying without promising an update', async ({
+  page,
+}) => {
+  await dismissStorageNotice(page);
+  await page.goto('/');
+  await expect(heading(page)).toContainText('Pide tu gas');
+  // The part does not arrive, and asking for it again is never answered (the app's own limit ends it).
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
+    if (route.request().resourceType() !== 'fetch') await route.abort();
+  });
+
+  await page.getByRole('link', { name: 'Ingresar' }).first().click();
+
+  await expect(page.getByText('Revisando qué pasó…')).toBeVisible();
+  await expect(heading(page)).toHaveText('No pudimos abrir esta pantalla.');
+  await expect(heading(page)).toBeFocused();
+
+  await page.unroute(/\/assets\/.*\.js$/);
+  // The reload takes the page away at once: what the button said is noted where it survives it.
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(
+      (b) => b.innerText.trim() === 'Reintentar',
+    );
+    new MutationObserver(() => {
+      if (button?.getAttribute('aria-busy') === 'true' && button.checkVisibility())
+        sessionStorage.setItem('e2e:retrying', button.innerText.trim());
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+  });
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+
+  await expect(page).toHaveURL(/\/ingresar$/);
+  await expect(page.getByRole('button', { name: /Google/ })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('e2e:retrying'))).toBe('Reintentando…');
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), UPDATE_MARK)).toBeNull();
+});
+
 for (const scheme of SCHEMES) {
   test.describe(`error screens, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
@@ -50,6 +93,7 @@ for (const scheme of SCHEMES) {
       await page.goto('/__e2e/fallo/servidor');
 
       await expect(heading(page)).toHaveText('Algo falló.');
+      await expect(heading(page)).toBeFocused();
       await expect(page.getByText('Error 500')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
       await expect(page.locator('body')).not.toContainText(/technical detail|hornilla-e2e/);
@@ -104,6 +148,8 @@ for (const scheme of SCHEMES) {
 
       await expect(heading(page)).toHaveText('Sin conexión.');
       await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+      // Nothing saved shows here: the strip that says so steps aside.
+      await expect(page.getByText('Mostrando lo último que se guardó')).toBeHidden();
       await expectNoViolations(page);
 
       await context.setOffline(false);

@@ -1,38 +1,8 @@
-import { RefreshCw } from 'lucide-react';
 import { Highlight } from '@/components/brand/highlight';
-import { Button, ButtonLink } from '@/components/common/button';
-import { ICON_STROKE } from '@/lib/icons';
-import { reloadForUpdate, updateAlreadyTried } from '@/lib/error-kind';
+import { reloadForUpdate, reloadToRetry, updateAlreadyTried } from '@/lib/error-kind';
 import { usePageTitle } from '@/lib/page-title';
-import { ROUTES } from '@/lib/routes';
+import { HomeLink, RetryButton } from './error-actions';
 import { ErrorScreen } from './error-screen';
-
-/** Reloads the page: what "Reintentar" does when a whole screen failed. */
-const reload = () => window.location.reload();
-
-function RetryButton({
-  label = 'Reintentar',
-  onClick = reload,
-}: {
-  label?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <Button variant="primary" size="lg" onClick={onClick}>
-      <RefreshCw aria-hidden="true" strokeWidth={ICON_STROKE} />
-      {label}
-    </Button>
-  );
-}
-
-/** Reloading the address (not a client navigation): it also works when the router is broken. */
-function HomeLink({ label }: { label: string }) {
-  return (
-    <ButtonLink to={ROUTES.home} reloadDocument variant="line" size="lg">
-      {label}
-    </ButtonLink>
-  );
-}
 
 /**
  * Something broke in the app. The person never reads what broke: only that it is on our side
@@ -77,7 +47,11 @@ export function NewVersionScreen() {
       }
       actions={
         <>
-          <RetryButton label="Actualizar" onClick={() => void reloadForUpdate()} />
+          <RetryButton
+            label="Actualizar"
+            busyLabel="Actualizando…"
+            onClick={() => void reloadForUpdate()}
+          />
           <HomeLink label="Ir al inicio" />
         </>
       }
@@ -88,7 +62,8 @@ export function NewVersionScreen() {
 /**
  * A part of the app did not download although the device reports a connection, and nothing shows
  * that a new version replaced it: a weak signal or a new version, so it says both (2026-12-23).
- * Retrying lets a waiting new version take over, if there is one.
+ * Retrying lets a waiting new version take over, if there is one, but is not an update: it leaves
+ * no mark, so a new version found afterwards still offers "Actualizar" plainly.
  */
 export function PartFailedScreen() {
   usePageTitle('No se pudo abrir');
@@ -102,7 +77,7 @@ export function PartFailedScreen() {
       description="No llegó completa: puede ser la señal o una versión nueva de Hornilla. Vuelve a intentar; tus datos siguen guardados."
       actions={
         <>
-          <RetryButton onClick={() => void reloadForUpdate()} />
+          <RetryButton onClick={() => void reloadToRetry()} />
           <HomeLink label="Ir al inicio" />
         </>
       }
@@ -115,6 +90,8 @@ export function OfflineScreen() {
   usePageTitle('Sin conexión');
   return (
     <ErrorScreen
+      // The offline strip says "Mostrando lo último que se guardó": here nothing is (index.css).
+      saysOffline
       title={
         <>
           Sin <Highlight>conexión.</Highlight>

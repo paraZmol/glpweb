@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { count, renderStatic, tags, textOf } from '../../../tests/support/render-static';
 import { ErrorState } from '../common/state-views';
 import { ServiceBusyError } from '../../domain/tenancy/errors';
+import { noteSignedIn } from '../../lib/session-hint';
 import { ErrorFrame } from './error-frame';
 import { ForbiddenScreen } from './forbidden-screen';
 import {
@@ -91,6 +92,36 @@ describe('the failure screens', () => {
       expect(count(html, /<main\b[^>]*id="contenido"/)).toBe(1);
       expect(tags(html, 'div').filter((tag) => tag.includes('lg:hidden'))).toHaveLength(1);
     }
+  });
+});
+
+describe('the ways on of a failure screen (ux-reviewer, 2026-12-23)', () => {
+  afterEach(() => noteSignedIn(false));
+
+  it('leads a visitor to the front page', () => {
+    const html = show(<PartFailedScreen />);
+
+    expect(html).toContain('href="/"');
+    expect(textOf(html)).toContain('Ir al inicio');
+  });
+
+  it('leads an account this tab saw signed in to its own home, never to the front page', () => {
+    noteSignedIn(true);
+
+    const html = show(<ServerErrorScreen />);
+
+    expect(html).toContain('href="/app"');
+    expect(textOf(html)).toContain('Ir a mi inicio');
+    expect(textOf(html)).not.toContain('Volver al inicio');
+  });
+
+  it('the headline can take the focus, so it is not left on the page', () => {
+    expect(tags(show(<NewVersionScreen />), 'h1')[0]).toContain('tabindex="-1"');
+  });
+
+  it('only "Sin conexión" asks the offline strip to step aside', () => {
+    expect(show(<OfflineScreen />)).toContain('data-offline-screen');
+    expect(show(<PartFailedScreen />)).not.toContain('data-offline-screen');
   });
 });
 

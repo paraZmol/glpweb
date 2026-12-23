@@ -72,14 +72,25 @@ export function updateAlreadyTried(now = Date.now()): boolean {
   }
 }
 
-/** Reloads to fetch the new version, leaving a mark so a failing reload is not repeated forever. */
+/**
+ * Reloads the page, letting a new version that is waiting take over first: a waiting service
+ * worker reloads the page itself once it does (PLAN 7.2). Leaves no mark: what "Reintentar" does
+ * when a part did not arrive, which may as well be the signal (2026-12-23).
+ */
+export async function reloadToRetry(): Promise<void> {
+  if (await activateWaitingWorker()) return;
+  window.location.reload();
+}
+
+/**
+ * What "Actualizar" does: reloads to fetch the new version, leaving a mark so a reload that does
+ * not bring it is not promised again (`updateAlreadyTried`).
+ */
 export async function reloadForUpdate(): Promise<void> {
   try {
     sessionStorage.setItem(UPDATE_MARK, String(Date.now()));
   } catch {
     // Without storage there is no mark; the person still decides each time (it is a button).
   }
-  // A waiting service worker reloads the page itself once it takes over (PLAN 7.2).
-  if (await activateWaitingWorker()) return;
-  window.location.reload();
+  await reloadToRetry();
 }

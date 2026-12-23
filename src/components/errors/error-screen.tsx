@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BurnerRing } from '@/components/brand/burner-ring';
 import { HornillaLogo } from '@/components/brand/hornilla-logo';
+import { useFocusOnMount } from '@/lib/use-focus-on-mount';
 import { cn } from '@/lib/utils';
 
 const SYMBOL_PX = 72;
@@ -15,6 +16,8 @@ type ErrorScreenProps = {
   /** The ways on: one `primary` button first, then at most one `line` button. */
   actions: ReactNode;
   className?: string;
+  /** The screen itself says there is no connection: the offline strip steps aside (index.css). */
+  saysOffline?: boolean;
 };
 
 /** On a phone: a small tile with the symbol above the text. */
@@ -46,11 +49,15 @@ function BigArt() {
 /**
  * The one look of every error screen (PLAN 4.7): small code, big headline with the marker
  * band, two short lines and the ways on, with the symbol of Hornilla next to it. The caller
- * puts it inside a frame (`ErrorFrame` when the screen has none of its own).
+ * puts it inside a frame (`ErrorFrame` when the screen has none of its own). The headline takes
+ * the focus as it appears, like `JoinStop`: the screen it replaces may have held it.
  */
-export function ErrorScreen({ code, title, description, actions, className }: ErrorScreenProps) {
+export function ErrorScreen(props: ErrorScreenProps) {
+  const { code, title, description, actions, className, saysOffline = false } = props;
+  const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <div
+      data-offline-screen={saysOffline ? '' : undefined}
       className={cn(
         'mx-auto grid w-full max-w-7xl flex-1 content-center gap-12 overflow-x-clip px-4 py-10 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:px-8 lg:py-24',
         className,
@@ -63,7 +70,13 @@ export function ErrorScreen({ code, title, description, actions, className }: Er
             {code}
           </p>
         )}
-        <h1 className="mt-2 text-[2.625rem] font-extrabold text-balance lg:text-7xl">{title}</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="mt-2 text-[2.625rem] font-extrabold text-balance outline-none lg:text-7xl"
+        >
+          {title}
+        </h1>
         <p className="mt-5 max-w-120 text-lg text-muted-foreground lg:text-xl">{description}</p>
         <div className="mt-8 flex flex-wrap gap-3">{actions}</div>
       </section>
