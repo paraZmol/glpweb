@@ -99,7 +99,7 @@ export function PartFailedScreen() {
           No pudimos abrir esta <Highlight>pantalla.</Highlight>
         </>
       }
-      description="No terminó de llegar a este dispositivo: puede ser la señal o una versión nueva de Hornilla. Vuelve a intentar; tus datos siguen guardados."
+      description="No llegó completa: puede ser la señal o una versión nueva de Hornilla. Vuelve a intentar; tus datos siguen guardados."
       actions={
         <>
           <RetryButton onClick={() => void reloadForUpdate()} />

@@ -16,7 +16,9 @@ import { INVITE_TTL_DAYS } from '@/domain/staff/constants';
 export const BROKEN_LINK = {
   title: 'Abre otra vez el enlace de tu invitación.',
   description:
-    'Por seguridad, el código de la invitación no se queda en la dirección de esta página: si la recargaste, basta con abrir de nuevo el mismo enlace. Si al abrirlo vuelves a ver este aviso, el enlace llegó cortado: pide a quien te invitó que te lo envíe otra vez.',
+    'Por seguridad, el código de la invitación no se queda en la dirección de esta página: si la recargaste, basta con abrir de nuevo el mismo enlace.',
+  /** A paragraph of its own: what to do when opening it again does not help. */
+  note: 'Si al abrirlo vuelves a ver este aviso, el enlace llegó cortado: pide a quien te invitó que te lo envíe otra vez.',
 };
 
 const ASK_AGAIN = 'Pide una invitación nueva a quien te la envió.';

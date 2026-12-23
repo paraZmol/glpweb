@@ -13,6 +13,8 @@ const SYMBOL_PX = 56;
 type JoinStopProps = {
   title: string;
   description: ReactNode;
+  /** A second paragraph, for what to do if the first is not enough. */
+  note?: ReactNode;
   /** The way out. */
   actions: ReactNode;
 };
@@ -21,7 +23,7 @@ type JoinStopProps = {
  * An invitation that cannot be used, said as the whole screen (PLAN 3.2): what happened, what to
  * do about it and the way out. Never a blank page and never a button that would fail.
  */
-export function JoinStop({ title, description, actions }: JoinStopProps) {
+export function JoinStop({ title, description, note, actions }: JoinStopProps) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <section className="flex flex-col items-start gap-4 rounded-xl bg-card p-6 shadow-card lg:p-8">
@@ -37,6 +39,7 @@ export function JoinStop({ title, description, actions }: JoinStopProps) {
           {title}
         </h1>
         <p className="mt-2 max-w-prose text-muted-foreground">{description}</p>
+        {note && <p className="mt-2 max-w-prose text-muted-foreground">{note}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">{actions}</div>
     </section>

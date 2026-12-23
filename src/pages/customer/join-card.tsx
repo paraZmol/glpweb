@@ -79,7 +79,12 @@ export function JoinCard(props: JoinCardProps) {
         </dl>
         <SwitchAccountLink linkHash={linkHash} className="-mt-3" />
         {invite.email && <WhyYourEmail invitedBy={invite.invitedByName} />}
-        <FormStatus error={error} isOnline={isOnline} offlineText={OFFLINE_TEXT} />
+        {/* One notice at a time: an attempt refused for the connection already says it. */}
+        <FormStatus
+          error={error}
+          isOnline={isOnline || error !== undefined}
+          offlineText={OFFLINE_TEXT}
+        />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button
             type="button"

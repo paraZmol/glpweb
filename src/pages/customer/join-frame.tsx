@@ -44,7 +44,15 @@ export function JoinSkeleton({
       label={label}
       className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-card outline-none lg:p-8"
     >
-      <Bone className="size-12 rounded-lg" />
+      <div className="flex items-center gap-3">
+        <Bone className="size-12 rounded-lg" />
+        {/* Seen, not only heard: after "Unirme" blank blocks alone do not say what is going on. */}
+        {takesFocus && (
+          <p aria-hidden="true" className="font-bold text-muted-foreground">
+            {label}…
+          </p>
+        )}
+      </div>
       <Bone className="h-10 w-4/5" />
       <Bone className="h-36 w-full rounded-lg" />
       <Bone className="h-14 w-full rounded-full" />
