@@ -29,8 +29,9 @@ export { getCustomerCard as findCustomerCard, listCustomerCards };
  * Saves the card the office typed. Creating a card records that `actor` confirmed the person's
  * yes to the book: the screen asks before calling (docs/legal/avisos-pedidos.md §3b). Throws `InvalidInputError` (the fields, see
  * `prepareCustomerCard`) or `PermissionDeniedError` (a driver) before writing anything, then
- * `PermissionDeniedError` (read-only, refused by the rules) or `OfflineError`. Returns the id of
- * the card (the normalized phone).
+ * `CardGoneError` (`opened` was deleted meanwhile: nothing is written), `PermissionDeniedError`
+ * (read-only, refused by the rules) or `OfflineError`. Returns the id of the card (the
+ * normalized phone).
  */
 export async function saveCard(
   distributorId: string,
@@ -48,6 +49,7 @@ export async function saveCard(
     authorUid: actor.uid,
     card: prepared.value,
     keepsPoint,
+    isEdit: opened !== null,
   });
   return prepared.value.phone;
 }

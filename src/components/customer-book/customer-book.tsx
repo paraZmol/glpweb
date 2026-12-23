@@ -128,6 +128,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
                 reload();
               }}
               onClose={() => close(false)}
+              onGone={rows.onRemoved}
             />
           ) : (
             <p className="text-muted-foreground">{BOOK_COPY.pickHint}</p>

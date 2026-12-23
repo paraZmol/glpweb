@@ -38,6 +38,7 @@ export const BOOK_COPY = {
   removeConfirm: 'Borrar de la libreta',
   removed: 'Ficha borrada.',
   saved: 'Ficha guardada.',
+  gone: 'Esta ficha ya no está en la libreta: alguien la borró. No se guardó nada.',
   noName: 'Sin nombre',
   expired: (date: string) => `Sin pedidos desde ${date}. Si ya no te pide, bórrala.`,
   expiredTag: 'Vencida',
