@@ -87,8 +87,10 @@ async function driverAt(
   await driver.context.grantPermissions(['geolocation']);
   await driver.context.setGeolocation(door);
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
-  // The empty board only shows once the first answer of the pending listener arrived, so an
-  // order written after this point has to reach it live.
+  // The empty board only shows once the SERVER answered the pending listener (online, the SDK
+  // holds back an empty answer from a cache that never had that query), so its listener is up
+  // and an order written after this point has to reach it live: the emulator can lose a write
+  // committed while it is still setting a listener up (see `untilListening`).
   await expect(driver.page.getByText('No hay pedidos por tomar.')).toBeVisible();
   return driver;
 }

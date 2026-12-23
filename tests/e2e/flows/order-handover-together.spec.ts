@@ -3,6 +3,7 @@ import { SEED_ORDER_IDS } from '../../seed/data';
 import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { ORDER_BUTTON, orderIdOf, sendOrder, signInNewCustomer } from '../support/customer-order';
 import { readDocument, uniqueTag } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { NORTE, NORTE_PATH } from '../support/order-fixtures';
 import { freezeScreen, lookAway } from '../support/tab-visibility';
 import { createTestDriver, signInStaff, staffActions } from '../support/staff-actions';
@@ -29,12 +30,16 @@ const TOTAL_CENTS = 4800;
 /** A customer with its order sent, a driver on an approved shift and the dispatcher of Norte. */
 async function cast(actors: Actors, testInfo: Parameters<typeof uniqueTag>[0]) {
   const customer = await actors.open(PHONE);
+  const customerReads = await countFirestoreReads(customer.page);
   const account = await signInNewCustomer(customer.page, testInfo);
   const driver = await actors.open(PHONE);
   const { account: driverAccount, shiftId } = await createTestDriver(uniqueTag(testInfo));
   await signInStaff(driver.page, driverAccount);
   const office = await actors.openSeed('dispatcherA');
   const orderId = await sendOrder(customer.page);
+  // The follow-up shows the order from its own copy first. The emulator can lose a change written
+  // while that listener is still opening (2026-12-23), so the others act once it is up to date.
+  await untilListening(customerReads, `/orders/${orderId}`);
   return {
     orderId,
     customerPage: customer.page,
