@@ -119,6 +119,17 @@ describe('the ways on of a failure screen (ux-reviewer, 2026-12-23)', () => {
     expect(tags(show(<NewVersionScreen />), 'h1')[0]).toContain('tabindex="-1"');
   });
 
+  it('stacks the ways on a phone, and "Reintentar" keeps its busy width on a desktop', () => {
+    const html = show(<ServerErrorScreen />);
+    const [retry = '', ...others] = tags(html, 'button');
+    const home = tags(html, 'a').find((tag) => tag.includes('href="/"')) ?? '';
+
+    expect(others).toHaveLength(0);
+    expect(retry).toContain('w-full sm:w-auto');
+    expect(retry).toContain('sm:min-w-56');
+    expect(home).toContain('w-full sm:w-auto');
+  });
+
   it('only "Sin conexión" asks the offline strip to step aside', () => {
     expect(show(<OfflineScreen />)).toContain('data-offline-screen');
     expect(show(<PartFailedScreen />)).not.toContain('data-offline-screen');
