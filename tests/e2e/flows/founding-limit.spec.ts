@@ -87,7 +87,8 @@ test('a suspended distributor that is not the selected one stops the sign-up bef
   await expect(page.getByRole('heading', { name: BLOCKED })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Registrar mi distribuidora' })).toHaveCount(0);
   await page.goto('/distribuidora/nueva');
-  await expect(page.getByRole('heading', { name: BLOCKED })).toBeVisible();
+  // The stop is the whole page: its title is the h1 (role-walker, 2026-12-23).
+  await expect(page.getByRole('heading', { level: 1, name: BLOCKED })).toBeVisible();
   await expect(page.getByLabel('Nombre de la distribuidora')).toHaveCount(0);
   // The office it lands on is still the healthy one.
   await page.getByRole('link', { name: 'Ir a mi central' }).click();
