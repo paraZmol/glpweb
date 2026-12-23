@@ -8,6 +8,7 @@ import {
   uniqueTag,
   writeDocument,
 } from '../support/emulator-admin';
+import { explainFailure, watchConsole } from '../support/screen-diagnosis';
 import { type E2eIdentity, signInAs, signInHere } from '../support/sign-in';
 
 test.skip(
@@ -187,13 +188,17 @@ test('an invitation tied to an address refuses another account and lets that one
   await expect(button(wrong.page, /^Unirme/)).toHaveCount(0);
 
   const right = await actors.open(DESKTOP);
+  const rightConsole = watchConsole(right.page);
   await signInAs(right.page, invited, '/inicio');
   await right.page.goto(path);
   await expect(
     right.page.getByText('Esta invitación lleva tu correo porque', { exact: false }),
   ).toBeVisible();
   await button(right.page, `Unirme a ${A.name}`).click();
-  await expect(right.page).toHaveURL(/\/central$/);
+  // This step failed once, only on the CI: it says what was on screen if it ever does again.
+  await expect(right.page)
+    .toHaveURL(/\/central$/)
+    .catch(explainFailure(right.page, rightConsole));
   await expect(right.page.getByText(`Te uniste a ${A.name} como Central.`)).toBeVisible();
   // Used, the invitation no longer keeps the address.
   const used = await readDocument(`distributors/${A.id}/invites/${path.slice(-20)}`);
