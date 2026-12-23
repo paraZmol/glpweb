@@ -71,6 +71,8 @@ test('a caller kept in the book fills the next call, and the driver at the door 
   await stubMapServices(central.page);
   await central.page.goto('/central/pedidos');
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  // Loaded board, so the order below has to arrive live.
+  await expect(driver.page.getByText('No hay pedidos por tomar.')).toBeVisible();
 
   // First call: the person says yes to the book, so the box is ticked (it starts unticked).
   await openPhoneOrder(central.page);

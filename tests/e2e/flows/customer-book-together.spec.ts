@@ -87,6 +87,9 @@ async function driverAt(
   await driver.context.grantPermissions(['geolocation']);
   await driver.context.setGeolocation(door);
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  // The empty board only shows once the first answer of the pending listener arrived, so an
+  // order written after this point has to reach it live.
+  await expect(driver.page.getByText('No hay pedidos por tomar.')).toBeVisible();
   return driver;
 }
 

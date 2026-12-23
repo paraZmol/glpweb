@@ -204,6 +204,8 @@ test('a phone order warned and pinned by the central is taken from the list by a
   await central.page.goto('/central/pedidos');
   await expect(board(central.page)).toBeVisible();
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  // Loaded board, so the order below has to arrive live.
+  await expect(driver.page.getByText('No hay pedidos por tomar.')).toBeVisible();
 
   await central.page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
   await central.page.getByLabel('Nombre de quien llama').fill('Z. Teléfono Flujo');
