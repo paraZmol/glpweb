@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Panel } from '@/components/layout/page-header';
 import { type CustomerCard, customerIdOf, expiredSinceOf } from '@/domain/customers/customer-book';
 import type { OfficeActor } from '@/features/customers/block-actions';
@@ -35,6 +35,12 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
   const [focusPhone, setFocusPhone] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   const searchRef = useRef<HTMLInputElement>(null);
+  // Asks the search for the focus once the list is painted again: on a phone it is hidden while
+  // the editor is open, and a hidden field cannot take it (ux-reviewer, 2026-12-23).
+  const [searchFocusTurn, setSearchFocusTurn] = useState(0);
+  useEffect(() => {
+    if (searchFocusTurn > 0) searchRef.current?.focus();
+  }, [searchFocusTurn]);
   const fitRef = useFitToWindow<HTMLDivElement>();
   const phone = customerIdOf(query);
   // Read again on a return or after a change: the list stays on screen meanwhile (its open
@@ -70,7 +76,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
     // The row is gone: the keyboard goes back to the search, at the head of the list.
     onRemoved: () => {
       if (open) setOpen(null);
-      searchRef.current?.focus();
+      setSearchFocusTurn((turn) => turn + 1);
       reload();
     },
   };

@@ -105,15 +105,17 @@ test('saving a card that was deleted elsewhere does not bring it back and says w
     consentAt: at,
     lastOrderAt: at,
   });
-  const openBook = async (key: string) => {
-    const actor = await staffOf(actors, shop, key, '/central');
-    await stubMapServices(actor.page);
-    await actor.page.goto('/central/pedidos');
-    await actor.page.getByRole('button', { name: 'Libreta' }).click();
-    return actor.page;
+  const toBook = async (page: Page) => {
+    await stubMapServices(page);
+    await page.goto('/central/pedidos');
+    await page.getByRole('button', { name: 'Libreta' }).click();
+    return page;
   };
-  const first = await openBook('central');
-  const other = await openBook('central2');
+  // The first person on a phone (390 px): the editor takes the place of the list there.
+  const onPhone = await actors.open(PHONE);
+  await signInAs(onPhone.page, shop.person('central'), '/central');
+  const first = await toBook(onPhone.page);
+  const other = await toBook((await staffOf(actors, shop, 'central2', '/central')).page);
   await first.getByRole('button', { name: /^Editar la ficha/ }).click();
   await first.getByLabel('Nombre').fill('Z. Cambiada');
   await other.getByRole('button', { name: /^Borrar la ficha/ }).click();
@@ -126,6 +128,8 @@ test('saving a card that was deleted elsewhere does not bring it back and says w
     first.getByText('Esta ficha ya no está en la libreta: alguien la borró.', { exact: false }),
   ).toBeVisible();
   await expect(first.getByRole('button', { name: 'Guardar ficha' })).toHaveCount(0);
+  // On a phone the list comes back in place of the editor: the keyboard goes to its search.
+  await expect(first.getByLabel('Buscar por celular')).toBeFocused();
   expect(await readDocument(path)).toBeNull();
 });
 

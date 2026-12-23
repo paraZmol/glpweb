@@ -48,6 +48,23 @@ function Missing({ notice, onClose }: { notice: string | null; onClose: () => vo
 }
 
 /** The right side of the board: the order that is open, the phone form, or a hint. */
+/** «Entendido» of a notice that stays: a button of 44 px instead of the small cross. */
+const UNDERSTOOD_BUTTON = 'h-11! px-4! text-sm! font-semibold!';
+
+/**
+ * The order taken by phone, said once. If the card seen at the lookup was deleted meanwhile
+ * (legal §3b), one notice says both and stays until «Entendido»: two would cover the panel.
+ */
+function announcePlaced(orderId: string, isCardGone: boolean) {
+  const order = shortOrderId(orderId);
+  if (!isCardGone) return void toast.success(`Registraste el pedido ${order}.`);
+  toast.warning(PHONE_BOOK_COPY.cardGone(order), {
+    duration: Infinity,
+    action: { label: 'Entendido', onClick: () => undefined },
+    classNames: { actionButton: UNDERSTOOD_BUTTON },
+  });
+}
+
 export function OrdersSide({
   distributor,
   actor,
@@ -81,11 +98,7 @@ export function OrdersSide({
           draft={draft}
           onDiscard={onClose}
           onPlaced={(orderId, isCardGone) => {
-            toast.success(`Registraste el pedido ${shortOrderId(orderId)}.`);
-            // Legal §3b: the card is not saved again without the person's yes. Stays until closed.
-            if (isCardGone) {
-              toast.warning(PHONE_BOOK_COPY.cardGone, { duration: Infinity, closeButton: true });
-            }
+            announcePlaced(orderId, isCardGone);
             onPlaced(orderId);
             onOpen({ kind: 'order', id: orderId });
           }}

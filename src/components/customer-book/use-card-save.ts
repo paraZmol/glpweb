@@ -9,6 +9,9 @@ import { BOOK_COPY } from '@/features/customers/book-messages';
 import { describeTenancyError, fieldMessagesOf } from '@/features/tenancy/tenancy-messages';
 import { useAsyncAction } from '@/lib/use-async-action';
 
+/** Long enough to read why nothing was saved, since the editor closes at once. */
+const GONE_NOTICE_MS = 8_000;
+
 type CardSaveTarget = {
   distributorId: string;
   actor: OfficeActor;
@@ -37,7 +40,7 @@ export function useCardSave({ distributorId, actor, card, onSaved, onGone }: Car
         onSaved();
       } catch (error) {
         if (error instanceof CardGoneError) {
-          toast.error(BOOK_COPY.gone);
+          toast.error(BOOK_COPY.gone, { duration: GONE_NOTICE_MS });
           return onGone();
         }
         setErrors(fieldMessagesOf(error));

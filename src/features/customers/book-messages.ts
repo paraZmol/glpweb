@@ -74,8 +74,8 @@ export const PHONE_BOOK_COPY = {
   scriptAfter: 'Si no acepta, el pedido se registra igual y sus datos no quedan en la libreta.',
   saveLabel: 'Guardar en la libreta de clientes',
   saveHint: 'Márcala solo si la persona dijo que sí después de oír el texto.',
-  cardGone:
-    'El pedido se registró. La ficha de este número se borró mientras anotabas y no se volvió a guardar. Si la persona quiere estar en la libreta, pregúntale otra vez y créala desde la libreta.',
+  cardGone: (order: string) =>
+    `Registraste el pedido ${order}. La ficha de este número se borró mientras anotabas: no se guardó. Si la persona quiere estar en la libreta, pregúntale otra vez y créala en «Libreta».`,
 } as const;
 
 /** The driver at the door: one tap, one GPS reading, said under the button before the browser asks. */

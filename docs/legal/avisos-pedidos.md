@@ -111,7 +111,7 @@ igual y, solo si la central quiere guardarlo, añade:
 **En el pedido por teléfono, si el número ya está en la libreta** (los campos se llenan solos):
 - `Este número está en la libreta. Pídele su nombre y su dirección y compáralos; no se los leas tú.` (versión corta del 2026-12-21, propuesta (b) de ux-reviewer; evita que quien llama con un número ajeno se entere de dónde vive otra persona).
 - Si la persona corrige un dato y la casilla está marcada, se guarda lo nuevo. Si pide que la borren: `Bórrala desde la libreta al terminar la llamada.`
-- Si la ficha se borra mientras se anota el pedido, el pedido se registra pero la ficha no se vuelve a crear: `El pedido se registró. La ficha de este número se borró mientras anotabas y no se volvió a guardar. Si la persona quiere estar en la libreta, pregúntale otra vez y créala desde la libreta.` Para guardarla otra vez hay que leer el punto 5 y que la persona diga que sí.
+- Si la ficha se borra mientras se anota el pedido, el pedido se registra pero la ficha no se vuelve a crear, y en lugar de `Registraste el pedido [#número].` se lee un solo aviso, que queda hasta tocar `Entendido` (ux-reviewer, 2026-12-23): `Registraste el pedido [#número]. La ficha de este número se borró mientras anotabas: no se guardó. Si la persona quiere estar en la libreta, pregúntale otra vez y créala en «Libreta».` Para guardarla otra vez hay que leer el punto 5 y que la persona diga que sí.
 
 **Pantalla de la libreta (titular y central).**
 - Encabezado: `Libreta de clientes de [Distribuidora]. Solo para quien aceptó que lo guardes. La ven el titular y la central; el repartidor ve solo la ficha del pedido que lleva. Si alguien te pide corregir o borrar sus datos, hazlo ese mismo día.`

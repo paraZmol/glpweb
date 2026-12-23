@@ -328,10 +328,16 @@ test('a card deleted while the call is noted is not brought back by the order, w
 
   await button(central.page, 'Registrar pedido').click();
 
-  await expect(central.page.getByText(/^Registraste el pedido #/).last()).toBeVisible();
-  await expect(
-    central.page.getByText('La ficha de este número se borró mientras anotabas', { exact: false }),
-  ).toBeVisible();
+  // One notice, not two: the success and the card together, until «Entendido» (ux-reviewer).
+  const notice = central.page.getByText(
+    /^Registraste el pedido #\w+\. La ficha de este número se borró mientras anotabas: no se guardó\./,
+  );
+  await expect(notice).toBeVisible();
+  await expect(central.page.getByText(/^Registraste el pedido #\w+\.$/)).toHaveCount(0);
+  const understood = button(central.page, 'Entendido');
+  expect((await understood.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await understood.click();
+  await expect(notice).toHaveCount(0);
   expect(await countDocuments(ordersPath(shop))).toBe(1);
   expect(await readDocument(cardPath(shop))).toBeNull();
 });
