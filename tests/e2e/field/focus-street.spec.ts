@@ -172,11 +172,8 @@ for (const screen of SCREENS) {
       }
       if (state === 'offline') await driver.context.setOffline(true);
       await settle(page);
-      // DEFECT (field-tester 2026-12-25, MEDIUM): the reason line and "Entregado", pinned over
-      // the bottom bar, hide what Tab brings in from below ("Estoy en la puerta", "Llamar",
-      // "WhatsApp", "Cómo llegar"); without signal the offline strip also hides "Saltar al
-      // contenido". Remove `test.fail` once fixed.
-      test.fail();
+      // The reason line and "Entregado", pinned over the bottom bar, used to hide what Tab brought
+      // in from below, and the offline strip "Saltar al contenido" (field-tester 2026-12-25).
       for (const key of ['Tab', 'Shift+Tab'] as const) {
         const { covered, seen } = await coveredStops(page, key, testInfo);
         expect.soft(seen.length, `${key} walked the screen`).toBeGreaterThan(3);
@@ -311,14 +308,17 @@ test('a GPS answer that fails late does not drag the screen away from the amount
   await tap(page, controls.amount);
   await page.keyboard.type('50');
   await settle(page);
-  const before = await scrollY(page);
+  const before = await topOf(controls.amount);
   await page.evaluate(() => (window as unknown as { gpsFail: () => void }).gpsFail());
+  await expect(page.getByRole('alert')).toBeAttached();
   await settle(page);
-  const moved = (await scrollY(page)) - before;
+  // Where the field sits on the glass: the problem enters above it and the browser's scroll
+  // anchoring moves `scrollY` by its height to keep the field still, which is what the eye sees.
+  const moved = (await topOf(controls.amount)) - before;
   await page.screenshot({ path: testInfo.outputPath('late-gps.png') });
-  // DEFECT (MEDIUM): the late problem scrolls the screen ~1,000 px away from the field.
-  test.fail();
+  // It used to scroll the screen ~1,000 px away from the field (field-tester 2026-12-25).
   expect(Math.abs(moved)).toBeLessThanOrEqual(2);
+  await expect(controls.amount).toBeFocused();
 });
 
 test('a doubtful GPS answer that arrives late does not take the keyboard from the amount', async ({
@@ -345,9 +345,7 @@ test('a doubtful GPS answer that arrives late does not take the keyboard from th
   await settle(page);
   await page.keyboard.type('0');
   await page.screenshot({ path: testInfo.outputPath('late-doubtful.png') });
-  // DEFECT (MEDIUM): the late question takes the focus (the number pad closes, digits are
-  // lost) and scrolls the screen away from the field.
-  test.fail();
+  // The late question used to take the focus (the pad closed, digits were lost) and scroll away.
   await expect(controls.amount).toBeFocused();
   await expect(controls.amount).toHaveValue('100');
 });
@@ -399,9 +397,7 @@ test('the signal cut right at "Entregado": what the screen says is in view, abov
   expect(await readDocument(orderPath(shop, orderId))).toMatchObject({ status: 'arrived' });
   await expect(controls.deliver).toBeEnabled();
   expect(driver.errors).toEqual([]);
-  // DEFECT (field-tester 2026-12-25, MEDIUM): the error sits right above "Entregado" in the page,
-  // so the pinned bar covers it: the driver does not read what happened unless they scroll.
-  test.fail();
+  // The error used to sit right above "Entregado" in the page, under its pinned bar.
   expect([seenWithoutSignal, seenWithSignal]).toEqual([true, true]);
 });
 

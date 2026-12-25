@@ -7,6 +7,7 @@ import type { CustomerCard } from '@/domain/customers/customer-book';
 import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
 import { DOOR_COPY } from '@/features/customers/book-messages';
+import { isTypingOutside } from '@/lib/is-typing-outside';
 import { useFocusBack } from '@/lib/use-focus-back';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { DoorButton } from './door-button';
@@ -24,11 +25,6 @@ type DoorPointProps = {
   /** The point was saved: the card is read again, with it. */
   onSaved?: () => void;
 };
-
-// On a phone the question, and what went wrong, scroll clear of the bar of "Entregado" pinned over
-// the bottom bar: the line that says why (up to three lines) and the 72 px button. The bottom bar
-// itself, and 1 rem, are already kept free by the page (`scroll-padding-bottom` on `html`).
-const CLEAR_OF_THE_BAR = 'max-lg:scroll-mb-48';
 
 /**
  * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one tap, one reading of the GPS, never
@@ -52,12 +48,15 @@ export function DoorPoint(props: DoorPointProps) {
   // Whatever closes the question (Esc, "Reintentar", "Guardar igual"), the keyboard goes back to
   // the button, which then says what follows: searching, or the wait before the next point.
   const [doorRef, armDoor] = useFocusBack<HTMLButtonElement>();
-  // A long address pushes the door down: what went wrong is brought whole into view.
+  // A long address pushes the door down: what went wrong is brought whole into view, clear of the
+  // bar of "Entregado" (`scroll-padding-bottom` on `html` counts it). Not while the person writes
+  // the amount: a late GPS answer never drags the screen away from the field (it is announced).
+  const areaRef = useRef<HTMLDivElement>(null);
   const problemRef = useRef<HTMLDivElement>(null);
   const isReduced = useReducedMotion() ?? false;
   const { problem } = door;
   useEffect(() => {
-    if (!problem) return;
+    if (!problem || isTypingOutside(areaRef.current)) return;
     const behavior = isReduced ? 'auto' : 'smooth';
     problemRef.current?.scrollIntoView({ block: 'nearest', behavior });
   }, [problem, isReduced]);
@@ -67,12 +66,12 @@ export function DoorPoint(props: DoorPointProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={areaRef} className="flex flex-col gap-3">
       {door.isSaved && !door.problem && (
         <InlineAlert tone="success">{DOOR_COPY.saved(distributor.name)}</InlineAlert>
       )}
       {door.problem && (
-        <div ref={problemRef} className={CLEAR_OF_THE_BAR}>
+        <div ref={problemRef}>
           <InlineAlert tone={door.problem.isWait ? 'warning' : 'error'}>
             {door.problem.text}
           </InlineAlert>
@@ -80,7 +79,6 @@ export function DoorPoint(props: DoorPointProps) {
       )}
       {door.doubtfulMeters !== null ? (
         <ConfirmPanel
-          className={CLEAR_OF_THE_BAR}
           title={DOOR_COPY.imprecise(door.doubtfulMeters)}
           onEscape={back(door.dismiss)}
           actions={

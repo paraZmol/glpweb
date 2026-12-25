@@ -1,5 +1,6 @@
 import { useReducedMotion } from 'motion/react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { isTypingOutside } from '@/lib/is-typing-outside';
 import { cn } from '@/lib/utils';
 
 /**
@@ -24,7 +25,8 @@ type ConfirmPanelProps = {
  * The second step of anything that cannot be undone or that leaves the app (ui-system §8): it
  * takes the place of the button that asked. Three things keep a double click, or a tap on a
  * screen that has just moved, from answering it:
- * - it scrolls itself whole into view, clear of the bottom bar, and takes the focus;
+ * - it scrolls itself whole into view, clear of the bottom bar, and takes the focus (unless it
+ *   arrives late while the person writes in another field: then it is only announced);
  * - its answers sit at the right edge, never where the button that opened it was;
  * - its answers ignore the pointer for `CONFIRM_ARMING_MS` (the keyboard is not held back: the
  *   focus is on the question, not on an answer).
@@ -34,13 +36,17 @@ export function ConfirmPanel({ title, children, actions, onEscape, className }: 
   const panelRef = useRef<HTMLDivElement>(null);
   const isReduced = useReducedMotion() ?? false;
   const [isArmed, setArmed] = useState(false);
+  const [isQuiet, setQuiet] = useState(false);
 
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return undefined;
-    panel.scrollIntoView({ block: 'nearest', behavior: isReduced ? 'auto' : 'smooth' });
-    // A field of the question that asked for the focus (the note) keeps it.
-    if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    if (isTypingOutside(panel)) setQuiet(true);
+    else {
+      panel.scrollIntoView({ block: 'nearest', behavior: isReduced ? 'auto' : 'smooth' });
+      // A field of the question that asked for the focus (the note) keeps it.
+      if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    }
     const timer = setTimeout(() => setArmed(true), CONFIRM_ARMING_MS);
     return () => clearTimeout(timer);
     // Once, when the question appears.
@@ -67,6 +73,10 @@ export function ConfirmPanel({ title, children, actions, onEscape, className }: 
         {title}
       </p>
       {children}
+      {/* Said, not focused, when it found the person writing elsewhere. */}
+      <p aria-live="polite" className="sr-only">
+        {isQuiet ? title : ''}
+      </p>
       <div
         className={cn('mt-4 flex flex-wrap justify-end gap-3', !isArmed && 'pointer-events-none')}
       >
