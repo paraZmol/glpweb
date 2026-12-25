@@ -396,6 +396,16 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 - ~~**BAJO** (CL con sesión) — `/unirme` abierto sin conexión sigue diciendo «necesitas internet»
   al volver la conexión hasta tocar «Reintentar»~~ **Arreglado**: al volver la conexión vuelve a
   leer la invitación sola.
+- ~~**MEDIO** (RE, field-tester 2026-12-25; `tests/e2e/field/focus-street.spec.ts`) — Con Tab, la
+  barra fija de «Entregado» tapa «Estoy en la puerta», «Llamar», «WhatsApp», «Cómo llegar» y
+  «Guardar igual» (360×640 y 390×844); sin señal la franja tapa «Saltar al contenido»; el aviso de
+  un «Entregado» cortado queda bajo la barra~~ **Arreglado**: la página deja libre el alto de la
+  barra mientras está fijada; el aviso viaja dentro de la barra; el enlace baja con la franja.
+- ~~**MEDIO** (RE, field-tester 2026-12-25) — Un error o una lectura dudosa del GPS que llegan
+  tarde desplazan la pantalla o quitan el foco del monto que se está escribiendo~~ **Arreglado**:
+  si se escribe en otro campo, se anuncian sin mover la pantalla ni el foco.
+- **BAJO** (RE, field-tester 2026-12-25) — Con el teclado numérico que encoge la ventana,
+  «Vuelto» queda bajo la barra de navegación. Pendiente (`test.fail` en `focus-street.spec.ts`).
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
