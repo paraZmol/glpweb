@@ -152,7 +152,13 @@ for (const entry of LOOKS) {
     await page.getByLabel('Nombre', { exact: true }).fill(name);
     await page.getByLabel('Dirección (opcional)').fill('Jr. Ayacúcho 12');
     await placePin(page, `${shop.plant.latitude}, ${shop.plant.longitude}`);
-    await page.getByLabel(SAVE).check();
+    // Brought into view from below (the least scroll, as the keyboard and a click do), the consent
+    // box stops above the pinned "Guardar ficha" of the desktop, never under it: a click there hit
+    // the bar instead (CI, 2026-12-25).
+    const consent = page.getByLabel(SAVE);
+    await consent.evaluate((box) => box.scrollIntoView({ block: 'end' }));
+    await expect.poll(() => isInPlainView(consent)).toBe(true);
+    await consent.check();
     await expectNoSideScroll(page);
     await button(page, 'Guardar ficha').click();
     await expect(page.getByText('Ficha guardada.')).toBeVisible();

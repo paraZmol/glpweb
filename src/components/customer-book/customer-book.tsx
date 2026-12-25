@@ -109,12 +109,14 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
         />
       </div>
       {/* Taller than the window with a long card: it scrolls on its own, "Guardar ficha" in reach.
-          Another card starts at its top (a key per card: its scroll does not carry over). */}
+          Another card starts at its top (a key per card: its scroll does not carry over). What
+          scrolls into view stops above the pinned "Guardar ficha", never under it: the consent box
+          reached with the keyboard or a tap stays in sight (CI, 2026-12-25). */}
       <div
         key={open?.phone ?? ''}
         ref={fitRef}
         className={cn(
-          'lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:p-2',
+          'lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:scroll-pb-32 lg:p-2',
           !open && 'max-lg:hidden',
         )}
       >

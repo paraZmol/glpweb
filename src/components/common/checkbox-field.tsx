@@ -34,6 +34,8 @@ export function CheckboxField({ children, error, className, ...props }: Checkbox
               'peer size-6 cursor-pointer appearance-none rounded-[0.4375rem] border-[1.5px] border-input bg-card',
               'transition-colors motion-fast checked:border-foreground checked:bg-foreground',
               'aria-invalid:border-destructive',
+              // Brought into view from below, it stops above the phone's bottom bar, never under it.
+              'scroll-mb-[calc(var(--bottom-nav-height)+1rem)]',
             )}
           />
           <Check
