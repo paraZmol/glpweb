@@ -14,7 +14,10 @@ type OrderDetailHeadProps = {
   onClose: () => void;
   /** The title, so what opened the order can take the keyboard back to it. */
   titleRef?: RefObject<HTMLHeadingElement | null>;
-  /** The order was just registered: its title takes the keyboard (it replaced the phone form). */
+  /**
+   * The order was just registered: its title takes the keyboard left on the page when the phone
+   * form went away. Not when the person already moved it (to the notice, say) meanwhile.
+   */
   takesFocus?: boolean;
 };
 
@@ -24,7 +27,8 @@ export function OrderDetailHead({ order, driverName, now, ...props }: OrderDetai
   // Without `preventScroll`: on a phone the long form scrolled the page down, and the order opens
   // at the top of the panel. Brought to its title, the buttons under it stay above the notice.
   useEffect(() => {
-    if (takesFocus) titleRef?.current?.focus();
+    const isFocusLost = document.activeElement === null || document.activeElement === document.body;
+    if (takesFocus && isFocusLost) titleRef?.current?.focus();
   }, [takesFocus, titleRef]);
   return (
     <div className="flex flex-col gap-2">
