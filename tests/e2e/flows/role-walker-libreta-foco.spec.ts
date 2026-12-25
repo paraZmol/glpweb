@@ -1,7 +1,7 @@
 // role-walker: walk of 2026-12-25 before merging fase-4/libreta-borrado. On a phone, what the
 // keyboard reaches must not stay under the bottom navigation bar (WCAG 2.4.11): the page keeps
-// the bar's height free (`scroll-padding-bottom` on `html`, fase-4/foco-visible). EVERYTHING IS
-// INVENTED.
+// the bar's height free (`scroll-padding-bottom` on `html`, fase-4/foco-visible). And a phone
+// order just registered hands the keyboard to its title. EVERYTHING IS INVENTED.
 import { expect, type Page } from '@playwright/test';
 import { PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { writeDocument } from '../support/emulator-admin';
@@ -72,4 +72,25 @@ test('"Registrar pedido" reached with Tab is above the bottom bar', async ({
   const register = page.getByRole('button', { name: 'Registrar pedido' });
   await tabTo(page, register);
   await expect.poll(() => isInPlainView(register), { timeout: 3_000 }).toBe(true);
+});
+
+test('a phone order just registered hands the keyboard to its title, its buttons in sight', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const { page } = await actors.open(PHONE);
+  await toCard(page, shop);
+  await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
+  await page.getByLabel('Celular').fill(NUMBER);
+  await page.getByRole('button', { name: /^Usar los datos de/ }).click();
+  await page.getByRole('button', { name: 'Agregar Balón 10 kg Marca Flujo, recarga' }).click();
+  await page.getByLabel('Ya le avisé a la persona que sus datos se anotan.').check();
+  await page.getByRole('button', { name: 'Registrar pedido' }).click();
+  await expect(page.getByText(/^Registraste el pedido #/)).toBeVisible();
+  const title = page.getByRole('heading', { level: 2, name: /^Pedido #/ });
+  await expect(title).toBeFocused();
+  // The notice of success stays a few seconds over the bottom of the screen: it covers neither.
+  await expect.poll(() => isInPlainView(title)).toBe(true);
+  const assign = page.getByRole('button', { name: 'Asignar repartidor' });
+  await expect.poll(() => isInPlainView(assign)).toBe(true);
 });

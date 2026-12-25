@@ -1,0 +1,52 @@
+import { ArrowLeft } from 'lucide-react';
+import { useEffect, type RefObject } from 'react';
+import { Button } from '@/components/common/button';
+import { InlineAlert } from '@/components/common/inline-alert';
+import type { Order } from '@/domain/orders/order';
+import { describeWait, ageMinutes, isLate, shortOrderId } from '@/features/orders/office-board';
+import { ICON_STROKE } from '@/lib/icons';
+import { OrderStatusChip } from './order-status-chip';
+
+type OrderDetailHeadProps = {
+  order: Order;
+  driverName: string | null;
+  now: Date;
+  onClose: () => void;
+  /** The title, so what opened the order can take the keyboard back to it. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
+  /** The order was just registered: its title takes the keyboard (it replaced the phone form). */
+  takesFocus?: boolean;
+};
+
+/** The top of an open order: its number and state, how long it waits and with whom. */
+export function OrderDetailHead({ order, driverName, now, ...props }: OrderDetailHeadProps) {
+  const { titleRef, takesFocus = false } = props;
+  // Without `preventScroll`: on a phone the long form scrolled the page down, and the order opens
+  // at the top of the panel. Brought to its title, the buttons under it stay above the notice.
+  useEffect(() => {
+    if (takesFocus) titleRef?.current?.focus();
+  }, [takesFocus, titleRef]);
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="quiet" className="self-start lg:hidden" onClick={props.onClose}>
+        <ArrowLeft aria-hidden="true" strokeWidth={ICON_STROKE} />
+        Volver al tablero
+      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          ref={titleRef}
+          tabIndex={-1}
+          className="text-xl font-extrabold tabular-nums outline-none"
+        >
+          Pedido {shortOrderId(order.id)}
+        </h2>
+        <OrderStatusChip status={order.status} isLate={isLate(order, now)} />
+      </div>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {describeWait(ageMinutes(order, now), order.promisedMinutes)}
+        {driverName && ` · con ${driverName}`}
+      </p>
+      {order.outsideCoverage && <InlineAlert tone="info">Fuera de tu zona de reparto.</InlineAlert>}
+    </div>
+  );
+}
