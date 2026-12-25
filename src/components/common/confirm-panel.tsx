@@ -57,7 +57,7 @@ export function ConfirmPanel({ title, children, actions, onEscape, className }: 
         if (event.key === 'Escape') onEscape?.();
       }}
       className={cn(
-        'scroll-mt-[calc(var(--top-inset)+1rem)] scroll-mb-[calc(var(--bottom-nav-height)+1rem)]',
+        'scroll-mt-[calc(var(--top-inset)+1rem)]',
         'rounded-lg bg-muted p-4 outline-none focus-visible:outline-3 focus-visible:outline-offset-2',
         'focus-visible:outline-ring focus-visible:outline-solid',
         className,

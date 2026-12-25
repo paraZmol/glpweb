@@ -25,9 +25,10 @@ type DoorPointProps = {
   onSaved?: () => void;
 };
 
-// On a phone the question, and what went wrong, scroll clear of the bottom bar and of the bar of
-// "Entregado" pinned over it: the line that says why (up to three lines) and the 72 px button.
-const CLEAR_OF_THE_BAR = 'max-lg:scroll-mb-[calc(var(--bottom-nav-height)+13rem)]';
+// On a phone the question, and what went wrong, scroll clear of the bar of "Entregado" pinned over
+// the bottom bar: the line that says why (up to three lines) and the 72 px button. The bottom bar
+// itself, and 1 rem, are already kept free by the page (`scroll-padding-bottom` on `html`).
+const CLEAR_OF_THE_BAR = 'max-lg:scroll-mb-48';
 
 /**
  * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one tap, one reading of the GPS, never
