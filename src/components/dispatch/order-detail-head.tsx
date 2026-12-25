@@ -1,10 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { Button } from '@/components/common/button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import type { Order } from '@/domain/orders/order';
 import { describeWait, ageMinutes, isLate, shortOrderId } from '@/features/orders/office-board';
 import { ICON_STROKE } from '@/lib/icons';
+import { DESKTOP_QUERY } from '@/lib/use-media-query';
 import { OrderStatusChip } from './order-status-chip';
 
 type OrderDetailHeadProps = {
@@ -24,14 +25,20 @@ type OrderDetailHeadProps = {
 /** The top of an open order: its number and state, how long it waits and with whom. */
 export function OrderDetailHead({ order, driverName, now, ...props }: OrderDetailHeadProps) {
   const { titleRef, takesFocus = false } = props;
-  // Without `preventScroll`: on a phone the long form scrolled the page down, and the order opens
-  // at the top of the panel. Brought to its title, the buttons under it stay above the notice.
+  const headRef = useRef<HTMLDivElement>(null);
+  // On a phone the head is brought to the top first, at once (no motion: it answers a tap), so
+  // the buttons under it stay clear of the notice and the bottom bar; the title alone may already
+  // count as in view, and then focus() would not scroll. It stops below the sticky chrome
+  // (`scroll-padding-top` on `html`).
   useEffect(() => {
     const isFocusLost = document.activeElement === null || document.activeElement === document.body;
-    if (takesFocus && isFocusLost) titleRef?.current?.focus();
+    if (!takesFocus || !isFocusLost) return;
+    if (!window.matchMedia(DESKTOP_QUERY).matches)
+      headRef.current?.scrollIntoView({ block: 'start' });
+    titleRef?.current?.focus({ preventScroll: true });
   }, [takesFocus, titleRef]);
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={headRef} className="flex flex-col gap-2">
       <Button variant="quiet" className="self-start lg:hidden" onClick={props.onClose}>
         <ArrowLeft aria-hidden="true" strokeWidth={ICON_STROKE} />
         Volver al tablero

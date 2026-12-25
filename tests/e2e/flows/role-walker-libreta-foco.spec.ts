@@ -4,7 +4,7 @@
 // order just registered hands the keyboard to its title. EVERYTHING IS INVENTED.
 import { expect, type Page } from '@playwright/test';
 import { PHONE, runOncePerActorDevices, test } from '../support/actors';
-import { writeDocument } from '../support/emulator-admin';
+import { deleteDocument, writeDocument } from '../support/emulator-admin';
 import { isInPlainView } from '../support/in-plain-view';
 import { stubMapServices } from '../support/order-fixtures';
 import { ownShop } from '../support/own-shop-orders';
@@ -74,23 +74,48 @@ test('"Registrar pedido" reached with Tab is above the bottom bar', async ({
   await expect.poll(() => isInPlainView(register), { timeout: 3_000 }).toBe(true);
 });
 
-test('a phone order just registered hands the keyboard to its title, its buttons in sight', async ({
-  actors,
-}, testInfo) => {
-  const shop = await ownShop(testInfo);
-  const { page } = await actors.open(PHONE);
-  await toCard(page, shop);
-  await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
-  await page.getByLabel('Celular').fill(NUMBER);
-  await page.getByRole('button', { name: /^Usar los datos de/ }).click();
-  await page.getByRole('button', { name: 'Agregar Balón 10 kg Marca Flujo, recarga' }).click();
-  await page.getByLabel('Ya le avisé a la persona que sus datos se anotan.').check();
-  await page.getByRole('button', { name: 'Registrar pedido' }).click();
-  await expect(page.getByText(/^Registraste el pedido #/)).toBeVisible();
-  const title = page.getByRole('heading', { level: 2, name: /^Pedido #/ });
-  await expect(title).toBeFocused();
-  // The notice of success stays a few seconds over the bottom of the screen: it covers neither.
-  await expect.poll(() => isInPlainView(title)).toBe(true);
-  const assign = page.getByRole('button', { name: 'Asignar repartidor' });
-  await expect.poll(() => isInPlainView(assign)).toBe(true);
-});
+const SMALL_PHONE = { ...PHONE, viewport: { width: 360, height: 640 } };
+const SAVE_TO_BOOK = 'Guardar en la libreta de clientes';
+
+/** Nothing more before "Registrar pedido": the notice of success, gone in a few seconds. */
+async function asItIs() {
+  return /^Registraste el pedido #/;
+}
+
+/** The card is saved again, then deleted mid-call: the notice that stays until «Entendido». */
+async function cardGoneMeanwhile(page: Page, shop: OwnDistributor) {
+  await page.getByLabel(SAVE_TO_BOOK).check();
+  await deleteDocument(`distributors/${shop.id}/customers/${NUMBER}`);
+  return /se borró mientras anotabas/;
+}
+
+const REGISTERED = [
+  { look: '390 px, success', device: PHONE, before: asItIs },
+  { look: '360×640, success', device: SMALL_PHONE, before: asItIs },
+  { look: '390 px, card gone', device: PHONE, before: cardGoneMeanwhile },
+  { look: '360×640, card gone', device: SMALL_PHONE, before: cardGoneMeanwhile },
+];
+
+for (const { look, device, before } of REGISTERED) {
+  test(`a phone order just registered hands the keyboard to its title, its buttons in sight (${look})`, async ({
+    actors,
+  }, testInfo) => {
+    const shop = await ownShop(testInfo);
+    const { page } = await actors.open(device);
+    await toCard(page, shop);
+    await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
+    await page.getByLabel('Celular').fill(NUMBER);
+    await page.getByRole('button', { name: /^Usar los datos de/ }).click();
+    await page.getByRole('button', { name: 'Agregar Balón 10 kg Marca Flujo, recarga' }).click();
+    await page.getByLabel('Ya le avisé a la persona que sus datos se anotan.').check();
+    const notice = await before(page, shop);
+    await page.getByRole('button', { name: 'Registrar pedido' }).click();
+    await expect(page.getByText(notice)).toBeVisible();
+    const title = page.getByRole('heading', { level: 2, name: /^Pedido #/ });
+    await expect(title).toBeFocused();
+    // The notice stays over the bottom of the screen, above the bar: it covers neither.
+    await expect.poll(() => isInPlainView(title)).toBe(true);
+    const assign = page.getByRole('button', { name: 'Asignar repartidor' });
+    await expect.poll(() => isInPlainView(assign)).toBe(true);
+  });
+}
