@@ -7,6 +7,7 @@ import { isPinMovedFrom } from '../../domain/customers/customer-book';
 import { isOutsideCoverage } from '../../domain/orders/creation';
 import { useAsyncAction } from '../../lib/use-async-action';
 import { reserveOrderId, takePhoneOrder } from './order-actions';
+import { isCardSeen } from './phone-order-book';
 import { describeOrderError } from './order-messages';
 import {
   EMPTY_PHONE_ORDER,
@@ -25,7 +26,11 @@ export interface PhoneOrderInput {
   products: readonly Product[];
   /** The promotions of the distributor: the ones in force apply on their own (D14, PLAN 4.2). */
   promotions: readonly Promotion[];
-  onPlaced: (orderId: string) => void;
+  /**
+   * `isCardGone`: the card found at the lookup was deleted meanwhile and was not saved again
+   * (legal §3b): the screen says so.
+   */
+  onPlaced: (orderId: string, isCardGone: boolean) => void;
   /** The total changed inside the transaction: read the promotions again. */
   onPricesChanged?: () => void;
 }
@@ -91,7 +96,7 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
     void run(async () => {
       try {
         draft.reservedId.current ??= reserveOrderId(input.distributorId);
-        const orderId = await takePhoneOrder({
+        const placed = await takePhoneOrder({
           orderId: draft.reservedId.current,
           distributorId: input.distributorId,
           authorUid: input.authorUid,
@@ -99,13 +104,14 @@ export function usePhoneOrder(input: PhoneOrderInput, draft: PhoneDraft) {
           promotions,
           shownTotalCents: pricing.totals.totalCents,
           saveToBook: form.saveToBook,
+          cardSeen: isCardSeen(form),
           pinMoved:
             form.cardPoint !== null &&
             isPinMovedFrom(form.cardPoint, checked.contact.address.point),
           ...checked.contact,
         });
         hasPlaced.current = true;
-        input.onPlaced(orderId);
+        input.onPlaced(placed.orderId, placed.isCardGone);
       } catch (error) {
         if (error instanceof PricesChangedError) input.onPricesChanged?.();
         setProblem(describeOrderError(error));

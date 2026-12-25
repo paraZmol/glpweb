@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Panel } from '@/components/layout/page-header';
 import { type CustomerCard, customerIdOf, expiredSinceOf } from '@/domain/customers/customer-book';
 import type { OfficeActor } from '@/features/customers/block-actions';
@@ -35,6 +35,12 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
   const [focusPhone, setFocusPhone] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   const searchRef = useRef<HTMLInputElement>(null);
+  // Asks the search for the focus once the list is painted again: on a phone it is hidden while
+  // the editor is open, and a hidden field cannot take it (ux-reviewer, 2026-12-23).
+  const [searchFocusTurn, setSearchFocusTurn] = useState(0);
+  useEffect(() => {
+    if (searchFocusTurn > 0) searchRef.current?.focus();
+  }, [searchFocusTurn]);
   const fitRef = useFitToWindow<HTMLDivElement>();
   const phone = customerIdOf(query);
   // Read again on a return or after a change: the list stays on screen meanwhile (its open
@@ -70,7 +76,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
     // The row is gone: the keyboard goes back to the search, at the head of the list.
     onRemoved: () => {
       if (open) setOpen(null);
-      searchRef.current?.focus();
+      setSearchFocusTurn((turn) => turn + 1);
       reload();
     },
   };
@@ -103,12 +109,14 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
         />
       </div>
       {/* Taller than the window with a long card: it scrolls on its own, "Guardar ficha" in reach.
-          Another card starts at its top (a key per card: its scroll does not carry over). */}
+          Another card starts at its top (a key per card: its scroll does not carry over). What
+          scrolls into view stops above the pinned "Guardar ficha", never under it: the consent box
+          reached with the keyboard or a tap stays in sight (CI, 2026-12-25). */}
       <div
         key={open?.phone ?? ''}
         ref={fitRef}
         className={cn(
-          'lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:p-2',
+          'lg:sticky lg:top-[calc(var(--top-inset)+1.5rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--top-inset)-2rem)] lg:overflow-y-auto lg:scroll-pb-32 lg:p-2',
           !open && 'max-lg:hidden',
         )}
       >
@@ -128,6 +136,7 @@ export function CustomerBook({ distributor, actor, canWrite }: CustomerBookProps
                 reload();
               }}
               onClose={() => close(false)}
+              onGone={rows.onRemoved}
             />
           ) : (
             <p className="text-muted-foreground">{BOOK_COPY.pickHint}</p>

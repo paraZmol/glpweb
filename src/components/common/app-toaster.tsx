@@ -61,6 +61,7 @@ export function AppToaster() {
       containerAriaLabel="Avisos"
       style={TOKENS}
       toastOptions={{
+        closeButtonAriaLabel: 'Cerrar aviso',
         classNames: {
           toast: 'font-sans shadow-raised!',
           title: 'text-[0.9375rem] font-semibold',

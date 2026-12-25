@@ -87,6 +87,23 @@ export function phoneOrderPatchOfPhone(
   return patch;
 }
 
+/**
+ * The lookup found the card of `phone`: kept for the rest of the call, also if the card is read
+ * again later and is gone. Null when it was already known.
+ */
+export function phoneOrderCardFound(
+  form: PhoneOrderForm,
+  phone: string,
+): Partial<PhoneOrderForm> | null {
+  return form.cardsFound.includes(phone) ? null : { cardsFound: [...form.cardsFound, phone] };
+}
+
+/** Whether the card of the mobile typed was found during the call (`PhoneOrderRequest.cardSeen`). */
+export function isCardSeen(form: PhoneOrderForm): boolean {
+  const phone = customerIdOf(form.phone);
+  return phone !== null && form.cardsFound.includes(phone);
+}
+
 /** Whether a patch of `phoneOrderPatchOfPhone` emptied something a card had filled in. */
 export function clearsCardData(patch: Partial<PhoneOrderForm>): boolean {
   return TEXT_FIELDS.some((field) => field in patch) || 'point' in patch;

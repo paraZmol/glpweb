@@ -8,15 +8,19 @@ import type { Member, MemberRole } from '@/domain/tenancy/types';
 /**
  * A refusal of the attempt itself (another account used the invitation a moment before, it was
  * withdrawn meanwhile, there was no connection). "No hay conexión" goes when the connection comes
- * back: "Unirme" is enabled again then, and the refusal would speak of a moment that is over.
+ * back: "Unirme" is enabled again then, and the refusal would speak of a moment that is over. It
+ * belongs to the invitation it was tried on (`linkHash`): another link opened in this tab starts
+ * clean (role-walker, 2026-12-23).
  */
-export function useJoinFailure(isOnline: boolean) {
-  const [failure, setFailure] = useState<Error | null>(null);
+export function useJoinFailure(isOnline: boolean, linkHash: string) {
+  const [attempt, setAttempt] = useState<{ linkHash: string; error: Error } | null>(null);
+  const failure = attempt?.linkHash === linkHash ? attempt.error : null;
   const [wasOnline, setWasOnline] = useState(isOnline);
   if (wasOnline !== isOnline) {
     setWasOnline(isOnline);
-    if (isOnline && failure instanceof OfflineError) setFailure(null);
+    if (isOnline && failure instanceof OfflineError) setAttempt(null);
   }
+  const setFailure = (error: Error | null) => setAttempt(error && { linkHash, error });
   return [failure, setFailure] as const;
 }
 

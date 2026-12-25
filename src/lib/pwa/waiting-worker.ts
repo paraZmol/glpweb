@@ -1,3 +1,5 @@
+import { reloadKeepingFragment } from '../address-fragment';
+
 /**
  * If a new version of the service worker is waiting, lets it take over and reloads once it
  * does. Resolves false when there is none (the caller reloads by itself). Used by the "Versión
@@ -8,7 +10,7 @@ export async function activateWaitingWorker(): Promise<boolean> {
   const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
   const waiting = registration?.waiting;
   if (!waiting) return false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
+  navigator.serviceWorker.addEventListener('controllerchange', () => reloadKeepingFragment(), {
     once: true,
   });
   // The message every Workbox worker built with `registerType: 'prompt'` listens to.

@@ -38,6 +38,7 @@ export const BOOK_COPY = {
   removeConfirm: 'Borrar de la libreta',
   removed: 'Ficha borrada.',
   saved: 'Ficha guardada.',
+  gone: 'Esta ficha ya no está en la libreta: alguien la borró. No se guardó nada.',
   noName: 'Sin nombre',
   expired: (date: string) => `Sin pedidos desde ${date}. Si ya no te pide, bórrala.`,
   expiredTag: 'Vencida',
@@ -73,6 +74,8 @@ export const PHONE_BOOK_COPY = {
   scriptAfter: 'Si no acepta, el pedido se registra igual y sus datos no quedan en la libreta.',
   saveLabel: 'Guardar en la libreta de clientes',
   saveHint: 'Márcala solo si la persona dijo que sí después de oír el texto.',
+  cardGone: (order: string) =>
+    `Registraste el pedido ${order}. La ficha de este número se borró mientras anotabas: no se guardó. Si la persona quiere estar en la libreta, pregúntale otra vez y créala en «Libreta».`,
 } as const;
 
 /** The driver at the door: one tap, one GPS reading, said under the button before the browser asks. */

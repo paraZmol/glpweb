@@ -32,6 +32,7 @@ function FoundingStop({ stop }: { stop: Stop }) {
     <div className="mx-auto w-full max-w-xl flex-1 px-4 py-10">
       <EmptyState
         className="rounded-xl bg-card p-6 shadow-card"
+        titleLevel={1}
         title={FOUNDING_STOP_COPY[stop].title}
         description={FOUNDING_STOP_COPY[stop].description}
         action={
@@ -70,6 +71,7 @@ export function FoundingDone({ name, onStartOver }: FoundingDoneProps) {
     <div className="mx-auto w-full max-w-xl flex-1 px-4 py-10">
       <EmptyState
         className="rounded-xl bg-card p-6 shadow-card"
+        titleLevel={1}
         title={`${name ?? 'Tu distribuidora'} ya está creada.`}
         description="Este registro terminó y lo que escribiste ya no está aquí. Sigue desde tu central: ahí cambias su ficha cuando quieras."
         action={

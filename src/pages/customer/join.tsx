@@ -11,7 +11,7 @@ import { joinWithInvite } from '@/features/staff/staff-actions';
 import { describeJoinError } from '@/features/staff/staff-messages';
 import { useInvite } from '@/features/staff/use-staff';
 import { rememberDistributor } from '@/features/tenancy/selection-storage';
-import { dropAddressFragment } from '@/lib/address-fragment';
+import { dropAddressFragment, keepFragmentOnReload } from '@/lib/address-fragment';
 import { focusHeadingWhenShown } from '@/lib/focus-heading';
 import { usePageTitle } from '@/lib/page-title';
 import { AREA_HOME } from '@/lib/routes';
@@ -42,14 +42,17 @@ export function JoinPage() {
   useEffect(() => {
     if (hash !== '') dropAddressFragment();
   }, [hash]);
+  // "Actualizar" of a new version reloads the page: the code goes back to the address first.
+  useEffect(() => keepFragmentOnReload(linkHash), [linkHash]);
   const invite = useInvite(ref);
   const { session, profile, current } = useAccount();
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const { isRunning, run } = useAsyncAction();
   const [now] = useState(() => new Date());
-  // A refusal about the invitation takes the screen like the same refusal found on arrival.
-  const [failure, setFailure] = useJoinFailure(isOnline);
+  // A refusal about the invitation takes the screen like the same refusal found on arrival. It
+  // belongs to the invitation it was tried on: another link opened in this tab starts clean.
+  const [failure, setFailure] = useJoinFailure(isOnline, linkHash);
   // Joined, and on the way to the new panel: this screen stays until its files arrive, and the
   // account read again is by then a member, which it must not answer as a refusal.
   const [panelPath, setPanelPath] = useState<string | null>(null);
@@ -115,8 +118,8 @@ export function JoinPage() {
         toast.success(`Te uniste a ${found.distributorName} como ${ROLE_LABELS[joined.role]}.`);
         setPanelPath(AREA_HOME[areaForRole(joined.role)]);
         enter(joined.distributorId, joined.role);
-      } catch (attempt) {
-        setFailure(attempt instanceof Error ? attempt : new Error(String(attempt)));
+      } catch (error) {
+        setFailure(error instanceof Error ? error : new Error(String(error)));
       }
     });
   };

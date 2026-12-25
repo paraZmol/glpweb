@@ -37,6 +37,12 @@ export interface PhoneOrderForm {
    * field that still says it, since another number is another person (`phoneOrderPatchOfPhone`).
    */
   fromCard: CardFill | null;
+  /**
+   * The mobiles whose card the lookup found while this call was taken: the person already said
+   * yes to the book, so the office did not read the script again (legal §3b). A card among them
+   * deleted before "Registrar pedido" is not saved again (`isCardSeen`).
+   */
+  cardsFound: readonly string[];
 }
 
 /** The fields a card of the book fills in. */
@@ -55,6 +61,7 @@ export const EMPTY_PHONE_ORDER: PhoneOrderForm = {
   saveToBook: false,
   cardPoint: null,
   fromCard: null,
+  cardsFound: [],
 };
 
 export type PhoneOrderErrors = FormErrors<

@@ -24,7 +24,9 @@ export function reserveOrderId(distributorId: string): string {
   return ordersRepo.reserveOrderId(distributorId);
 }
 
-export function takePhoneOrder(request: ordersRepo.PhoneOrderRequest): Promise<string> {
+export function takePhoneOrder(
+  request: ordersRepo.PhoneOrderRequest,
+): Promise<ordersRepo.PhoneOrderTaken> {
   return ordersRepo.takePhoneOrder(request);
 }
 

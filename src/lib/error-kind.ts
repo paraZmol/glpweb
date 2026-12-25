@@ -1,4 +1,5 @@
 import { OfflineError, ServiceBusyError } from '@/domain/tenancy/errors';
+import { reloadKeepingFragment } from './address-fragment';
 import { activateWaitingWorker } from './pwa/waiting-worker';
 
 /**
@@ -79,7 +80,7 @@ export function updateAlreadyTried(now = Date.now()): boolean {
  */
 export async function reloadToRetry(): Promise<void> {
   if (await activateWaitingWorker()) return;
-  window.location.reload();
+  reloadKeepingFragment();
 }
 
 /**

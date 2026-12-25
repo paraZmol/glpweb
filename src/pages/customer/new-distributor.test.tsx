@@ -126,7 +126,10 @@ describe('sign-up wizard of a distributor (PLAN 2.2)', () => {
     });
     const html = wizard(blocked);
 
-    expect(textOf(html)).toContain('Por ahora no puedes registrar otra distribuidora.');
+    expect(tags(html, 'h1')).toHaveLength(1);
+    expect(textOf(html.match(/<h1\b.*?<\/h1>/s)?.[0] ?? '')).toBe(
+      'Por ahora no puedes registrar otra distribuidora.',
+    );
     expect(textOf(html)).toContain('está en solo lectura');
     expect(names(html)).toEqual([]);
     expect(tags(html, 'a').some((tag) => tag.includes('href="/contacto"'))).toBe(true);

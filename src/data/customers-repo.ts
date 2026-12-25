@@ -19,6 +19,7 @@ import {
   pointChangeOf,
 } from '../domain/customers/customer-book';
 import { doorPointReadyAt, DoorPointError } from '../domain/customers/door-point';
+import { CardGoneError } from '../domain/customers/errors';
 import { PermissionDeniedError } from '../domain/tenancy/errors';
 import type { GeoPoint } from '../domain/geo/distance';
 import { customerCardConverter } from './converters';
@@ -78,6 +79,11 @@ export interface CardSave {
    * point a driver saved at the door meanwhile stays (flow-tester, 2026-12-22).
    */
   keepsPoint?: boolean;
+  /**
+   * The card was opened from the book to edit: it must still be there. Without it the save
+   * would create it again, with a consent nobody confirmed (role-walker, 2026-12-23).
+   */
+  isEdit?: boolean;
 }
 
 /**
@@ -85,14 +91,16 @@ export interface CardSave {
  * author confirmed the person's yes to the book (`consentBy`, `consentAt`): the screen asks
  * first. An edit does not move `lastOrderAt` (only a phone order does). A point that does not move
  * keeps who put it there (a driver at the door, say); a new one is signed by the author. Only
- * while the distributor is writable. Throws `PermissionDeniedError` (not the office, read-only,
- * a field the rules refuse) or `OfflineError`. Cost: 1 read + 1 write, plus 1 lookup by the
- * rules for the read and 2 for the write.
+ * while the distributor is writable. Throws `CardGoneError` (an edit of a card deleted meanwhile,
+ * before writing), `PermissionDeniedError` (not the office, read-only, a field the rules refuse)
+ * or `OfflineError`. Cost: 1 read + 1 write, plus 1 lookup by the rules for the read and 2 for
+ * the write.
  */
 export function saveCustomerCard(save: CardSave): Promise<void> {
   return guarded(() =>
     runTransaction(db, async (tx) => {
       const stored = await readCardIn(tx, save.distributorId, save.card.phone);
+      if (save.isEdit && stored === null) throw new CardGoneError(save.card.phone);
       writeCardIn(tx, { ...save, stored });
     }),
   );

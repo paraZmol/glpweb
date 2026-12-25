@@ -20,18 +20,22 @@ type EmptyStateProps = {
   action?: ReactNode;
   /** Replaces the Hornilla symbol (for example, a one-colour gas cylinder). */
   symbol?: ReactNode;
+  /** 1 when the state is the whole page, which then has no other title. */
+  titleLevel?: 1 | 2;
   className?: string;
 };
 
 /** Empty pattern of DIRECCION.md: one-colour symbol, what happens, and the way out. */
-export function EmptyState({ title, description, action, symbol, className }: EmptyStateProps) {
+export function EmptyState(props: EmptyStateProps) {
+  const { title, description, action, symbol, titleLevel = 2, className } = props;
+  const Title = titleLevel === 1 ? 'h1' : 'h2';
   return (
     <div className={cn('flex flex-col items-start gap-4', className)}>
       <div className="text-muted-foreground">
         {symbol ?? <HornillaLogo variant="symbol" tone="mono" size={EMPTY_SYMBOL_PX} />}
       </div>
       <div>
-        <h2 className="text-2xl font-extrabold">{title}</h2>
+        <Title className="text-2xl font-extrabold">{title}</Title>
         {description && <p className="mt-2 max-w-prose text-muted-foreground">{description}</p>}
       </div>
       {action}

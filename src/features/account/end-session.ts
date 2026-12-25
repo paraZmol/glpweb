@@ -5,6 +5,7 @@ import {
   wipeLocalSessionData,
   withdrawLocalWipePromise,
 } from '../../data/session-data';
+import { reloadKeepingFragment } from '../../lib/address-fragment';
 import { forgetLastLocation } from '../../lib/last-location';
 import { forgetRememberedDistributors } from '../tenancy/selection-storage';
 
@@ -76,7 +77,8 @@ export async function endSession(options: EndSessionOptions = {}): Promise<EndSe
  */
 export function restartApp(path?: string): void {
   if (typeof window === 'undefined') return;
-  if (path === undefined) window.location.reload();
+  // A secret fragment a page holds in memory (an invitation on /unirme) comes back with it.
+  if (path === undefined) reloadKeepingFragment();
   else window.location.replace(path);
 }
 

@@ -377,6 +377,26 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
+(`fase-4/libreta-borrado`); siguen como tests normales en
+`tests/e2e/flows/role-walker-unirme-arreglos.spec.ts`:
+
+- ~~**MEDIO** (DU, CE) — Libreta: si otra persona borra la ficha mientras está abierta en
+  «Editar», «Guardar ficha» la vuelve a crear con el permiso firmado por quien guarda~~
+  **Arreglado**: no se guarda nada, se lee «Esta ficha ya no está en la libreta: alguien la
+  borró. No se guardó nada.», el editor se cierra y la lista se relee. Igual en el pedido por
+  teléfono (legal-compliance): si la ficha estaba al buscar el número y se borra mientras se
+  anota, el pedido se registra sin volver a crearla y la central lo lee en un aviso.
+- ~~**MEDIO** (CL con sesión) — `/unirme`: «Actualizar» de la franja «Hay una versión nueva de
+  Hornilla.» pierde la invitación~~ **Arreglado**: la página vuelve a cargar con la invitación
+  a la vista.
+- ~~**BAJO** (CL con sesión) — `/unirme`: tras el rechazo de una invitación de una distribuidora
+  suspendida, otra invitación abierta en la misma pestaña sigue mostrando «No pudimos usar la
+  invitación: …»~~ **Arreglado**: el aviso es de la invitación en la que se intentó.
+- ~~**BAJO** (DU suspendida o vencida) — `/distribuidora/nueva`: «Por ahora no puedes registrar
+  otra distribuidora.» es `h2` y la página no tiene `h1`~~ **Arreglado**: es el `h1` (también el
+  tope de 3 distribuidoras y «ya está creada»).
+
 Séptima pasada (2026-12-05, pantallas de la central y del reparto), con `test.fail` en
 `tests/e2e/flows/role-walker-staff-orders.spec.ts`:
 
@@ -482,3 +502,4 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-22 | Recorrido por rol previo a unir 4.8 y 4.9 (`role-walker-book.spec.ts`), a 390, 360 y 1440 px, claro y oscuro: fila del buscador por dirección y columna del super admin en la libreta |
 | 2026-12-23 | Pasada de `role-walker` solo sobre `/unirme` tras el esqueleto «Entrando a tu panel», a 390 y 1440 px, claro y oscuro, con red lenta, sin conexión, recarga, Atrás, doble pulsación y dos pestañas. Sin CRÍTICO ni ALTO; lo anotado queda en `tests/e2e/flows/role-walker-join.spec.ts`. No se repitieron los intentos directos con el SDK (no cambiaron reglas) | `fase-4/libreta-clientes` |
 | 2026-12-23 | Recorrido antes de unir `fase-4/unirme-arreglos`, a 390 y 1440 px: `/unirme` con cada tipo de invitación (reparto, central, titular, otro correo, vencida, usada, anulada, inexistente, de una suspendida, cortada) y con cada rol; 403, 404, 500, parte que no se descarga, versión nueva y sin conexión desde la navegación y la dirección directa de cada rol, pulsando cada botón, con Atrás, Adelante y cierre de sesión en otra pestaña. Sin CRÍTICO, ALTO ni MEDIO; un BAJO (botones del 403 y del 404 en fila en celular), corregido el mismo día en la pantalla de error común; su prueba en `tests/e2e/flows/role-walker-errors.spec.ts`. Claro solamente; sin intentos directos con el SDK | `fase-4/unirme-arreglos` |
+| 2026-12-23 | Arreglos de la pasada sobre `/unirme` y la libreta (no es una pasada nueva): los cuatro de §4b del 2026-12-23 | `fase-4/libreta-borrado` |
