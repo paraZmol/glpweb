@@ -65,7 +65,6 @@ test('after "Entendido" on the card-gone notice the keyboard is not left on the 
 test('/unirme opened offline stops asking for internet once it is back', async ({
   browser,
 }, testInfo) => {
-  test.fail(true, 'BAJO 2026-12-23: online again it still reads "necesitas internet"');
   const { a: A } = SEED_DISTRIBUTORS;
   const code = uniqueAutoId('Walk');
   const now = new Date();
