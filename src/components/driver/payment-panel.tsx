@@ -95,7 +95,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
               <button
                 key={cents}
                 type="button"
-                className="press min-h-12 rounded-lg px-4 font-bold tabular-nums motion-instant inset-ring-2 inset-ring-foreground max-lg:scroll-mb-48"
+                className="press min-h-12 rounded-lg px-4 font-bold tabular-nums motion-instant inset-ring-2 inset-ring-foreground"
                 onClick={() => onPaidWith((cents / 100).toFixed(2))}
               >
                 {cents === totalCents ? 'Justo' : formatMoney(cents, currency)}

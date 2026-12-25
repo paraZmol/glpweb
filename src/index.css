@@ -127,6 +127,8 @@
   /* Space taken by fixed chrome, so floating pieces never sit under it */
   --top-inset: 0px;
   --bottom-nav-height: 0px;
+  /* A bar pinned over the bottom one while it exists (the driver's "Entregado"): set by script */
+  --pinned-bar-height: 0px;
 
   --chart-1: #ff6a13;
   --chart-2: #1565e8;
@@ -617,9 +619,10 @@ body:has([data-offline-screen]) [data-offline-banner] {
     @apply font-sans;
     /* Anchors land below the sticky public header (taller than the offline strip, which it
        covers). What the keyboard reaches or a script brings into view stops above the phone's
-       bottom bar, never under it (WCAG 2.4.11): one rule here, not a margin on each control. */
+       bottom bar and any bar pinned over it, never under them (WCAG 2.4.11): one rule here, not
+       a margin on each control. */
     scroll-padding-top: 5.5rem;
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + 1rem);
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + var(--pinned-bar-height) + 1rem);
     -webkit-text-size-adjust: 100%;
   }
   body {
