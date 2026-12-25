@@ -8,6 +8,7 @@ import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { readDocument, findDocumentId } from '../support/emulator-admin';
 import { driverWorld } from '../support/driver-world';
+import { isInPlainView } from '../support/in-plain-view';
 import { NORTE, stubMapServices } from '../support/order-fixtures';
 import { comesAfter, tabTo } from '../support/tab-to';
 
@@ -115,5 +116,28 @@ test('the driver collects in cash and delivers with the keyboard alone', async (
     status: 'delivered',
     payment: { method: 'cash', amountCents: 4800, paidWithCents: 4800, changeCents: 0 },
   });
+  expect(driver.errors).toEqual([]);
+});
+
+// ux-reviewer 2026-12-25: on a small phone the cash shortcuts reached with Tab stop above the bar
+// of "Entregado" pinned over the bottom bar, not under it (WCAG 2.4.11).
+test('the cash shortcuts reached with Tab are above the pinned "Entregado" at 360×640', async ({
+  actors,
+}, testInfo) => {
+  const { driver, actions, orderId } = await driverWorld(actors, testInfo);
+  const page = driver.page;
+  await page.setViewportSize({ width: 360, height: 640 });
+  expect(await actions.accept(orderId)).toMatchObject({ ok: true });
+  expect(await actions.start(orderId)).toMatchObject({ ok: true });
+  expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
+  await expect(page.getByText('Pedido · Llegaste', { exact: true })).toBeVisible();
+  const cash = page.getByRole('radio', { name: 'Efectivo' });
+  await tabTo(page, cash);
+  await page.keyboard.press('Space');
+  for (const name of ['Justo', 'S/ 50.00', 'S/ 100.00', 'S/ 200.00']) {
+    const shortcut = page.getByRole('button', { name, exact: true });
+    await tabTo(page, shortcut);
+    await expect.poll(() => isInPlainView(shortcut), { message: name }).toBe(true);
+  }
   expect(driver.errors).toEqual([]);
 });
