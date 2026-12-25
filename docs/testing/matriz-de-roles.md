@@ -377,7 +377,7 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
-Pasadas del 2026-12-23 y del 2026-12-25 sobre la libreta, el pedido por teléfono y `/unirme`,
+Pasadas del 2026-12-23 y del 2026-12-25 sobre la libreta, el pedido por teléfono, el cobro y `/unirme`,
 arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 `tests/e2e/flows/role-walker-libreta-foco.spec.ts` y `role-walker-libreta-borrado.spec.ts`:
 
@@ -389,7 +389,10 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 - ~~**BAJO** (CE, DU) — Tras «Registrar pedido» el foco queda en `body` y, en celular, el aviso
   tapa «Asignar repartidor», «Cancelar pedido» y el teléfono; tras «Entendido» del aviso de la
   ficha borrada, lo mismo~~ **Arreglado**: el título «Pedido #…» del pedido abierto toma el foco
-  (y la página sube hasta él, con sus botones por encima del aviso); «Entendido» lo devuelve ahí.
+  (en celular la cabecera sube arriba, con sus botones por encima del aviso, también a 360×640);
+  «Entendido» devuelve el foco al control desde el que se llegó con Tab, o al título si no había.
+- ~~**BAJO** (RE, ux-reviewer 2026-12-25) — Cobro a 360×640: «Justo» y los montos rápidos reciben
+  el foco tapados por la barra fija de «Entregado»~~ **Arreglado**: se detienen encima de ella.
 - ~~**BAJO** (CL con sesión) — `/unirme` abierto sin conexión sigue diciendo «necesitas internet»
   al volver la conexión hasta tocar «Reintentar»~~ **Arreglado**: al volver la conexión vuelve a
   leer la invitación sola.
