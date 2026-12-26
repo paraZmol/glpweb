@@ -143,12 +143,13 @@ test('suspended by the platform with the payment open: "Entregado" turns off and
 test('after "Voy en camino" by keyboard the focus stays in the order', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'the focus falls to <body> after a step of the driver');
   const { page } = await phoneOrderAndDriver(actors, testInfo, SMALL_PHONE);
   await accept(page).click();
   await onMyWay(page).focus();
   await page.keyboard.press('Enter');
   await expect(arrived(page)).toBeVisible();
+  // Only the last check is the known gap: a setup that breaks still fails the test.
+  test.fail(true, 'the focus falls to <body> after a step of the driver');
   await expect
     .poll(() => page.evaluate(() => document.activeElement !== document.body), { timeout: 4_000 })
     .toBe(true);

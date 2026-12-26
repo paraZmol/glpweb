@@ -335,7 +335,10 @@ test('a card deleted while the call is noted is not brought back by the order, w
   await expect(notice).toBeVisible();
   await expect(central.page.getByText(/^Registraste el pedido #\w+\.$/)).toHaveCount(0);
   const understood = button(central.page, 'Entendido');
-  expect((await understood.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  // Measured once the notice has settled: 13 ms after it shows it is still growing in.
+  await expect
+    .poll(async () => Math.round((await understood.boundingBox())?.height ?? 0))
+    .toBeGreaterThanOrEqual(44);
   await understood.click();
   await expect(notice).toHaveCount(0);
   expect(await countDocuments(ordersPath(shop))).toBe(1);

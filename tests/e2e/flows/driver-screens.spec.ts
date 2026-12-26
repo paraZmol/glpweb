@@ -330,8 +330,10 @@ test('without a connection the payment and the total stay, and the button says w
   await backdateArrivalAsAdmin(NORTE.id, orderId);
   await page.getByRole('radio', { name: 'Efectivo' }).click();
   await page.getByRole('button', { name: 'Justo' }).click();
-  await page.context().setOffline(true);
   const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
+  // The backdated arrival has reached the screen before the signal goes.
+  await expect(deliver).toBeEnabled();
+  await page.context().setOffline(true);
   await expect(page.getByText('Sin conexión: no se puede marcar todavía')).toBeVisible();
   await expect(page.getByText('¿Cómo pagó S/ 48.00?')).toBeVisible();
   await expect(deliver).toBeDisabled();
