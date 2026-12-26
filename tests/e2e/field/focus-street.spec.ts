@@ -502,9 +502,11 @@ test('leaving the tab and coming back while collecting keeps the screen where it
       get: () => look.hornillaVisibility,
     });
   });
-  const before = await scrollY(page);
+  // Where the field sits on the screen, not how far the page is scrolled: if a name wraps
+  // differently, the browser's scroll anchoring moves the page to keep the field still.
+  const before = await topOf(controls.amount);
   await lookAway(page, 'hidden');
-  // Changed while away, letter for letter so nothing grows: seeing both on screen says the app
+  // Changed while away: seeing both on screen says the app
   // came back and read the order and its contact again.
   const contactPath = `distributors/${shop.id}/orderContacts/${orderId}`;
   const order = await readDocument(orderPath(shop, orderId));
@@ -520,7 +522,8 @@ test('leaving the tab and coming back while collecting keeps the screen where it
   await expect(page.getByRole('list', { name: 'Productos del pedido' })).toContainText(product);
   await expect(page.getByRole('region', { name: 'Cliente' })).toContainText(customerName);
   await settle(page);
-  expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await topOf(controls.amount)) - before)).toBeLessThanOrEqual(2);
+  expect(await isInPlainView(controls.amount)).toBe(true);
   await expect(controls.amount).toHaveValue('100.00');
   await expect(controls.deliver).toBeEnabled();
   expect(driver.errors).toEqual([]);
