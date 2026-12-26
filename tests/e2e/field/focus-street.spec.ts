@@ -18,7 +18,13 @@ import { isInPlainView } from '../support/in-plain-view';
 import { carrying, orderPath, pendingCards } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
 import { lookAway } from '../support/tab-visibility';
-import { loseSignalOnNextWrite, restoreSignal, slowThreeG, streetScene } from './street';
+import {
+  loseSignalOnNextWrite,
+  OFFLINE_NOW,
+  restoreSignal,
+  slowThreeG,
+  streetScene,
+} from './street';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -37,7 +43,51 @@ const HOUR_MS = 3_600_000;
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 const topOf = (control: Locator) =>
   control.evaluate((node) => Math.round(node.getBoundingClientRect().top));
-const settle = (page: Page) => page.waitForTimeout(800); // smooth scrolls end well before
+const STILL_FRAMES = 10;
+
+/**
+ * Waits until nothing moves: the same scroll, page height, focused control and pinned bar over
+ * several frames in a row, so a smooth scroll has ended. It says nothing about what is still to
+ * arrive: first wait for what the screen shows of whatever moves it.
+ */
+async function settle(page: Page) {
+  const isStill = () =>
+    page.evaluate(
+      (frames) =>
+        new Promise<boolean>((resolve) => {
+          const look = () =>
+            [
+              window.scrollY,
+              window.innerHeight,
+              document.body.scrollHeight,
+              document.activeElement?.getBoundingClientRect().top,
+              document.documentElement.style.getPropertyValue('--pinned-bar-height'),
+            ].join();
+          const first = look();
+          let left = frames;
+          const next = () => {
+            if (look() !== first) return resolve(false);
+            left -= 1;
+            if (left === 0) return resolve(true);
+            requestAnimationFrame(next);
+          };
+          requestAnimationFrame(next);
+        }),
+      STILL_FRAMES,
+    );
+  await expect.poll(isStill, { timeout: 10_000 }).toBe(true);
+}
+
+/** Whether "Entregado" is pinned over the bottom bar, its height kept free. */
+async function expectPinnedBar(page: Page, isPinned: boolean) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.style.getPropertyValue('--pinned-bar-height') !== '',
+      ),
+    )
+    .toBe(isPinned);
+}
 
 /** A driver at the door of a phone order whose phone has a card (so the door button shows). */
 async function atTheDoor(
@@ -97,7 +147,7 @@ async function scrollTo(page: Page, control: Locator, at: number) {
     const box = node.getBoundingClientRect();
     window.scrollBy(0, box.top + box.height / 2 - window.innerHeight * fraction);
   }, at);
-  await page.waitForTimeout(400);
+  await settle(page);
 }
 
 /** A thumb on the control, with none of Playwright's own scrolling. */
@@ -117,7 +167,7 @@ async function coveredStops(page: Page, key: 'Tab' | 'Shift+Tab', testInfo: Test
   );
   for (let step = 0; step < 40; step += 1) {
     await page.keyboard.press(key);
-    await page.waitForTimeout(350); // the browser scrolls, the pinned bar settles
+    await settle(page); // the browser scrolls, the pinned bar settles
     const name = await page.evaluate(() => {
       const node = document.activeElement as HTMLElement | null;
       if (!node || node === document.body) return null;
@@ -170,7 +220,13 @@ for (const screen of SCREENS) {
         await controls.door.click();
         await expect(page.getByRole('button', { name: 'Volver a intentar' })).toBeVisible();
       }
-      if (state === 'offline') await driver.context.setOffline(true);
+      if (state === 'offline') {
+        await driver.context.setOffline(true);
+        await expect(page.getByText(OFFLINE_NOW)).toBeVisible();
+      }
+      // The toasts of the steps taken stop the keyboard too, stacked one over another, and leave
+      // by themselves: what is walked here is the screen and its bars, once they are gone.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       await settle(page);
       // The reason line and "Entregado", pinned over the bottom bar, used to hide what Tab brought
       // in from below, and the offline strip "Saltar al contenido" (field-tester 2026-12-25).
@@ -206,7 +262,8 @@ for (const screen of SCREENS) {
         const isSeen = await isInPlainView(control);
         if (Math.abs(moved.top) > 2 || !isSeen) jumps.push(`${name}@${at}:${moved.top}:${isSeen}`);
         await control.evaluate((node) => (node as HTMLElement).blur());
-        await page.waitForTimeout(400); // the pinned bar returns after the blur
+        await expectPinnedBar(page, true); // it returns after the blur of the amount
+        await settle(page);
       }
     }
     expect(jumps).toEqual([]);
@@ -223,11 +280,14 @@ for (const screen of SCREENS) {
       await scrollTo(page, controls.amount, 0.55);
       await tap(page, controls.amount);
       await page.setViewportSize({ width: screen.width, height: left });
-      await page.waitForTimeout(500);
+      await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(left);
+      await expectPinnedBar(page, false); // it follows the page while the amount is written
+      await settle(page);
       await page.keyboard.press('ControlOrMeta+a');
       await page.keyboard.type('100', { delay: 80 });
-      await settle(page);
       const change = page.getByText('Vuelto: S/ 50.00');
+      await expect(change).toBeAttached();
+      await settle(page);
       const isFieldSeen = await isInPlainView(controls.amount);
       const isChangeSeen = await isInPlainView(change);
       await page.screenshot({ path: testInfo.outputPath(`pad-${size}-${left}.png`) });
@@ -235,7 +295,9 @@ for (const screen of SCREENS) {
       if (!isChangeSeen) problems.push(`change hidden with ${left}px`);
       await controls.amount.evaluate((node) => (node as HTMLElement).blur());
       await page.setViewportSize(screen);
-      await page.waitForTimeout(600);
+      await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(screen.height);
+      await expectPinnedBar(page, true);
+      await settle(page);
     }
     await scrollTo(page, controls.deliver, 0.7);
     expect(await isInPlainView(controls.deliver)).toBe(true);
@@ -257,15 +319,14 @@ for (const screen of SCREENS) {
     const shifts: string[] = [];
     for (const offline of [true, false, true, false]) {
       await driver.context.setOffline(offline);
+      if (offline) await expect(controls.deliver).toBeDisabled();
+      else await expect(controls.deliver).toBeEnabled();
       await settle(page);
       const top = await topOf(controls.amount);
       // The offline strip is 44 px: more than that is the page scrolling by itself.
       if (Math.abs(top - before.top) > 48) shifts.push(`offline=${offline}: ${top - before.top}`);
       await expect(controls.amount).toHaveValue('100.00');
-      if (offline) {
-        await expect(controls.deliver).toBeDisabled();
-        await page.screenshot({ path: testInfo.outputPath(`offline-${size}.png`) });
-      } else await expect(controls.deliver).toBeEnabled();
+      if (offline) await page.screenshot({ path: testInfo.outputPath(`offline-${size}.png`) });
     }
     expect(shifts).toEqual([]);
   });
@@ -428,7 +489,7 @@ test('the signal cut as the door point is written: the screen says so in plain v
 test('leaving the tab and coming back while collecting keeps the screen where it was', async ({
   actors,
 }, testInfo) => {
-  const { page, controls, driver } = await atTheDoor(actors, testInfo, SCREENS[0]);
+  const { page, controls, driver, shop, orderId } = await atTheDoor(actors, testInfo, SCREENS[0]);
   await controls.cash.click();
   await controls.hundred.click();
   await scrollTo(page, controls.amount, 0.45);
@@ -443,8 +504,21 @@ test('leaving the tab and coming back while collecting keeps the screen where it
   });
   const before = await scrollY(page);
   await lookAway(page, 'hidden');
-  await page.waitForTimeout(2_000);
+  // Changed while away, letter for letter so nothing grows: seeing both on screen says the app
+  // came back and read the order and its contact again.
+  const contactPath = `distributors/${shop.id}/orderContacts/${orderId}`;
+  const order = await readDocument(orderPath(shop, orderId));
+  const contact = await readDocument(contactPath);
+  const [line, ...others] = order!.lines as [{ name: string }, ...{ name: string }[]];
+  const product = `${line.name.slice(0, -1)}Q`;
+  const customerName = `${(contact!.customerName as string).slice(0, -1)}Q`;
+  await patchDocument(orderPath(shop, orderId), {
+    lines: [{ ...line, name: product }, ...others],
+  });
+  await patchDocument(contactPath, { customerName });
   await lookAway(page, 'visible');
+  await expect(page.getByRole('list', { name: 'Productos del pedido' })).toContainText(product);
+  await expect(page.getByRole('region', { name: 'Cliente' })).toContainText(customerName);
   await settle(page);
   expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(2);
   await expect(controls.amount).toHaveValue('100.00');
@@ -494,12 +568,15 @@ test('/unirme comes back by itself, also on slow 3G and after the signal flaps',
 }, testInfo) => {
   const { page, context, errors } = await withoutSignalOnALink(actors, testInfo);
   await page.screenshot({ path: testInfo.outputPath('unirme-offline.png') });
+  // Each change reaches the page before the next: it gets its "online" and "offline" events.
   for (let flap = 0; flap < 4; flap += 1) {
     await context.setOffline(false);
-    await page.waitForTimeout(30);
+    await page.waitForFunction(() => navigator.onLine);
     await context.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
   }
-  await page.waitForTimeout(3_000);
+  // Without signal it ends on a screen, not half way through a read.
+  await expect(lost(page).or(joinButton(page))).toBeVisible({ timeout: 60_000 });
   await context.setOffline(false);
   await expect(joinButton(page)).toBeVisible({ timeout: 30_000 });
   await context.setOffline(true);
@@ -515,12 +592,21 @@ test('/unirme: "online" with a network that still does not pass keeps a way out'
   const { page, context } = await withoutSignalOnALink(actors, testInfo);
   const reads =
     /google\.firestore\.v1\.Firestore\/Listen|documents:batchGet|documents\/distributors/;
-  await context.route(reads, (route) => route.abort('internetdisconnected'));
+  let dropped = 0;
+  await context.route(reads, (route) => {
+    dropped += 1;
+    return route.abort('internetdisconnected');
+  });
   await context.setOffline(false);
-  await page.waitForTimeout(20_000);
+  await expect.poll(() => dropped, { timeout: 60_000 }).toBeGreaterThan(0);
+  // The way out: the screen gives up on the read and offers to try again.
+  const retry = page.getByRole('button', { name: 'Reintentar' });
+  await expect(page.getByRole('heading', { name: 'No pudimos abrir la invitación.' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(retry).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('unirme-weak.png') });
   await context.unroute(reads);
-  const retry = page.getByRole('button', { name: 'Reintentar' });
-  if (await retry.isVisible()) await retry.click();
+  await retry.click();
   await expect(joinButton(page)).toBeVisible({ timeout: 60_000 });
 });
