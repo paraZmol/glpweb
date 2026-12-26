@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 import { runOncePerActorDevices, test } from '../support/actors';
+import { readDocument } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { type Noticed, noticedBy, spyNotices, touchScreen } from '../support/notice-spy';
 import {
   approveShiftOf,
@@ -187,10 +189,17 @@ test('the central hears a departure to approve, and the driver hears the answer'
 
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   await spyNotices(driver.page);
+  const driverReads = await countFirestoreReads(driver.page);
   await driver.page.goto('/reparto');
   await expect(
     driver.page.getByRole('heading', { name: 'Tu jornada espera aprobación.' }),
   ).toBeVisible();
+  // The central answers only once the driver's screen listens to the shift, or the emulator may
+  // lose the answer (see `untilListening`; rg ×10, 2026-12-26).
+  const shiftId = String(
+    (await readDocument(`distributors/${shop.id}/driverShifts/${shop.person('uno').uid}`))?.shiftId,
+  );
+  await untilListening(driverReads, `/shifts/${shiftId}`);
   await touchScreen(driver.page);
   const card = central.page.locator('article').first();
   await card.getByRole('button', { name: 'Rechazar' }).click();

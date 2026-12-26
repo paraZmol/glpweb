@@ -337,7 +337,7 @@ test('a card deleted while the call is noted is not brought back by the order, w
   const understood = button(central.page, 'Entendido');
   // Measured once the notice has settled: 13 ms after it shows it is still growing in.
   await expect
-    .poll(async () => Math.round((await understood.boundingBox())?.height ?? 0))
+    .poll(async () => Math.round(((await understood.boundingBox())?.height ?? 0) * 100) / 100)
     .toBeGreaterThanOrEqual(44);
   await understood.click();
   await expect(notice).toHaveCount(0);
