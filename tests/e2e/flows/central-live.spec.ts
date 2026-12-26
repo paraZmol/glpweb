@@ -29,6 +29,9 @@ const row = (page: Page, text: string) =>
 const question = (page: Page, name: string | RegExp) => page.getByRole('group', { name });
 
 async function noViolations(page: Page) {
+  // A notice that comes or goes by itself, half faded, reads to axe as low contrast: a new order
+  // of the shared seed shop can announce itself at any moment (CI, 2026-12-23 and 2026-12-26).
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 });
   const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
   const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
   expect(
@@ -97,9 +100,6 @@ test('the central blocks the account of an app order, the account is refused wit
   const listed = page.getByRole('listitem').filter({ hasText: account.displayName });
   await expect(listed).toContainText('Dos pedidos sin recibir');
   await expect(listed).toContainText('Bloqueada el');
-  // "Cuenta bloqueada." leaves by itself: a slow runner caught it half faded, which axe reads as
-  // low contrast (CI, 2026-12-23).
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await noViolations(page);
   await listed.getByRole('button', { name: /^Desbloquear/ }).click();
   const unblock = question(page, '¿Desbloquear esta cuenta?');

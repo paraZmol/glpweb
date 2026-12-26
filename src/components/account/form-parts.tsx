@@ -30,10 +30,7 @@ export function FormStatus({
   return (
     <>
       {error && (
-        <div
-          ref={errorRef}
-          className="scroll-mt-[calc(var(--top-inset)+1rem)] scroll-mb-[calc(var(--bottom-nav-height)+1rem)]"
-        >
+        <div ref={errorRef} className="scroll-mt-[calc(var(--top-inset)+1rem)]">
           <InlineAlert tone="error">{error}</InlineAlert>
         </div>
       )}

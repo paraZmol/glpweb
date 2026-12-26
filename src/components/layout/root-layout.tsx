@@ -69,7 +69,7 @@ export function RootLayout() {
       <MotionConfig reducedMotion="user">
         <a
           href="#contenido"
-          className="sr-only z-50 rounded-full bg-foreground px-4 py-2 font-semibold text-background focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          className="sr-only z-50 rounded-full bg-foreground px-4 py-2 font-semibold text-background focus:not-sr-only focus:fixed focus:top-[calc(var(--top-inset)+0.75rem)] focus:left-3"
         >
           Saltar al contenido
         </a>

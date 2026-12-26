@@ -72,7 +72,7 @@ export function SubmitArea({
       {!isOnline && <InlineAlert tone="info">{OFFLINE_TEXT}</InlineAlert>}
       <Button
         id="hacer-pedido"
-        className="scroll-mt-80 scroll-mb-[calc(var(--bottom-nav-height)+1rem)]"
+        className="scroll-mt-80"
         size="lg"
         loading={form.isSending}
         loadingLabel="Enviando tu pedido…"

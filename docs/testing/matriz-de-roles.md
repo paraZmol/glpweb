@@ -377,6 +377,41 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Pasadas del 2026-12-23 y del 2026-12-25 sobre la libreta, el pedido por teléfono, el cobro y `/unirme`,
+arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
+`tests/e2e/flows/role-walker-libreta-foco.spec.ts` y `role-walker-libreta-borrado.spec.ts`:
+
+- ~~**MEDIO** (CE, DU; WCAG 2.4.11) — En celular, lo que recibe el foco con Tab puede quedar
+  debajo de la barra de navegación fija: «Referencia (opcional)» en el editor de la libreta;
+  «Registrar pedido», «Descartar», «Leer a la persona antes de marcar» y los enlaces del mapa en el
+  pedido por teléfono~~ **Arreglado**: la página deja libre el alto de la barra más 1 rem
+  (`scroll-padding-bottom` en `html`) para todo lo que se trae a la vista, no control por control.
+- ~~**BAJO** (CE, DU) — Tras «Registrar pedido» el foco queda en `body` y, en celular, el aviso
+  tapa «Asignar repartidor», «Cancelar pedido» y el teléfono; tras «Entendido» del aviso de la
+  ficha borrada, lo mismo~~ **Arreglado**: el título «Pedido #…» del pedido abierto toma el foco
+  (en celular la cabecera sube arriba, con sus botones por encima del aviso, también a 360×640);
+  «Entendido» devuelve el foco al control desde el que se llegó con Tab, o al título si no había.
+- ~~**BAJO** (RE, ux-reviewer 2026-12-25) — Cobro a 360×640: «Justo» y los montos rápidos reciben
+  el foco tapados por la barra fija de «Entregado»~~ **Arreglado**: se detienen encima de ella.
+- ~~**BAJO** (CL con sesión) — `/unirme` abierto sin conexión sigue diciendo «necesitas internet»
+  al volver la conexión hasta tocar «Reintentar»~~ **Arreglado**: al volver la conexión vuelve a
+  leer la invitación sola.
+- ~~**MEDIO** (RE, field-tester 2026-12-25; `tests/e2e/field/focus-street.spec.ts`) — Con Tab, la
+  barra fija de «Entregado» tapa «Estoy en la puerta», «Llamar», «WhatsApp», «Cómo llegar» y
+  «Guardar igual» (360×640 y 390×844); sin señal la franja tapa «Saltar al contenido»; el aviso de
+  un «Entregado» cortado queda bajo la barra~~ **Arreglado**: la página deja libre el alto de la
+  barra mientras está fijada; el aviso viaja dentro de la barra; el enlace baja con la franja.
+- ~~**MEDIO** (RE, field-tester 2026-12-25) — Un error o una lectura dudosa del GPS que llegan
+  tarde desplazan la pantalla o quitan el foco del monto que se está escribiendo~~ **Arreglado**:
+  si se escribe en otro campo, se anuncian sin mover la pantalla ni el foco.
+- **BAJO** (RE, field-tester 2026-12-25) — Con el teclado numérico que encoge la ventana,
+  «Vuelto» queda bajo la barra de navegación. Pendiente (`test.fail` en `focus-street.spec.ts`).
+- **BAJO** (RE, role-walker 2026-12-26) — Tras «Voy en camino» con el teclado, el foco cae a
+  `<body>` y hay que volver a recorrer la pantalla con Tab. Pendiente (`test.fail` en
+  `role-walker-foco-visible.spec.ts`).
+- **BAJO** (RE, role-walker 2026-12-26) — Si se escribe de una vez un monto que no alcanza,
+  «no alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
+
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
 `tests/e2e/flows/role-walker-unirme-arreglos.spec.ts`:
@@ -503,3 +538,5 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-23 | Pasada de `role-walker` solo sobre `/unirme` tras el esqueleto «Entrando a tu panel», a 390 y 1440 px, claro y oscuro, con red lenta, sin conexión, recarga, Atrás, doble pulsación y dos pestañas. Sin CRÍTICO ni ALTO; lo anotado queda en `tests/e2e/flows/role-walker-join.spec.ts`. No se repitieron los intentos directos con el SDK (no cambiaron reglas) | `fase-4/libreta-clientes` |
 | 2026-12-23 | Recorrido antes de unir `fase-4/unirme-arreglos`, a 390 y 1440 px: `/unirme` con cada tipo de invitación (reparto, central, titular, otro correo, vencida, usada, anulada, inexistente, de una suspendida, cortada) y con cada rol; 403, 404, 500, parte que no se descarga, versión nueva y sin conexión desde la navegación y la dirección directa de cada rol, pulsando cada botón, con Atrás, Adelante y cierre de sesión en otra pestaña. Sin CRÍTICO, ALTO ni MEDIO; un BAJO (botones del 403 y del 404 en fila en celular), corregido el mismo día en la pantalla de error común; su prueba en `tests/e2e/flows/role-walker-errors.spec.ts`. Claro solamente; sin intentos directos con el SDK | `fase-4/unirme-arreglos` |
 | 2026-12-23 | Arreglos de la pasada sobre `/unirme` y la libreta (no es una pasada nueva): los cuatro de §4b del 2026-12-23 | `fase-4/libreta-borrado` |
+| 2026-12-25 | Arreglos de las pasadas sobre la libreta, el pedido por teléfono y `/unirme` (no es una pasada nueva): los tres de §4b del 2026-12-25 (foco tapado por la barra inferior en celular, foco tras registrar un pedido por teléfono, `/unirme` que se recupera solo al volver la conexión) | `fase-4/foco-visible` |
+| 2026-12-26 | Pasada sobre `fase-4/foco-visible` a 360×640, 390 y 1440 px: el repartidor con el teclado de punta a punta, el pedido por teléfono de la central y `/unirme` sin señal. USABLE; sin CRÍTICO, ALTO ni MEDIO; dos BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-visible.spec.ts` | `fase-4/foco-visible` |

@@ -1,21 +1,17 @@
-import { ArrowLeft } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/common/button';
-import { InlineAlert } from '@/components/common/inline-alert';
 import type { OrderContact } from '@/domain/orders/contact';
 import type { Order } from '@/domain/orders/order';
 import { nextStatusesFor, type OrderActor } from '@/domain/orders/transitions';
 import { useOrderHistory } from '@/features/orders/use-orders';
-import { describeWait, ageMinutes, isLate, shortOrderId } from '@/features/orders/office-board';
 import type { DriverOption } from '@/features/shifts/dispatch-drivers';
-import { ICON_STROKE } from '@/lib/icons';
 import { AccountBlock } from './account-block';
 import { AssignPanel } from './assign-panel';
 import { CancelPanel } from './cancel-panel';
+import { OrderDetailHead } from './order-detail-head';
 import { OrderContactBlock } from './order-contact-block';
 import { OrderLines } from './order-lines';
 import { OrderLog } from './order-log';
-import { OrderStatusChip } from './order-status-chip';
 
 type OrderDetailProps = {
   distributorId: string;
@@ -32,6 +28,9 @@ type OrderDetailProps = {
   onClose: () => void;
   /** Something was tried on the order: read the board again. `problem` is why it did not work. */
   onChanged: (problem?: string) => void;
+  /** See `OrderDetailHead`. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
+  takesFocus?: boolean;
 };
 
 type Step = 'view' | 'assign' | 'cancel';
@@ -65,23 +64,14 @@ export function OrderDetail(props: OrderDetailProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Button variant="quiet" className="self-start lg:hidden" onClick={props.onClose}>
-          <ArrowLeft aria-hidden="true" strokeWidth={ICON_STROKE} />
-          Volver al tablero
-        </Button>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-extrabold tabular-nums">Pedido {shortOrderId(order.id)}</h2>
-          <OrderStatusChip status={order.status} isLate={isLate(order, now)} />
-        </div>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {describeWait(ageMinutes(order, now), order.promisedMinutes)}
-          {driverName && ` · con ${driverName}`}
-        </p>
-        {order.outsideCoverage && (
-          <InlineAlert tone="info">Fuera de tu zona de reparto.</InlineAlert>
-        )}
-      </div>
+      <OrderDetailHead
+        order={order}
+        driverName={driverName}
+        now={now}
+        onClose={props.onClose}
+        titleRef={props.titleRef}
+        takesFocus={props.takesFocus}
+      />
       {step === 'assign' && (
         <AssignPanel
           distributorId={distributorId}
@@ -106,7 +96,7 @@ export function OrderDetail(props: OrderDetailProps) {
       {step === 'view' && (
         <>
           {(canGive || canCancel) && (
-            <div className="flex scroll-mb-[calc(var(--bottom-nav-height)+1rem)] flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3">
               {canGive && (
                 <Button variant="primary" onClick={() => setStep('assign')}>
                   {order.status === 'assigned' ? 'Pasar a otra persona' : 'Asignar repartidor'}

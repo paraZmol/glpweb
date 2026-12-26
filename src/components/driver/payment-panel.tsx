@@ -102,7 +102,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
               </button>
             ))}
           </div>
-          <div className="relative w-full max-w-60 scroll-mb-40">
+          <div className="relative w-full max-w-60">
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 left-4 flex items-center font-heading text-2xl font-extrabold text-muted-foreground"
@@ -126,7 +126,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
                 setHasLeftField(true);
                 blurTimer.current = setTimeout(() => onTyping?.(false), BLUR_SETTLE_MS);
               }}
-              className="h-14 w-full rounded-lg border-2 border-foreground bg-card pr-4 pl-12 font-heading text-2xl font-extrabold tabular-nums outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-14 w-full scroll-mb-40 rounded-lg border-2 border-foreground bg-card pr-4 pl-12 font-heading text-2xl font-extrabold tabular-nums outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
           </div>
           <p

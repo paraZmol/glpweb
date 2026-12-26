@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { listHelpers } from '../../data/helpers-repo';
 import { getInvite, listPendingInvites, listStaff } from '../../data/staff-repo';
 import type { Helper } from '../../domain/staff/helper';
@@ -50,9 +51,19 @@ export function useHelpers(distributorId: string | null): ReloadableResource<Hel
 /**
  * The invitation of a link (`parseInviteFragment(location.hash)`), for the screen that joins:
  * where, as what and whether it can still be used (`inviteStateOf`). Null data when no
- * invitation has that code. Needs a session (Google). One read.
+ * invitation has that code. Needs a session (Google). One read, and one more each time the
+ * connection comes back after it could not be read: the screen does not keep asking for internet
+ * once there is (role-walker, 2026-12-25).
  */
 export function useInvite(ref: InviteRef | null): ReloadableResource<Invite | null> {
   const key = ref && `invite:${ref.distributorId}:${ref.code}`;
-  return useAsyncResource(key, () => (ref ? getInvite(ref) : Promise.resolve(null)));
+  const invite = useAsyncResource(key, () => (ref ? getInvite(ref) : Promise.resolve(null)));
+  const { reload } = invite;
+  const hasFailed = invite.status === 'error';
+  useEffect(() => {
+    if (!hasFailed) return undefined;
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [hasFailed, reload]);
+  return invite;
 }

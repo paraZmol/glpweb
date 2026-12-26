@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { Button } from '@/components/common/button';
-import { InlineAlert } from '@/components/common/inline-alert';
+import { useRef, useState } from 'react';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { EmptyState } from '@/components/common/state-views';
 import { OrderDetail } from '@/components/dispatch/order-detail';
@@ -9,10 +7,8 @@ import type { Order } from '@/domain/orders/order';
 import type { OrderActor } from '@/domain/orders/transitions';
 import type { PhoneDraft } from '@/features/orders/use-phone-order';
 import type { Distributor } from '@/domain/tenancy/types';
-import { PHONE_BOOK_COPY } from '@/features/customers/book-messages';
 import { driverOptions } from '@/features/shifts/dispatch-drivers';
-import { shortOrderId } from '@/features/orders/office-board';
-import { toast } from 'sonner';
+import { announcePlaced, Missing } from './orders-side-parts';
 import { PhoneOrderSide } from './phone-order-side';
 import type { SideView } from './side-view';
 import type { OrdersBoard } from './use-orders-board';
@@ -30,41 +26,7 @@ type OrdersSideProps = {
   onPlaced: (orderId: string) => void;
 };
 
-function Missing({ notice, onClose }: { notice: string | null; onClose: () => void }) {
-  return (
-    <div className="flex flex-col gap-4">
-      {notice && <InlineAlert tone="error">{notice}</InlineAlert>}
-      <EmptyState
-        title="Este pedido ya no está en curso."
-        description="Se entregó, se canceló o alguien más lo cambió. El tablero ya se actualizó."
-        action={
-          <Button variant="line" onClick={onClose}>
-            Volver al tablero
-          </Button>
-        }
-      />
-    </div>
-  );
-}
-
 /** The right side of the board: the order that is open, the phone form, or a hint. */
-/** «Entendido» of a notice that stays: a button of 44 px instead of the small cross. */
-const UNDERSTOOD_BUTTON = 'h-11! px-4! text-sm! font-semibold!';
-
-/**
- * The order taken by phone, said once. If the card seen at the lookup was deleted meanwhile
- * (legal §3b), one notice says both and stays until «Entendido»: two would cover the panel.
- */
-function announcePlaced(orderId: string, isCardGone: boolean) {
-  const order = shortOrderId(orderId);
-  if (!isCardGone) return void toast.success(`Registraste el pedido ${order}.`);
-  toast.warning(PHONE_BOOK_COPY.cardGone(order), {
-    duration: Infinity,
-    action: { label: 'Entendido', onClick: () => undefined },
-    classNames: { actionButton: UNDERSTOOD_BUTTON },
-  });
-}
-
 export function OrdersSide({
   distributor,
   actor,
@@ -78,6 +40,12 @@ export function OrdersSide({
 }: OrdersSideProps) {
   // Why the last change of an order was refused: kept here because the order may leave the board.
   const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
+  // The order just taken by phone: its title takes the keyboard from the form it replaces (and
+  // from «Entendido» of the notice that may come with it), so it is not left on the page.
+  const [placedId, setPlacedId] = useState<string | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  // Forgotten once another order opens or the side closes (the step to it may still be on its way).
+  if (placedId && view?.kind !== 'phone' && view?.id !== placedId) setPlacedId(null);
   if (view === null) {
     return (
       <Panel dense className="max-lg:hidden">
@@ -98,7 +66,9 @@ export function OrdersSide({
           draft={draft}
           onDiscard={onClose}
           onPlaced={(orderId, isCardGone) => {
-            announcePlaced(orderId, isCardGone);
+            const onUnderstood = () => titleRef.current?.focus();
+            announcePlaced({ orderId, isCardGone, onUnderstood });
+            setPlacedId(orderId);
             onPlaced(orderId);
             onOpen({ kind: 'order', id: orderId });
           }}
@@ -134,6 +104,8 @@ export function OrdersSide({
           driverNames={board.driverNames}
           now={board.now}
           onClose={onClose}
+          titleRef={titleRef}
+          takesFocus={order.id === placedId}
           onChanged={(problem) => {
             // The board listens: whatever came of it shows by itself.
             setRefused(problem ? { id: order.id, text: problem } : null);

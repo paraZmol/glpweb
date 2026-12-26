@@ -147,6 +147,9 @@ test('pressing "Unirme" after the account changed in another tab joins the accou
   const restarted = tab.waitForEvent('load');
   await tab.getByRole('button', { name: 'Cerrar sesión' }).first().click();
   await restarted;
+  // A person takes seconds to sign in again: the invitation tab has been sent to the sign-in
+  // by then (rg ×10, 2026-12-26: 250 ms later it was still starting and lost the link).
+  await expect(page).toHaveURL(/\/ingresar/);
   await signInAs(tab, second, '/inicio');
   await expect(page.getByText(second.email)).toBeVisible();
   await joinButton(page).click();

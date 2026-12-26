@@ -14,9 +14,9 @@ import {
   deliveryWaitLabel,
 } from '@/features/orders/driver-messages';
 import { useDeliveryWait } from '@/features/orders/use-delivery-wait';
-import { cn } from '@/lib/utils';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
+import { PinnedBar } from './pinned-bar';
 
 const ICONS = { onTheWay: Bike, arrived: MapPinCheck, delivered: PackageCheck } as const;
 const AFTER_PRESS: Record<DeliveryMove, string> = {
@@ -99,15 +99,10 @@ export function DeliveryAction(props: DeliveryActionProps) {
           />
         </DriverPanel>
       )}
-      {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {/* With the number pad open the button stops following the screen, so the change stays in view. */}
-      <div
-        className={cn(
-          'z-10 flex flex-col gap-2 lg:static',
-          !isTyping &&
-            'sticky bottom-[calc(var(--bottom-nav-height)+0.75rem)] bg-background pt-2 pb-1 lg:bg-transparent',
-        )}
-      >
+      <PinnedBar isPinned={!isTyping}>
+        {/* What the last press answered rides with the button: never under its own bar. */}
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {reason && (
           <p id={hintId} className="rounded-lg bg-card px-1 font-semibold">
             {reason}
@@ -137,7 +132,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
         >
           {label}
         </CriticalButton>
-      </div>
+      </PinnedBar>
       <p className="text-[0.9375rem] font-semibold text-muted-foreground">{AFTER_PRESS[move]}</p>
     </>
   );
