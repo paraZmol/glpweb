@@ -203,8 +203,9 @@ test('on a small phone each step shows the order from its top, and the door butt
   const { page, door } = await atTheDoor(actors, testInfo, { width: 360, height: 640 });
   const order = page.getByRole('region', { name: 'Pedido en curso' });
   const top = () => order.evaluate((panel) => Math.round(panel.getBoundingClientRect().top));
-  // 4.25 rem from the edge: its step, which takes the focus, clears the toast of the step.
-  await expect.poll(top, { message: 'the order starts at the top' }).toBe(68);
+  // 5.25 rem from the edge: its step, which takes the focus, clears the toasts of the step, and
+  // the line of "Actualizar" above it shows whole.
+  await expect.poll(top, { message: 'the order starts at the top' }).toBe(84);
   await expect.poll(() => isInPlainView(door.getByRole('button', { name: BUTTON }))).toBe(true);
 });
 
