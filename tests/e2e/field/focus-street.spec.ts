@@ -302,8 +302,7 @@ for (const screen of SCREENS) {
     await scrollTo(page, controls.deliver, 0.7);
     expect(await isInPlainView(controls.deliver)).toBe(true);
     expect(driver.errors).toEqual([]);
-    // DEFECT (LOW): where the keyboard shrinks the page, the bottom bar covers "Vuelto".
-    test.fail();
+    // Where the keyboard shrinks the page, the bottom bar covered "Vuelto" (fixed 2026-12-26).
     expect(problems).toEqual([]);
   });
 

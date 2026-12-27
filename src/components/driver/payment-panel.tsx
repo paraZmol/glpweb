@@ -6,6 +6,7 @@ import { allowedPaymentMethods, type PaymentMethod } from '@/domain/orders/payme
 import { cashShortcuts, checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { useCountInView } from './use-count-in-view';
 import { YapePlinNotice } from './yape-plin-notice';
 
 // Chips size by content (flex-auto): the chosen one gains a tick and needs room at 360–390 px.
@@ -45,6 +46,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const id = useId();
+  const countRef = useCountInView<HTMLParagraphElement>(`${id}-paid`);
   const cash = method === 'cash' ? checkCash(totalCents, paidWith, currency) : null;
   // Short or too much is counted live, like the change; text that is no amount waits for the
   // person to leave the field, not while writing.
@@ -130,6 +132,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
             />
           </div>
           <p
+            ref={countRef}
             id={`${id}-count`}
             aria-live="polite"
             className={cn('text-lg font-bold tabular-nums', isCashWrong && 'text-destructive')}
