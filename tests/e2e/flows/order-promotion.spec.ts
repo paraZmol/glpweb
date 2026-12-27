@@ -19,6 +19,7 @@ import {
   pendingCards,
   sendOrderTo,
   staffOf,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 
 test.skip(
@@ -82,6 +83,7 @@ test('the customer orders with a promotion; driver and central see the same tota
   await customer.page.goto(`/d/${shop.slug}/pedir?c=p00-refill-2`);
   await expect(customer.page.getByText(TITLE).first()).toBeVisible();
   await expect(customer.page.getByText('Ahorras S/ 20.00 con ofertas.').first()).toBeVisible();
+  await untilNoPendingOrders(driver.page);
   const orderId = await sendOrderTo(customer.page, shop, 'p00-refill-2');
 
   // The confirmation reads the frozen order: the list price struck through, the offer, the total.

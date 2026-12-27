@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { runOncePerActorDevices, test } from '../support/actors';
+import { readDocument } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import {
   approveShiftOf,
   carrying,
@@ -9,6 +11,7 @@ import {
   requestShiftOf,
   sendOrderTo,
   staffOf,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 import { lookAway, makeLookable } from '../support/tab-visibility';
 
@@ -34,6 +37,7 @@ test('the central rejects a waiting shift: the driver, who taps nothing, is told
   const central = await staffOf(actors, shop, 'central', '/central');
   const one = await staffOf(actors, shop, 'uno', '/reparto');
   const two = await staffOf(actors, shop, 'dos', '/reparto');
+  const oneReads = await countFirestoreReads(one.page);
   for (const driver of [one, two]) {
     await makeLookable(driver.page);
     await driver.page.goto('/reparto');
@@ -42,6 +46,12 @@ test('the central rejects a waiting shift: the driver, who taps nothing, is told
     ).toBeVisible();
     await expect(driver.page.getByText(/sin que toques nada/)).toBeVisible();
   }
+  // The first one stays visible: it must be listening before the central answers (see
+  // `untilListening`). The second one listens again on return, after the answer.
+  const pointer = await readDocument(
+    `distributors/${shop.id}/driverShifts/${shop.person('uno').uid}`,
+  );
+  await untilListening(oneReads, `/shifts/${String(pointer?.shiftId)}`);
   await central.page.goto('/central/jornadas');
   const cardOf = (name: string) =>
     central.page.locator('article').filter({ hasText: name }).first();
@@ -95,9 +105,13 @@ test('the customer follows the order by itself while it is not over, and a hidde
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   await makeLookable(customer.page);
+  await untilNoPendingOrders(driver.page);
+  const customerReads = await countFirestoreReads(customer.page);
   const orderId = await sendOrderTo(customer.page, shop);
   await customer.page.goto(`/pedidos/${orderId}?d=${shop.slug}`);
   await expect(h1(customer.page, 'Pedido enviado.')).toBeVisible();
+  // The driver accepts at once: the screen just opened must already listen to the order.
+  await untilListening(customerReads, `/orders/${orderId}`);
 
   const card = driver.page
     .getByRole('region', { name: 'Pedidos por tomar' })

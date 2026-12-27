@@ -31,7 +31,13 @@ export function OrderDetailHead({ order, driverName, now, ...props }: OrderDetai
   // count as in view, and then focus() would not scroll. It stops below the sticky chrome
   // (`scroll-padding-top` on `html`).
   useEffect(() => {
-    const isFocusLost = document.activeElement === null || document.activeElement === document.body;
+    // A notice on its way out (sonner keeps it 200 ms after «Entendido») counts as lost too: the
+    // title may arrive in that moment, and then the keyboard would fall to the page with it.
+    const active = document.activeElement;
+    const isFocusLost =
+      active === null ||
+      active === document.body ||
+      active.closest('[data-sonner-toast][data-removed="true"]') !== null;
     if (!takesFocus || !isFocusLost) return;
     if (!window.matchMedia(DESKTOP_QUERY).matches)
       headRef.current?.scrollIntoView({ block: 'start' });

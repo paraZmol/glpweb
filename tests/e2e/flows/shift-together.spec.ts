@@ -13,6 +13,7 @@ import {
   sendOrderTo,
   staffOf,
   pendingCards,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 import { openAs, plant } from '../support/plant-walk';
 import { signInAs, signInAsSeedUser } from '../support/sign-in';
@@ -44,6 +45,8 @@ test('the driver asks to leave, two people of the office approve at once: one wi
   for (const person of [central, owner]) await person.page.goto('/central/jornadas');
   for (const person of [central, owner]) {
     await expect(h1(person.page, 'Jornadas.')).toBeVisible();
+    // The empty board is the server's answer: the request below has to arrive live.
+    await expect(person.page.getByText('Nadie espera tu aprobación.')).toBeVisible();
   }
 
   // The request: every missing piece is told, then it goes and the office reads it by itself.
@@ -115,6 +118,7 @@ test('suspended while a driver is on the street: nothing advances, nobody of the
   const { actor: customer, account } = await customerOf(actors, shop, testInfo);
   const central = await staffOf(actors, shop, 'central', '/central');
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await untilNoPendingOrders(driver.page);
   const orderId = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await pendingCards(driver.page)
@@ -167,6 +171,7 @@ test('suspended with an order still pending: the driver cannot take it, the cust
   await approveShiftOf(shop, 'uno');
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
+  await untilNoPendingOrders(driver.page);
   const orderId = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(driver.page)).toHaveCount(1);
   const admin = await actors.open(DESKTOP);

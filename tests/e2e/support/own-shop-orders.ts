@@ -142,6 +142,16 @@ export async function staffOf(
   return actor;
 }
 
+/**
+ * Waits until the empty list of orders to take of a driver is the server's own: online, the SDK
+ * holds back an empty answer from its cache, so this text means the listeners of the order in
+ * hand and of the pending ones are up, and an order written from here on reaches the screen
+ * live. The emulator can lose a write committed while a listener is still being set up (see
+ * `untilListening`). Only for an own distributor: the list of the seeded ones is never empty.
+ */
+export const untilNoPendingOrders = (driver: Page) =>
+  expect(driver.getByText('No hay pedidos por tomar.')).toBeVisible();
+
 // What each person reads.
 export const h1 = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { level: 1, name });
