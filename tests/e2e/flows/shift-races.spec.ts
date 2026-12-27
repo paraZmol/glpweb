@@ -2,10 +2,18 @@ import { expect, type Page } from '@playwright/test';
 import { backdateArrivalAsAdmin, backdateShiftAsAdmin } from '../../support/emulator';
 import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { countDocuments, readDocument } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import type { OwnDistributor } from '../support/own-distributor';
-import { customerOf, h1, orderPath, sendOrderTo } from '../support/own-shop-orders';
+import {
+  customerOf,
+  h1,
+  orderPath,
+  sendOrderTo,
+  untilNoPendingOrders,
+} from '../support/own-shop-orders';
 import { openAs } from '../support/plant-walk';
 import { button, dayShop, PAUSED, writeShift } from '../support/shift-day';
+import { signInAs } from '../support/sign-in';
 import { staffActions } from '../support/staff-actions';
 import { freezeScreen, lookAway } from '../support/tab-visibility';
 
@@ -32,7 +40,11 @@ test('the owner cannot settle a shift whose driver still holds an order: the for
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   const driver = await openAs(actors, shop, 'reparto', PHONE);
   const owner = await openAs(actors, shop, 'titular', DESKTOP);
+  await untilNoPendingOrders(driver.page);
+  const customerReads = await countFirestoreReads(customer.page);
   const orderId = await sendOrderTo(customer.page, shop);
+  // The driver accepts at once and nothing else writes the order: the customer must listen.
+  await untilListening(customerReads, `/orders/${orderId}`);
   await button(driver.page, /^Aceptar/).click();
   await expect(driver.page.getByText('Pedido · Por salir', { exact: true })).toBeVisible();
 
@@ -121,12 +133,16 @@ test('the driver and the office pause the same shift at once: it is paused once 
   const shiftId = await writeShift(shop, 'reparto', 'approved');
   await backdateShiftAsAdmin(shop.id, shiftId);
   const name = shop.person('reparto').displayName;
-  const driver = await openAs(actors, shop, 'reparto', PHONE);
+  const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
+  await signInAs(driver.page, shop.person('reparto'), '/reparto');
   const central = await openAs(actors, shop, 'central', DESKTOP);
   await central.page.goto('/central/jornadas');
   await button(central.page, `Pausar a ${name}`).click();
   await expect(button(central.page, 'Pausar jornada')).toBeEnabled();
   await expect(button(driver.page, 'Pausar jornada')).toBeEnabled();
+  // That button shows from the first read: whoever wins, the driver's screen must be listening.
+  await untilListening(driverReads, `/shifts/${shiftId}`);
 
   // If the driver lands first, the office panel closes before its click: that click has nothing
   // left to press, and the board says the driver is already paused.
@@ -193,7 +209,10 @@ test('"Entregado" is refused at 29 s after arriving and accepted at 31 s by the 
   const act = staffActions(driver.page, { uid, role: 'driver' }, shop.id);
 
   // By the repository: the arrival 29 s ago is refused, 31 s ago goes through.
+  const customerReads = await countFirestoreReads(customer.page);
   const first = await sendOrderTo(customer.page, shop);
+  // The steps below are written in a moment: the customer's screen must already listen.
+  await untilListening(customerReads, `/orders/${first}`);
   expect((await act.accept(first)).ok).toBe(true);
   expect((await act.start(first)).ok).toBe(true);
   expect((await act.arrive(first)).ok).toBe(true);
@@ -209,6 +228,8 @@ test('"Entregado" is refused at 29 s after arriving and accepted at 31 s by the 
   expect(await readDocument(shiftPath(shop, shiftId))).toMatchObject({ soldLoad: { p00: 1 } });
 
   // By the screen: 29 s ago it counts the second that is left, and delivers when it is over.
+  // The pending list of the driver listens again since the delivery.
+  await untilNoPendingOrders(driver.page);
   const second = await sendOrderTo(customer.page, shop);
   await button(driver.page, /^Aceptar/).click();
   await button(driver.page, 'Voy en camino').click();
@@ -233,9 +254,13 @@ test('the driver ends the shift while the office gives it an order at the same i
   const shiftId = await writeShift(shop, 'reparto', 'approved');
   const uid = shop.person('reparto').uid;
   const { actor: customer } = await customerOf(actors, shop, testInfo);
-  const driver = await openAs(actors, shop, 'reparto', PHONE);
+  const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
+  await signInAs(driver.page, shop.person('reparto'), '/reparto');
   const central = await openAs(actors, shop, 'central', DESKTOP);
+  const customerReads = await countFirestoreReads(customer.page);
   const orderId = await sendOrderTo(customer.page, shop);
+  await untilListening(customerReads, `/orders/${orderId}`);
   await driver.page.getByRole('link', { name: 'Terminar jornada' }).click();
   await driver.page.getByLabel('Kilometraje de llegada').fill('1030');
   await button(driver.page, 'Terminar jornada').click();
@@ -247,6 +272,8 @@ test('the driver ends the shift while the office gives it an order at the same i
     shop.id,
   );
 
+  // The end screen listens to the order in hand: if the office wins, it has to learn it live.
+  await untilListening(driverReads, 'driverUid');
   const [, given] = await Promise.all([
     button(driver.page, 'Sí, terminar').click(),
     give.assign(orderId, uid),

@@ -9,6 +9,7 @@ import {
   approveShiftOf,
   customerOf,
   ownShop,
+  pendingCards,
   sendOrderTo,
   staffOf,
 } from '../support/own-shop-orders';
@@ -35,6 +36,8 @@ test('MEDIO: cash short of the total, or absurd, says why', async ({ actors }, t
   const orderId = await sendOrderTo(customer.page, shop);
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   const act = staffActions(driver.page, { uid: shop.person('uno').uid, role: 'driver' }, shop.id);
+  // The card is the server's answer: the accept is not written while the list is being set up.
+  await expect(pendingCards(driver.page)).toHaveCount(1);
   expect((await act.accept(orderId)).ok).toBe(true);
   expect((await act.start(orderId)).ok).toBe(true);
   expect((await act.arrive(orderId)).ok).toBe(true);

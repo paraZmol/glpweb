@@ -5,6 +5,7 @@ import { type Actors, PHONE, runOncePerActorDevices, test } from '../support/act
 import { sendOrder, signInNewCustomer } from '../support/customer-order';
 import { readDocument, uniqueAutoId, uniqueTag, writeDocument } from '../support/emulator-admin';
 import { driverWorld } from '../support/driver-world';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { NORTE } from '../support/order-fixtures';
 import {
   approveShiftOf,
@@ -14,6 +15,7 @@ import {
   sendOrderTo,
   staffOf,
   TOTAL as SHOP_TOTAL,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
 import { createDriverWithoutShift, signInStaff, staffActions } from '../support/staff-actions';
@@ -46,6 +48,7 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   const customerAccount = await signInNewCustomer(customer.page, testInfo);
   const account = await createDriverWithoutShift(uniqueTag(testInfo));
   const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
   await signInStaff(driver.page, account);
   const office = await actors.openSeed('dispatcherA');
   const dispatcher = staffActions(office.page, { uid: office.user.uid, role: 'dispatcher' });
@@ -86,7 +89,9 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   await page.getByRole('link', { name: 'Reparto' }).first().click();
   await expect(page.getByText('Tu jornada espera aprobación.')).toBeVisible();
 
-  // The office counts one cylinder less than declared and lets it out.
+  // The office counts one cylinder less than declared and lets it out, once the driver's screen
+  // listens: it shows the request from its own copy before that (see `untilListening`).
+  await untilListening(driverReads, `/shifts/${shiftId}`);
   expect(await dispatcher.approveShift(shiftId, { p00: 1 })).toMatchObject({ ok: true });
   await expect(h1(page, 'Tu reparto.')).toBeVisible();
 
@@ -378,7 +383,7 @@ test('a new order shows up in the pending list without reloading', async ({ acto
   const { one, send } = await cast(actors, testInfo);
   const page = one.page;
   await expect(page.getByRole('heading', { level: 1, name: 'Tu reparto.' })).toBeVisible();
-  await expect(pendingCards(page)).toHaveCount(0);
+  await untilNoPendingOrders(page);
   await send();
   await expect(pendingCards(page)).toHaveCount(1);
   await expect(pendingCards(page).first()).toContainText(SHOP_TOTAL);
