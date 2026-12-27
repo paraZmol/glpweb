@@ -427,6 +427,10 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
   referencia, el botón «Estoy en la puerta» y lo que explica quedan bajo la barra de «Entregado»
   (también en `main`). Pendiente (`test.fail` en `door-point-street.spec.ts`): hay que decidir el
   orden de la pantalla en la puerta.
+- **BAJO** (RE, role-walker 2026-12-26) — Escritorio del repartidor a 1440×900: con los avisos
+  abajo, lo que Tab alcanza al final de la página («Pausar jornada», «Terminar jornada») queda bajo
+  ellos unos segundos: no queda recorrido para desplazarlo. Pendiente (`test.fail` en
+  `role-walker-foco-repartidor.spec.ts`).
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
@@ -556,3 +560,4 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-23 | Arreglos de la pasada sobre `/unirme` y la libreta (no es una pasada nueva): los cuatro de §4b del 2026-12-23 | `fase-4/libreta-borrado` |
 | 2026-12-25 | Arreglos de las pasadas sobre la libreta, el pedido por teléfono y `/unirme` (no es una pasada nueva): los tres de §4b del 2026-12-25 (foco tapado por la barra inferior en celular, foco tras registrar un pedido por teléfono, `/unirme` que se recupera solo al volver la conexión) | `fase-4/foco-visible` |
 | 2026-12-26 | Pasada sobre `fase-4/foco-visible` a 360×640, 390 y 1440 px: el repartidor con el teclado de punta a punta, el pedido por teléfono de la central y `/unirme` sin señal. USABLE; sin CRÍTICO, ALTO ni MEDIO; dos BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-visible.spec.ts` | `fase-4/foco-visible` |
+| 2026-12-26 | Pasada sobre `fase-4/foco-repartidor` a 360×640, 390×844 y 1440×900: el repartidor de punta a punta con teclado y con el dedo (pasos, puerta, cobro con montos que alcanzan, que no y absurdos, doble toque, recarga, Atrás y Adelante, teclado numérico), Tab y Shift+Tab con avisos, «Saltar al contenido», y la central con un aviso abajo a 360×640. USABLE; sin CRÍTICO, ALTO ni MEDIO; un BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-repartidor.spec.ts` | `fase-4/foco-repartidor` |
