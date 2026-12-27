@@ -404,11 +404,21 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 - ~~**MEDIO** (RE, field-tester 2026-12-25) — Un error o una lectura dudosa del GPS que llegan
   tarde desplazan la pantalla o quitan el foco del monto que se está escribiendo~~ **Arreglado**:
   si se escribe en otro campo, se anuncian sin mover la pantalla ni el foco.
-- **BAJO** (RE, field-tester 2026-12-25) — Con el teclado numérico que encoge la ventana,
-  «Vuelto» queda bajo la barra de navegación. Pendiente (`test.fail` en `focus-street.spec.ts`).
-- **BAJO** (RE, role-walker 2026-12-26) — Tras «Voy en camino» con el teclado, el foco cae a
-  `<body>` y hay que volver a recorrer la pantalla con Tab. Pendiente (`test.fail` en
-  `role-walker-foco-visible.spec.ts`).
+- ~~**BAJO** (RE, field-tester 2026-12-25) — Con el teclado numérico que encoge la ventana,
+  «Vuelto» queda bajo la barra de navegación~~ **Arreglado** (2026-12-26, `fase-4/foco-repartidor`):
+  al cambiar el alto de la ventana mientras se escribe el monto, la línea de debajo se trae encima
+  de la barra (`focus-street.spec.ts`, ya sin `test.fail`).
+- ~~**BAJO** (RE, role-walker 2026-12-26) — Tras «Voy en camino» con el teclado, el foco cae a
+  `<body>` y hay que volver a recorrer la pantalla con Tab~~ **Arreglado** (2026-12-26): tras
+  aceptar, «Voy en camino» y «Llegué» el foco pasa a la etiqueta del paso («Pedido · En camino»),
+  sin desplazar, y en celular queda por debajo del aviso del paso
+  (`role-walker-foco-visible.spec.ts`, ya sin `test.fail`).
+- ~~**BAJO** (RE, role-walker 2026-12-26) — Los avisos apilados reciben el foco con Tab (y al
+  salir de ellos el foco vuelve atrás, en bucle hasta que se van) o tapan un instante lo enfocado
+  («Saltar al contenido» bajo los avisos de arriba del repartidor; en celular, lo que Tab sube desde
+  abajo bajo el aviso de la central)~~ **Arreglado** (2026-12-26): los avisos salen del orden de Tab
+  (sus botones no), la página deja libre su alto mientras están abajo y «Saltar al contenido» se
+  dibuja encima (`role-walker-foco-visible.spec.ts`).
 - **BAJO** (RE, role-walker 2026-12-26) — Si se escribe de una vez un monto que no alcanza,
   «no alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
 
