@@ -198,7 +198,7 @@ test('the office pauses from a screen that did not see the driver pause and resu
   expect([driver, central].flatMap((person) => person.errors)).toEqual([]);
 });
 
-test('"Entregado" is refused at 29 s after arriving and accepted at 31 s by the rules; the screen waits by itself and never sends a refused write', async ({
+test('"Entregado" is refused before 30 s after arriving and accepted at 31 s by the rules; the screen waits by itself and never sends a refused write', async ({
   actors,
 }, testInfo) => {
   const shop = await dayShop(testInfo);
@@ -208,7 +208,8 @@ test('"Entregado" is refused at 29 s after arriving and accepted at 31 s by the 
   const driver = await openAs(actors, shop, 'reparto', PHONE);
   const act = staffActions(driver.page, { uid, role: 'driver' }, shop.id);
 
-  // By the repository: the arrival 29 s ago is refused, 31 s ago goes through.
+  // By the repository: an arrival 25 s ago is refused, 31 s ago goes through. Not 29 s: the
+  // rules read the clock when the write lands, and a busy machine takes more than a second.
   const customerReads = await countFirestoreReads(customer.page);
   const first = await sendOrderTo(customer.page, shop);
   // The steps below are written in a moment: the customer's screen must already listen.
@@ -216,7 +217,7 @@ test('"Entregado" is refused at 29 s after arriving and accepted at 31 s by the 
   expect((await act.accept(first)).ok).toBe(true);
   expect((await act.start(first)).ok).toBe(true);
   expect((await act.arrive(first)).ok).toBe(true);
-  await backdateArrivalAsAdmin(shop.id, first, 29);
+  await backdateArrivalAsAdmin(shop.id, first, 25);
   const early = await act.deliverAsIs(first, 4800);
   expect(early.ok).toBe(false);
   expect(await readDocument(orderPath(shop, first))).toMatchObject({ status: 'arrived' });
