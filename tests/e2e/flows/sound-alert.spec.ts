@@ -107,7 +107,10 @@ test('the central hears the new order and the customer hears that a driver took 
   await expect(central.page.getByText(/^Actualizado /)).toBeVisible();
   await touchScreen(central.page);
 
-  await sendOrderTo(customer.page, shop);
+  const customerReads = await countFirestoreReads(customer.page);
+  const orderId = await sendOrderTo(customer.page, shop);
+  // The driver accepts at once and nothing else writes the order: the customer must listen.
+  await untilListening(customerReads, `/orders/${orderId}`);
   await expect(central.page.getByText(NEW_ORDER)).toBeVisible();
   expect(await noticedBy(central.page)).toEqual(once(NEW_ORDER));
   await touchScreen(customer.page);
@@ -135,12 +138,17 @@ test('the driver hears the order the central gives it, not again on reload, and 
   const { actor: customer, account } = await customerOf(actors, shop, testInfo);
   const central = await staffOf(actors, shop, 'central', '/central');
   await central.page.goto('/central/pedidos');
+  await expect(central.page.getByText(/^Actualizado /)).toBeVisible();
   await sendOrderTo(customer.page, shop);
   // The driver opens its list with the order already there: only the assignment is news.
   const { page, errors } = await staffOf(actors, shop, 'uno', '/reparto');
   await spyNotices(page);
+  const driverReads = await countFirestoreReads(page);
   await page.goto('/reparto');
   await expect(pendingCards(page)).toHaveCount(1);
+  // That card may come from the device's cache: the central assigns once the order in hand is
+  // listened to (see `untilListening`).
+  await untilListening(driverReads, 'driverUid');
   await touchScreen(page);
 
   const inOffice = (name: string) => central.page.getByRole('button', { name, exact: true });
@@ -156,6 +164,8 @@ test('the driver hears the order the central gives it, not again on reload, and 
 
   await page.reload();
   await expect(page.getByText('Calle Casa 123')).toBeVisible();
+  // The same after the reload, before the central cancels.
+  await untilListening(driverReads, 'driverUid');
   await touchScreen(page);
   expect(await noticedBy(page)).toEqual(nothing);
 
