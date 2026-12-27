@@ -67,7 +67,8 @@ export function CurrentOrder(props: CurrentOrderProps) {
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel || window.matchMedia(DESKTOP_QUERY).matches) return;
-    // By hand: the page's scroll padding is for the public header, which this area has not.
+    // By hand: the page's scroll padding is for the public header, which this area has not. The
+    // margin keeps the step, which takes the focus, below the toast of the step (over the top bar).
     const margin = parseFloat(getComputedStyle(panel).scrollMarginTop) || 0;
     const top = panel.getBoundingClientRect().top + window.scrollY - margin;
     window.scrollTo({ top, behavior: isReduced ? 'auto' : 'smooth' });
@@ -79,7 +80,7 @@ export function CurrentOrder(props: CurrentOrderProps) {
       <DriverPanel
         ref={panelRef}
         label="Pedido en curso"
-        className="flex scroll-mt-[calc(var(--top-inset)+0.75rem)] flex-col gap-6"
+        className="flex scroll-mt-[max(calc(var(--top-inset)+0.75rem),4.25rem)] flex-col gap-6"
       >
         <InkTag ref={stepRef} tabIndex={-1} className="self-start">
           Pedido · {CARRYING_LABELS[order.status] ?? ''}

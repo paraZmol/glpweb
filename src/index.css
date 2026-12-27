@@ -625,6 +625,14 @@ body:has([data-offline-screen]) [data-offline-banner] {
     scroll-padding-bottom: calc(var(--bottom-nav-height) + var(--pinned-bar-height) + 1rem);
     -webkit-text-size-adjust: 100%;
   }
+  /* While toasts rise from the bottom (0.75 rem above the bottom bar, up to three in a stack of
+     about 5 rem), what the keyboard reaches stops above them as well. At the top, on the driver's
+     phone, the 5.5 rem above already clear them. */
+  html:has([data-sonner-toaster][data-y-position='bottom']) {
+    scroll-padding-bottom: calc(
+      var(--bottom-nav-height) + var(--pinned-bar-height) + 0.75rem + 5.5rem
+    );
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }
