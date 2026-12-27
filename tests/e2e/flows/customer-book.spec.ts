@@ -12,6 +12,7 @@ import {
   pendingCards,
   sendOrderTo,
   staffOf,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
 
@@ -202,6 +203,7 @@ test('an order of the app never offers the door nor the saved point, even with a
   });
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  await untilNoPendingOrders(driver.page);
   await sendOrderTo(customer.actor.page, shop);
 
   await pendingCards(driver.page)

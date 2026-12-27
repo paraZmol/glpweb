@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { patchDocument, readDocument } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import {
   approveShiftOf,
   boardRow,
@@ -14,6 +15,7 @@ import {
   sendOrderTo,
   staffOf,
   TOTAL,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 
 test.skip(
@@ -58,9 +60,14 @@ test('the customer orders, the central sees it arrive and assigns it, the driver
   await expect(central.page.getByText(/^Actualizado /)).toBeVisible();
   await expect(h1(one.page, 'Tu reparto.')).toBeVisible();
   await expect(h1(two.page, 'Tu reparto.')).toBeVisible();
+  await untilNoPendingOrders(one.page);
+  await untilNoPendingOrders(two.page);
 
   // Sent: the central and both drivers see it arrive, nobody reloads.
+  const customerReads = await countFirestoreReads(customer.page);
   const orderId = await sendOrderTo(customer.page, shop);
+  // The central assigns it a moment later: the customer's screen must already listen.
+  await untilListening(customerReads, `/orders/${orderId}`);
   await expect(boardRow(central.page, account.displayName)).toBeVisible();
   await expect(pendingCards(one.page)).toHaveCount(1);
   await expect(pendingCards(two.page)).toHaveCount(1);
@@ -142,6 +149,8 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
   await central.page.goto('/central/pedidos');
   await expect(central.page.getByText(/^Actualizado /)).toBeVisible();
 
+  await untilNoPendingOrders(driver.page);
+
   // Yape: the driver reads the distributor's number; nothing asks an amount.
   const first = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(driver.page)).toHaveCount(1);
@@ -163,7 +172,9 @@ test('the driver takes orders from the list and delivers one paid by Yape and th
     payment: { method: 'yape', amountCents: 5000 },
   });
 
-  // The same customer orders again: exact cash ("Justo") closes it.
+  // The same customer orders again: exact cash ("Justo") closes it. The pending list of the
+  // driver listens again from here.
+  await untilNoPendingOrders(driver.page);
   const second = await sendOrderTo(customer.page, shop);
   expect(second).not.toBe(first);
   await expect(pendingCards(driver.page)).toHaveCount(1);

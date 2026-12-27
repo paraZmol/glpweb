@@ -3,6 +3,7 @@ import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { placePin } from '../support/central-pin';
 import { findDocumentId, readDocument } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { stubMapServices } from '../support/order-fixtures';
 import {
   approveShiftOf,
@@ -16,6 +17,7 @@ import {
   sendOrderTo,
   staffOf,
   TOTAL,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 
 test.skip(
@@ -55,6 +57,7 @@ test('the customer cancels before anybody takes it: the central and the drivers 
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   await central.page.goto('/central/pedidos');
   await expect(board(central.page)).toBeVisible();
+  await untilNoPendingOrders(driver.page);
   const orderId = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await boardRow(central.page, account.displayName).click();
@@ -84,7 +87,11 @@ test('the central cancels with the driver on the way: it warns first, the driver
   const driver = await staffOf(actors, shop, 'uno', '/reparto');
   await central.page.goto('/central/pedidos');
   await expect(board(central.page)).toBeVisible();
+  await untilNoPendingOrders(driver.page);
+  const customerReads = await countFirestoreReads(customer.page);
   const orderId = await sendOrderTo(customer.page, shop);
+  // The driver accepts at once: the customer's screen must already listen to its order.
+  await untilListening(customerReads, `/orders/${orderId}`);
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await pendingCards(driver.page)
     .first()
@@ -126,7 +133,9 @@ test('the central cancels with the driver on the way: it warns first, the driver
   });
   await button(driver.page, 'Volver a los pendientes').click();
   await expect(carrying(driver.page, 'En camino')).toHaveCount(0);
-  // Free again: the next order of the customer is taken by the same driver.
+  // Free again: the next order of the customer is taken by the same driver. The pending list
+  // listens again from here.
+  await untilNoPendingOrders(driver.page);
   const next = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await pendingCards(driver.page)
@@ -152,6 +161,8 @@ test('the central takes an order from a driver and gives it to another: the firs
   const two = await staffOf(actors, shop, 'dos', '/reparto');
   await central.page.goto('/central/pedidos');
   await expect(board(central.page)).toBeVisible();
+  await untilNoPendingOrders(one.page);
+  await untilNoPendingOrders(two.page);
   const orderId = await sendOrderTo(customer.page, shop);
   await expect(pendingCards(two.page)).toHaveCount(1);
   await pendingCards(one.page)
