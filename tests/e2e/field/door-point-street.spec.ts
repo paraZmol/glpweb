@@ -32,6 +32,7 @@ async function atTheDoor(
   actors: Actors,
   testInfo: TestInfo,
   screen?: { width: number; height: number },
+  address?: { line: string; reference: string },
 ) {
   const scene = await streetScene(actors, testInfo);
   const { shop, orderId, driver } = scene;
@@ -41,6 +42,11 @@ async function atTheDoor(
   const good = { lat: shop.plant.latitude, lng: shop.plant.longitude };
   const now = new Date();
   await patchDocument(orderPath(shop, orderId), { origin: 'phone' });
+  if (address) {
+    await patchDocument(`distributors/${shop.id}/orderContacts/${orderId}`, {
+      address: { ...(contact?.address as object), ...address },
+    });
+  }
   await writeDocument(card, {
     phone,
     name: 'Z. Puerta',
@@ -207,6 +213,28 @@ test('on a small phone each step shows the order from its top, and the door butt
   // the line of "Actualizar" above it shows whole.
   await expect.poll(top, { message: 'the order starts at the top' }).toBe(84);
   await expect.poll(() => isInPlainView(door.getByRole('button', { name: BUTTON }))).toBe(true);
+});
+
+// ux-reviewer, 2026-12-26: with the order 5.25 rem from the top, a long address and its reference
+// must still leave the door button and what the location is for in view over "Entregado".
+test('on a small phone a long address still shows the door button and what it is for', async ({
+  actors,
+}, testInfo) => {
+  const { door } = await atTheDoor(
+    actors,
+    testInfo,
+    { width: 360, height: 640 },
+    {
+      line: 'Jr. Los Inventados 1234, departamento 502, edificio azul de cinco pisos',
+      reference: 'Frente al parque, al lado de la bodega con la puerta verde',
+    },
+  );
+  // Also in main: the address, its reference and «Cómo llegar» fill the screen above the bar.
+  test.fail(true, 'a long address leaves the door button under the bar of «Entregado»');
+  await expect.poll(() => isInPlainView(door.getByRole('button', { name: BUTTON }))).toBe(true);
+  await expect
+    .poll(() => isInPlainView(door.getByText(/^Úsalo solo frente a la puerta/)))
+    .toBe(true);
 });
 
 test('a reading 500 m wide and 2 km away must not replace a good point unasked', async ({

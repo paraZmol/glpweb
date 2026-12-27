@@ -81,8 +81,9 @@ export function checkCash(totalCents: number, paidWithText: string, currency: st
   if (handed === null) return { status: 'notAmount', message: NOT_AN_AMOUNT };
   const money = (cents: number) => formatMoney(cents, currency);
   if (handed < totalCents) {
-    const missing = money(totalCents - handed);
-    return { status: 'short', message: `Con ${money(handed)} no alcanza: faltan ${missing}.` };
+    // What was handed is already in the field; the symbol and the figure never split (\u00A0).
+    const missing = money(totalCents - handed).replace(' ', '\u00A0');
+    return { status: 'short', message: `No alcanza: faltan ${missing}.` };
   }
   if (handed - totalCents > MAX_CASH_OVERPAY_CENTS) {
     const cap = money(MAX_CASH_OVERPAY_CENTS);

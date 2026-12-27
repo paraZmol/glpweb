@@ -420,7 +420,13 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
   (sus botones no), la página deja libre su alto mientras están abajo y «Saltar al contenido» se
   dibuja encima (`role-walker-foco-visible.spec.ts`).
 - **BAJO** (RE, role-walker 2026-12-26) — Si se escribe de una vez un monto que no alcanza,
-  «no alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
+  «No alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
+- ~~**BAJO** (RE, ux-reviewer 2026-12-26) — «No alcanza: faltan S/ / 40.00.» se partía entre el
+  símbolo y la cifra a 360 y 390 px~~ **Arreglado**: texto más corto y símbolo unido a la cifra.
+- **MEDIO** (RE, ux-reviewer 2026-12-26) — En la puerta, a 360×640, con una dirección larga y su
+  referencia, el botón «Estoy en la puerta» y lo que explica quedan bajo la barra de «Entregado»
+  (también en `main`). Pendiente (`test.fail` en `door-point-street.spec.ts`): hay que decidir el
+  orden de la pantalla en la puerta.
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
@@ -502,7 +508,7 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 `tests/e2e/flows/role-walker-shifts.spec.ts`:
 
 - ~~**MEDIO** (RE) — Cobro en efectivo menor al total o absurdo (S/ 40, S/ 9999)~~ **Arreglado**:
-  bajo el monto se lee en vivo "Con S/ 40.00 no alcanza: faltan S/ 8.00." o "Revisa el monto: con
+  bajo el monto se lee en vivo "No alcanza: faltan S/ 8.00." (desde el 2026-12-26) o "Revisa el monto: con
   S/ 9,999.00 el vuelto pasa de S/ 200.00." (sin "Vuelto"), y el aviso del botón dice la causa real:
   "Elige cómo pagó…", "Escribe con cuánto pagó…" o "Corrige con cuánto pagó para entregar".
 - ~~**MEDIO** (SA) — La ficha de revisión no muestra el número de Yape o Plin~~ **Arreglado**: fila

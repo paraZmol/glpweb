@@ -86,7 +86,7 @@ describe('checkCash (what the driver reads under the amount)', () => {
   it('says how much is missing when it falls short', () => {
     expect(checkCash(4800, '40', 'PEN')).toEqual({
       status: 'short',
-      message: 'Con S/ 40.00 no alcanza: faltan S/ 8.00.',
+      message: 'No alcanza: faltan S/\u00A08.00.',
     });
   });
 

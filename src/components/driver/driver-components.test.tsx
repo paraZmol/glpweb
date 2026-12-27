@@ -329,7 +329,7 @@ describe('PaymentPanel', () => {
   });
 
   it('says how much is missing, or that the change is too much, instead of a change', () => {
-    expect(panel('cash', '40')).toContain('Con S/ 40.00 no alcanza: faltan S/ 8.00.');
+    expect(panel('cash', '40')).toContain('No alcanza: faltan S/ 8.00.');
     const absurd = panel('cash', '9999');
     expect(absurd).toContain('Revisa el monto: con S/ 9,999.00 el vuelto pasa de S/ 200.00.');
     expect(absurd).not.toContain('Vuelto:');

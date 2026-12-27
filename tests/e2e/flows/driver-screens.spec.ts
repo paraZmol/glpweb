@@ -139,7 +139,7 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   await expect(page.getByText('Escribe con cuánto pagó para entregar')).toBeVisible();
   await page.getByLabel('¿Con cuánto pagó?').fill('30');
   await expect(deliver).toBeDisabled();
-  await expect(page.getByText('Con S/ 30.00 no alcanza: faltan S/ 18.00.')).toBeVisible();
+  await expect(page.getByText(/^No alcanza: faltan S\/\s18\.00\.$/)).toBeVisible();
   await expect(page.getByText('Corrige con cuánto pagó para entregar')).toBeVisible();
   await page.getByRole('button', { name: 'S/ 50.00' }).click();
   await expect(page.getByText('Vuelto: S/ 2.00')).toBeVisible();

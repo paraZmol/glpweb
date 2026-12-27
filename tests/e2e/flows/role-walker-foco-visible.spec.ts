@@ -279,7 +279,7 @@ test('typing too little, how much is missing is in view', async ({ actors }, tes
   });
   await amount(page).focus();
   await page.keyboard.type('10');
-  const missing = page.getByText(/no alcanza: faltan S\/ 40\.00/);
+  const missing = page.getByText(/No alcanza: faltan S\/\s40\.00/);
   await expect(missing).toBeVisible();
   await expect.poll(() => isInPlainView(missing), { timeout: 4_000 }).toBe(true);
 });
