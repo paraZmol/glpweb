@@ -138,21 +138,22 @@ test('suspended by the platform with the payment open: "Entregado" turns off and
   await expect.poll(() => isInPlainView(why)).toBe(true);
 });
 
-// Open: the button that was pressed is replaced and nothing takes the focus, so the keyboard and
-// the screen reader start again from the top of the page.
-test('after "Voy en camino" by keyboard the focus stays in the order', async ({
+// Fixed 2026-12-26: the button pressed went away with its step and nothing took the focus, so the
+// keyboard and the screen reader started again from the top of the page. Now the step does.
+test('after each step taken by keyboard the focus stays on the step of the order', async ({
   actors,
 }, testInfo) => {
   const { page } = await phoneOrderAndDriver(actors, testInfo, SMALL_PHONE);
-  await accept(page).click();
+  const focused = page.locator(':focus');
+  await accept(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(focused).toHaveText('Pedido · Por salir');
   await onMyWay(page).focus();
   await page.keyboard.press('Enter');
-  await expect(arrived(page)).toBeVisible();
-  // Only the last check is the known gap: a setup that breaks still fails the test.
-  test.fail(true, 'the focus falls to <body> after a step of the driver');
-  await expect
-    .poll(() => page.evaluate(() => document.activeElement !== document.body), { timeout: 4_000 })
-    .toBe(true);
+  await expect(focused).toHaveText('Pedido · En camino');
+  await arrived(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(focused).toHaveText('Pedido · Llegaste');
 });
 
 // From a field reached by focus: what the amount is missing is brought into view with it.

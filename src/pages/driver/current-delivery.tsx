@@ -34,6 +34,8 @@ type CurrentDeliveryProps = {
   seenAt: Date | null;
   /** The order was changed behind our back, or "Actualizar": read what the driver carries again. */
   onStale: () => void;
+  /** Just accepted on this screen: the step of the order takes the focus. */
+  takesFocus?: boolean;
 };
 
 /** The order in hand: its contact, the next step the domain allows and the writes of it. */
@@ -45,6 +47,7 @@ export function CurrentDelivery({
   isRefreshing,
   seenAt,
   onStale,
+  takesFocus,
 }: CurrentDeliveryProps) {
   const contact = useOrderContact(distributor.id, order.id);
   const phone = contact.status === 'ready' ? (contact.data?.customerPhone ?? '') : '';
@@ -102,6 +105,7 @@ export function CurrentDelivery({
         order={order}
         contact={contact}
         distributor={distributor}
+        takesFocus={takesFocus}
         savedPoint={stored?.point ?? null}
         door={
           stored &&

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Bone, LoadingRegion } from '@/components/common/skeleton';
 import { ErrorState } from '@/components/common/state-views';
 import type { Load } from '@/domain/shifts/shift';
@@ -29,6 +30,8 @@ export function DeliveryDesk(props: DeliveryDeskProps) {
   const { distributor, uid, isWritable, approvedLoad, takesOrders } = props;
   const carried = useLiveDriverOrders(distributor.id, uid);
   const markAccepting = useAssignedOrderNotice(carried, distributor.id);
+  // The order being accepted here: once in hand, its step takes the focus the list let go of.
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const { data: orders, seenAt } = useLastSeen(carried, distributor.id);
   const { vanished, dismiss } = useCarriedOrder(orders?.map((each) => each.id));
   const actor = { uid, role: 'driver' } as const;
@@ -63,6 +66,7 @@ export function DeliveryDesk(props: DeliveryDeskProps) {
         isRefreshing={carried.status === 'loading'}
         seenAt={seenAt}
         onStale={carried.reload}
+        takesFocus={order.id === acceptingId}
       />
     );
   }
@@ -72,7 +76,10 @@ export function DeliveryDesk(props: DeliveryDeskProps) {
       actor={actor}
       canAccept={isWritable}
       approvedLoad={approvedLoad}
-      onAccepting={markAccepting}
+      onAccepting={(orderId) => {
+        markAccepting(orderId);
+        setAcceptingId(orderId);
+      }}
     />
   ) : null;
   return vanished ? (
