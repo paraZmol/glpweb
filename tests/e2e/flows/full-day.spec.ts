@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { backdateArrivalAsAdmin, backdateShiftAsAdmin } from '../../support/emulator';
 import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { countDocuments, readDocument } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import {
   boardRow,
   customerOf,
@@ -9,6 +10,7 @@ import {
   orderPath,
   pendingCards,
   sendOrderTo,
+  untilNoPendingOrders,
 } from '../support/own-shop-orders';
 import { DENIED, directRead, openAs, tokenOf } from '../support/plant-walk';
 import {
@@ -20,6 +22,7 @@ import {
   shiftIdOf,
   TOTAL,
 } from '../support/shift-day';
+import { signInAs } from '../support/sign-in';
 import { staffActions } from '../support/staff-actions';
 
 test.skip(
@@ -42,15 +45,27 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   const name = shop.person('reparto').displayName;
   const owner = await openAs(actors, shop, 'titular', DESKTOP);
   const central = await openAs(actors, shop, 'central', DESKTOP);
-  const driver = await openAs(actors, shop, 'reparto', PHONE);
+  const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
+  await signInAs(driver.page, shop.person('reparto'), '/reparto');
   const { actor: ann, account: annAccount } = await customerOf(actors, shop, testInfo);
   const { actor: ben } = await customerOf(actors, shop, testInfo);
+  const annReads = await countFirestoreReads(ann.page);
+  const benReads = await countFirestoreReads(ben.page);
   const all = [owner, central, driver, ann, ben];
 
   // 1. The driver asks to leave with 3 cylinders; the owner (and the dispatcher) read it live.
   for (const person of [owner, central]) await person.page.goto('/central/jornadas');
-  for (const person of [owner, central]) await expect(h1(person.page, 'Jornadas.')).toBeVisible();
+  for (const person of [owner, central]) {
+    await expect(h1(person.page, 'Jornadas.')).toBeVisible();
+    // The empty board is the server's answer: the request below has to arrive live.
+    await expect(person.page.getByText('Nadie espera tu aprobación.')).toBeVisible();
+  }
   await askToLeave(driver.page, '3', '5000');
+  const shiftId = await shiftIdOf(shop, 'reparto');
+  // The screen shows the request from its own copy before its listener is up: the owner approves
+  // only once the driver's screen listens (see `untilListening`).
+  await untilListening(driverReads, `/shifts/${shiftId}`);
   for (const person of [owner, central]) {
     await expect(person.page.getByText(name).first()).toBeVisible();
     await expect(button(person.page, 'Aprobar salida')).toBeEnabled();
@@ -68,7 +83,6 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   await expect(central.page.getByText('Nadie espera tu aprobación.')).toBeVisible();
   const notSeen = await driverTold;
   if (notSeen) throw notSeen;
-  const shiftId = await shiftIdOf(shop, 'reparto');
   expect(await readDocument(`distributors/${shop.id}/shifts/${shiftId}`)).toMatchObject({
     status: 'approved',
     approvedLoad: { p00: 3 },
@@ -79,9 +93,11 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   });
   await driver.page.getByRole('link', { name: 'Reparto' }).first().click();
   await expect(h1(driver.page, 'Tu reparto.')).toBeVisible();
+  await untilNoPendingOrders(driver.page);
 
   // 2. Ann orders; she reads where to pay with Yape; the driver takes it, cash with change.
   const first = await sendOrderTo(ann.page, shop);
+  await untilListening(annReads, `/orders/${first}`);
   await expect(ann.page.getByText(YAPE_LINE)).toBeVisible();
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await button(driver.page, /^Aceptar/).click();
@@ -104,7 +120,10 @@ test('a full day: load approved, two orders (cash with change, Yape), an office 
   await expect(ann.page.getByText(YAPE_LINE)).toHaveCount(0);
 
   // 3. Ben orders; the driver takes it and is on the way. The office sees who carries what.
+  // The pending list of the driver listens again since the delivery.
+  await untilNoPendingOrders(driver.page);
   const second = await sendOrderTo(ben.page, shop);
+  await untilListening(benReads, `/orders/${second}`);
   await expect(ben.page.getByText(YAPE_LINE)).toBeVisible();
   await expect(pendingCards(driver.page)).toHaveCount(1);
   await button(driver.page, /^Aceptar/).click();

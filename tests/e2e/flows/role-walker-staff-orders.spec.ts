@@ -8,7 +8,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { type Actors, DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
-import { countFirestoreReads } from '../support/firestore-reads';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { placePin } from '../support/central-pin';
 import {
   createTestAccount,
@@ -638,6 +638,7 @@ test('with the board open, the distributor is suspended and the central role is 
   const office = await actors.open(DESKTOP);
   await signInAs(office.page, own.person('central'), '/central');
   const { page } = office;
+  const reads = await countFirestoreReads(page);
   await page.goto('/central/pedidos');
   await page
     .getByRole('button', { name: new RegExp(customer.account.displayName) })
@@ -646,7 +647,9 @@ test('with the board open, the distributor is suspended and the central role is 
   await expect(button(page, 'Asignar repartidor')).toBeVisible();
   await expect(button(page, 'Cancelar pedido')).toBeVisible();
 
-  // Suspended while reading it: the board turns read-only by itself, with no raw error.
+  // Suspended while reading it: the board turns read-only by itself, with no raw error. The
+  // buttons above can show before the listener of the control document is up.
+  await untilListening(reads, `distributors/${own.id}/private/control`);
   await patchDocument(`distributors/${own.id}/private/control`, { status: 'suspended' });
   await expect(button(page, 'Pedido por teléfono')).toHaveCount(0);
   await expect(button(page, 'Asignar repartidor')).toHaveCount(0);
@@ -658,13 +661,12 @@ test('with the board open, the distributor is suspended and the central role is 
   await patchDocument(`distributors/${own.id}/private/control`, { status: 'active' });
 
   // The titular makes the central a driver: the open screen leaves the office, with the notice.
-  const reads = await countFirestoreReads(page);
   await page.goto('/central/pedidos');
   await expect(h1(page, 'Pedidos.')).toBeVisible();
   // The heading can come from the role read once, before the live member listener answered: a
   // change written while that listener is still being opened was lost twice in CI. Change the
-  // role only once every listener of the screen has its first answer, as a person reading would.
-  await expect.poll(() => reads.unansweredQueries()).toBe(0);
+  // role only once that listener is up to date, as a person reading would.
+  await untilListening(reads, `/members/${own.person('central').uid}`);
   await patchDocument(`distributors/${own.id}/members/${own.person('central').uid}`, {
     role: 'driver',
   });
