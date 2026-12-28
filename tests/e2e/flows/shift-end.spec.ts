@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { runOncePerActorDevices, test } from '../support/actors';
 import { driverWorld } from '../support/driver-world';
 import { deleteDocument, readDocument } from '../support/emulator-admin';
+import { untilListening } from '../support/firestore-reads';
 import { NORTE } from '../support/order-fixtures';
 import { staffActions } from '../support/staff-actions';
 
@@ -95,13 +96,15 @@ test('the driver ends the shift with the arrival odometer, reads the cuadre and,
   actors,
 }, testInfo) => {
   // PLAN 5.5, avisos-pedidos §9.6 and §9.8
-  const { driver, actions, orderId, shiftId } = await driverWorld(actors, testInfo);
+  const { driver, driverReads, actions, orderId, shiftId } = await driverWorld(actors, testInfo);
   const page = driver.page;
   expect(await actions.accept(orderId)).toMatchObject({ ok: true });
   await page.getByRole('link', { name: 'Terminar jornada' }).click();
   await expect(page.getByText(CARRYING)).toBeVisible();
   const end = page.getByRole('button', { name: 'Terminar jornada' });
   await expect(end).toBeDisabled();
+  // This screen listens to the order in hand anew: it has to be up before the order moves on.
+  await untilListening(driverReads, '"onTheWay"');
 
   expect(await actions.start(orderId)).toMatchObject({ ok: true });
   expect(await actions.arrive(orderId)).toMatchObject({ ok: true });
