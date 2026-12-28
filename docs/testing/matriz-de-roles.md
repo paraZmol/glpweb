@@ -423,14 +423,18 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
   «No alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
 - ~~**BAJO** (RE, ux-reviewer 2026-12-26) — «No alcanza: faltan S/ / 40.00.» se partía entre el
   símbolo y la cifra a 360 y 390 px~~ **Arreglado**: texto más corto y símbolo unido a la cifra.
-- **MEDIO** (RE, ux-reviewer 2026-12-26) — En la puerta, a 360×640, con una dirección larga y su
+- ~~**MEDIO** (RE, ux-reviewer 2026-12-26) — En la puerta, a 360×640, con una dirección larga y su
   referencia, el botón «Estoy en la puerta» y lo que explica quedan bajo la barra de «Entregado»
-  (también en `main`). Pendiente (`test.fail` en `door-point-street.spec.ts`): hay que decidir el
-  orden de la pantalla en la puerta.
-- **BAJO** (RE, role-walker 2026-12-26) — Escritorio del repartidor a 1440×900: con los avisos
+  (también en `main`)~~ **Arreglado 2026-12-28** (`fase-4/avisos-bajos`): en «Llegaste» el botón
+  de la puerta y su texto van primero, justo bajo «Pedido · Llegaste», y la dirección sigue debajo;
+  la dirección ya no baja de tamaño en la puerta. Test normal en `door-point-street.spec.ts`.
+- ~~**BAJO** (RE, role-walker 2026-12-26) — Escritorio del repartidor a 1440×900: con los avisos
   abajo, lo que Tab alcanza al final de la página («Pausar jornada», «Terminar jornada») queda bajo
-  ellos unos segundos: no queda recorrido para desplazarlo. Pendiente (`test.fail` en
-  `role-walker-foco-repartidor.spec.ts`).
+  ellos unos segundos: no queda recorrido para desplazarlo~~ **Arreglado 2026-12-28**
+  (`fase-4/avisos-bajos`): en escritorio la página del repartidor termina con el alto de los avisos
+  libre (relleno inferior de 2 rem + 6,25 rem), así lo último sube por encima de ellos. Test normal
+  en `role-walker-foco-repartidor.spec.ts` (mide contra los avisos: «Pausar jornada» en su cuenta
+  atrás está desactivado y deja pasar el puntero).
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
