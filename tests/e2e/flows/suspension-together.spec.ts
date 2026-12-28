@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { type Actor, DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { readDocument, uniqueTag } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { catalogRow } from '../support/flow-helpers';
 import { type OwnDistributor, ownDistributor } from '../support/own-distributor';
 import { signInAs, signInAsSeedUser } from '../support/sign-in';
@@ -45,27 +46,36 @@ test('suspended while its people work: the owner’s open form, the dispatcher�
       { key: 'socia', role: 'owner' },
     ],
   });
+  // The suspension reaches each panel through its listener on the control document.
+  const control = `distributors/${shop.id}/private/control`;
   const owner = await actors.open(DESKTOP);
+  const ownerReads = await countFirestoreReads(owner.page);
   await signInAs(owner.page, shop.founder, '/central');
   await owner.page.goto(CATALOG_PATH);
   await button(owner.page, `Editar ${TEN}`).click();
   await owner.page.getByLabel('Precio de la recarga (S/)').fill('61');
   const dispatcher = await actors.open(DESKTOP);
+  const dispatcherReads = await countFirestoreReads(dispatcher.page);
   await signInAs(dispatcher.page, shop.person('central'), '/central');
   await dispatcher.page.goto(CATALOG_PATH);
   await expect(button(dispatcher.page, 'Añadir producto')).toBeVisible();
   const partner = await actors.open(DESKTOP);
+  const partnerReads = await countFirestoreReads(partner.page);
   await signInAs(partner.page, shop.person('socia'), '/central');
   await partner.page.goto(STAFF_PATH);
   await button(partner.page, 'Invitar a alguien').click();
   await expect(button(partner.page, 'Crear invitación')).toBeVisible();
   const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
   await signInAs(driver.page, shop.person('reparto'), '/reparto');
   await driver.page.goto('/reparto/catalogo');
   await expect(catalogRow(driver.page, TEN)).toBeVisible();
 
   const admin = await actors.open(DESKTOP);
   await signInAsSeedUser(admin.page, 'admin');
+  for (const reads of [ownerReads, dispatcherReads, partnerReads, driverReads]) {
+    await untilListening(reads, control);
+  }
   await suspend(admin.page, shop);
 
   // Nobody reloads.
@@ -100,6 +110,7 @@ test('the owner saves a price at the moment it is suspended: the screen and the 
 }, testInfo) => {
   const shop = await ownDistributor(uniqueTag(testInfo), { products: PRODUCTS });
   const owner = await actors.open(DESKTOP);
+  const ownerReads = await countFirestoreReads(owner.page);
   await signInAs(owner.page, shop.founder, '/central');
   await owner.page.goto(CATALOG_PATH);
   await button(owner.page, `Editar ${TEN}`).click();
@@ -108,6 +119,7 @@ test('the owner saves a price at the moment it is suspended: the screen and the 
   await signInAsSeedUser(admin.page, 'admin');
   await admin.page.goto(`/plataforma/altas/${shop.id}`);
   await button(admin.page, 'Suspender').click();
+  await untilListening(ownerReads, `distributors/${shop.id}/private/control`);
 
   await Promise.all([
     button(owner.page, 'Guardar cambios').click(),

@@ -8,6 +8,7 @@ import {
   test,
 } from '../support/actors';
 import { createTestAccount, readDocument, uniqueTag } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { catalogRow, comeBackUntil } from '../support/flow-helpers';
 import { type OwnDistributor, ownDistributor } from '../support/own-distributor';
 import { signInAs } from '../support/sign-in';
@@ -123,6 +124,7 @@ test('a dispatcher switched off in the middle of an edit leaves its panel with t
   });
   const central = shop.person('central');
   const dispatcher = await actors.open(DESKTOP);
+  const dispatcherReads = await countFirestoreReads(dispatcher.page);
   await signInAs(dispatcher.page, central, '/central');
   await dispatcher.page.goto(CATALOG_PATH);
   await button(dispatcher.page, `Editar ${TEN}`).click();
@@ -131,6 +133,8 @@ test('a dispatcher switched off in the middle of an edit leaves its panel with t
   const owner = await founderOn(actors, shop);
   const row = memberRow(owner.page, central.displayName);
   await button(row, `Desactivar a ${central.displayName}`).click();
+  // Its own member document is what takes the panel away from the dispatcher.
+  await untilListening(dispatcherReads, `/members/${central.uid}`);
   await button(owner.page, 'Sí, desactivar').click();
   await expect(
     owner.page.getByText(`${central.displayName} ya no entra a ${shop.name}.`),
@@ -173,6 +177,7 @@ test('the founder makes a co-owner a dispatcher while it has the staff open: it 
   });
   const partner = shop.person('socia');
   const coOwner = await actors.open(DESKTOP);
+  const coOwnerReads = await countFirestoreReads(coOwner.page);
   await signInAs(coOwner.page, partner, '/central');
   await openStaff(coOwner.page);
   // In the middle of an invitation.
@@ -183,6 +188,7 @@ test('the founder makes a co-owner a dispatcher while it has the staff open: it 
   const row = memberRow(founder.page, partner.displayName);
   await button(row, `Cambiar rol de ${partner.displayName}`).click();
   await row.getByRole('radio', { name: 'Central' }).click();
+  await untilListening(coOwnerReads, `/members/${partner.uid}`);
   await button(row, 'Guardar rol').click();
   await expect(
     founder.page.getByText(`${partner.displayName} ahora tiene el rol Central.`),
