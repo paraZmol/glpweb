@@ -632,12 +632,16 @@ body:has([data-offline-screen]) [data-offline-banner] {
       var(--bottom-nav-height) + var(--pinned-bar-height) + 0.75rem + 5.5rem
     );
   }
-  /* On the driver's phone they come in at the top: 0.5 rem down, three stacked reach about
-     5.7 rem (90 px with one line each), past the 5.5 rem above. 7 rem clears them with room for
-     a taller line on another system's fonts. */
+  /* On the driver's phone they come in at the top, 0.5 rem below the offline strip, if any.
+     Three stacked reach 90 px with one line each, past the 5.5 rem above: what is brought into
+     view stops 0.25 rem below the stack as measured (`--toasts-reach`, `useToastsReach`). A
+     fixed 7 rem grew with a larger text and pushed what sits under the field below the bar. */
   @media (width < 64rem) {
     html:has([data-sonner-toaster][data-y-position='top']) {
-      scroll-padding-top: 7rem;
+      scroll-padding-top: max(
+        5.5rem,
+        calc(var(--offline-strip-height, 0px) + 0.5rem + var(--toasts-reach, 5.25rem) + 0.25rem)
+      );
     }
   }
   body {
