@@ -102,9 +102,14 @@ export function AppShell({ area }: { area: AppArea }) {
         {isDesktop && <SideBar area={area} items={items} workplace={workplace} name={name} />}
         <div className="flex min-w-0 flex-1 flex-col">
           {!isDesktop && <TopBar area={area} workplace={workplace} />}
+          {/* The driver's desktop keeps the toasts at the bottom (`AppToaster`): the page ends with
+              their height free, so what Tab reaches last scrolls out from under them. */}
           <main
             id="contenido"
-            className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-[calc(var(--bottom-nav-height)+2rem)] lg:px-8 lg:pt-10"
+            className={cn(
+              'mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-[calc(var(--bottom-nav-height)+2rem)] lg:px-8 lg:pt-10',
+              area === 'driver' && 'lg:pb-[calc(2rem+0.75rem+5.5rem)]',
+            )}
           >
             {tabs && <SectionTabs items={tabs} />}
             <PageTransition />
