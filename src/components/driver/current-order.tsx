@@ -16,6 +16,7 @@ import { CustomerBlock } from './customer-block';
 import { DriverPanel } from './driver-panel';
 import { InkTag } from './ink-tag';
 import { OrderLines } from './order-lines';
+import { useStepFocus } from './use-step-focus';
 
 type CurrentOrderProps = {
   order: Order;
@@ -27,6 +28,8 @@ type CurrentOrderProps = {
   savedPoint?: GeoPoint | null;
   /** "Estoy en la puerta: guardar este punto", when it is offered (`DoorPoint`). */
   door?: ReactNode;
+  /** The order was just accepted on this screen: its step takes the focus the list let go of. */
+  takesFocus?: boolean;
 };
 
 const SECTION_TITLE = 'mb-3 text-lg font-bold text-muted-foreground';
@@ -46,16 +49,27 @@ function ContactSkeleton() {
  * bottom. Desktop: details on the left, the button and the payment on the right.
  */
 export function CurrentOrder(props: CurrentOrderProps) {
-  const { order, contact, distributor, action, savedPoint = null, door } = props;
+  const {
+    order,
+    contact,
+    distributor,
+    action,
+    savedPoint = null,
+    door,
+    takesFocus = false,
+  } = props;
   const data = contact.status === 'ready' ? contact.data : null;
   const panelRef = useRef<HTMLElement>(null);
   const isReduced = useReducedMotion() ?? false;
+  const stepRef = useStepFocus<HTMLSpanElement>(order.status, takesFocus);
   // Phone: the order taken (maybe from low in the list) and each step after it start from the top
   // of the order, so at the door "Estoy en la puerta" is in view over the bar of "Entregado".
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel || window.matchMedia(DESKTOP_QUERY).matches) return;
-    // By hand: the page's scroll padding is for the public header, which this area has not.
+    // By hand: the page's scroll padding is for the public header, which this area has not. The
+    // margin keeps the step, which takes the focus, clear of the toasts of the step (over the top
+    // bar), and shows the line of "Actualizar" above it whole, not cut by the edge.
     const margin = parseFloat(getComputedStyle(panel).scrollMarginTop) || 0;
     const top = panel.getBoundingClientRect().top + window.scrollY - margin;
     window.scrollTo({ top, behavior: isReduced ? 'auto' : 'smooth' });
@@ -67,9 +81,11 @@ export function CurrentOrder(props: CurrentOrderProps) {
       <DriverPanel
         ref={panelRef}
         label="Pedido en curso"
-        className="flex scroll-mt-[calc(var(--top-inset)+0.75rem)] flex-col gap-6"
+        className="flex scroll-mt-[max(calc(var(--top-inset)+0.75rem),5.25rem)] flex-col gap-6"
       >
-        <InkTag className="self-start">Pedido · {CARRYING_LABELS[order.status] ?? ''}</InkTag>
+        <InkTag ref={stepRef} tabIndex={-1} className="self-start">
+          Pedido · {CARRYING_LABELS[order.status] ?? ''}
+        </InkTag>
         {contact.status === 'error' ? (
           <ErrorState
             title="No pudimos cargar la dirección."

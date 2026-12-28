@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { ROUTES } from '@/lib/routes';
 import { useIsDesktop } from '@/lib/use-media-query';
+import { useToastsOffTheTabKey } from './use-toasts-off-the-tab-key';
 
 // Sonner reads its colours from these variables: every toast uses the tokens of the theme.
 const TOKENS = {
@@ -38,6 +39,7 @@ const isDriverScreen = (pathname: string) =>
 export function AppToaster() {
   const isDesktop = useIsDesktop();
   const isDriver = isDriverScreen(useLocation().pathname);
+  const ref = useToastsOffTheTabKey<HTMLElement>();
   const position = isDesktop
     ? isDriver
       ? 'bottom-left'
@@ -49,6 +51,7 @@ export function AppToaster() {
   const left = isDesktop && isDriver ? PAST_SIDE_BAR : OFFSET;
   return (
     <Toaster
+      ref={ref}
       theme="system"
       position={position}
       offset={{ top, right: OFFSET, bottom: OFFSET, left }}

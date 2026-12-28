@@ -404,13 +404,33 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 - ~~**MEDIO** (RE, field-tester 2026-12-25) — Un error o una lectura dudosa del GPS que llegan
   tarde desplazan la pantalla o quitan el foco del monto que se está escribiendo~~ **Arreglado**:
   si se escribe en otro campo, se anuncian sin mover la pantalla ni el foco.
-- **BAJO** (RE, field-tester 2026-12-25) — Con el teclado numérico que encoge la ventana,
-  «Vuelto» queda bajo la barra de navegación. Pendiente (`test.fail` en `focus-street.spec.ts`).
-- **BAJO** (RE, role-walker 2026-12-26) — Tras «Voy en camino» con el teclado, el foco cae a
-  `<body>` y hay que volver a recorrer la pantalla con Tab. Pendiente (`test.fail` en
-  `role-walker-foco-visible.spec.ts`).
+- ~~**BAJO** (RE, field-tester 2026-12-25) — Con el teclado numérico que encoge la ventana,
+  «Vuelto» queda bajo la barra de navegación~~ **Arreglado** (2026-12-26, `fase-4/foco-repartidor`):
+  al cambiar el alto de la ventana mientras se escribe el monto, la línea de debajo se trae encima
+  de la barra (`focus-street.spec.ts`, ya sin `test.fail`).
+- ~~**BAJO** (RE, role-walker 2026-12-26) — Tras «Voy en camino» con el teclado, el foco cae a
+  `<body>` y hay que volver a recorrer la pantalla con Tab~~ **Arreglado** (2026-12-26): tras
+  aceptar, «Voy en camino» y «Llegué» el foco pasa a la etiqueta del paso («Pedido · En camino»),
+  sin desplazar, y en celular queda por debajo del aviso del paso
+  (`role-walker-foco-visible.spec.ts`, ya sin `test.fail`).
+- ~~**BAJO** (RE, role-walker 2026-12-26) — Los avisos apilados reciben el foco con Tab (y al
+  salir de ellos el foco vuelve atrás, en bucle hasta que se van) o tapan un instante lo enfocado
+  («Saltar al contenido» bajo los avisos de arriba del repartidor; en celular, lo que Tab sube desde
+  abajo bajo el aviso de la central)~~ **Arreglado** (2026-12-26): los avisos salen del orden de Tab
+  (sus botones no), la página deja libre su alto mientras están abajo y «Saltar al contenido» se
+  dibuja encima (`role-walker-foco-visible.spec.ts`).
 - **BAJO** (RE, role-walker 2026-12-26) — Si se escribe de una vez un monto que no alcanza,
-  «no alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
+  «No alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
+- ~~**BAJO** (RE, ux-reviewer 2026-12-26) — «No alcanza: faltan S/ / 40.00.» se partía entre el
+  símbolo y la cifra a 360 y 390 px~~ **Arreglado**: texto más corto y símbolo unido a la cifra.
+- **MEDIO** (RE, ux-reviewer 2026-12-26) — En la puerta, a 360×640, con una dirección larga y su
+  referencia, el botón «Estoy en la puerta» y lo que explica quedan bajo la barra de «Entregado»
+  (también en `main`). Pendiente (`test.fail` en `door-point-street.spec.ts`): hay que decidir el
+  orden de la pantalla en la puerta.
+- **BAJO** (RE, role-walker 2026-12-26) — Escritorio del repartidor a 1440×900: con los avisos
+  abajo, lo que Tab alcanza al final de la página («Pausar jornada», «Terminar jornada») queda bajo
+  ellos unos segundos: no queda recorrido para desplazarlo. Pendiente (`test.fail` en
+  `role-walker-foco-repartidor.spec.ts`).
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
@@ -492,7 +512,7 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 `tests/e2e/flows/role-walker-shifts.spec.ts`:
 
 - ~~**MEDIO** (RE) — Cobro en efectivo menor al total o absurdo (S/ 40, S/ 9999)~~ **Arreglado**:
-  bajo el monto se lee en vivo "Con S/ 40.00 no alcanza: faltan S/ 8.00." o "Revisa el monto: con
+  bajo el monto se lee en vivo "No alcanza: faltan S/ 8.00." (desde el 2026-12-26) o "Revisa el monto: con
   S/ 9,999.00 el vuelto pasa de S/ 200.00." (sin "Vuelto"), y el aviso del botón dice la causa real:
   "Elige cómo pagó…", "Escribe con cuánto pagó…" o "Corrige con cuánto pagó para entregar".
 - ~~**MEDIO** (SA) — La ficha de revisión no muestra el número de Yape o Plin~~ **Arreglado**: fila
@@ -540,3 +560,4 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-23 | Arreglos de la pasada sobre `/unirme` y la libreta (no es una pasada nueva): los cuatro de §4b del 2026-12-23 | `fase-4/libreta-borrado` |
 | 2026-12-25 | Arreglos de las pasadas sobre la libreta, el pedido por teléfono y `/unirme` (no es una pasada nueva): los tres de §4b del 2026-12-25 (foco tapado por la barra inferior en celular, foco tras registrar un pedido por teléfono, `/unirme` que se recupera solo al volver la conexión) | `fase-4/foco-visible` |
 | 2026-12-26 | Pasada sobre `fase-4/foco-visible` a 360×640, 390 y 1440 px: el repartidor con el teclado de punta a punta, el pedido por teléfono de la central y `/unirme` sin señal. USABLE; sin CRÍTICO, ALTO ni MEDIO; dos BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-visible.spec.ts` | `fase-4/foco-visible` |
+| 2026-12-26 | Pasada sobre `fase-4/foco-repartidor` a 360×640, 390×844 y 1440×900: el repartidor de punta a punta con teclado y con el dedo (pasos, puerta, cobro con montos que alcanzan, que no y absurdos, doble toque, recarga, Atrás y Adelante, teclado numérico), Tab y Shift+Tab con avisos, «Saltar al contenido», y la central con un aviso abajo a 360×640. USABLE; sin CRÍTICO, ALTO ni MEDIO; un BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-repartidor.spec.ts` | `fase-4/foco-repartidor` |

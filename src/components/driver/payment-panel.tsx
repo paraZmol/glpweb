@@ -1,4 +1,4 @@
-import { Banknote, Check, type LucideProps, Smartphone } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
@@ -6,6 +6,8 @@ import { allowedPaymentMethods, type PaymentMethod } from '@/domain/orders/payme
 import { cashShortcuts, checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { MethodIcon } from './method-icon';
+import { useCountInView } from './use-count-in-view';
 import { YapePlinNotice } from './yape-plin-notice';
 
 // Chips size by content (flex-auto): the chosen one gains a tick and needs room at 360–390 px.
@@ -17,10 +19,6 @@ const CHOICE = cn(
 const CHOSEN = 'bg-foreground text-background transition-none';
 const OTHER = 'bg-card text-foreground motion-instant';
 const BLUR_SETTLE_MS = 250; // the sticky bar returns on blur: let a tap on "Justo" land first
-
-function MethodIcon({ method, ...props }: { method: PaymentMethod } & LucideProps) {
-  return method === 'cash' ? <Banknote {...props} /> : <Smartphone {...props} />;
-}
 
 type PaymentPanelProps = {
   totalCents: number;
@@ -45,6 +43,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const id = useId();
+  const countRef = useCountInView<HTMLParagraphElement>(`${id}-paid`);
   const cash = method === 'cash' ? checkCash(totalCents, paidWith, currency) : null;
   // Short or too much is counted live, like the change; text that is no amount waits for the
   // person to leave the field, not while writing.
@@ -130,6 +129,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
             />
           </div>
           <p
+            ref={countRef}
             id={`${id}-count`}
             aria-live="polite"
             className={cn('text-lg font-bold tabular-nums', isCashWrong && 'text-destructive')}

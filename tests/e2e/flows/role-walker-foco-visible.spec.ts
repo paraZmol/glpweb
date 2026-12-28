@@ -138,21 +138,134 @@ test('suspended by the platform with the payment open: "Entregado" turns off and
   await expect.poll(() => isInPlainView(why)).toBe(true);
 });
 
-// Open: the button that was pressed is replaced and nothing takes the focus, so the keyboard and
-// the screen reader start again from the top of the page.
-test('after "Voy en camino" by keyboard the focus stays in the order', async ({
+// Fixed 2026-12-26: the button pressed went away with its step and nothing took the focus, so the
+// keyboard and the screen reader started again from the top of the page. Now the step does.
+test('after each step taken by keyboard the focus stays on the step of the order', async ({
   actors,
 }, testInfo) => {
   const { page } = await phoneOrderAndDriver(actors, testInfo, SMALL_PHONE);
-  await accept(page).click();
+  const focused = page.locator(':focus');
+  await accept(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(focused).toHaveText('Pedido · Por salir');
   await onMyWay(page).focus();
   await page.keyboard.press('Enter');
-  await expect(arrived(page)).toBeVisible();
-  // Only the last check is the known gap: a setup that breaks still fails the test.
-  test.fail(true, 'the focus falls to <body> after a step of the driver');
-  await expect
-    .poll(() => page.evaluate(() => document.activeElement !== document.body), { timeout: 4_000 })
-    .toBe(true);
+  await expect(focused).toHaveText('Pedido · En camino');
+  await arrived(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(focused).toHaveText('Pedido · Llegaste');
+});
+
+/**
+ * What the key reaches while toasts are on screen, pressed without waiting for them to leave:
+ * the stops that are a toast or that a toast lies over, and how many stops had a toast showing.
+ */
+async function stopsUnderToasts(page: Page, key: 'Tab' | 'Shift+Tab') {
+  const underToasts: string[] = [];
+  let withToasts = 0;
+  for (let press = 0; press < 20; press += 1) {
+    await page.keyboard.press(key);
+    // Two frames: the browser has scrolled to the control and drawn it.
+    const stop = await page.evaluate(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const element = document.activeElement as HTMLElement;
+      const toasts = document.querySelectorAll('[data-sonner-toast]').length;
+      // Past the first or the last stop the page itself holds the focus.
+      if (element === document.body) return { toasts, under: null };
+      const name = element.getAttribute('aria-label') ?? element.innerText.slice(0, 40);
+      if (element.closest('[data-sonner-toaster]')) return { toasts, under: `toast: ${name}` };
+      const box = element.getBoundingClientRect();
+      const isUnder = [0.15, 0.5, 0.85].some((part) => {
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height * part,
+        );
+        return hit?.closest('[data-sonner-toast]') != null;
+      });
+      return { toasts, under: isUnder ? name : null };
+    });
+    withToasts += stop.toasts > 0 ? 1 : 0;
+    if (stop.under) underToasts.push(stop.under);
+  }
+  return { underToasts, withToasts };
+}
+
+/** Whether the page has not scrolled over a few frames: the smooth scroll of a step has ended. */
+const isScrollStill = (page: Page) =>
+  page.evaluate(async () => {
+    const before = window.scrollY;
+    for (let frame = 0; frame < 5; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    return window.scrollY === before;
+  });
+
+for (const device of [SMALL_PHONE, PHONE]) {
+  const { width, height } = device.viewport;
+  test(`the toasts of the steps neither take the Tab key nor cover what it reaches (${width}×${height})`, async ({
+    actors,
+  }, testInfo) => {
+    const { page } = await phoneOrderAndDriver(actors, testInfo, device);
+    await accept(page).focus();
+    await page.keyboard.press('Enter');
+    await onMyWay(page).focus();
+    await page.keyboard.press('Enter');
+    // Stacked over the top bar: "Es tuyo…" and "Vas en camino.".
+    await expect(page.getByText('Vas en camino.')).toBeVisible();
+    const step = page.locator(':focus');
+    await expect(step).toHaveText('Pedido · En camino');
+    await expect.poll(() => isScrollStill(page)).toBe(true);
+    expect(await isInPlainView(step)).toBe(true);
+    // What Shift+Tab brings down from above stops below the whole stack.
+    const room = await page.evaluate(async () => {
+      const toasts = [...document.querySelectorAll('[data-sonner-toast]')];
+      await Promise.all(
+        toasts.flatMap((node) => node.getAnimations().map((each) => each.finished)),
+      );
+      return {
+        toastsReach: Math.max(...toasts.map((node) => node.getBoundingClientRect().bottom)),
+        keptFree: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+      };
+    });
+    expect(room.keptFree).toBeGreaterThanOrEqual(room.toastsReach);
+    // Shift+Tab reaches "Saltar al contenido", drawn at the top where the toasts are.
+    for (const key of ['Shift+Tab', 'Tab'] as const) {
+      const { underToasts, withToasts } = await stopsUnderToasts(page, key);
+      expect(underToasts, `${key} under the toasts`).toEqual([]);
+      expect(withToasts, `${key} walked while toasts showed`).toBeGreaterThan(0);
+    }
+  });
+}
+
+test('the toast at the bottom of the phone neither takes the Tab key nor covers what it brings up', async ({
+  actors,
+}, testInfo) => {
+  const shop = await ownShop(testInfo);
+  const { page } = await actors.open(SMALL_PHONE);
+  await stubMapServices(page);
+  await signInAs(page, shop.person('central'), '/central');
+  await page.goto('/central/pedidos');
+  await page.getByRole('button', { name: 'Pedido por teléfono', exact: true }).click();
+  await page.getByLabel('Nombre de quien llama').fill('Z. Persona');
+  await page.getByLabel('Celular').fill('900000085');
+  await page.getByLabel(/^Dirección/).fill('Av. Inventada 123');
+  await placePin(page, `${shop.plant.latitude}, ${shop.plant.longitude}`);
+  await page.getByRole('button', { name: /^Agregar Balón/ }).click();
+  await page.getByLabel('Ya le avisé a la persona que sus datos se anotan.').check();
+  await page.getByRole('button', { name: 'Registrar pedido' }).click();
+  const toast = page.locator('[data-sonner-toast]', { hasText: /^Registraste el pedido #/ });
+  await expect(toast).toBeVisible();
+  await toast.evaluate((node) => Promise.all(node.getAnimations().map((each) => each.finished)));
+  // What Tab brings up from below stops this far from the bottom: above the whole toast.
+  const room = await toast.evaluate((node) => ({
+    toastFromBottom: window.innerHeight - node.getBoundingClientRect().top,
+    keptFree: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+  }));
+  expect(room.keptFree).toBeGreaterThanOrEqual(room.toastFromBottom);
+  await expect(page.getByRole('heading', { level: 2, name: /^Pedido #/ })).toBeFocused();
+  const { underToasts, withToasts } = await stopsUnderToasts(page, 'Tab');
+  expect(underToasts).toEqual([]);
+  expect(withToasts).toBeGreaterThan(0);
 });
 
 // From a field reached by focus: what the amount is missing is brought into view with it.
@@ -166,7 +279,7 @@ test('typing too little, how much is missing is in view', async ({ actors }, tes
   });
   await amount(page).focus();
   await page.keyboard.type('10');
-  const missing = page.getByText(/no alcanza: faltan S\/ 40\.00/);
+  const missing = page.getByText(/No alcanza: faltan S\/\s40\.00/);
   await expect(missing).toBeVisible();
   await expect.poll(() => isInPlainView(missing), { timeout: 4_000 }).toBe(true);
 });

@@ -67,9 +67,10 @@ export function RootLayout() {
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
+        {/* Once focused it is drawn over the toasts too, which sonner puts on a very high layer. */}
         <a
           href="#contenido"
-          className="sr-only z-50 rounded-full bg-foreground px-4 py-2 font-semibold text-background focus:not-sr-only focus:fixed focus:top-[calc(var(--top-inset)+0.75rem)] focus:left-3"
+          className="sr-only z-50 focus:z-[calc(infinity)] rounded-full bg-foreground px-4 py-2 font-semibold text-background focus:not-sr-only focus:fixed focus:top-[calc(var(--top-inset)+0.75rem)] focus:left-3"
         >
           Saltar al contenido
         </a>
