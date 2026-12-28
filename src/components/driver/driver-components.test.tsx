@@ -292,6 +292,25 @@ describe('PaymentPanel', () => {
     expect(text).toContain('Vuelto: S/ 2.00');
   });
 
+  // ui-system: every press of the driver is 56 px, the amount shortcuts too.
+  it('gives the amount shortcuts the 56 px of the driver', () => {
+    const markup = html(
+      <PaymentPanel
+        totalCents={4800}
+        currency="PEN"
+        yapePlin={YAPE}
+        method="cash"
+        paidWith=""
+        onMethod={() => {}}
+        onPaidWith={() => {}}
+      />,
+    );
+    for (const name of ['Justo', 'S/ 100.00', 'S/ 200.00']) {
+      expect(markup).toMatch(new RegExp(`<button[^>]*min-h-14[^>]*>${name.replace('/', '\\/')}<`));
+    }
+    expect(markup).not.toContain('min-h-12');
+  });
+
   it('does not fill the amount in beforehand and writes the "S/" in the field', () => {
     const markup = html(
       <PaymentPanel
