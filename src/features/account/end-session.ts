@@ -5,8 +5,13 @@ import {
   wipeLocalSessionData,
   withdrawLocalWipePromise,
 } from '../../data/session-data';
-import { heldFragment, reloadKeepingFragment } from '../../lib/address-fragment';
+import {
+  heldFragment,
+  reloadKeepingFragment,
+  reloadKeepingFragmentFor,
+} from '../../lib/address-fragment';
 import { forgetLastLocation } from '../../lib/last-location';
+import { ROUTES } from '../../lib/routes';
 import { forgetRememberedDistributors } from '../tenancy/selection-storage';
 
 /** How long a sign-out waits for changes made without a connection to reach the server. */
@@ -98,5 +103,5 @@ export function handleSessionLost(): void {
   const fragment = heldFragment();
   void clearLocalSessionData()
     .catch(() => {})
-    .finally(() => reloadKeepingFragment(window, fragment));
+    .finally(() => reloadKeepingFragmentFor(ROUTES.join, fragment));
 }

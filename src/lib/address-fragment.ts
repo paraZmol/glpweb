@@ -1,3 +1,5 @@
+import { leadsTo } from './routes';
+
 /** What `dropAddressFragment` touches: the address bar and the session history entry. */
 export type AddressBar = {
   location: Pick<Location, 'pathname' | 'search' | 'hash'>;
@@ -53,4 +55,17 @@ export function reloadKeepingFragment(
     bar.history.replaceState(bar.history.state, '', pathname + search + fragment);
   }
   bar.location.reload();
+}
+
+/**
+ * `reloadKeepingFragment` with a fragment read earlier for the page `target`: put back only while
+ * the address is still that page or the sign-in on its way there. The reload can come seconds
+ * later and the person may have gone elsewhere meanwhile (security-auditor, 2026-12-28).
+ */
+export function reloadKeepingFragmentFor(
+  target: string,
+  fragment: string,
+  bar: AddressBar & { location: Pick<Location, 'reload'> } = window,
+): void {
+  reloadKeepingFragment(bar, leadsTo(target, bar.location) ? fragment : '');
 }
