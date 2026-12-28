@@ -1,7 +1,7 @@
 // role-walker: walk of fase-4/avisos-bajos, the driver at the door on a short phone. What the
 // walk found and is still open is `test.fail`. Each actor opens its own device: it runs once,
 // under the desktop project. EVERYTHING IS INVENTED.
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
 import { streetScene } from '../field/street';
 import { type Actors, runOncePerActorDevices, test } from '../support/actors';
@@ -29,6 +29,13 @@ const scrollSettled = (page: Page) =>
       last = window.scrollY;
     }
   });
+
+/** The field is left (the bar pins back over the bottom) and the page goes back to its top. */
+async function fromTheTop(page: Page, amount: Locator) {
+  await amount.blur();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole('button', { name: 'Ir al cobro' })).toBeInViewport();
+}
 
 /** A driver on a 360×640 phone at the door of an order, with the 30 s wait already over. */
 type Door = { asPhoneOrder?: boolean; yapePlinPhone?: string; address?: string };
@@ -79,10 +86,10 @@ async function atTheDoor(actors: Actors, testInfo: TestInfo, door: Door = {}) {
   return page;
 }
 
-// MEDIO, open: "Ir al cobro" brings the top of "Cobro" under the header. When what is missing is
-// the amount, the field and "No alcanza…" stay under the pinned bar of "Entregado", which still
-// offers "Ir al cobro": pressing it again moves nothing. With or without the notice of a missing
-// Yape or Plin number.
+// MEDIO, fixed 2026-12-28: "Ir al cobro" used to bring the top of "Cobro" under the header and
+// leave the amount field and "No alcanza…" under the pinned bar of "Entregado". It now brings
+// what is missing or wrong whole into view and the keyboard lands on it: the amount, once cash is
+// chosen. With or without the notice of a missing Yape or Plin number.
 for (const [name, yapePlinPhone] of [
   ['with a Yape number', '900000077'],
   ['without a Yape number', undefined],
@@ -95,15 +102,35 @@ for (const [name, yapePlinPhone] of [
     await page.getByRole('radio', { name: 'Efectivo' }).tap();
     const amount = page.getByLabel('¿Con cuánto pagó?');
     await amount.fill('30');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await fromTheTop(page, amount);
     await page.getByRole('button', { name: 'Ir al cobro' }).tap();
-    await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
+    await expect(amount).toBeFocused();
     await scrollSettled(page);
-    expect(await isInPlainView(page.getByRole('radio', { name: 'Efectivo' }))).toBe(true);
-    test.fail(true, 'The amount field stays under the bar of "Entregado" at 360×640');
+    expect(await isInPlainView(amount)).toBe(true);
+    expect(await isInPlainView(page.getByText(/^No alcanza: faltan S\/\s20\.00\.$/))).toBe(true);
+    // Pressed again from the top it lands in the same place.
+    await fromTheTop(page, amount);
+    await page.getByRole('button', { name: 'Ir al cobro' }).tap();
+    await scrollSettled(page);
     expect(await isInPlainView(amount)).toBe(true);
   });
 }
+
+// The same walk, with nothing written yet: "Justo" and the field come whole, not cut by the bar.
+test('360×640: "Ir al cobro" with no amount shows the shortcuts and the field whole', async ({
+  actors,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const page = await atTheDoor(actors, testInfo, { yapePlinPhone: '900000077' });
+  await page.getByRole('radio', { name: 'Efectivo' }).tap();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole('button', { name: 'Ir al cobro' }).tap();
+  const amount = page.getByLabel('¿Con cuánto pagó?');
+  await expect(amount).toBeFocused();
+  await scrollSettled(page);
+  expect(await isInPlainView(page.getByRole('button', { name: 'Justo' }))).toBe(true);
+  expect(await isInPlainView(amount)).toBe(true);
+});
 
 // Walked and fine: once the 30 s are over, the hint of a missing payment is a taller card than
 // the countdown, and what the location is for is still read whole over it.

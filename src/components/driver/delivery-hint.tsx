@@ -36,13 +36,17 @@ export function DeliveryHint({ id, reason, waitLeft, payment }: DeliveryHintProp
       </p>
     );
   }
-  // At 360 px the payment can sit screens above: it is brought clear of the header
-  // (`scroll-padding-top`) and the keyboard lands on its first control.
+  // At 360 px the payment can sit screens above. What is missing or wrong (the ways, or the amount
+  // with what it says) is brought whole between the header and the bar (`scroll-padding` on
+  // `html` counts both) and the keyboard lands on it: the amount field, else the chosen or first way.
   const go = () => {
-    const panel = payment.current;
-    if (!panel) return;
-    panel.scrollIntoView({ block: 'start', behavior: isReduced ? 'auto' : 'smooth' });
-    panel.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
+    const fix = payment.current?.querySelector<HTMLElement>('[data-payment-fix]');
+    if (!fix) return;
+    fix.scrollIntoView({ block: 'nearest', behavior: isReduced ? 'auto' : 'smooth' });
+    const control =
+      fix.querySelector<HTMLElement>('input, [aria-checked="true"]') ??
+      fix.querySelector<HTMLElement>('[role="radio"]');
+    control?.focus({ preventScroll: true });
   };
   return (
     <Button

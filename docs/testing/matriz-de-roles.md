@@ -419,10 +419,13 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
   abajo bajo el aviso de la central)~~ **Arreglado** (2026-12-26): los avisos salen del orden de Tab
   (sus botones no), la página deja libre su alto mientras están abajo y «Saltar al contenido» se
   dibuja encima (`role-walker-foco-visible.spec.ts`).
-- **MEDIO** (RE, role-walker 2026-12-28, `fase-4/avisos-bajos`) — A 360×640, «Ir al cobro» con un monto
+- ~~**MEDIO** (RE, role-walker 2026-12-28, `fase-4/avisos-bajos`) — A 360×640, «Ir al cobro» con un monto
   que no alcanza deja el campo «¿Con cuánto pagó?» y «No alcanza: faltan …» bajo la barra fija de
   «Entregado», con y sin número de Yape o Plin; volver a tocarlo no mueve nada (con el monto vacío,
-  «Justo» queda a medias). `role-walker-avisos-bajos.spec.ts`, con `test.fail`.
+  «Justo» queda a medias)~~ **Arreglado 2026-12-28**: «Ir al cobro» lleva a lo que falta (los medios
+  de pago, o con efectivo elegido los montos, el campo y su mensaje), entero entre la cabecera y la
+  barra, y el foco va a ese control (el campo del monto). Tests normales en
+  `role-walker-avisos-bajos.spec.ts`.
 - **BAJO** (RE, role-walker 2026-12-26) — Si se escribe de una vez un monto que no alcanza,
   «No alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
 - ~~**BAJO** (RE, ux-reviewer 2026-12-26) — «No alcanza: faltan S/ / 40.00.» se partía entre el

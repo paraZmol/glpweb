@@ -3,9 +3,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
 import { allowedPaymentMethods, type PaymentMethod } from '@/domain/orders/payment';
-import { cashShortcuts, checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
+import { checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
 import { ICON_STROKE } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { CashShortcuts } from './cash-shortcuts';
 import { MethodIcon } from './method-icon';
 import { useCountInView } from './use-count-in-view';
 import { YapePlinNotice } from './yape-plin-notice';
@@ -60,7 +61,13 @@ export function PaymentPanel(props: PaymentPanelProps) {
       <p id={id} className="text-xl font-extrabold">
         ¿Cómo pagó {formatMoney(totalCents, currency)}?
       </p>
-      <div role="radiogroup" aria-labelledby={id} className="flex gap-2 min-[400px]:gap-3">
+      <div
+        role="radiogroup"
+        aria-labelledby={id}
+        // What "Ir al cobro" brings into view: the ways while none is chosen, else the amount.
+        data-payment-fix={method !== 'cash' || undefined}
+        className="flex gap-2 min-[400px]:gap-3"
+      >
         {methods.map((option) => (
           <button
             key={option}
@@ -85,22 +92,11 @@ export function PaymentPanel(props: PaymentPanelProps) {
       </div>
       {yapePlin.phone === null && <YapePlinNotice {...yapePlin} />}
       {method === 'cash' && (
-        <div className="flex flex-col gap-3">
+        <div data-payment-fix className="flex flex-col gap-3">
           <label htmlFor={`${id}-paid`} className="text-lg font-bold">
             ¿Con cuánto pagó?
           </label>
-          <div className="flex flex-wrap gap-2">
-            {cashShortcuts(totalCents).map((cents) => (
-              <button
-                key={cents}
-                type="button"
-                className="press min-h-14 rounded-lg px-4 font-bold tabular-nums motion-instant inset-ring-2 inset-ring-foreground"
-                onClick={() => onPaidWith((cents / 100).toFixed(2))}
-              >
-                {cents === totalCents ? 'Justo' : formatMoney(cents, currency)}
-              </button>
-            ))}
-          </div>
+          <CashShortcuts totalCents={totalCents} currency={currency} onPick={onPaidWith} />
           <div className="relative w-full max-w-60">
             <span
               aria-hidden="true"

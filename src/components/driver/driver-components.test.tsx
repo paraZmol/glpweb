@@ -237,6 +237,14 @@ describe('DeliveryAction', () => {
     expect(markup).toMatch(new RegExp(`aria-describedby="${hint?.[1]}"[^>]*>[^]*Entregado`));
   });
 
+  // role-walker (2026-12-28): it leads to what is missing, the ways or, once cash, the amount.
+  it('marks what "Ir al cobro" brings into view: the ways, or the amount once cash is chosen', () => {
+    expect(action('arrived')).toMatch(/role="radiogroup"[^>]*data-payment-fix="true"/);
+    const cashOnly = action('arrived', null, null, { yapePlin: NO_YAPE });
+    expect(cashOnly).not.toMatch(/role="radiogroup"[^>]*data-payment-fix/);
+    expect(cashOnly).toMatch(/data-payment-fix="true"[^>]*>[^]*?¿Con cuánto pagó\?/);
+  });
+
   it('offers no "Ir al cobro" while it waits the 30 s or nothing can be pressed', () => {
     expect(textOf(action('arrived', null, new Date(Date.now() - 10_000)))).not.toContain(
       'Ir al cobro',
