@@ -11,6 +11,7 @@ import {
   uniqueAutoId,
   writeDocument,
 } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { NORTE, stubMapServices } from '../support/order-fixtures';
 import { placePin } from '../support/central-pin';
 import { plant } from '../support/plant-walk';
@@ -197,6 +198,7 @@ test('an order the customer made is cancelled by the central and the customer re
   actors,
 }, testInfo) => {
   const customer = await actors.open(PHONE);
+  const customerReads = await countFirestoreReads(customer.page);
   const account = await signInNewCustomer(customer.page, testInfo);
   const orderId = await sendOrder(customer.page);
   const office = await actors.openSeed('dispatcherA');
@@ -209,6 +211,7 @@ test('an order the customer made is cancelled by the central and the customer re
   await button(page, 'Cancelar pedido').click();
   await page.getByRole('radio', { name: 'Sin stock' }).click();
   await button(page, 'Cancelar pedido').click();
+  await untilListening(customerReads, `/orders/${orderId}`);
   await page
     .getByRole('group', { name: /¿Cancelar este pedido\?/ })
     .getByRole('button', { name: 'Cancelar pedido' })
