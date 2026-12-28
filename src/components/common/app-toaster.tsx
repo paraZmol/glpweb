@@ -3,7 +3,9 @@ import { useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { ROUTES } from '@/lib/routes';
 import { useIsDesktop } from '@/lib/use-media-query';
+import { useToastsKeepFocus } from './use-toasts-keep-focus';
 import { useToastsOffTheTabKey } from './use-toasts-off-the-tab-key';
+import { useToastsReach } from './use-toasts-reach';
 
 // Sonner reads its colours from these variables: every toast uses the tokens of the theme.
 const TOKENS = {
@@ -19,8 +21,12 @@ const ABOVE_BOTTOM_NAV = 'calc(var(--bottom-nav-height) + 0.75rem)';
 const BELOW_TOP_CHROME = 'calc(var(--top-inset) + 1rem)';
 /** On desktop the page header holds its main action on the right: the toast comes in below it. */
 const BELOW_PAGE_HEADER = 'calc(var(--top-inset) + 7rem)';
-/** On the driver's phone the top bar (3.5 rem) is covered whole, never half hidden by the toast. */
-const OVER_TOP_BAR = '0.5rem';
+/**
+ * On the driver's phone the top bar (3.5 rem) is covered whole, never half hidden by the toast,
+ * and the "Sin conexión" strip above it is left to be read (its measured height, one or two
+ * lines). `scroll-padding-top` in `index.css` counts the same.
+ */
+const OVER_TOP_BAR = 'calc(var(--offline-strip-height, 0px) + 0.5rem)';
 /** On the driver's desktop the toast stays over the map, past the 224 px side bar (14 rem). */
 const PAST_SIDE_BAR = 'calc(14rem + 2rem)';
 
@@ -40,6 +46,8 @@ export function AppToaster() {
   const isDesktop = useIsDesktop();
   const isDriver = isDriverScreen(useLocation().pathname);
   const ref = useToastsOffTheTabKey<HTMLElement>();
+  useToastsKeepFocus(ref);
+  useToastsReach(ref);
   const position = isDesktop
     ? isDriver
       ? 'bottom-left'
