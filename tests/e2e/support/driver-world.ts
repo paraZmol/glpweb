@@ -6,10 +6,13 @@ import type { Actor, Actors } from './actors';
 import { PHONE } from './actors';
 import { sendOrder, signInNewCustomer } from './customer-order';
 import { uniqueTag } from './emulator-admin';
+import { countFirestoreReads, type FirestoreReads, untilListening } from './firestore-reads';
 import { createTestDriver, signInStaff, staffActions } from './staff-actions';
 
 export interface DriverWorld {
   driver: Actor;
+  /** The listeners of the driver's page, for `untilListening` after it opens another screen. */
+  driverReads: FirestoreReads;
   customer: Actor;
   orderId: string;
   /** The driver's approved shift. */
@@ -22,12 +25,19 @@ export interface DriverWorld {
 export async function driverWorld(actors: Actors, testInfo: TestInfo): Promise<DriverWorld> {
   const { account, shiftId } = await createTestDriver(uniqueTag(testInfo), { p00: 6 });
   const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
   await signInStaff(driver.page, account);
+  // Before anybody else writes: the shift, the order in hand and the pending ones are listened to
+  // (the emulator can lose a write committed while a listener starts, see `untilListening`).
+  await untilListening(driverReads, `/shifts/${shiftId}`);
+  await untilListening(driverReads, '"onTheWay"');
+  await untilListening(driverReads, '"pending"');
   const customer = await actors.open(PHONE);
   await signInNewCustomer(customer.page, testInfo);
   const orderId = await sendOrder(customer.page);
   return {
     driver,
+    driverReads,
     customer,
     orderId,
     shiftId,
