@@ -220,7 +220,7 @@ test('on a small phone each step shows the order from its top, and the door butt
 test('on a small phone a long address still shows the door button and what it is for', async ({
   actors,
 }, testInfo) => {
-  const { door } = await atTheDoor(
+  const { page, door } = await atTheDoor(
     actors,
     testInfo,
     { width: 360, height: 640 },
@@ -234,6 +234,9 @@ test('on a small phone a long address still shows the door button and what it is
   await expect
     .poll(() => isInPlainView(door.getByText(/^Úsalo solo frente a la puerta/)))
     .toBe(true);
+  // And where it arrived: one line of the address, over the button.
+  const echo = page.locator('p[aria-hidden="true"]', { hasText: 'Jr. Los Inventados' });
+  await expect.poll(() => isInPlainView(echo)).toBe(true);
 });
 
 test('a reading 500 m wide and 2 km away must not replace a good point unasked', async ({

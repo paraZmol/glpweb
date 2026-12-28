@@ -13,6 +13,7 @@ import { DESKTOP_QUERY } from '@/lib/use-media-query';
 import { AddressBlock } from './address-block';
 import { CallCentral } from './call-central';
 import { CustomerBlock } from './customer-block';
+import { DoorSection } from './door-section';
 import { DriverPanel } from './driver-panel';
 import { InkTag } from './ink-tag';
 import { OrderLines } from './order-lines';
@@ -98,7 +99,7 @@ export function CurrentOrder(props: CurrentOrderProps) {
           <>
             {/* At the door its button comes first: under a long address it fell below the bar of
                 "Entregado" on a small phone. The address follows, right under what it is for. */}
-            {door && <section aria-label="Punto de la puerta">{door}</section>}
+            {door && <DoorSection addressLine={data.address.line} door={door} />}
             <section aria-label="Dirección">
               <AddressBlock address={data.address} savedPoint={savedPoint} />
             </section>
