@@ -442,6 +442,17 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
   libre (relleno inferior de 2 rem + 6,25 rem), así lo último sube por encima de ellos. Test normal
   en `role-walker-foco-repartidor.spec.ts` (mide contra los avisos: «Pausar jornada» en su cuenta
   atrás está desactivado y deja pasar el puntero).
+- ~~**BAJO** (RE, field-tester 2026-12-28, `fase-4/avisos-bajos`) — Cobro del repartidor en la
+  calle: con el texto del sistema al 125 % o una página de 560 px que el teclado deja en 260, los
+  7 rem fijos de arriba mientras hay avisos cortaban «No alcanza: faltan …» abajo; tras tocar un
+  aviso, «Ir al cobro» se perdía (los avisos devolvían el foco al monto y la barra se despegaba bajo
+  el dedo); sin conexión, los avisos tapaban la franja «Sin conexión»; a 360 px con el texto al
+  125 %, los nombres de la barra inferior se encimaban~~ **Arreglado 2026-12-28**: arriba queda
+  libre lo que mide la pila de avisos más 0,25 rem (nunca menos de 5,5 rem); tocar un aviso ya no
+  hace que devuelvan el foco al soltarlo (con Alt+T sí); los avisos entran 0,5 rem bajo la franja,
+  con su alto real (una o dos líneas), y el monto con su mensaje vuelve a la vista si eso lo tapa;
+  cada nombre de la barra inferior crece con el texto hasta lo que cabe en su celda y no más. Tests
+  normales en `tests/e2e/field/driver-payment-street.spec.ts`.
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en

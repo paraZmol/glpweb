@@ -175,7 +175,7 @@ test('360×640: Tab and Shift+Tab with three toasts leave nothing under them or 
   await expect(toasts(page)).toHaveCount(3);
 });
 
-// BAJO, open (2026-12-28): with the system text at 125 % the 7rem of the top is 140 px, more than
+// BAJO, fixed 2026-12-28: with the system text at 125 % the 7rem of the top is 140 px, more than
 // the toasts need, and the field with its line no longer fits over the bottom bar: "No alcanza"
 // is cut. Without toasts (5.5rem) the same phone shows both.
 test('360×640, text at 125 %: number pad and toasts, the amount and "No alcanza" stay in view', async ({
@@ -186,11 +186,10 @@ test('360×640, text at 125 %: number pad and toasts, the amount and "No alcanza
   await typeShortAmount(page, SHORT);
   await expect(amountField(page)).toBeFocused();
   expect(await isInPlainView(amountField(page))).toBe(true);
-  test.fail();
   expect(await isInPlainView(shortLine(page))).toBe(true);
 });
 
-// BAJO, open (2026-12-28): touching a toast after writing the amount makes the next press of "Ir
+// BAJO, fixed 2026-12-28: touching a toast after writing the amount makes the next press of "Ir
 // al cobro" get lost. On its mousedown the toasts give the focus back to the amount, the bar of
 // "Entregado" unpins and the finger comes up over something else: the click never reaches it.
 test('360×640: after touching a toast, "Ir al cobro" still goes to the amount', async ({
@@ -213,11 +212,10 @@ test('360×640: after touching a toast, "Ir al cobro" still goes to the amount',
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(amountField(page)).toBeFocused();
   await settle(page);
-  test.fail();
   expect(await isInPlainView(amountField(page))).toBe(true);
 });
 
-// BAJO, open (2026-12-28), older than this branch: on the driver's phone the toasts come in
+// BAJO, fixed 2026-12-28, older than this branch: on the driver's phone the toasts come in
 // 0.5 rem from the top, over the strip that says there is no connection.
 test('360×640: the "Sin conexión" strip is read while a toast is on screen', async ({
   actors,
@@ -228,11 +226,10 @@ test('360×640: the "Sin conexión" strip is read while a toast is on screen', a
   await expect(strip).toBeVisible();
   await settle(page);
   await expect(toasts(page)).toHaveCount(3);
-  test.fail();
   expect(await isInPlainView(strip)).toBe(true);
 });
 
-// BAJO, open (2026-12-28): a browser with its address bar (560 px of page) whose number pad
+// BAJO, fixed 2026-12-28: a browser with its address bar (560 px of page) whose number pad
 // leaves 260 px: with toasts, the 7rem of the top push "No alcanza" under the bottom bar. With
 // the 5.5rem of before, or without toasts, both fit.
 test('360×560 left in 260 by the pad, with toasts: the amount and "No alcanza" stay in view', async ({
@@ -246,11 +243,10 @@ test('360×560 left in 260 by the pad, with toasts: the amount and "No alcanza" 
   await page.setViewportSize({ width: 360, height: 260 });
   await settle(page);
   expect(await isInPlainView(amountField(page))).toBe(true);
-  test.fail();
   expect(await isInPlainView(shortLine(page))).toBe(true);
 });
 
-// BAJO, open (2026-12-28), older than this branch: with the text at 125 % the five names of the
+// BAJO, fixed 2026-12-28, older than this branch: with the text at 125 % the five names of the
 // driver's bottom bar run into each other at 360 px.
 test('360×640, text at 125 %: the names of the bottom bar do not run into each other', async ({
   actors,
@@ -273,6 +269,5 @@ test('360×640, text at 125 %: the names of the bottom bar do not run into each 
       return texts.slice(1).map((box, index) => box.left - (texts[index]?.right ?? 0));
     });
   await settle(page);
-  test.fail();
   expect(Math.min(...(await gaps()))).toBeGreaterThan(0);
 });
