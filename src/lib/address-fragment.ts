@@ -31,13 +31,26 @@ export function keepFragmentOnReload(hash: string): () => void {
   };
 }
 
-/** `location.reload()`, with the fragment kept by `keepFragmentOnReload` back in the address. */
+/**
+ * The fragment a reload would put back right now. For a reload that comes later, after the page
+ * that holds it may have gone (a session lost in another tab: the guard takes the page down while
+ * the sign-in screen is still downloading, and the address has no fragment yet).
+ */
+export function heldFragment(): string {
+  return fragmentForReload;
+}
+
+/**
+ * `location.reload()`, with the fragment kept by `keepFragmentOnReload` (or `fragment`, read
+ * earlier with `heldFragment`) back in the address.
+ */
 export function reloadKeepingFragment(
   bar: AddressBar & { location: Pick<Location, 'reload'> } = window,
+  fragment: string = fragmentForReload,
 ): void {
-  if (fragmentForReload !== '' && bar.location.hash === '') {
+  if (fragment !== '' && bar.location.hash === '') {
     const { pathname, search } = bar.location;
-    bar.history.replaceState(bar.history.state, '', pathname + search + fragmentForReload);
+    bar.history.replaceState(bar.history.state, '', pathname + search + fragment);
   }
   bar.location.reload();
 }
