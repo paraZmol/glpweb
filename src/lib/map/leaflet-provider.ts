@@ -21,6 +21,15 @@ const pinIcon = L.divIcon({
   iconAnchor: [16, 41],
 });
 
+/**
+ * Calls off the zoom the wheel left waiting for its debounce. Neither disable() nor remove()
+ * clears that timer, and Leaflet 1.9 has no public way to: its handler keeps it in `_timer`.
+ */
+function cancelPendingWheelZoom(map: L.Map) {
+  const wheel = map.scrollWheelZoom as unknown as { _timer?: ReturnType<typeof setTimeout> };
+  clearTimeout(wheel._timer);
+}
+
 export const leafletProvider: MapProvider = {
   mountPinMap({ container, center, zoom, pin, onPick, onTilesFailed, pinLabel }) {
     const map = L.map(container, { center: [center.lat, center.lng], zoom, maxZoom: MAX_ZOOM });
@@ -51,9 +60,10 @@ export const leafletProvider: MapProvider = {
       report(event.latlng);
     });
 
-    // A zoom animation (the wheel, a pinch) ends on a 250 ms timer that Leaflet does not cancel
-    // on remove(): removed mid-zoom, that timer reads the panes already gone and throws
-    // "_leaflet_pos". So a map removed while zooming is removed once that zoom ends.
+    // Two Leaflet timers outlive remove() and, run on a removed map, read the panes already gone
+    // and throw "_leaflet_pos": the wheel zooms 40 ms after its last turn (wheelDebounceTime), and
+    // a zoom animation (the wheel, a pinch) ends 250 ms after it starts. So the wheel's pending
+    // zoom is called off, and a map removed while zooming is removed once that zoom ends.
     let isZooming = false;
     map.on('zoomanim', () => (isZooming = true));
     map.on('zoomend', () => (isZooming = false));
@@ -69,6 +79,7 @@ export const leafletProvider: MapProvider = {
         map.setView([point.lat, point.lng], Math.max(map.getZoom(), PIN_ZOOM));
       },
       destroy() {
+        cancelPendingWheelZoom(map);
         map.stop();
         if (isZooming) map.once('zoomend', () => map.remove());
         else map.remove();
