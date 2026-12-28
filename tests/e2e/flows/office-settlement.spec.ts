@@ -8,9 +8,11 @@ import {
   uniqueTag,
   writeDocument,
 } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import type { OwnDistributor } from '../support/own-distributor';
 import { customerOf, ownShop, sendOrderTo, staffOf } from '../support/own-shop-orders';
 import { DENIED, directRead, openAs, plant, tokenOf } from '../support/plant-walk';
+import { signInAs } from '../support/sign-in';
 import { staffActions } from '../support/staff-actions';
 
 test.skip(
@@ -173,7 +175,9 @@ test('the dispatcher pauses a driver (saying what it costs) and resumes it: the 
   const shiftId = await shiftOf(shop, 'reparto', 'approved');
   const name = shop.person('reparto').displayName;
   const central = await openAs(actors, shop, 'central', DESKTOP);
-  const driver = await openAs(actors, shop, 'reparto', PHONE);
+  const driver = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(driver.page);
+  await signInAs(driver.page, shop.person('reparto'), '/reparto');
   await expect(button(driver.page, 'Pausar jornada')).toBeVisible();
   await central.page.goto('/central/jornadas');
 
@@ -185,6 +189,7 @@ test('the dispatcher pauses a driver (saying what it costs) and resumes it: the 
       `${name} dejará de recibir pedidos nuevos hasta que se reanude. Termina el pedido que lleva.`,
     ),
   ).toBeVisible();
+  await untilListening(driverReads, `/shifts/${shiftId}`);
   await button(central.page, 'Pausar jornada').click();
   await expect(button(central.page, `Reanudar a ${name}`)).toBeVisible();
   expect(await readDocument(`distributors/${shop.id}/shifts/${shiftId}`)).toMatchObject({

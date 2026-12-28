@@ -16,6 +16,7 @@ import {
   uniqueTag,
   writeDocument,
 } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
 import { saveAddress, stubMapServices } from '../support/order-fixtures';
 import { signInAs } from '../support/sign-in';
 import { ownDistributor } from '../support/own-distributor';
@@ -393,7 +394,9 @@ test('a driver on the street with nothing in hand reloads, or comes back to the 
 }, testInfo) => {
   const shop = await ownShop(testInfo);
   await approveShiftOf(shop, 'uno');
-  const { page } = await staffOf(actors, shop, 'uno', '/reparto');
+  const { page } = await actors.open(PHONE);
+  const driverReads = await countFirestoreReads(page);
+  await signInAs(page, shop.person('uno'), '/reparto');
   await expect(noOrders(page)).toBeVisible();
   // The first reload is the one that finds the empty list in the local cache.
   await freezeScreen(page);
@@ -404,7 +407,9 @@ test('a driver on the street with nothing in hand reloads, or comes back to the 
   await lookAway(page, 'hidden');
   await lookAway(page, 'visible');
 
-  // And it is alive, not only painted: an order of the shop shows up by itself.
+  // And it is alive, not only painted: an order of the shop shows up by itself. The text above
+  // stayed from before looking away, so the new listener on the pending orders is waited for.
+  await untilListening(driverReads, '"pending"');
   const { actor: customer } = await customerOf(actors, shop, testInfo);
   await sendOrderTo(customer.page, shop);
   await expect(pendingCards(page)).toHaveCount(1);
