@@ -38,7 +38,7 @@ export function BottomNav({ items, isRoomy }: { items: NavItem[]; isRoomy: boole
     >
       <ul className="grid auto-cols-fr grid-flow-col">
         {items.map((item) => (
-          <li key={item.to}>
+          <li key={item.to} className="@container">
             {item.more ? (
               <MoreMenu
                 item={item}
