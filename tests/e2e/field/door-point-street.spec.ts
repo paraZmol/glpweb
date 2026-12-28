@@ -229,8 +229,7 @@ test('on a small phone a long address still shows the door button and what it is
       reference: 'Frente al parque, al lado de la bodega con la puerta verde',
     },
   );
-  // Also in main: the address, its reference and «Cómo llegar» fill the screen above the bar.
-  test.fail(true, 'a long address leaves the door button under the bar of «Entregado»');
+  // Fixed 2026-12-28: at the door its button and what it is for come before the address.
   await expect.poll(() => isInPlainView(door.getByRole('button', { name: BUTTON }))).toBe(true);
   await expect
     .poll(() => isInPlainView(door.getByText(/^Úsalo solo frente a la puerta/)))

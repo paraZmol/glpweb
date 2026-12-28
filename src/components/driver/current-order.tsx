@@ -26,7 +26,7 @@ type CurrentOrderProps = {
   action: ReactNode;
   /** The point saved at this door in the book of customers (phone orders only, PLAN 4.9). */
   savedPoint?: GeoPoint | null;
-  /** "Estoy en la puerta: guardar este punto", when it is offered (`DoorPoint`). */
+  /** "Estoy en la puerta: guardar este punto", when it is offered (`DoorPoint`): first of all. */
   door?: ReactNode;
   /** The order was just accepted on this screen: its step takes the focus the list let go of. */
   takesFocus?: boolean;
@@ -96,8 +96,11 @@ export function CurrentOrder(props: CurrentOrderProps) {
           />
         ) : data ? (
           <>
+            {/* At the door its button comes first: under a long address it fell below the bar of
+                "Entregado" on a small phone. The address follows, right under what it is for. */}
+            {door && <section aria-label="Punto de la puerta">{door}</section>}
             <section aria-label="Dirección">
-              <AddressBlock address={data.address} savedPoint={savedPoint} door={door} />
+              <AddressBlock address={data.address} savedPoint={savedPoint} />
             </section>
             <section aria-label="Cliente">
               <h2 className={SECTION_TITLE}>Cliente</h2>
