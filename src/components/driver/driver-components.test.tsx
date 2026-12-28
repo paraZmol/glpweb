@@ -97,7 +97,7 @@ describe('what the driver reads of the order it carries', () => {
     const near = { lat: CONTACT.address.point.lat + 0.00005, lng: CONTACT.address.point.lng };
     const withSaved = (savedPoint: typeof away | null) =>
       textOf(html(<AddressBlock address={CONTACT.address} savedPoint={savedPoint} />));
-    expect(withSaved(away)).toContain('Cómo llegar al punto guardado');
+    expect(withSaved(away)).toContain('Ir al punto guardado');
     expect(withSaved(near)).not.toContain('punto guardado');
     expect(withSaved(null)).not.toContain('punto guardado');
   });

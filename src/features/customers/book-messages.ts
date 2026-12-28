@@ -96,7 +96,7 @@ export const DOOR_COPY = {
   leftWhileLocating: 'El punto de la puerta no se guardó: la ubicación llegó tarde.',
   saved: (distributor: string) =>
     `Punto guardado. ${distributor} lo usará para sus próximas entregas.`,
-  savedLink: 'Cómo llegar al punto guardado',
+  savedLink: 'Ir al punto guardado',
 } as const;
 
 const GPS_MESSAGES: Record<GeolocationFailureReason, string> = {
