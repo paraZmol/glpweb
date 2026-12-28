@@ -228,6 +228,24 @@ describe('DeliveryAction', () => {
     expect(markup).toMatch(/aria-describedby="[^"]+"/);
   });
 
+  // ux-reviewer (2026-12-28): at 360 px the payment sits screens above the bar of "Entregado".
+  it('turns the missing payment into "Ir al cobro", the reason still describing "Entregado"', () => {
+    const markup = action('arrived');
+    expect(markup).toMatch(/<button[^>]*aria-labelledby="[^"]+"[^>]*>[^]*Ir al cobro/);
+    const hint = /<span id="([^"]+)"[^>]*>Elige cómo pagó para entregar<\/span>/.exec(markup);
+    expect(hint).not.toBeNull();
+    expect(markup).toMatch(new RegExp(`aria-describedby="${hint?.[1]}"[^>]*>[^]*Entregado`));
+  });
+
+  it('offers no "Ir al cobro" while it waits the 30 s or nothing can be pressed', () => {
+    expect(textOf(action('arrived', null, new Date(Date.now() - 10_000)))).not.toContain(
+      'Ir al cobro',
+    );
+    expect(textOf(action('arrived', 'Sin conexión: no se puede marcar todavía'))).not.toContain(
+      'Ir al cobro',
+    );
+  });
+
   it('writes no hint on the steps that need no payment', () => {
     expect(textOf(action('assigned'))).not.toContain('Elige cómo pagó');
   });

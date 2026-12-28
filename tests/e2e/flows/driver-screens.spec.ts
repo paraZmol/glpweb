@@ -138,6 +138,11 @@ test('a driver opens a shift, the office approves it, the driver takes an order,
   await backdateArrivalAsAdmin(NORTE.id, orderId);
   const deliver = page.getByRole('button', { name: `Entregado · ${TOTAL}` });
   await expect(deliver).toBeDisabled();
+  // ux-reviewer (2026-12-28): what is missing leads to the payment, the keyboard on its first control.
+  await page.getByRole('button', { name: 'Ir al cobro' }).click();
+  const payment = page.getByRole('region', { name: 'Cobro' });
+  await expect(payment.getByRole('radio').first()).toBeFocused();
+  await expect(payment.getByText(`¿Cómo pagó ${TOTAL}?`)).toBeInViewport();
   await page.getByRole('radio', { name: 'Efectivo' }).click();
   // Nothing is filled in beforehand, and an amount that falls short does not enable the button.
   await expect(page.getByLabel('¿Con cuánto pagó?')).toHaveValue('');
