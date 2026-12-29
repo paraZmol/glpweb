@@ -21,6 +21,7 @@ export function CallCentral({ phone, label = 'Llamar a la central', className }:
       className={buttonClassName({
         variant: 'line',
         size: 'lg',
+        wraps: true,
         className: cn('h-14 rounded-lg border-2 border-foreground inset-ring-0', className),
       })}
     >

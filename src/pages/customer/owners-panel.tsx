@@ -28,7 +28,7 @@ export function OwnersPanel({ availability }: { availability: FoundingAvailabili
         Regístrala con esta misma cuenta: tu página, tu color y tu enlace. Aparece en el buscador
         cuando Hornilla revisa sus datos. Los primeros 30 días son de prueba, gratis y sin tarjeta.
       </p>
-      <ButtonLink to={ROUTES.newDistributor} variant="soft" className="mt-5">
+      <ButtonLink to={ROUTES.newDistributor} variant="soft" className="mt-5" wraps>
         Registrar mi distribuidora
         <ArrowRight aria-hidden="true" strokeWidth={ICON_STROKE} />
       </ButtonLink>

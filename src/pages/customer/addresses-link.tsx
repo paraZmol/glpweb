@@ -12,7 +12,7 @@ export function AddressesLink() {
       <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">
         Dónde recibes tu gas, con su punto en el mapa. Guarda hasta 10.
       </p>
-      <ButtonLink to={ROUTES.customerAddresses} variant="soft" className="mt-4">
+      <ButtonLink to={ROUTES.customerAddresses} variant="soft" className="mt-4" wraps>
         Ver mis direcciones
         <ArrowRight aria-hidden="true" strokeWidth={ICON_STROKE} />
       </ButtonLink>

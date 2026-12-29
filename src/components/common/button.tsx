@@ -41,13 +41,41 @@ const SIZES = {
   lg: 'h-14 gap-2 px-7 text-[1.1875rem]',
 } as const;
 
+// A long label at a large system text takes two lines and the button grows, never past the
+// screen. It wins over a height of the caller: the height becomes the least one.
+const WRAPS = {
+  sm: 'h-auto min-h-10 py-2',
+  md: 'h-auto min-h-12 py-2.5',
+  lg: 'h-auto min-h-14 py-3',
+} as const;
+const wrapsFor = (size: ButtonSize, wraps: boolean) =>
+  wraps && cn('text-balance whitespace-normal', WRAPS[size]);
+
 export type ButtonVariant = keyof typeof VARIANTS;
 export type ButtonSize = keyof typeof SIZES;
 
-type Look = { variant?: ButtonVariant; size?: ButtonSize; className?: string };
+type Look = {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+  /** The label may take two lines (a long one, read at a large system text). */
+  wraps?: boolean;
+};
 
-export function buttonClassName({ variant = 'primary', size = 'md', className }: Look = {}) {
-  return cn(buttonVariants(), BASE, VARIANTS[variant], SIZES[size], className);
+export function buttonClassName({
+  variant = 'primary',
+  size = 'md',
+  className,
+  wraps = false,
+}: Look = {}) {
+  return cn(
+    buttonVariants(),
+    BASE,
+    VARIANTS[variant],
+    SIZES[size],
+    className,
+    wrapsFor(size, wraps),
+  );
 }
 
 type ButtonProps = Omit<ComponentProps<typeof UiButton>, 'variant' | 'size' | 'className'> &
@@ -64,6 +92,7 @@ export function Button({
   className,
   loading = false,
   loadingLabel = 'Procesando…',
+  wraps = false,
   disabled,
   focusableWhenDisabled = false,
   children,
@@ -84,6 +113,7 @@ export function Button({
         // double click must not fall through to the text behind and select it.
         loading && 'select-none data-disabled:pointer-events-auto data-disabled:opacity-100',
         className,
+        wrapsFor(size ?? 'md', wraps),
       )}
     >
       <span className={cn('inline-flex items-center gap-[inherit]', loading && 'invisible')}>
@@ -102,6 +132,6 @@ export function Button({
 type ButtonLinkProps = Omit<ComponentProps<typeof Link>, 'className'> & Look;
 
 /** A navigation that looks like a button. It is a link: it opens in a new tab, has a URL. */
-export function ButtonLink({ variant, size, className, ...props }: ButtonLinkProps) {
-  return <Link {...props} className={buttonClassName({ variant, size, className })} />;
+export function ButtonLink({ variant, size, className, wraps, ...props }: ButtonLinkProps) {
+  return <Link {...props} className={buttonClassName({ variant, size, className, wraps })} />;
 }

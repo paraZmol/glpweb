@@ -120,6 +120,7 @@ export function PastSettlements(props: PastSettlementsProps) {
           variant="line"
           size="lg"
           className={`${DRIVER_SECONDARY} self-start`}
+          wraps
           onClick={() => setOpen(true)}
         >
           <ChevronDown aria-hidden="true" />
