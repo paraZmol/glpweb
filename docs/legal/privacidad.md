@@ -361,7 +361,7 @@ Acceso, rectificación, cancelación y oposición.
   para cambiar el nombre o el celular de contacto que diste al registrarla, escribe a [correo de
   contacto].
 - **Copia de tus datos desde la aplicación.** En "Tu cuenta", "Descargar mis datos" guarda en tu
-  dispositivo un archivo (`hornilla-mis-datos-AAAA-MM-DD.json`, en formato JSON, que se abre con
+  dispositivo un archivo (hornilla-mis-datos-AAAA-MM-DD.json, en formato JSON, que se abre con
   cualquier editor de texto) con lo que tu cuenta puede leer sobre ti: lo que guarda de tu cuenta
   de Google el servicio de inicio de sesión (correo, si está confirmado, nombre, la dirección de la
   foto, la forma de ingreso y las fechas de alta y del último ingreso); tu perfil; tus direcciones
