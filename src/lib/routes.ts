@@ -172,6 +172,17 @@ export function withFragment(path: string, hash: string): string {
   return `${path}${hash.startsWith('#') ? hash : `#${hash}`}`;
 }
 
+/**
+ * Whether an address is `target` itself or the sign-in on its way to `target` (`?desde=`). What
+ * a fragment held for `target` may be put back on; any other page must not show it.
+ */
+export function leadsTo(target: string, at: Pick<Location, 'pathname' | 'search'>): boolean {
+  if (at.pathname === target) return true;
+  if (at.pathname !== ROUTES.signIn) return false;
+  const after = safeReturnPath(new URLSearchParams(at.search).get(RETURN_PARAM));
+  return after?.split(/[?#]/)[0] === target;
+}
+
 /** Path of the "crear cuenta" screen that remembers where the visitor was going (PLAN 2.11). */
 export function registerPathFrom(from: string | null | undefined): string {
   const target = safeReturnPath(from);

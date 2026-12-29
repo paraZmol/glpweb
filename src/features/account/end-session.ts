@@ -5,8 +5,13 @@ import {
   wipeLocalSessionData,
   withdrawLocalWipePromise,
 } from '../../data/session-data';
-import { reloadKeepingFragment } from '../../lib/address-fragment';
+import {
+  heldFragment,
+  reloadKeepingFragment,
+  reloadKeepingFragmentFor,
+} from '../../lib/address-fragment';
 import { forgetLastLocation } from '../../lib/last-location';
+import { ROUTES } from '../../lib/routes';
 import { forgetRememberedDistributors } from '../tenancy/selection-storage';
 
 /** How long a sign-out waits for changes made without a connection to reach the server. */
@@ -93,7 +98,10 @@ export function restartApp(path?: string): void {
 export function handleSessionLost(): void {
   if (isEnding || typeof window === 'undefined') return;
   isEnding = true;
+  // Read before the screens hear of it: /unirme goes as soon as its guard sees no session, and
+  // with it the invitation it holds, while the address still lacks the code (rg, 2026-12-28).
+  const fragment = heldFragment();
   void clearLocalSessionData()
     .catch(() => {})
-    .finally(() => restartApp());
+    .finally(() => reloadKeepingFragmentFor(ROUTES.join, fragment));
 }
