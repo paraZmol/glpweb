@@ -1,4 +1,3 @@
-import { OfflineError } from '../../domain/tenancy/errors';
 import {
   hasMembershipIn,
   sortMemberships,
@@ -12,41 +11,26 @@ export interface MembershipSources {
   confirmOnServer: (distributorId: string, uid: string) => Promise<Member | null>;
 }
 
-export interface LoadedMemberships {
-  memberships: Member[];
-  /**
-   * True when nothing is left to confirm: the read brought the expected membership, the server
-   * answered for it, or none was expected. False only when the confirmation could not reach the
-   * server, so that the next read tries again.
-   */
-  isSettled: boolean;
-}
-
 /**
  * The read, plus the membership in `expectedDistributorId` confirmed on the server when the read
  * lacks it: with the cache shared between tabs, the read can come back without a membership
- * created a moment ago, as if the server had said so (see `readMyMembershipOnServer`). Without a
- * connection (or past its deadline) the confirmation gives up and the read stands as it came.
+ * created a moment ago, as if the server had said so (see `readMyMembershipOnServer`).
+ * When the confirmation cannot reach the server (`OfflineError`, also past its deadline) that
+ * failure is thrown: the list read is known to lack the account's new role, and shown as it
+ * came the panel would answer "not for your account" until reloading. The screen offers
+ * "Reintentar" instead (role-walker, 2026-12-29).
  */
 export async function loadMemberships(
   uid: string,
   expectedDistributorId: string | null,
   sources: MembershipSources,
-): Promise<LoadedMemberships> {
+): Promise<Member[]> {
   const read = await sources.list(uid);
   if (expectedDistributorId === null || hasMembershipIn(read, expectedDistributorId)) {
-    return { memberships: sortMemberships(read), isSettled: true };
+    return sortMemberships(read);
   }
-  try {
-    const confirmed = await sources.confirmOnServer(expectedDistributorId, uid);
-    return {
-      memberships: sortMemberships(withConfirmedMembership(read, confirmed)),
-      isSettled: true,
-    };
-  } catch (error) {
-    if (!(error instanceof OfflineError)) throw error;
-    return { memberships: sortMemberships(read), isSettled: false };
-  }
+  const confirmed = await sources.confirmOnServer(expectedDistributorId, uid);
+  return sortMemberships(withConfirmedMembership(read, confirmed));
 }
 
 /** What to confirm on the server, for whom: the account may change under the open app. */
@@ -63,9 +47,9 @@ export interface MembershipLoader {
 }
 
 /**
- * Keeps the membership a screen said to expect (after joining or founding) for the next load
- * only: once that load settles it, later reloads read as usual, with no extra read. One that
- * could not reach the server keeps it, so that "Reintentar" confirms it.
+ * Keeps the membership a screen said to expect (after joining or founding) until a load settles
+ * it (the read brought it or the server answered): later reloads read as usual, with no extra
+ * read. A load that fails keeps it, so that "Reintentar" confirms it.
  */
 export function membershipLoader(sources: MembershipSources): MembershipLoader {
   let expected: Expected | null = null;
@@ -76,10 +60,10 @@ export function membershipLoader(sources: MembershipSources): MembershipLoader {
     load: async (uid) => {
       const asked = expected;
       const distributorId = asked?.uid === uid ? asked.distributorId : null;
-      const loaded = await loadMemberships(uid, distributorId, sources);
+      const memberships = await loadMemberships(uid, distributorId, sources);
       // Asked anew while this load ran: that one is still to be settled.
-      if (loaded.isSettled && expected === asked) expected = null;
-      return loaded.memberships;
+      if (expected === asked) expected = null;
+      return memberships;
     },
   };
 }
