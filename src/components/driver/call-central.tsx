@@ -22,7 +22,7 @@ export function CallCentral({ phone, label = 'Llamar a la central', className }:
         variant: 'line',
         size: 'lg',
         wraps: true,
-        className: cn('h-14 rounded-lg border-2 border-foreground inset-ring-0', className),
+        className: cn('h-14 rounded-lg border-2 border-foreground px-4 inset-ring-0', className),
       })}
     >
       <Phone aria-hidden="true" strokeWidth={ICON_STROKE} />

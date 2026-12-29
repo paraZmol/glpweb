@@ -49,7 +49,7 @@ const WRAPS = {
   lg: 'h-auto min-h-14 py-3',
 } as const;
 const wrapsFor = (size: ButtonSize, wraps: boolean) =>
-  wraps && cn('text-balance whitespace-normal', WRAPS[size]);
+  wraps && cn('text-center text-balance whitespace-normal', WRAPS[size]);
 
 export type ButtonVariant = keyof typeof VARIANTS;
 export type ButtonSize = keyof typeof SIZES;
