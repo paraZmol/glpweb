@@ -58,7 +58,8 @@ export function MyDataPanel({ uid }: { uid: string }) {
         </h2>
         <p className="mt-1.5 text-muted-foreground">
           Un archivo con tu perfil, tus direcciones, tus pedidos y, si trabajas en una
-          distribuidora, tus jornadas. Lo que no trae lo pides como indica la{' '}
+          distribuidora, tus jornadas. Se arma en este dispositivo, no se envía a nadie y puedes
+          descargarlo una vez al día. Lo que no trae lo pides como indica la{' '}
           <TextLink to={ROUTES.privacy}>Política de privacidad</TextLink>.
         </p>
         <Button

@@ -33,6 +33,8 @@ export const NOT_INCLUDED: readonly string[] = [
   'Las notas que escribiste en la bitácora de los pedidos como personal de una distribuidora.',
   'Las jornadas, liquidaciones y ajustes de stock de las distribuidoras donde ya no tienes ese rol.',
   'Las cifras de tus entregas en los resúmenes diarios de una distribuidora.',
+  'Los pedidos por teléfono y las fichas de la libreta de clientes anotados con tu celular, que no están unidos a tu cuenta.',
+  'Las calificaciones que recibieron tus entregas como repartidor.',
 ];
 
 /** How to ask for what the file leaves out. */
