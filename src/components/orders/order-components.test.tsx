@@ -391,6 +391,11 @@ describe('refreshing the follow-up', () => {
     expect(online).not.toContain('Sin conexión');
     expect(offline).toContain('Sin conexión: mostrando lo último que vimos');
   });
+
+  it('marks its offline words as an echo of the strip, which hides them while it is up', () => {
+    const markup = html(<RefreshLine seenAt={AT} isOffline onReload={() => {}} />);
+    expect(markup).toMatch(/data-offline-echo=""[^>]*>Sin conexión: mostrando lo último que vimos/);
+  });
 });
 
 describe('an order whose distributor stopped being listed', () => {

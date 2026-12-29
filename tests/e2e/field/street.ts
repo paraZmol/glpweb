@@ -17,7 +17,8 @@ import {
 } from '../support/own-shop-orders';
 
 export const OFFLINE_NOW = 'Sin conexión: no se puede marcar todavía';
-export const SEEN_OFFLINE = 'Sin conexión: mostrando lo último que vimos';
+/** Offline the strip says the screen is an old copy; the screen's own line steps aside. */
+export const SEEN_OFFLINE = 'Sin conexión. Mostrando lo último que se guardó.';
 /** What a Firestore transaction (batchGet + commit) and a plain write look like on the wire. */
 export const FIRESTORE_WRITES =
   /google\.firestore\.v1\.Firestore\/Write\/|documents:(batchGet|commit)/;

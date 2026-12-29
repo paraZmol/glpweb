@@ -11,6 +11,8 @@ const DRIVER_TOUCH = [
   'in-data-[ambient=driver]:bg-card in-data-[ambient=driver]:inset-ring-2 in-data-[ambient=driver]:inset-ring-foreground',
 ].join(' ');
 
+// Said only where the strip "Sin conexión" is not up (a read that failed with the device online):
+// with it, `data-offline-echo` steps aside (index.css) and the phrase is said once.
 const OFFLINE_SEEN = 'Sin conexión: mostrando lo último que vimos';
 
 type RefreshLineProps = {
@@ -59,7 +61,9 @@ export function RefreshLine({
         )}
         {isOffline && (
           <span className="block font-semibold text-foreground">
-            {OFFLINE_SEEN}
+            <span data-offline-echo="" className="block">
+              {OFFLINE_SEEN}
+            </span>
             {offlineHint && <span className="block font-normal">{offlineHint}</span>}
           </span>
         )}
