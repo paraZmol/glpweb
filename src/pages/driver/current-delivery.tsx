@@ -15,6 +15,7 @@ import {
   isDeliveryWaitError,
   isStaleDeliveryError,
 } from '@/features/orders/driver-messages';
+import { tellDelivered } from '@/features/orders/delivery-notice';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
 import { useLastReady } from '@/lib/use-last-ready';
@@ -95,7 +96,7 @@ export function CurrentDelivery({
   const deliver = (payment: Payment) =>
     attempt(
       () => deliverOrder(distributor.id, order, actor, payment),
-      () => toast.success(`Entregado. Cobraste ${formatMoney(order.totalCents, order.currency)}.`),
+      () => tellDelivered(`Entregado. Cobraste ${formatMoney(order.totalCents, order.currency)}.`),
     );
 
   return (

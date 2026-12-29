@@ -4,6 +4,7 @@ import type { Order } from '../../domain/orders/order';
 import type { Load, Shift } from '../../domain/shifts/shift';
 import { armSound, signalAttention } from '../../lib/attention';
 import type { AsyncResource } from '../../lib/use-async-resource';
+import { afterDeliveryNotice } from '../orders/delivery-notice';
 import {
   ASSIGNED_TEXT,
   arrivedOrdersText,
@@ -55,15 +56,19 @@ interface ArrivalsOptions<T> {
   /** What the notice says; null when the screen already says it another way. */
   text: ((count: number) => string) | null;
   toastId: string;
+  /** When the text may show; by default at once (the sound never waits). */
+  when?: (tell: () => void) => void;
 }
 
+const atOnce = (tell: () => void) => tell();
+
 function useArrivals<T extends { id: string }>(options: ArrivalsOptions<T>): void {
-  const { resource, distributorId, isNews, text, toastId } = options;
+  const { resource, distributorId, isNews, text, toastId, when = atOnce } = options;
   useConfirmedAnswers<T[], ReadonlySet<string>>(resource, distributorId, (before, items) => {
     const { seen, count } = spotNews(before, items, isNews);
     if (count > 0) {
       signalAttention();
-      if (text) toast(text(count), { id: toastId });
+      if (text) when(() => toast(text(count), { id: toastId }));
     }
     return seen;
   });
@@ -84,6 +89,8 @@ export function usePendingOrderNotice(options: {
     isNews: (order) => isOfferNews(order, uid, { canAccept, approvedLoad }),
     text: arrivedOrdersText,
     toastId: TOAST_ID.orders,
+    // The receipt of the order just delivered stays: the new card is on the list already.
+    when: afterDeliveryNotice,
   });
 }
 
