@@ -400,7 +400,7 @@ Estimación: una persona con Claude, ~25 h/semana.
 - [ ] 10.1 Auditoría completa (todos los agentes), corregir CRÍTICO/ALTO
 - [ ] 10.2 Revisión por un profesional de `docs/legal/` (responsabilidad por promociones de las distribuidoras, frase sobre unidades, datos personales y ubicación, Libro de Reclamaciones), razón social y datos de contacto; datos de demostración
 - [ ] 10.2b Antes de abrir al público: términos 1.0 revisados y reaceptación de todos; "Eliminar mi cuenta", cambio de correo y descarga de mis datos dentro de la app; Libro de Reclamaciones de Hornilla obligatorio (Ley 32495, art. 150-151): enlace visible en el pie de toda la aplicación, también sin sesión, antes de abrir al público o de empezar la fase 4, lo que llegue primero (confirmar con el abogado, preguntas 58–59); reaceptación de los términos en nombre de la distribuidora cuando cambien sus obligaciones (pregunta 61); comprobación de que cada distribuidora está autorizada para vender GLP, según indique el profesional
-  - [ ] 10.2b-a «Descargar mis datos» desde «Tu cuenta» (`/cuenta`), para cualquier rol: un JSON que arma el navegador con lo que las reglas ya dejan leer a la persona, sin Cloud Functions (ver §11, 2026-12-29)
+  - [x] 10.2b-a (2026-12-29) «Descargar mis datos» desde «Tu cuenta» (`/cuenta`), para cualquier rol: un JSON que arma el navegador con lo que las reglas ya dejan leer a la persona, sin Cloud Functions (ver §11, 2026-12-29)
 - [ ] 10.3 Dominio propio (opcional, único costo posible)
 
 ### Fase 11 — APK con Capacitor (opcional)
