@@ -4,7 +4,6 @@
 import { expect, type Page } from '@playwright/test';
 import { DESKTOP, PHONE, runOncePerActorDevices, test } from '../support/actors';
 import { placePin } from '../support/central-pin';
-import { isInPlainView } from '../support/in-plain-view';
 import { stubMapServices } from '../support/order-fixtures';
 import { approveShiftOf, ownShop } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
@@ -26,9 +25,9 @@ const isScrollStill = (page: Page) =>
     return window.scrollY === before;
   });
 
-// Open (BAJO): on the desktop the toast sits over the bottom of the left column. The room the
-// page keeps free only helps what can still be scrolled up: the last controls of the page cannot,
-// so "Pausar jornada" is reached with Tab while the toast lies over it, until the toast leaves.
+// Fixed 2026-12-28 (BAJO): on the desktop the toast sits over the bottom of the left column. The
+// page of the driver now ends with the height of the toasts free, so the last controls ("Pausar
+// jornada", "Terminar jornada") scroll up from under it like the rest.
 test('1440×900: what Tab reaches at the end of the page is not under the toast of the step', async ({
   actors,
 }, testInfo) => {
@@ -64,7 +63,13 @@ test('1440×900: what Tab reaches at the end of the page is not under the toast 
   await tabTo(page, pause);
   await expect.poll(() => isScrollStill(page)).toBe(true);
   await expect(toast).toBeVisible();
-  // Only this check is the known gap: a setup that breaks still fails the test.
-  test.fail(true, 'the toast lies over the last controls of the page: no room left to scroll');
-  expect(await isInPlainView(pause)).toBe(true);
+  // Measured, not hit: during its countdown "Pausar jornada" is disabled and lets the pointer
+  // through, so what lies at its middle is the row around it, toast or not.
+  const pauseBox = await pause.boundingBox();
+  const toastTops = await page
+    .locator('[data-sonner-toast]')
+    .evaluateAll((toasts) => toasts.map((each) => each.getBoundingClientRect().top));
+  expect(pauseBox).not.toBeNull();
+  expect(pauseBox!.y).toBeGreaterThanOrEqual(0);
+  expect(pauseBox!.y + pauseBox!.height).toBeLessThanOrEqual(Math.min(...toastTops));
 });

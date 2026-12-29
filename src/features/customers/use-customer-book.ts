@@ -54,7 +54,7 @@ export function useCustomerCards(d: string | null): ReloadableResource<CustomerC
 /**
  * The card of the phone being typed, or null: read only once the text is a whole mobile, so
  * typing does not cost a read per key. For the phone order (fill in the form) and for the driver
- * (the phone of the order it carries: "Cómo llegar al punto guardado"). Cost: 1 read, plus 1 by
+ * (the phone of the order it carries: "Ir al punto guardado"). Cost: 1 read, plus 1 by
  * the rules for the office and 5 for a driver.
  */
 export function useCustomerCard(

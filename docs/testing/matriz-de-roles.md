@@ -229,7 +229,7 @@ otra vía para instalar).
 | Libreta de clientes (4.9, 2026-12-21): ver la pestaña «Libreta» de `/central/pedidos` (fichas de la más reciente a la más antigua, hasta 50, con «Con punto»/«Sin punto»; buscar por celular: nueve dígitos buscan en toda la libreta, menos filtran la lista; una ficha sin pedidos hace más de un año sale marcada con «Si ya no te pide, bórrala.») | — | — | — | no ve | no ve (no ve la ruta) | ve | ve | ve la de B, nada de A | ve bajo el aviso, cada ficha con «Ver» | no ve (403; las reglas rechazan) |
 | Libreta: crear una ficha (desde «No hay ficha para …» de la búsqueda), editarla (nombre, dirección, referencia, pin con búsqueda o mapa, sin «Usar mi ubicación») y borrarla con pregunta («¿Borrar a … de la libreta?» → «Borrar de la libreta») | — | — | — | no ve | no ve | puede | puede | rechaza en A | no ve (campos deshabilitados, sin «Guardar ficha» ni «Borrar») | no ve (403; las reglas rechazan) |
 | Pedido por teléfono con la libreta (4.9): un celular con ficha avisa «Este número está en la libreta. Pide a la persona…» y ofrece «Usar los datos de …» (si ya había algo escrito distinto, pregunta antes de reemplazarlo); casilla «Guardar en la libreta de clientes» siempre desmarcada al empezar, con el guion para preguntar | — | — | — | — | no ve | puede | puede | — | no ve (sin pedido por teléfono) | — |
-| Repartidor en la puerta (4.9): «Estoy en la puerta: guardar este punto» solo con un pedido **telefónico** suyo en «Llegaste» cuyo celular tiene ficha; dice para qué antes de pedir el GPS («Tomar la ubicación»), una sola lectura; «Cómo llegar al punto guardado» junto a «Cómo llegar» si el punto guardado no es el pin del pedido. En un pedido de la app no hay ni botón ni enlace | — | — | — | no ve | puede | no ve | no ve | — | no ve (solo lectura: sin botón) | — |
+| Repartidor en la puerta (4.9): «Estoy en la puerta: guardar este punto» solo con un pedido **telefónico** suyo en «Llegaste» cuyo celular tiene ficha; de un solo toque, con el texto fijo debajo que dice para qué antes de que el navegador pida el GPS, una sola lectura; «Ir al punto guardado» junto a «Cómo llegar» si el punto guardado no es el pin del pedido. En un pedido de la app no hay ni botón ni enlace | — | — | — | no ve | puede | no ve | no ve | — | no ve (solo lectura: sin botón) | — |
 | Pedir desde la app a una distribuidora que bloqueó la cuenta | — | — | — | ve "No pudimos enviar tu pedido…" (sin decir que está bloqueada); por teléfono sí lo atienden | — | — | — | — | — | — |
 | Asignar un pedido pendiente a un repartidor, o pasar uno asignado a otro (pide el motivo) | — | — | — | — | no ve | puede, solo a quien tiene la jornada aprobada y libre y balones para todo el pedido; los demás salen marcados y no se eligen | igual | rechaza en A | no ve | — |
 | Cancelar un pedido en curso con un motivo de la lista ("Otro motivo" pide nota de hasta 200) y pregunta antes; el cliente lee el motivo en su pedido | — | — | — | ve el motivo en su pedido | no ve | puede | igual | rechaza en A | no ve | — |
@@ -419,18 +419,40 @@ arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
   abajo bajo el aviso de la central)~~ **Arreglado** (2026-12-26): los avisos salen del orden de Tab
   (sus botones no), la página deja libre su alto mientras están abajo y «Saltar al contenido» se
   dibuja encima (`role-walker-foco-visible.spec.ts`).
+- ~~**MEDIO** (RE, role-walker 2026-12-28, `fase-4/avisos-bajos`) — A 360×640, «Ir al cobro» con un monto
+  que no alcanza deja el campo «¿Con cuánto pagó?» y «No alcanza: faltan …» bajo la barra fija de
+  «Entregado», con y sin número de Yape o Plin; volver a tocarlo no mueve nada (con el monto vacío,
+  «Justo» queda a medias)~~ **Arreglado 2026-12-28**: «Ir al cobro» lleva a lo que falta (los medios
+  de pago, o con efectivo elegido los montos, el campo y su mensaje), entero entre la cabecera y la
+  barra, y el foco va a ese control (el campo del monto). Tests normales en
+  `role-walker-avisos-bajos.spec.ts`.
 - **BAJO** (RE, role-walker 2026-12-26) — Si se escribe de una vez un monto que no alcanza,
   «No alcanza: faltan …» puede quedar bajo la barra inferior. Confirmar en un celular real.
 - ~~**BAJO** (RE, ux-reviewer 2026-12-26) — «No alcanza: faltan S/ / 40.00.» se partía entre el
   símbolo y la cifra a 360 y 390 px~~ **Arreglado**: texto más corto y símbolo unido a la cifra.
-- **MEDIO** (RE, ux-reviewer 2026-12-26) — En la puerta, a 360×640, con una dirección larga y su
+- ~~**MEDIO** (RE, ux-reviewer 2026-12-26) — En la puerta, a 360×640, con una dirección larga y su
   referencia, el botón «Estoy en la puerta» y lo que explica quedan bajo la barra de «Entregado»
-  (también en `main`). Pendiente (`test.fail` en `door-point-street.spec.ts`): hay que decidir el
-  orden de la pantalla en la puerta.
-- **BAJO** (RE, role-walker 2026-12-26) — Escritorio del repartidor a 1440×900: con los avisos
+  (también en `main`)~~ **Arreglado 2026-12-28** (`fase-4/avisos-bajos`): en «Llegaste» el botón
+  de la puerta y su texto van primero, justo bajo «Pedido · Llegaste», y la dirección sigue debajo;
+  la dirección ya no baja de tamaño en la puerta. Test normal en `door-point-street.spec.ts`.
+- ~~**BAJO** (RE, role-walker 2026-12-26) — Escritorio del repartidor a 1440×900: con los avisos
   abajo, lo que Tab alcanza al final de la página («Pausar jornada», «Terminar jornada») queda bajo
-  ellos unos segundos: no queda recorrido para desplazarlo. Pendiente (`test.fail` en
-  `role-walker-foco-repartidor.spec.ts`).
+  ellos unos segundos: no queda recorrido para desplazarlo~~ **Arreglado 2026-12-28**
+  (`fase-4/avisos-bajos`): en escritorio la página del repartidor termina con el alto de los avisos
+  libre (relleno inferior de 2 rem + 6,25 rem), así lo último sube por encima de ellos. Test normal
+  en `role-walker-foco-repartidor.spec.ts` (mide contra los avisos: «Pausar jornada» en su cuenta
+  atrás está desactivado y deja pasar el puntero).
+- ~~**BAJO** (RE, field-tester 2026-12-28, `fase-4/avisos-bajos`) — Cobro del repartidor en la
+  calle: con el texto del sistema al 125 % o una página de 560 px que el teclado deja en 260, los
+  7 rem fijos de arriba mientras hay avisos cortaban «No alcanza: faltan …» abajo; tras tocar un
+  aviso, «Ir al cobro» se perdía (los avisos devolvían el foco al monto y la barra se despegaba bajo
+  el dedo); sin conexión, los avisos tapaban la franja «Sin conexión»; a 360 px con el texto al
+  125 %, los nombres de la barra inferior se encimaban~~ **Arreglado 2026-12-28**: arriba queda
+  libre lo que mide la pila de avisos más 0,25 rem (nunca menos de 5,5 rem); tocar un aviso ya no
+  hace que devuelvan el foco al soltarlo (con Alt+T sí); los avisos entran 0,5 rem bajo la franja,
+  con su alto real (una o dos líneas), y el monto con su mensaje vuelve a la vista si eso lo tapa;
+  cada nombre de la barra inferior crece con el texto hasta lo que cabe en su celda y no más. Tests
+  normales en `tests/e2e/field/driver-payment-street.spec.ts`.
 
 Pasada del 2026-12-23 sobre `/unirme` y la libreta, arregladas el mismo día
 (`fase-4/libreta-borrado`); siguen como tests normales en
@@ -561,3 +583,4 @@ Arregladas el 2026-12-16 (`fase-5/pantallas-reparto`); siguen como tests normale
 | 2026-12-25 | Arreglos de las pasadas sobre la libreta, el pedido por teléfono y `/unirme` (no es una pasada nueva): los tres de §4b del 2026-12-25 (foco tapado por la barra inferior en celular, foco tras registrar un pedido por teléfono, `/unirme` que se recupera solo al volver la conexión) | `fase-4/foco-visible` |
 | 2026-12-26 | Pasada sobre `fase-4/foco-visible` a 360×640, 390 y 1440 px: el repartidor con el teclado de punta a punta, el pedido por teléfono de la central y `/unirme` sin señal. USABLE; sin CRÍTICO, ALTO ni MEDIO; dos BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-visible.spec.ts` | `fase-4/foco-visible` |
 | 2026-12-26 | Pasada sobre `fase-4/foco-repartidor` a 360×640, 390×844 y 1440×900: el repartidor de punta a punta con teclado y con el dedo (pasos, puerta, cobro con montos que alcanzan, que no y absurdos, doble toque, recarga, Atrás y Adelante, teclado numérico), Tab y Shift+Tab con avisos, «Saltar al contenido», y la central con un aviso abajo a 360×640. USABLE; sin CRÍTICO, ALTO ni MEDIO; un BAJO (§4b). Su prueba en `tests/e2e/flows/role-walker-foco-repartidor.spec.ts` | `fase-4/foco-repartidor` |
+| 2026-12-28 | Pasada sobre `fase-4/avisos-bajos` a 360×640, 390×844 y 1440×900, claro y oscuro, con dedo y con teclado: el repartidor de punta a punta (aceptar, pasos, puerta con dirección corta y muy larga, barra de «Entregado» e «Ir al cobro», efectivo, Yape y Plin, «Entregado», final de `/reparto` y `/reparto/jornada`, recarga, Atrás y Adelante, segunda pestaña) y la central con el pedido por teléfono y la ficha. Solo repartidor y central; sin intentos directos con el SDK. USABLE; sin CRÍTICO ni ALTO; un MEDIO (§4b). Su prueba en `tests/e2e/flows/role-walker-avisos-bajos.spec.ts` | `fase-4/avisos-bajos` |

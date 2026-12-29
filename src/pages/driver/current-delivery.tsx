@@ -118,7 +118,7 @@ export function CurrentDelivery({
               isWritable={isWritable}
               contactPhone={phone}
               card={stored}
-              // "Cómo llegar al punto guardado" shows the new point without a reload.
+              // "Ir al punto guardado" shows the new point without a reload.
               onSaved={card.reload}
             />
           )

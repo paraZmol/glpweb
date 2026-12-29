@@ -49,7 +49,7 @@ const leadsToCard = (carried: CarriedOrder, driverUid: string, phone: string): b
 /**
  * Whether `viewer` may read the card of `phone` (the rules repeat it): the office always, a
  * driver only while the phone order it carries (`WITH_DRIVER`) is for that phone; nobody else.
- * Also what tells the driver's screen whether to offer "Cómo llegar al punto guardado".
+ * Also what tells the driver's screen whether to offer "Ir al punto guardado".
  */
 export function readsCustomerCard(
   viewer: { uid: string; role: MemberRole },

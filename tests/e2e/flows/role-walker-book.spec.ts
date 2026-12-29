@@ -435,9 +435,9 @@ test('after saving the door point its link and its button say so without a reloa
   await button(driver.page, DOOR_BUTTON).click();
   await expect(driver.page.getByText(/^Punto guardado\./)).toBeVisible();
 
-  await expect(
-    driver.page.getByRole('link', { name: /^Cómo llegar al punto guardado/ }),
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(driver.page.getByRole('link', { name: /^Ir al punto guardado/ })).toBeVisible({
+    timeout: 5_000,
+  });
 });
 
 test('the door button still says what it is while it counts down after a reload', async ({

@@ -36,7 +36,7 @@ const PHONE_NUMBER = '900000091';
 const INFORMED = 'Ya le avisé a la persona que sus datos se anotan.';
 const SAVE = 'Guardar en la libreta de clientes';
 const DOOR_BUTTON = 'Estoy en la puerta: guardar este punto';
-const SAVED_LINK = 'Cómo llegar al punto guardado';
+const SAVED_LINK = 'Ir al punto guardado';
 const SAVED = /^Punto guardado\./;
 const HOUR_MS = 3_600_000;
 

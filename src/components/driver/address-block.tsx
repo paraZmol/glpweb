@@ -1,5 +1,4 @@
 import { Navigation } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { buttonClassName } from '@/components/common/button';
 import { type GeoPoint, haversineKm } from '@/domain/geo/distance';
 import type { DeliveryAddress } from '@/domain/orders/contact';
@@ -48,11 +47,6 @@ type AddressBlockProps = {
    * order): offered as well when it is not where the pin of the order is.
    */
   savedPoint?: GeoPoint | null;
-  /**
-   * "Estoy en la puerta" (PLAN 4.9), once the driver arrived: between the address and the ways to
-   * get there, so it is seen whole above the bar of "Entregado" without scrolling.
-   */
-  door?: ReactNode;
 };
 
 /**
@@ -61,19 +55,13 @@ type AddressBlockProps = {
  * Android, Google Maps elsewhere. Only for an order the driver carries: the rules hand out the
  * pin no sooner.
  */
-export function AddressBlock({ address, savedPoint = null, door }: AddressBlockProps) {
+export function AddressBlock({ address, savedPoint = null }: AddressBlockProps) {
   const showsSaved =
     savedPoint !== null &&
     haversineKm(savedPoint, address.point) * METERS_PER_KM > SAME_DOOR_METERS;
   return (
     <div className="flex flex-col gap-3">
-      {/* At the door (phone) a size smaller: the button there must clear the bar of "Entregado". */}
-      <p
-        className={cn(
-          'font-heading text-[2rem] leading-tight font-extrabold text-balance wrap-anywhere',
-          door && 'max-lg:text-[1.75rem]',
-        )}
-      >
+      <p className="font-heading text-[2rem] leading-tight font-extrabold text-balance wrap-anywhere">
         {address.line}
       </p>
       {address.reference && (
@@ -81,11 +69,6 @@ export function AddressBlock({ address, savedPoint = null, door }: AddressBlockP
           <span className="text-muted-foreground">Referencia: </span>
           {address.reference}
         </p>
-      )}
-      {door && (
-        <section aria-label="Punto de la puerta" className="my-2">
-          {door}
-        </section>
       )}
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
         <DirectionsLink main point={address.point} label="Cómo llegar" />

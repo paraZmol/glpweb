@@ -38,7 +38,9 @@ export function BarItemFace({ item }: { item: Pick<NavItem, 'icon' | 'label'> })
       >
         <item.icon aria-hidden="true" className="size-6" strokeWidth={ICON_STROKE} />
       </span>
-      {item.label}
+      {/* Five names share 360 px: with a larger system text each one grows up to what its cell
+          holds (21 % of it, "Vehículos" fits) and no further, so two never run into each other. */}
+      <span className="max-w-full truncate text-[length:min(1em,21cqi)]">{item.label}</span>
     </>
   );
 }
