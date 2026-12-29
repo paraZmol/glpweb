@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   activeMemberships,
   hasAnyRole,
+  hasMembershipIn,
   hasStandingChanged,
   pickCurrentMembership,
   sortMemberships,
+  withConfirmedMembership,
 } from './membership';
 import { type Member, type MemberRole, OFFICE_ROLES } from './types';
 
@@ -102,5 +104,39 @@ describe('hasStandingChanged', () => {
     ['the member document is gone', null],
   ])('is true when %s', (_case, current) => {
     expect(hasStandingChanged(held, current)).toBe(true);
+  });
+});
+
+describe('hasMembershipIn', () => {
+  it.each([
+    { list: [member('a', 'driver')], id: 'a', expected: true },
+    { list: [member('a', 'driver', false)], id: 'a', expected: true },
+    { list: [member('a', 'driver')], id: 'b', expected: false },
+    { list: [], id: 'a', expected: false },
+  ])('is $expected for $id', ({ list, id, expected }) => {
+    expect(hasMembershipIn(list, id)).toBe(expected);
+  });
+});
+
+describe('withConfirmedMembership', () => {
+  it('adds a membership the list did not bring', () => {
+    const list = [member('a', 'owner')];
+    expect(withConfirmedMembership(list, member('b', 'driver'))).toEqual([
+      member('a', 'owner'),
+      member('b', 'driver'),
+    ]);
+  });
+
+  it('puts the confirmed copy in place of an older one of the same distributor', () => {
+    const list = [member('a', 'driver', false), member('b', 'owner')];
+    expect(withConfirmedMembership(list, member('a', 'driver'))).toEqual([
+      member('b', 'owner'),
+      member('a', 'driver'),
+    ]);
+  });
+
+  it('leaves the list as it is when nothing was confirmed', () => {
+    const list = [member('a', 'owner')];
+    expect(withConfirmedMembership(list, null)).toEqual(list);
   });
 });

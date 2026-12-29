@@ -20,6 +20,24 @@ export function pickCurrentMembership(
   return remembered ?? usable[0] ?? null;
 }
 
+/** Whether the list read has a membership, active or not, in that distributor. */
+export function hasMembershipIn(memberships: readonly Member[], distributorId: string): boolean {
+  return memberships.some((membership) => membership.distributorId === distributorId);
+}
+
+/**
+ * The list read, with a membership confirmed apart (on the server) put in place of the copy of
+ * the same distributor, if any. `confirmed` null leaves the list as it is.
+ */
+export function withConfirmedMembership(
+  memberships: readonly Member[],
+  confirmed: Member | null,
+): Member[] {
+  if (confirmed === null) return [...memberships];
+  const others = memberships.filter((m) => m.distributorId !== confirmed.distributorId);
+  return [...others, confirmed];
+}
+
 const ROLE_ORDER: Record<MemberRole, number> = { owner: 0, dispatcher: 1, driver: 2 };
 
 /** Stable order for the selector: by role weight, then by distributor id. */

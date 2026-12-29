@@ -5,7 +5,12 @@ import type { CurrentDistributor } from './use-current-distributor';
 import { knownFoundingAvailability, unseenOwnedIds } from './founding-availability';
 
 const reload = () => {};
-const CUSTOMER: CurrentDistributor = { status: 'none', memberships: [], reload };
+const CUSTOMER: CurrentDistributor = {
+  status: 'none',
+  memberships: [],
+  reload,
+  reloadExpecting: reload,
+};
 const owning = (...ids: string[]) => ({ ...PROFILE, ownedDistributorIds: ids });
 const ownedIds = (count: number) => Array.from({ length: count }, (_unused, index) => `d-${index}`);
 

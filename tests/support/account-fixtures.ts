@@ -101,7 +101,7 @@ export function workingAs(
   distributor: Partial<Distributor> = {},
 ): CurrentDistributor {
   const [membership] = memberships;
-  if (!membership) return { status: 'none', memberships: [], reload };
+  if (!membership) return { status: 'none', memberships: [], reload, reloadExpecting: reload };
   return {
     status: 'ready',
     memberships,
@@ -111,6 +111,7 @@ export function workingAs(
     listing: 'listed',
     select: () => {},
     reload,
+    reloadExpecting: reload,
   };
 }
 
@@ -119,7 +120,7 @@ export function accountOf(patch: Partial<AccountGateValue> = {}): AccountGateVal
   return {
     session: { status: 'signedIn', session: SESSION },
     profile: { status: 'ready', data: { profile: PROFILE, needsTermsAcceptance: false }, reload },
-    current: { status: 'none', memberships: [], reload },
+    current: { status: 'none', memberships: [], reload, reloadExpecting: reload },
     platformAdmin: { status: 'ready', data: false, reload },
     ...patch,
   };

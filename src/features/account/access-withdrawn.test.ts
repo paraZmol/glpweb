@@ -22,7 +22,8 @@ function withCurrent(current: CurrentDistributor): AccountGateValue {
   };
 }
 
-const none = (memberships: Member[]) => withCurrent({ status: 'none', memberships, reload });
+const none = (memberships: Member[]) =>
+  withCurrent({ status: 'none', memberships, reload, reloadExpecting: reload });
 
 // PLAN 3.2, role walker fourth pass: a person switched off is told so, not "not for you".
 describe('withdrawnAccessOf', () => {
