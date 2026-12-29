@@ -137,10 +137,7 @@ test('360 wide, large text: at the door, the call button holds its words and the
 test('the held "new order" notice is dropped when that order is gone before the receipt leaves', async ({
   actors,
 }, testInfo) => {
-  test.fail(
-    true,
-    'BAJO: "Entró un pedido nuevo." comes up over "No hay pedidos por tomar." when the order was cancelled or taken while the notice waited',
-  );
+  // BAJO, fixed 2026-12-29: the held notice is told only of the orders still there to take.
   test.setTimeout(120_000);
   const { shop, orderId, driver, customer } = await streetScene(actors, testInfo);
   const { page } = driver;

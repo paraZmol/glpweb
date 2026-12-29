@@ -16,6 +16,7 @@ import {
   isShiftNews,
   isStatusNews,
   spotNews,
+  stillNews,
 } from './news';
 
 // Sound and vibration of the live screens (PLAN 7.4). They listen to nothing: each hook takes the
@@ -64,11 +65,28 @@ const atOnce = (tell: () => void) => tell();
 
 function useArrivals<T extends { id: string }>(options: ArrivalsOptions<T>): void {
   const { resource, distributorId, isNews, text, toastId, when = atOnce } = options;
+  // The list as the screen has it now, and the news not told yet: a held notice counts on them.
+  const latest = useRef<{ items: readonly T[]; isNews: (item: T) => boolean }>({
+    items: [],
+    isNews,
+  });
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    if (resource.status === 'ready') latest.current = { items: resource.data, isNews };
+  });
+  const tell = useCallback(() => {
+    if (!text) return;
+    const count = stillNews(held.current, latest.current.items, latest.current.isNews);
+    held.current = new Set();
+    if (count > 0) toast(text(count), { id: toastId });
+  }, [text, toastId]);
   useConfirmedAnswers<T[], ReadonlySet<string>>(resource, distributorId, (before, items) => {
-    const { seen, count } = spotNews(before, items, isNews);
-    if (count > 0) {
+    const { seen, ids } = spotNews(before, items, isNews);
+    if (ids.length > 0) {
       signalAttention();
-      if (text) when(() => toast(text(count), { id: toastId }));
+      latest.current = { items, isNews };
+      ids.forEach((id) => held.current.add(id));
+      when(tell);
     }
     return seen;
   });
