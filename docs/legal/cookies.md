@@ -1,6 +1,6 @@
 # Cookies y almacenamiento en tu dispositivo
 
-> **BORRADOR v0.9 (2026-12-21) — pendiente de revisión por un profesional antes del lanzamiento.**
+> **BORRADOR v0.10 (2026-12-29) — pendiente de revisión por un profesional antes del lanzamiento.**
 
 Hornilla guarda en tu navegador solo lo necesario para funcionar. **No usa cookies de publicidad
 ni de seguimiento, ni herramientas de analítica de terceros.**
@@ -16,10 +16,16 @@ ni de seguimiento, ni herramientas de analítica de terceros.**
 | Marca interna de la sesión en este dispositivo (un código al azar, que no te identifica) | Saber qué copia local hay que borrar al cerrar sesión y terminar de borrarla si quedó pendiente | Hasta que se borra la copia local |
 | Marca de que ya viste el aviso de almacenamiento | No mostrártelo cada vez | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
 | Marca de que cerraste la invitación a instalar Hornilla en el inicio del repartidor ("Ahora no" o "Entendido"). Solo dice que la cerraste en este dispositivo; no contiene datos tuyos | No volver a mostrarte esa invitación | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
+| Fecha de tu última descarga de "Descargar mis datos" (en "Tu cuenta"), guardada junto al identificador interno de tu cuenta (un código, no tu nombre ni tu correo). Solo la fecha: el archivo descargado no se guarda aquí | Permitir una descarga al día por cuenta en este dispositivo, para no agotar la capacidad gratuita diaria del servicio. No sirve para seguirte ni sale del dispositivo | Hasta que borres los datos del sitio; una descarga de otro día la reemplaza. Cerrar sesión no la borra, a propósito: si no, bastaría con cerrar e iniciar sesión para volver a descargar el mismo día |
 | Archivos de la aplicación (su código, estilos, letras e iconos), que guarda el trabajador de servicio del navegador (service worker) en el almacenamiento de caché. Son los mismos para todas las personas: no contienen tus datos, ni los de ninguna distribuidora, ni tu sesión | Instalar Hornilla y abrirla sin conexión después de la primera visita | Cada versión nueva reemplaza a la anterior; los de la versión vieja se borran al activar la nueva. Si no vuelves a abrir Hornilla, quedan hasta que borres los datos del sitio. Cerrar sesión no los borra |
 | Algunas fotos de la aplicación (las mismas para todos), guardadas en ese almacenamiento de caché la primera vez que las ves: hasta 40 y por un máximo de 30 días | Que se vean otra vez sin gastar datos | Hasta 30 días desde que se guardaron, o hasta que borres los datos del sitio. Cerrar sesión no las borra |
 
 El modo claro u oscuro no se guarda: la aplicación sigue el ajuste de tu dispositivo.
+
+El archivo de "Descargar mis datos" se arma en tu dispositivo y lo guarda tu navegador donde
+guarda cualquier descarga; Hornilla no lo envía a nadie ni lo guarda en su almacenamiento. Mientras
+la página siga abierta, ese archivo ya armado queda en la memoria de la pestaña para volver a
+guardarlo sin leer de nuevo tus datos; desaparece al cerrarla o recargarla y al cerrar sesión.
 
 El último punto de búsqueda, con la dirección elegida, se queda en tu dispositivo: no se guarda
 en tu cuenta ni se envía a Hornilla. La lista de distribuidoras se descarga igual para todos y es tu navegador el que calcula
@@ -77,8 +83,9 @@ Todavía no existe. Esta página se actualizará antes de activarlo:
   búsqueda y la dirección elegida, tengas o no cuenta.
 - Cerrar sesión borra de este dispositivo la sesión iniciada, la copia local de tus datos, la
   distribuidora elegida y el último punto de búsqueda, también en las otras pestañas de
-  Hornilla que tengas abiertas. Solo queda
-  la marca de que ya viste el aviso de almacenamiento. Si el navegador se cierra justo en ese
+  Hornilla que tengas abiertas. Solo quedan la marca de que ya viste el aviso de almacenamiento,
+  la de que cerraste la invitación a instalar, la fecha de tu última descarga de tus datos y los
+  archivos y fotos de la aplicación (tabla de arriba). Si el navegador se cierra justo en ese
   momento, lo que falte se borra la próxima vez que abras Hornilla en ese dispositivo.
 - Si hiciste cambios sin conexión que todavía no se enviaron, al cerrar sesión la aplicación te
   avisa antes: si cierras igual, esos cambios se pierden.
@@ -102,6 +109,12 @@ con enlace a esta página, y no un panel de consentimiento. **Si en el futuro se
 publicidad, antes se pedirá tu consentimiento expreso** y esta página se actualizará.
 
 ## Historial de cambios
+- 0.10 (2026-12-29): paso 10.2b-a del plan, "Descargar mis datos". Se declara la fecha de la última
+  descarga, guardada en el almacenamiento local con el identificador interno de la cuenta, que no se
+  borra al cerrar sesión; que el archivo descargado lo guarda el navegador como cualquier descarga y
+  el ya armado vive solo en la memoria de la pestaña. Se corrige qué queda al cerrar sesión, que
+  ya no nombraba la marca de la invitación a instalar ni los archivos de la aplicación (declarados
+  en la 0.8). No se añade ninguna cookie, analítica ni tercero.
 - 0.9 (2026-12-21): pasos 4.8 y 4.9 del plan. El último punto de búsqueda guarda además, si
   buscaste tu dirección, el texto de la dirección elegida, que se borra con él. La copia local de
   titulares y central incluye las fichas de la libreta de clientes que abrieron, y la del

@@ -1,6 +1,6 @@
 # Política de privacidad de Hornilla
 
-> **BORRADOR v0.12 (2026-12-21) — pendiente de revisión por un profesional antes del lanzamiento**
+> **BORRADOR v0.13 (2026-12-29) — pendiente de revisión por un profesional antes del lanzamiento**
 > (Ley N.º 29733 de Protección de Datos Personales y su reglamento). Los datos entre corchetes se
 > completan cuando exista la razón social. Mientras queden corchetes en las secciones 1 y 7 no
 > debe registrarse a personas reales: sin responsable identificado y sin un correo que funcione,
@@ -39,6 +39,7 @@
 | Promociones de la distribuidora: nombre, lo que ofrecen, productos, forma de venta, máximo por pedido, tope total y unidades vendidas, fechas, condiciones, si está publicada o apagada y cuándo, los identificadores internos de la cuenta que la creó y de la que la apagó (códigos, no nombres ni correos) y, desde que un pedido la usa, el identificador interno del último pedido que la usó (un código: no lleva el nombre, el celular, la dirección ni la cuenta de quien pidió, y con él solo puede abrir ese pedido quien ya podía leerlo) y, si se cancela un pedido que la usó, el identificador interno del último pedido cancelado que le devolvió unidades (otro código, igual de anónimo) | Distribuidoras: las crean sus titulares o su central | Ofrecerlas a sus clientes y aplicarlas en los pedidos (Términos y condiciones, sección 4). El identificador del último pedido sirve para que las reglas de la base de datos comprueben que cada unidad descontada del tope corresponde a un pedido real, y el del último cancelado, que cada unidad devuelta corresponde a una cancelación real | Todo el personal de esa distribuidora. Las publicadas de una distribuidora que puede operar las ve cualquiera en su formulario de pedido (nombre, oferta, máximo por pedido, unidades que quedan, fechas y condiciones), y la central las ve al anotar un pedido por teléfono. Además, cualquiera que consulte la base de datos directamente puede leerlas con todos sus campos, también esos identificadores internos y el del último pedido |
 | Direcciones que guardas en "Tus direcciones" (hasta 10): el nombre que les pones, la dirección escrita, la referencia, el punto en el mapa (coordenadas exactas) y las fechas de creación y último cambio. El punto lo marcas tú: tocando o arrastrando el pin en el mapa, con tu ubicación, con la búsqueda o escribiendo las coordenadas | Clientes, con cuenta | Guardar dónde recibes tu gas para pedir más rápido. Se guardan solo si tocas "Guardar" | Nadie más: solo tu cuenta. Hoy ninguna distribuidora las ve; cuando existan los pedidos, la dirección que uses en un pedido pasa al contacto de ese pedido y la ven quienes se dice en la sección 2 (pedidos), no el resto de tus direcciones. Los proveedores de mapas de la sección 5 reciben lo que ahí se dice, no la dirección guardada |
 | Datos de conexión (dirección IP, tipo de navegador, fecha y hora) | Todos | Los registran los servidores que alojan la aplicación para entregarla y protegerla | Proveedores técnicos |
+| **Copia de tus datos que descargas tú** ("Descargar mis datos", en "Tu cuenta"): un archivo con lo que tu cuenta puede leer sobre ti (qué trae y qué no, en la sección 7). En tu dispositivo queda además la fecha de tu última descarga, junto al identificador interno de tu cuenta (ver Cookies y almacenamiento) | Cualquier persona con cuenta, sobre sí misma, cuando toca el botón | Que tengas una copia de tus datos sin escribir a Hornilla (derecho de acceso, sección 7). La fecha guardada sirve para limitar la descarga a una al día en ese dispositivo | El archivo se arma y se guarda en tu dispositivo; **no se envía a Hornilla ni a ningún servicio** (para armarlo, la aplicación lee tus datos de la base de datos, como cualquier pantalla). Desde ese momento lo protege y responde quien lo descargó: Hornilla no controla dónde se guarda, a quién se reenvía ni cuánto se conserva, ni puede borrarlo. Puede traer datos de otras personas que tu cuenta ya podía ver (por ejemplo, el nombre de tu ayudante o la nota de una liquidación) |
 
 Si un titular escribe tu correo en una invitación, Hornilla lo recibe de ese titular, no de ti.
 Solo sirve para que esa invitación la pueda usar únicamente tu cuenta de Google: Hornilla no
@@ -332,6 +333,11 @@ El punto desde el que buscas distribuidoras no lo conserva Hornilla: solo está 
 hasta que lo olvides, busques desde otro punto, cierres sesión o pasen 30 días desde que se
 guardó.
 
+El archivo de "Descargar mis datos" no lo conserva Hornilla: queda donde lo guarde quien lo
+descargó. La fecha de la última descarga queda en ese dispositivo hasta que borres los datos del
+sitio; cerrar sesión no la borra, para que el límite de una descarga al día no se salte cerrando
+e iniciando sesión (ver Cookies y almacenamiento).
+
 ## 7. Tus derechos
 Acceso, rectificación, cancelación y oposición.
 - Tu nombre y tu celular los corriges tú en "Tu cuenta". Si eres parte del personal de una
@@ -340,8 +346,8 @@ Acceso, rectificación, cancelación y oposición.
 - Si alguien escribió tu correo en una invitación al personal de una distribuidora, tengas o no
   cuenta en Hornilla, puedes pedir a [correo de contacto] que se borre de esa invitación.
 - El punto desde el que buscas lo borras tú con "Olvidar esta ubicación".
-- Tus direcciones guardadas las corriges y las borras tú en "Tus direcciones". Para pedir una
-  copia de ellas, escribe a [correo de contacto].
+- Tus direcciones guardadas las corriges y las borras tú en "Tus direcciones". Su copia viene en
+  el archivo de "Descargar mis datos" (más abajo).
 - Si ingresaste y todavía no aceptaste los términos y esta política, puedes eliminar tu cuenta
   tú, en esa pantalla, con "No quiero continuar: eliminar mi cuenta"; después puedes volver a
   ingresar con la misma cuenta de Google. Si ya tenías perfil y no aceptas una versión nueva, "No
@@ -354,12 +360,44 @@ Acceso, rectificación, cancelación y oposición.
   tu panel solo cuando Hornilla te devuelve la ficha con una nota; en cualquier otro momento, y
   para cambiar el nombre o el celular de contacto que diste al registrarla, escribe a [correo de
   contacto].
-- Para eliminar una cuenta que ya los aceptó, cambiar la cuenta de Google con la que ingresas,
-  pedir una copia de tus datos u
-  oponerte a un uso, escribe a [correo de contacto]. Hoy la aplicación no tiene un botón para eso:
-  se atiende a mano a partir de tu solicitud. La página "Contacto y reclamos" mostrará ese correo
-  en cuanto exista.
-- Tus pedidos: los ves en la aplicación y puedes pedir una copia a [correo de contacto]: incluye
+- **Copia de tus datos desde la aplicación.** En "Tu cuenta", "Descargar mis datos" guarda en tu
+  dispositivo un archivo (hornilla-mis-datos-AAAA-MM-DD.json, en formato JSON, que se abre con
+  cualquier editor de texto) con lo que tu cuenta puede leer sobre ti: lo que guarda de tu cuenta
+  de Google el servicio de inicio de sesión (correo, si está confirmado, nombre, la dirección de la
+  foto, la forma de ingreso y las fechas de alta y del último ingreso); tu perfil; tus direcciones
+  guardadas; tu historial de aceptaciones; tu lugar en el personal de cada distribuidora y si eres
+  parte de la administración de Hornilla; las distribuidoras que registraste (su ficha, su estado,
+  los datos para la revisión, como el RUC y la razón social, y la nota de revisión); tus pedidos
+  como cliente, con su contacto, su bitácora, la calificación que diste y tu registro "último
+  pedido"; y, según el rol que tengas hoy en cada distribuidora, tus jornadas como repartidor con
+  sus punteros y sus liquidaciones, y los ajustes de stock que hiciste. Se quitan códigos internos
+  que solo unen unos registros con otros (por ejemplo, el código de la invitación que usaste). El
+  archivo se arma en tu dispositivo y **no se envía a Hornilla ni a ningún servicio**; desde que lo
+  guardas, lo cuidas tú: trae tus datos personales (tu celular, tus direcciones y sus puntos
+  exactos) y, si trabajas en una distribuidora, quizá datos de otras personas que ya veías, como el
+  nombre de tu ayudante. Hornilla no puede borrarlo ni sabe a quién lo reenvías.
+  Límites provisionales, para no agotar la capacidad gratuita diaria del servicio [pendientes de
+  confirmar]: trae tus 2 000 pedidos más recientes (y, como personal, hasta 2 000 jornadas,
+  2 000 liquidaciones y 2 000 ajustes de stock), y si tienes más, la pantalla y el archivo lo
+  dicen; y se puede descargar una vez al día en cada dispositivo (día de Perú): si ya lo hiciste
+  hoy en ese dispositivo, la aplicación no lee nada y te pide volver mañana. Dentro de la misma
+  visita, tocar otra vez guarda de nuevo el mismo archivo. Estos límites no recortan tu derecho:
+  lo que falte lo pides como se dice en el punto siguiente.
+  **Lo que el archivo no trae**, y el propio archivo lo lista: los bloqueos que una distribuidora
+  haya hecho a tu cuenta; las invitaciones enviadas a tu correo para unirte a una distribuidora;
+  las notas de la bitácora de tus pedidos, salvo el motivo de una cancelación; las notas que
+  escribiste en la bitácora de los pedidos como personal de una distribuidora; las jornadas,
+  liquidaciones y ajustes de stock de las distribuidoras donde ya no tienes ese rol; y las cifras
+  de tus entregas en los resúmenes diarios de una distribuidora. Tampoco trae, como no lo trae la
+  copia que se pide por correo, las calificaciones que los clientes dieron a tus entregas (más
+  abajo), ni la calificación de un pedido que entregaste tú mismo.
+- Para pedir una copia que incluya lo que el archivo no trae o lo que pasa de sus límites, para
+  eliminar una cuenta que ya aceptó los términos, cambiar la cuenta de Google con la que ingresas
+  u oponerte a un uso, escribe a [correo de contacto]. Para eso la aplicación todavía no tiene un
+  botón: se atiende a mano a partir de tu solicitud. La página "Contacto y reclamos" mostrará ese
+  correo en cuanto exista.
+- Tus pedidos: los ves en la aplicación, vienen en el archivo de "Descargar mis datos" con los
+  límites de arriba, y puedes pedir una copia completa a [correo de contacto]: incluye
   cada pedido con su contacto (nombre, celular, dirección, referencia y punto), su bitácora, tu
   registro "último pedido", las calificaciones que diste a sus entregas y, si una distribuidora
   bloqueó tu cuenta, ese bloqueo con su motivo. Si eres personal de una distribuidora, tu copia incluye las
@@ -384,7 +422,8 @@ Acceso, rectificación, cancelación y oposición.
   cómo se atiende la rectificación de un registro que es de la distribuidora].
 - Si eres o fuiste repartidor, la distribuidora guarda cifras de tus entregas en sus resúmenes
   diarios (entregas, tiempos, puntualidad, y, solo para el titular, ventas y efectivo) y puede
-  descargarlas en un archivo. La aplicación no te las muestra ni te deja corregirlas: para pedir
+  descargarlas en un archivo. La aplicación no te las muestra, no vienen en el archivo de
+  "Descargar mis datos" ni te deja corregirlas: para pedir
   una copia de las que llevan tu código, escribe a [correo de contacto]; si no estás de acuerdo con
   una cifra, pide a la distribuidora que la revise (se calculan a partir de los pedidos que
   entregaste) y escribe a [correo de contacto] para anotar tu desacuerdo [confirmar con un
@@ -404,9 +443,10 @@ Acceso, rectificación, cancelación y oposición.
   de contacto], indicando la distribuidora y el celular: lo trasladamos a la distribuidora
   [confirmar con un profesional si Hornilla debe borrarla directamente].
 - Si registraste una distribuidora, al eliminar tu cuenta hay que decidir contigo qué pasa con ella.
-- Si ajustaste el stock de una distribuidora, tu nombre queda en esos ajustes. Para pedir una
-  copia, corregirlo u oponerte, escribe a [correo de contacto]: la aplicación no permite cambiar
-  ni borrar la bitácora.
+- Si ajustaste el stock de una distribuidora, tu nombre queda en esos ajustes. Mientras sigas
+  siendo titular o central ahí, vienen en el archivo de "Descargar mis datos". Para pedir una
+  copia de los demás, corregirlo u oponerte, escribe a [correo de contacto]: la aplicación no
+  permite cambiar ni borrar la bitácora.
 
 También puedes reclamar ante la Autoridad Nacional de Protección de Datos Personales.
 
@@ -433,6 +473,15 @@ Por eso, en un dispositivo compartido o prestado, cierra sesión al terminar.
 Los cambios importantes se avisan en la aplicación.
 
 ## Historial de cambios
+- 0.13 (2026-12-29): paso 10.2b-a del plan, "Descargar mis datos" en "Tu cuenta" (sustituye a la
+  0.12, que deja de poder aceptarse). La sección 7 ya no dice que la aplicación no tiene un botón
+  para pedir una copia: dice qué trae el archivo, que se arma en tu dispositivo y no se envía a
+  nadie, que desde ahí lo cuida quien lo descarga, sus límites provisionales (2 000 pedidos más
+  recientes y una descarga al día por dispositivo), lo que no trae y cómo pedirlo. Fila nueva de
+  la copia descargada (sección 2) y su conservación, con la fecha de la última descarga que queda
+  en el dispositivo y no se borra al cerrar sesión (sección 6). Las direcciones, los pedidos y los
+  ajustes de stock remiten al archivo (sección 7). No cambia ningún dato que Hornilla guarde ni
+  quién lo ve.
 - 0.12 (2026-12-21): pasos 4.8 y 4.9 del plan (sustituye a la 0.11, que deja de poder aceptarse).
   El punto de búsqueda puede venir de la búsqueda de dirección o del mapa del buscador de la
   portada y guarda, en el dispositivo, el texto de la dirección elegida (sección 2). Fila nueva de

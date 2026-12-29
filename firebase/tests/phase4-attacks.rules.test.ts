@@ -303,8 +303,10 @@ describe('1. isolation: B reaches nothing of A', () => {
     );
   });
 
+  // Orders filtered to the caller's own customerUid are the one exception (PLAN 10.2b-a, download
+  // my data: my-orders-group.rules.test.ts); filtered to someone else they stay refused.
   it.each([
-    ['orders', CUSTOMER_UID, 'customerUid', CUSTOMER_UID],
+    ['orders', 'owner-b', 'customerUid', CUSTOMER_UID],
     ['orderContacts', CUSTOMER_UID, 'customerUid', CUSTOMER_UID],
     ['history', 'owner-a', 'byUid', 'owner-a'],
     ['liveOrders', CUSTOMER_UID, 'orderId', PENDING],

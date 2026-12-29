@@ -102,7 +102,7 @@ describe('pending step of an account (PLAN 2.1, 2.7)', () => {
       'Si una distribuidora no cumple un precio o una promoción, el reclamo se le hace a ella; Hornilla no responde por esa oferta. Esto no te quita los derechos que la ley te da como consumidor.',
     );
     expect(text).toContain(
-      'Términos versión 0.11 y Política de privacidad versión 0.12, preliminares y en revisión.',
+      'Términos versión 0.11 y Política de privacidad versión 0.13, preliminares y en revisión.',
     );
   });
 
@@ -181,7 +181,7 @@ describe('my account (PLAN 2.1)', () => {
     const text = textOf(html);
 
     expect(text).toContain(
-      'Al cerrar sesión se borran de este dispositivo tu sesión, la copia de tus datos y el último punto desde el que buscaste.',
+      'Al cerrar sesión se borran de este dispositivo tu sesión, lo guardado para usar sin conexión y el último punto desde el que buscaste. El archivo que hayas descargado no se borra.',
     );
     expect(text).toContain(
       'Es el correo de tu cuenta de Google, con la que ingresas. Para eliminar tu cuenta o ingresar con otra cuenta de Google, escribe a Contacto y reclamos',
@@ -230,6 +230,20 @@ describe('my account (PLAN 2.1)', () => {
     expect(customer).not.toContain('Tus espacios de trabajo');
     expect(textOf(owner)).toContain('Tus espacios de trabajo');
     expect(tags(owner, 'a').some((tag) => tag.includes('href="/central"'))).toBe(true);
+  });
+
+  // PLAN 10.2b-a: every role that reaches «Tu cuenta» may download its data.
+  it('offers the download of the account data to a customer, a driver and an owner', () => {
+    for (const account of [accountOf(), DRIVER, OWNER]) {
+      const html = inArea('customer', <AccountPage />, account, ROUTES.account);
+      const text = textOf(html);
+
+      expect(text).toContain('Copia de tus datos');
+      expect(text).toContain('Lo que no trae lo pides como indica la Política de privacidad .');
+      expect(text).toContain('Está en un formato técnico (JSON): es para guardarlo o entregarlo');
+      expect(text).toContain('Descargar mis datos');
+      expect(tags(html, 'a').some((tag) => tag.includes('href="/privacidad"'))).toBe(true);
+    }
   });
 });
 
