@@ -142,6 +142,16 @@ test('pressing "Unirme" after the account changed in another tab joins the accou
   await signInAs(page, first, '/inicio');
   await page.goto(`/unirme#${await openInvite()}`);
   await expect(joinButton(page)).toBeVisible();
+  // The sign-in screen downloads after the clean-up, as on a busy phone: the guard takes the
+  // invitation down and the page reloads before the address shows the code again (rg, 2026-12-28:
+  // 3 of 8 runs of the whole suite lost it).
+  const reloads = page.waitForRequest(
+    (r) => r.isNavigationRequest() && r.frame() === page.mainFrame(),
+  );
+  await page.route('**/assets/**/*.js', async (route) => {
+    await reloads;
+    await route.continue().catch(() => {}); // The reload may have cancelled it.
+  });
   const tab = await context.newPage();
   await tab.goto('/cuenta');
   const restarted = tab.waitForEvent('load');

@@ -7,6 +7,7 @@ import {
   customerOrderPath,
   customerOrdersPath,
   distributorPath,
+  leadsTo,
   orderPath,
   platformListingPath,
   registerPathFrom,
@@ -190,6 +191,20 @@ describe('fragment carried through the sign-in', () => {
     const state = destinationState(withFragment(ROUTES.join, FRAGMENT));
 
     expect(destinationOf(state)).toBe(`/unirme${FRAGMENT}`);
+  });
+});
+
+// security-auditor 2026-12-28: a session lost in another tab puts the invitation back only on its way.
+describe('leadsTo', () => {
+  it.each([
+    ['/unirme', '', true],
+    ['/ingresar', '?desde=%2Funirme', true],
+    ['/', '', false],
+    ['/ingresar', '', false],
+    ['/ingresar', '?desde=%2Finicio', false],
+    ['/ingresar', '?desde=%2F%2Fevil.example%2Funirme', false],
+  ])('%s%s leads to /unirme: %s', (pathname, search, expected) => {
+    expect(leadsTo(ROUTES.join, { pathname, search })).toBe(expected);
   });
 });
 
