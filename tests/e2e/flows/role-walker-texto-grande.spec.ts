@@ -107,4 +107,28 @@ test('360 wide, large text: at the door, the call button holds its words and the
     return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
   });
   expect.soft(linesOfTheAmount).toBe(1);
+
+  // The ways of paying do not fit in a row: one column of equal boxes, and choosing one moves none.
+  const boxesOfTheWays = () =>
+    // Laid-out place, not the drawn one: the press shrinks a box for a moment and choosing cash
+    // scrolls the amount into view.
+    page.getByRole('radio').evaluateAll((ways) =>
+      ways.map((way) => {
+        const box = way as HTMLElement;
+        return [box.offsetLeft, box.offsetWidth, box.offsetTop].join();
+      }),
+    );
+  const before = await boxesOfTheWays();
+  expect.soft(new Set(before.map((box) => box.split(',').slice(0, 2).join())).size).toBe(1);
+  await page.getByRole('radio', { name: 'Efectivo' }).tap();
+  expect.soft(await boxesOfTheWays()).toEqual(before);
+
+  // On two lines "Entregado" stands over "S/ 50.00": the dot between them is out of sight.
+  const dot = await page.getByRole('button', { name: /^Entregado · S\// }).evaluate((button) => {
+    const mark = button.querySelector('[data-dot]')!.getBoundingClientRect();
+    const clip = button.querySelector('[data-dot]')!.closest('[aria-hidden="true"]')!;
+    const room = clip.getBoundingClientRect();
+    return { isHidden: mark.right <= room.left + 1, lines: Math.round(room.height / mark.height) };
+  });
+  expect.soft(dot).toEqual({ isHidden: true, lines: 2 });
 });

@@ -388,6 +388,16 @@ arreglada el 2026-12-29 (`fase-4/texto-grande`); siguen como tests normales en
 - ~~**BAJO** (RE) — «Llegaste»: «¿Problemas? Llama a la central» se sale del botón; «¿Cómo pagó
   S/ 50.00?» se parte entre «S/» y la cifra; «WhatsApp» se sale de su botón~~ **Arreglado**: dos
   líneas en el botón, el monto unido a su signo, «Llamar» y «WhatsApp» uno bajo el otro si no caben.
+- ~~**MEDIO** (RE, field-tester 2026-12-29) — Con un solo aviso a la vista, «El punto de la puerta
+  no se guardó…» y «Entregado. Cobraste …» se tapan uno al otro; «Entró un pedido nuevo.» reemplaza
+  el comprobante~~ **Arreglado**: un solo aviso con las dos frases, y el de pedido nuevo espera.
+- ~~**MEDIO** (RE, field-tester 2026-12-29) — «No pudimos cargar la dirección» y «No pudimos cargar
+  tu jornada» no se recuperan solos al volver la señal~~ **Arreglado**: se releen al evento
+  `online`. Tests normales en `tests/e2e/field/large-text-street.spec.ts`.
+- ~~**BAJO** (RE, ux-reviewer 2026-12-29) — Cobro al 125 %: la razón se parte en tres líneas junto a
+  «Ir al cobro»; «Plin» solo a todo el ancho parece la principal; «Entregado ·» deja el punto
+  colgando; icono y texto de «¿Problemas? Llama a la central» desalineados en dos líneas~~
+  **Arreglado**.
 
 Pasadas del 2026-12-23 y del 2026-12-25 sobre la libreta, el pedido por teléfono, el cobro y `/unirme`,
 arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en

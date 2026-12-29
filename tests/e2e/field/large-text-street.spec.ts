@@ -124,7 +124,9 @@ test('360 x 640, large text: the signal drops on "Entregado" and the reason stay
   await expect(carrying(page, 'Llegaste')).toHaveCount(0);
 });
 
-test('the signal is lost before the shift is read: it says so and "Reintentar" brings it back', async ({
+// With the signal back the read comes again by itself (2026-12-29): "Reintentar" is pressed while
+// there is still none, and it says so again instead of hanging.
+test('the signal is lost before the shift is read: "Reintentar" without it says so again, and it comes back with the signal', async ({
   actors,
 }, testInfo) => {
   const { shop } = await streetScene(actors, testInfo);
@@ -135,9 +137,10 @@ test('the signal is lost before the shift is read: it says so and "Reintentar" b
   await signInAs(page, shop.person('uno'), '/reparto');
   const failed = page.getByRole('heading', { name: NO_SHIFT });
   await expect(failed).toBeVisible({ timeout: 45_000 });
+  await button(page, 'Reintentar').click();
+  await expect(failed).toBeVisible({ timeout: 45_000 });
 
   await restore();
-  await button(page, 'Reintentar').click();
 
   await expect(pendingCards(page)).toHaveCount(1, { timeout: 30_000 });
 });
@@ -145,8 +148,7 @@ test('the signal is lost before the shift is read: it says so and "Reintentar" b
 test('the shift that could not be read comes back by itself with the signal', async ({
   actors,
 }, testInfo) => {
-  // MEDIUM, open: nothing listens to "online"; only "Reintentar" or leaving and coming back.
-  test.fail();
+  // MEDIUM, fixed 2026-12-29: the read lost with the signal is read again on "online".
   const { shop } = await streetScene(actors, testInfo);
   const { page, context } = await actors.open(PHONE);
   const restore = await loseSignalBeforeReading(context, '/driverShifts/');
@@ -159,7 +161,9 @@ test('the shift that could not be read comes back by itself with the signal', as
   await expect(failed).toHaveCount(0, { timeout: 20_000 });
 });
 
-test('the address lost on accepting comes back with "Reintentar"', async ({ actors }, testInfo) => {
+test('the address lost on accepting: "Reintentar" without signal says so again, and it comes back with the signal', async ({
+  actors,
+}, testInfo) => {
   const { driver } = await streetScene(actors, testInfo);
   const { page, context } = driver;
   await page.setViewportSize({ width: 360, height: 640 });
@@ -172,9 +176,10 @@ test('the address lost on accepting comes back with "Reintentar"', async ({ acto
   await expect(carrying(page, 'Por salir')).toBeVisible();
   const retry = page.getByRole('main').getByRole('button', { name: 'Reintentar' });
   await expect(retry).toBeVisible({ timeout: 45_000 });
+  await retry.click();
+  await expect(retry).toBeVisible({ timeout: 45_000 });
 
   await restore();
-  await retry.click();
 
   await expect(page.getByText('Portón verde')).toBeVisible({ timeout: 30_000 });
 });
@@ -182,8 +187,7 @@ test('the address lost on accepting comes back with "Reintentar"', async ({ acto
 test('the address that could not be read after accepting comes back by itself with the signal', async ({
   actors,
 }, testInfo) => {
-  // MEDIUM, open: the driver has the order and no address until a press or a change of app.
-  test.fail();
+  // MEDIUM, fixed 2026-12-29: the read lost with the signal is read again on "online".
   const { driver } = await streetScene(actors, testInfo);
   const { page, context } = driver;
   const restore = await loseSignalBeforeReading(context, '/orderContacts/');
@@ -203,8 +207,8 @@ test('the address that could not be read after accepting comes back by itself wi
 test('the amount just charged stays in sight when a new order arrives', async ({
   actors,
 }, testInfo) => {
-  // LOW, open: with one notice in sight, "Entró un pedido nuevo." takes the place of the receipt.
-  test.fail();
+  // LOW, fixed 2026-12-29: with one notice in sight, "Entró un pedido nuevo." took the place of
+  // the receipt. Now it waits until the receipt has gone; the new card and the sound do not.
   const { shop, orderId, driver, customer } = await streetScene(actors, testInfo);
   const { page } = driver;
   await toTheDoor(page);
@@ -217,7 +221,12 @@ test('the amount just charged stays in sight when a new order arrives', async ({
   await receipt.hover();
 
   await sendOrderTo(customer.page, shop);
-  await expect(toasts(page).filter({ hasText: /pedido nuevo|pedidos nuevos/ })).toBeVisible();
+  await expect(pendingCards(page)).toHaveCount(1);
+  await expect(receipt).toHaveAttribute('data-visible', 'true');
+  await expect(toasts(page).filter({ hasText: /pedido nuevo|pedidos nuevos/ })).toHaveCount(0);
 
-  await expect(receipt).toHaveAttribute('data-visible', 'true', { timeout: 1_000 });
+  // The finger leaves: the receipt goes its way and then the news is told.
+  await page.mouse.move(0, 0);
+  await expect(receipt).toHaveCount(0, { timeout: 30_000 });
+  await expect(toasts(page).filter({ hasText: /pedido nuevo|pedidos nuevos/ })).toBeVisible();
 });
