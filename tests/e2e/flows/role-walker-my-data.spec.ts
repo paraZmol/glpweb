@@ -14,6 +14,11 @@ import {
 import { signInAs } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 
+test.skip(
+  process.env.E2E_EMULATORS !== 'true',
+  'Needs the seeded emulators: run with E2E_EMULATORS=true',
+);
+
 /** The first count the walk found failing (contacts read by id, 2026-12-29): now saved. */
 const ORDERS = 21;
 const SHOP = 'distributors/seed-dist-b';
