@@ -19,18 +19,23 @@ function Outcome({ outcome }: { outcome: MyDataOutcome }) {
   if (outcome.status === 'alreadyToday') {
     return <InlineAlert tone="info">{outcome.message}</InlineAlert>;
   }
+  // A list cut at its cap is not part of the good news: it goes apart, as a warning.
   return (
-    <InlineAlert tone="success">
-      Descargaste <span className="wrap-anywhere">{outcome.fileName}</span>. Guárdalo en un lugar
-      seguro: trae tus datos personales.
+    <div className="flex flex-col gap-2">
+      <InlineAlert tone="success">
+        Descargaste <span className="wrap-anywhere">{outcome.fileName}</span>. Guárdalo en un lugar
+        seguro: trae tus datos personales.
+      </InlineAlert>
       {outcome.notices.length > 0 && (
-        <ul className="mt-1.5 flex flex-col gap-1 font-normal">
-          {outcome.notices.map((notice) => (
-            <li key={notice}>{notice}</li>
-          ))}
-        </ul>
+        <InlineAlert tone="warning">
+          <ul className="flex flex-col gap-1">
+            {outcome.notices.map((notice) => (
+              <li key={notice}>{notice}</li>
+            ))}
+          </ul>
+        </InlineAlert>
       )}
-    </InlineAlert>
+    </div>
   );
 }
 
