@@ -377,6 +377,36 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Pasada de uso real del 2026-12-29 sobre 02b52a8 (360×640 y 390×844 con letra normal y 125 %,
+1440, claro y oscuro; todos los roles): USABLE. Un hallazgo, arreglado el mismo día:
+
+- ~~**BAJO** (RE) — Si el pedido nuevo que esperaba detrás del comprobante se cancela o lo toma otro
+  antes de que el comprobante se vaya, igual aparece «Entró un pedido nuevo.» sobre «No hay pedidos
+  por tomar.»~~ **Arreglado**: al soltarse, el aviso cuenta solo los pedidos nuevos que siguen por
+  tomar y, si no queda ninguno, no sale. Test normal en `role-walker-texto-grande.spec.ts`.
+
+Pasada del 2026-12-28 con la letra del navegador al 125 % en un celular de 360×640 (b3e32ff),
+arreglada el 2026-12-29 (`fase-4/texto-grande`); siguen como tests normales en
+`tests/e2e/flows/role-walker-texto-grande.spec.ts`:
+
+- ~~**MEDIO** (todos los roles con sesión) — `/cuenta`: tarjetas más anchas que la pantalla~~
+  **Arreglado**: una sola columna del ancho de la pantalla y los botones largos en dos líneas.
+- ~~**BAJO** (RE) — «Ver mis liquidaciones anteriores» se sale de la pantalla (360 y 390 px)~~
+  **Arreglado**: el botón crece en alto.
+- ~~**BAJO** (RE) — «Llegaste»: «¿Problemas? Llama a la central» se sale del botón; «¿Cómo pagó
+  S/ 50.00?» se parte entre «S/» y la cifra; «WhatsApp» se sale de su botón~~ **Arreglado**: dos
+  líneas en el botón, el monto unido a su signo, «Llamar» y «WhatsApp» uno bajo el otro si no caben.
+- ~~**MEDIO** (RE, field-tester 2026-12-29) — Con un solo aviso a la vista, «El punto de la puerta
+  no se guardó…» y «Entregado. Cobraste …» se tapan uno al otro; «Entró un pedido nuevo.» reemplaza
+  el comprobante~~ **Arreglado**: un solo aviso con las dos frases, y el de pedido nuevo espera.
+- ~~**MEDIO** (RE, field-tester 2026-12-29) — «No pudimos cargar la dirección» y «No pudimos cargar
+  tu jornada» no se recuperan solos al volver la señal~~ **Arreglado**: se releen al evento
+  `online`. Tests normales en `tests/e2e/field/large-text-street.spec.ts`.
+- ~~**BAJO** (RE, ux-reviewer 2026-12-29) — Cobro al 125 %: la razón se parte en tres líneas junto a
+  «Ir al cobro»; «Plin» solo a todo el ancho parece la principal; «Entregado ·» deja el punto
+  colgando; icono y texto de «¿Problemas? Llama a la central» desalineados en dos líneas~~
+  **Arreglado**.
+
 Pasadas del 2026-12-23 y del 2026-12-25 sobre la libreta, el pedido por teléfono, el cobro y `/unirme`,
 arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 `tests/e2e/flows/role-walker-libreta-foco.spec.ts` y `role-walker-libreta-borrado.spec.ts`:

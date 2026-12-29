@@ -178,6 +178,10 @@ test('"Entregado" while the GPS still searches delivers and leaves the point alo
   await door.getByRole('button', { name: BUTTON }).click();
   await page.getByRole('button', { name: /^Entregado/ }).click();
   await expect(page.getByText('No hay pedidos por tomar.')).toBeVisible();
+  // One notice in sight: the receipt, with what became of the point under it (not one over another).
+  const notice = page.locator('[data-sonner-toast][data-visible="true"]');
+  await expect(notice).toContainText('Entregado. Cobraste');
+  await expect(notice).toContainText('El punto de la puerta no se guardó');
   // The reading arrives when the driver already left: the order is closed, nothing is written.
   await answerGps(page, { lat: good.lat + 0.018, lng: good.lng });
   expect((await readDocument(orderPath(shop, orderId)))?.status).toBe('delivered');

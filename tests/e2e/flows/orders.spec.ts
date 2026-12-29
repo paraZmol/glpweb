@@ -302,7 +302,9 @@ test('the follow-up keeps the last copy offline and says so; its buttons are fin
 
   await context.setOffline(true);
   await refresh.click();
-  await expect(page.getByText('Sin conexión: mostrando lo último que vimos')).toBeVisible();
+  // The strip says it, once: the line of the follow-up steps aside.
+  await expect(page.getByText('Sin conexión. Mostrando lo último que se guardó.')).toBeVisible();
+  await expect(page.getByText('Sin conexión: mostrando lo último que vimos')).toBeHidden();
   await expect(page.getByRole('heading', { level: 1, name: 'Pedido enviado.' })).toBeVisible();
   await context.setOffline(false);
 });

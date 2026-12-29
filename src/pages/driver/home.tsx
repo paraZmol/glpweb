@@ -9,6 +9,7 @@ import { useAccount } from '@/features/account/account-context';
 import { useLiveOwnShift } from '@/features/shifts/use-live-shifts';
 import { usePageTitle } from '@/lib/page-title';
 import { useLastSeen } from '@/lib/use-last-seen';
+import { useIsDesktop } from '@/lib/use-media-query';
 import { announceShiftDecision } from './announce-shift-decision';
 import { DeliveryDesk } from './delivery-desk';
 import { IdleShift } from './idle-shift';
@@ -35,6 +36,7 @@ export function DriverHomePage() {
   const d = current.status === 'ready' ? current.distributor.id : null;
   const resource = useLiveOwnShift(d, session.uid, announceShiftDecision);
   const { data: shift, seenAt } = useLastSeen(resource, d);
+  const isDesktop = useIsDesktop();
   if (current.status !== 'ready') return <DriverHomeSkeleton />;
 
   const { distributor, isWritable } = current;
@@ -57,7 +59,8 @@ export function DriverHomePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={isOut || shift === undefined ? 'Tu reparto.' : 'Sin jornada aprobada.'}
-        lead={`Repartes para ${distributor.name}.`}
+        // On a phone the top bar already names the distributor: the order keeps the room.
+        lead={isDesktop ? `Repartes para ${distributor.name}.` : undefined}
       />
       {!isWritable && <DriverReadOnlyNotice distributor={distributor} />}
       {resource.status === 'error' && shift === undefined ? (

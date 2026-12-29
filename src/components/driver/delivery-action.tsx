@@ -13,6 +13,7 @@ import {
   deliveryWaitLabel,
 } from '@/features/orders/driver-messages';
 import { useDeliveryWait } from '@/features/orders/use-delivery-wait';
+import { DeliveredLabel } from './delivered-label';
 import { DeliveryHint } from './delivery-hint';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
@@ -72,11 +73,16 @@ export function DeliveryAction(props: DeliveryActionProps) {
     if (!read.ok) return setPaymentError(read.message);
     return onDeliver(read.payment);
   };
-  const label = !isDelivery
-    ? MOVE_LABELS[move]
-    : isWaiting
-      ? deliveryWaitLabel(waitLeft)
-      : `${MOVE_LABELS[move]} · ${formatMoney(order.totalCents, order.currency)}`;
+  const label = !isDelivery ? (
+    MOVE_LABELS[move]
+  ) : isWaiting ? (
+    deliveryWaitLabel(waitLeft)
+  ) : (
+    <DeliveredLabel
+      text={MOVE_LABELS[move]}
+      amount={formatMoney(order.totalCents, order.currency)}
+    />
+  );
 
   return (
     <>

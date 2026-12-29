@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import type { CustomerCard } from '@/domain/customers/customer-book';
 import {
   DOOR_POINT_WAIT_SECONDS,
@@ -13,6 +12,7 @@ import { DEFAULT_TIMEZONE } from '@/domain/tenancy/constants';
 import { OfflineError } from '@/domain/tenancy/errors';
 import { saveDoorPointAt } from '@/features/customers/book-actions';
 import { DOOR_COPY, describeDoorPointError } from '@/features/customers/book-messages';
+import { tellDoorPointNote } from '@/features/orders/delivery-notice';
 import { formatTime } from '@/lib/format-date';
 import { type GeoReading, requestCurrentReading } from '@/lib/geolocation';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -58,7 +58,8 @@ export function useDoorPoint(input: DoorPointInput) {
     isGoneRef.current = false;
     return () => {
       isGoneRef.current = true;
-      if (isLocatingRef.current) toast.info(DOOR_COPY.leftWhileLocating);
+      // Leaving is often "Entregado": the note rides on its receipt, one notice (one in sight).
+      if (isLocatingRef.current) tellDoorPointNote(DOOR_COPY.leftWhileLocating);
     };
   }, []);
 

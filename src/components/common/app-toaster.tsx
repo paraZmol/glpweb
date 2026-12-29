@@ -29,6 +29,12 @@ const BELOW_PAGE_HEADER = 'calc(var(--top-inset) + 7rem)';
 const OVER_TOP_BAR = 'calc(var(--offline-strip-height, 0px) + 0.5rem)';
 /** On the driver's desktop the toast stays over the map, past the 224 px side bar (14 rem). */
 const PAST_SIDE_BAR = 'calc(14rem + 2rem)';
+/**
+ * Toasts in sight at once. The driver sees one, the newest: three stacked at the top covered the
+ * amount and its shortcuts with the number pad open (ux-reviewer 2026-12-28).
+ */
+const SHOWN = 3;
+const SHOWN_TO_DRIVER = 1;
 
 /** The driver's screens keep their big buttons at the bottom, under the thumb. */
 const isDriverScreen = (pathname: string) =>
@@ -47,7 +53,8 @@ export function AppToaster() {
   const isDriver = isDriverScreen(useLocation().pathname);
   const ref = useToastsOffTheTabKey<HTMLElement>();
   useToastsKeepFocus(ref);
-  useToastsReach(ref);
+  const shown = isDriver ? SHOWN_TO_DRIVER : SHOWN;
+  useToastsReach(ref, shown);
   const position = isDesktop
     ? isDriver
       ? 'bottom-left'
@@ -62,6 +69,7 @@ export function AppToaster() {
       ref={ref}
       theme="system"
       position={position}
+      visibleToasts={shown}
       offset={{ top, right: OFFSET, bottom: OFFSET, left }}
       mobileOffset={{
         top,

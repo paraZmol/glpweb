@@ -15,9 +15,26 @@ export function spotNews<T extends { id: string }>(
   seen: ReadonlySet<string> | null,
   items: readonly T[],
   isNews: (item: T) => boolean,
-): { seen: ReadonlySet<string>; count: number } {
-  const count = seen ? items.filter((item) => !seen.has(item.id) && isNews(item)).length : 0;
-  return { seen: new Set([...(seen ?? []), ...items.map((item) => item.id)]), count };
+): { seen: ReadonlySet<string>; count: number; ids: readonly string[] } {
+  const ids = seen
+    ? items.filter((item) => !seen.has(item.id) && isNews(item)).map((item) => item.id)
+    : [];
+  const all = new Set([...(seen ?? []), ...items.map((item) => item.id)]);
+  return { seen: all, count: ids.length, ids };
+}
+
+/**
+ * How many of the news `ids` are still news in the list as it is now: a notice held back (the
+ * receipt of a delivery stays first) is told only of the orders still there to take, never of
+ * one cancelled or taken by somebody else meanwhile.
+ */
+export function stillNews<T extends { id: string }>(
+  ids: Iterable<string>,
+  items: readonly T[],
+  isNews: (item: T) => boolean,
+): number {
+  const wanted = new Set(ids);
+  return items.filter((item) => wanted.has(item.id) && isNews(item)).length;
 }
 
 /** An order that waits for a driver and that somebody else made (not the call `uid` took). */

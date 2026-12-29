@@ -67,7 +67,7 @@ export function AccountPage() {
         title="Tu cuenta."
         lead="Tus datos son los que ve la distribuidora cuando le haces un pedido."
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
         <Panel>
           {profile ? (
             <ProfileForm

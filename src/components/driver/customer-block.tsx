@@ -4,10 +4,12 @@ import type { ContactDetails } from '@/domain/orders/contact';
 import { formatPhone, telHref, whatsappHref } from '@/domain/tenancy/contact-links';
 import { ICON_STROKE } from '@/lib/icons';
 
+// Two equal columns while a column (8 rem, it grows with the system text) holds "WhatsApp"; one
+// under the other when it does not (a large text on a narrow phone squeezed it out of its button).
 const BUTTON = buttonClassName({
   variant: 'line',
   size: 'lg',
-  className: 'h-14 min-w-0 flex-1 rounded-lg border-2 border-foreground inset-ring-0',
+  className: 'h-14 rounded-lg border-2 border-foreground px-2 inset-ring-0',
 });
 
 /** Who receives it, with "Llamar" and "WhatsApp" a tap away (the links are built from the number). */
@@ -28,7 +30,7 @@ export function CustomerBlock({
       <p className="text-xl font-bold wrap-anywhere">{contact.customerName}</p>
       <p className="text-lg font-semibold tabular-nums">{formatPhone(contact.customerPhone)}</p>
       {(call || chat) && (
-        <div className="flex gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
           {call && (
             <a href={call} className={BUTTON}>
               <Phone aria-hidden="true" strokeWidth={ICON_STROKE} />

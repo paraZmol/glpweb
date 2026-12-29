@@ -32,14 +32,16 @@ export function OrderLines({ order, withTotal = true }: { order: Order; withTota
         ))}
       </ul>
       {withTotal && (
-        <p className="mt-3 flex items-baseline justify-between gap-3 border-t-2 border-foreground pt-3 font-heading text-2xl font-extrabold">
+        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-foreground pt-3 font-heading text-2xl font-extrabold">
           <span>
             Total{' '}
             <span className="text-base font-bold text-muted-foreground">
               ({balloons} {balloons === 1 ? 'balón' : 'balones'})
             </span>
           </span>
-          <span className="tabular-nums">{formatMoney(order.totalCents, order.currency)}</span>
+          <span className="ml-auto whitespace-nowrap tabular-nums">
+            {formatMoney(order.totalCents, order.currency)}
+          </span>
         </p>
       )}
     </div>

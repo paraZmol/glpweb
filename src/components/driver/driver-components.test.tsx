@@ -188,6 +188,15 @@ describe('DeliveryAction', () => {
     expect(textOf(action(status))).toContain(label);
   });
 
+  // ux-reviewer (2026-12-28): on two lines "· S/ 50.00" opened the second one, read as a bullet.
+  it('says "Entregado · S/ 96.00" as one sentence and draws the amount whole after its dot', () => {
+    const markup = action('arrived');
+    expect(markup).toContain('<span class="sr-only">Entregado · S/ 96.00</span>');
+    expect(markup).toMatch(
+      /<span class="whitespace-nowrap"><span data-dot=""[^>]*>·<\/span>S\/ 96\.00/,
+    );
+  });
+
   it('asks how it was paid before delivering, with the button waiting for a choice', () => {
     const markup = action('arrived');
     expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');

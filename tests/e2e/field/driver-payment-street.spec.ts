@@ -73,6 +73,8 @@ async function atTheDoorWithToasts(
   await backdateArrivalAsAdmin(shop.id, orderId);
   await expect(goToPayment(page)).toBeVisible();
   await expect(toasts(page)).toHaveCount(3);
+  // The driver sees one at a time, the newest: three stacked covered the amount.
+  await expect(page.locator('[data-sonner-toast][data-visible="true"]')).toHaveCount(1);
   return driver;
 }
 

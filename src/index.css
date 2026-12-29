@@ -457,6 +457,11 @@ details[open] > .faq-answer {
 body:has([data-offline-screen]) [data-offline-banner] {
   display: none;
 }
+/* The strip already says "Mostrando lo último que se guardó": a screen's own words for the same
+   step aside, so "Sin conexión" is not read twice (RefreshLine). */
+:root:has([data-offline-banner]):not(:has([data-offline-screen])) [data-offline-echo] {
+  display: none;
+}
 @media (width < 64rem) {
   :root:has([data-bottom-nav]) {
     --bottom-nav-height: calc(4rem + env(safe-area-inset-bottom));

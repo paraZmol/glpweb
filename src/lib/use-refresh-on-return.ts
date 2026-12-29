@@ -18,7 +18,9 @@ export function isReturnTooSoon(now: number, lastAt: number, minGapMs: number): 
 /**
  * Calls `refresh` when the person comes back to this screen: the tab becomes visible again
  * (another tab, another app on a phone) or the window takes the focus back (another window on
- * a desktop). Lists that are read once and not followed live (catalogue, staff) catch up with
+ * a desktop), and when the signal comes back (`online`, once per return of the signal): a read
+ * lost with the signal ("No pudimos cargar la dirección") comes back by itself, not only after
+ * a press or a change of app. Lists that are read once and not followed live (catalogue, staff) catch up with
  * what changed elsewhere in the meantime, at the price of one load per return instead of a
  * listener open all day (PLAN §11, 2026-10-15). Returns closer than `minGapMs` (by default
  * `RETURN_REFRESH_GAP_MS`) to the previous one load nothing. Pass `isEnabled = false` while
@@ -46,9 +48,11 @@ export function useRefreshOnReturn(
     };
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('focus', onReturn);
+    window.addEventListener('online', onReturn);
     return () => {
       document.removeEventListener('visibilitychange', onReturn);
       window.removeEventListener('focus', onReturn);
+      window.removeEventListener('online', onReturn);
     };
   }, [isEnabled, minGapMs]);
 }

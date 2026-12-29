@@ -11,6 +11,7 @@ import {
   isShiftNews,
   isStatusNews,
   spotNews,
+  stillNews,
 } from './news';
 
 // PLAN 7.4: what deserves a sound, and everything that never does.
@@ -62,6 +63,26 @@ describe('spotNews', () => {
     const third = spotNews(second.seen, listOf('mine', 'a'), isNews);
 
     expect([second.count, third.count]).toEqual([0, 0]);
+  });
+});
+
+// role-walker 2026-12-29: a notice held behind the receipt told of an order already gone.
+describe('stillNews', () => {
+  it('names which items of a list are new', () => {
+    expect(spotNews(new Set(['a']), listOf('a', 'b', 'c'), anything).ids).toEqual(['b', 'c']);
+  });
+
+  it('counts the held news still on the list', () => {
+    expect(stillNews(['b', 'c'], listOf('a', 'b', 'c'), anything)).toBe(2);
+  });
+
+  it('drops the ones gone meanwhile (cancelled, taken by somebody else)', () => {
+    expect(stillNews(['b', 'c'], listOf('a', 'c'), anything)).toBe(1);
+    expect(stillNews(['b'], listOf('a'), anything)).toBe(0);
+  });
+
+  it('drops the ones still there that stopped being worth telling', () => {
+    expect(stillNews(['b'], listOf('b'), () => false)).toBe(0);
   });
 });
 

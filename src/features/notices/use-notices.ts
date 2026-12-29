@@ -4,6 +4,7 @@ import type { Order } from '../../domain/orders/order';
 import type { Load, Shift } from '../../domain/shifts/shift';
 import { armSound, signalAttention } from '../../lib/attention';
 import type { AsyncResource } from '../../lib/use-async-resource';
+import { afterDeliveryNotice } from '../orders/delivery-notice';
 import {
   ASSIGNED_TEXT,
   arrivedOrdersText,
@@ -15,6 +16,7 @@ import {
   isShiftNews,
   isStatusNews,
   spotNews,
+  stillNews,
 } from './news';
 
 // Sound and vibration of the live screens (PLAN 7.4). They listen to nothing: each hook takes the
@@ -55,15 +57,36 @@ interface ArrivalsOptions<T> {
   /** What the notice says; null when the screen already says it another way. */
   text: ((count: number) => string) | null;
   toastId: string;
+  /** When the text may show; by default at once (the sound never waits). */
+  when?: (tell: () => void) => void;
 }
 
+const atOnce = (tell: () => void) => tell();
+
 function useArrivals<T extends { id: string }>(options: ArrivalsOptions<T>): void {
-  const { resource, distributorId, isNews, text, toastId } = options;
+  const { resource, distributorId, isNews, text, toastId, when = atOnce } = options;
+  // The list as the screen has it now, and the news not told yet: a held notice counts on them.
+  const latest = useRef<{ items: readonly T[]; isNews: (item: T) => boolean }>({
+    items: [],
+    isNews,
+  });
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    if (resource.status === 'ready') latest.current = { items: resource.data, isNews };
+  });
+  const tell = useCallback(() => {
+    if (!text) return;
+    const count = stillNews(held.current, latest.current.items, latest.current.isNews);
+    held.current = new Set();
+    if (count > 0) toast(text(count), { id: toastId });
+  }, [text, toastId]);
   useConfirmedAnswers<T[], ReadonlySet<string>>(resource, distributorId, (before, items) => {
-    const { seen, count } = spotNews(before, items, isNews);
-    if (count > 0) {
+    const { seen, ids } = spotNews(before, items, isNews);
+    if (ids.length > 0) {
       signalAttention();
-      if (text) toast(text(count), { id: toastId });
+      latest.current = { items, isNews };
+      ids.forEach((id) => held.current.add(id));
+      when(tell);
     }
     return seen;
   });
@@ -84,6 +107,8 @@ export function usePendingOrderNotice(options: {
     isNews: (order) => isOfferNews(order, uid, { canAccept, approvedLoad }),
     text: arrivedOrdersText,
     toastId: TOAST_ID.orders,
+    // The receipt of the order just delivered stays: the new card is on the list already.
+    when: afterDeliveryNotice,
   });
 }
 
