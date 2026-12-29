@@ -60,3 +60,6 @@ export const EXPORT_REUSES_FILE_IN_SESSION = true;
  * is written by the staff and is asked as the privacy policy says.
  */
 export const EXPORT_LOG_NOTES_ONLY_ON_CANCEL = true;
+
+/** Uids of other people in the control of a founded distributor: the platform admin who approved. */
+export const FOREIGN_CONTROL_FIELDS = ['approvedBy'] as const;

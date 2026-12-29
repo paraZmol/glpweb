@@ -228,11 +228,16 @@ describe('buildAccountExport', () => {
     ]);
   });
 
-  it('drops the reviewed versions from the control of a founded distributor', () => {
+  it('drops the reviewed versions and the approving admin from the control of a founded distributor', () => {
     const founded = {
       distributorId: D,
       publicProfile: { name: 'Gas Demo' },
-      control: { ownerUid: UID, reviewedProfileAt: 'v1', reviewedSettingsAt: 'v2' },
+      control: {
+        ownerUid: UID,
+        reviewedProfileAt: 'v1',
+        reviewedSettingsAt: 'v2',
+        approvedBy: 'admin',
+      },
       privateSettings: { ownerUid: UID },
       reviewNote: null,
     };

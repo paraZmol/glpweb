@@ -7,6 +7,7 @@ import {
   EXPORT_LOG_NOTES_ONLY_ON_CANCEL,
   EXPORT_ORDER_LIMIT,
   EXPORT_STAFF_RECORD_LIMIT,
+  FOREIGN_CONTROL_FIELDS,
   INTERNAL_FIELDS,
 } from './constants';
 import {
@@ -172,10 +173,17 @@ const orderJson = (entry: ExportedOrder): JsonRecord => ({
   rating: entry.rating && recordJson(entry.rating),
 });
 
+const FOREIGN_CONTROL: ReadonlySet<string> = new Set(FOREIGN_CONTROL_FIELDS);
+
+/** The control without the uid of the platform admin who approved it: another person's code. */
+const withoutForeignUids = (control: JsonRecord | null): JsonRecord | null =>
+  control &&
+  Object.fromEntries(Object.entries(control).filter(([field]) => !FOREIGN_CONTROL.has(field)));
+
 const foundedJson = (founded: FoundedDistributor): JsonRecord => ({
   distributorId: founded.distributorId,
   publicProfile: optionalJson(founded.publicProfile),
-  control: optionalJson(founded.control),
+  control: founded.control && withoutForeignUids(optionalJson(founded.control)),
   privateSettings: optionalJson(founded.privateSettings),
   reviewNote: optionalJson(founded.reviewNote),
 });
