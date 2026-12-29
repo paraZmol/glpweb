@@ -8,6 +8,7 @@ import {
   exportFileName,
   type ExportedOrder,
   keepMostRecentRecords,
+  ownedDistributorIdsOf,
   serializeAccountExport,
   staffReachOf,
   type StoredRecord,
@@ -59,6 +60,24 @@ describe('withoutInternalFields', () => {
 
   it('leaves an empty document empty', () => {
     expect(withoutInternalFields({})).toEqual({});
+  });
+});
+
+describe('ownedDistributorIdsOf', () => {
+  it('reads the founded distributors of the profile', () => {
+    expect(ownedDistributorIdsOf({ ownedDistributorIds: ['d1', 'd2'] })).toEqual(['d1', 'd2']);
+  });
+
+  it.each([
+    ['no profile', null],
+    ['a profile without the list', { displayName: 'Persona Demo' }],
+    ['a list that is not one', { ownedDistributorIds: 'd1' }],
+  ])('gives nothing for %s', (_case, profile) => {
+    expect(ownedDistributorIdsOf(profile)).toEqual([]);
+  });
+
+  it('skips an entry that is not text', () => {
+    expect(ownedDistributorIdsOf({ ownedDistributorIds: ['d1', 7, null] })).toEqual(['d1']);
   });
 });
 

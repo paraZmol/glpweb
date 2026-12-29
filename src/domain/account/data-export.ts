@@ -91,6 +91,13 @@ export function staffReachOf(membership: JsonRecord): StaffReach {
   return { shifts: role !== 'dispatcher', stockAdjustments: role !== 'driver' };
 }
 
+/** The distributors the profile says the account founded; nothing for a missing profile. */
+export function ownedDistributorIdsOf(profile: JsonRecord | null): string[] {
+  const owned = profile?.ownedDistributorIds;
+  if (!Array.isArray(owned)) return [];
+  return owned.filter((id): id is string => typeof id === 'string');
+}
+
 const INTERNAL: ReadonlySet<string> = new Set(INTERNAL_FIELDS);
 
 /** The stored fields without those that only tie documents together for the rules. */
@@ -162,7 +169,8 @@ const CAP_OF: Record<CappedSection, number> = {
   stockAdjustments: EXPORT_STAFF_RECORD_LIMIT,
 };
 
-function truncationNotices(source: AccountExportSource): string[] {
+/** What the file says about lists cut at their cap; empty when none was. */
+export function truncationNotices(source: AccountExportSource): string[] {
   const sections: CappedSection[] = ['orders', 'shifts', 'shiftSettlements', 'stockAdjustments'];
   return sections
     .filter((section) => source[section].hasMore)

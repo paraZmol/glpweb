@@ -27,6 +27,9 @@ export const INTERNAL_FIELDS = [
   'lastMovementId',
   'lastOrderId',
   'lastCancelledOrderId',
+  // The orders a shift was given and delivered last: how the rules find the order it carries.
+  'currentOrderId',
+  'lastDeliveredOrderId',
   // The code of the invitation a member used: the secret of a link, even once spent.
   'inviteId',
   // The versions a platform review looked at (approval tied to what was seen).

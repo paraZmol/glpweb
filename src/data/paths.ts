@@ -95,6 +95,8 @@ export const paths = {
 /** Collection ids for collection-group queries. */
 export const collectionGroups = {
   members: 'members',
+  /** The account's own orders in every distributor (PLAN 10.2b-a: download my data). */
+  orders: 'orders',
   /** `private/control`, `private/settings` and `private/review` of every distributor. */
   private: 'private',
 } as const;
