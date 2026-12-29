@@ -1,8 +1,10 @@
 import { reportDayOf } from '../reports/report-day';
+import type { OrderStatus } from '../orders/status';
 import { MEMBER_ROLES, type MemberRole } from '../tenancy/types';
 import {
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
+  EXPORT_LOG_NOTES_ONLY_ON_CANCEL,
   EXPORT_ORDER_LIMIT,
   EXPORT_STAFF_RECORD_LIMIT,
   INTERNAL_FIELDS,
@@ -147,10 +149,26 @@ const recordJson = ({ path, data }: StoredRecord): JsonRecord => ({
 const optionalJson = (data: JsonRecord | null): JsonRecord | null =>
   data === null ? null : withoutInternalFields(data);
 
+const CANCELLED = 'cancelled' satisfies OrderStatus;
+
+/**
+ * A log entry of an order. Its note only on the change to `cancelled` (provisional decision):
+ * the reason the customer's own screen shows; any other note is the staff's.
+ */
+export function logEntryJson(
+  entry: StoredRecord,
+  notesOnlyOnCancel: boolean = EXPORT_LOG_NOTES_ONLY_ON_CANCEL,
+): JsonRecord {
+  const json = recordJson(entry);
+  if (!notesOnlyOnCancel || json.to === CANCELLED || !('note' in json)) return json;
+  const { note: _note, ...withoutNote } = json;
+  return withoutNote;
+}
+
 const orderJson = (entry: ExportedOrder): JsonRecord => ({
   ...recordJson(entry.order),
   contact: entry.contact && recordJson(entry.contact),
-  history: entry.history.map(recordJson),
+  history: entry.history.map((log) => logEntryJson(log)),
   rating: entry.rating && recordJson(entry.rating),
 });
 

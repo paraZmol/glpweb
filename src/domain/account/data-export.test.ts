@@ -12,6 +12,7 @@ import {
   serializeAccountExport,
   staffReachOf,
   type StoredRecord,
+  logEntryJson,
   withoutInternalFields,
 } from './data-export';
 import { FULL_COPY_NOTE, NOT_INCLUDED, truncationNotice } from './data-export-notes';
@@ -192,7 +193,7 @@ describe('buildAccountExport', () => {
         path: `distributors/${D}/orders/o1`,
         status: 'delivered',
         contact: { path: `distributors/${D}/orderContacts/o1`, customerName: 'Persona Demo' },
-        history: [{ path: `distributors/${D}/orders/o1/history/e1`, to: 'pending', note: null }],
+        history: [{ path: `distributors/${D}/orders/o1/history/e1`, to: 'pending' }],
         rating: { path: `distributors/${D}/ratings/o1`, score: 5 },
       },
     ]);
@@ -269,11 +270,42 @@ describe('buildAccountExport', () => {
 
     expect(file.notIncluded).toEqual(NOT_INCLUDED);
     expect(NOT_INCLUDED[0]).toMatch(/bloqueos/);
+    expect(NOT_INCLUDED).toContain(
+      'Las notas de la bitácora de tus pedidos, salvo el motivo de una cancelación.',
+    );
+    expect(NOT_INCLUDED).toContain(
+      'Las cifras de tus entregas en los resúmenes diarios de una distribuidora.',
+    );
     expect(file.fullCopy).toBe(FULL_COPY_NOTE);
   });
 
   it('carries no profile when the account never accepted the terms', () => {
     expect(buildAccountExport(sourceWith({ profile: null }), NOW).profile).toBeNull();
+  });
+});
+
+describe('logEntryJson (provisional: notes only on a cancellation)', () => {
+  const entry = (to: string, note: string | null) =>
+    record(`distributors/${D}/orders/o1/history/e1`, { to, note, byRole: 'dispatcher' });
+
+  it('keeps the note of the change to cancelled', () => {
+    expect(logEntryJson(entry('cancelled', 'No había nadie'))).toMatchObject({
+      to: 'cancelled',
+      note: 'No había nadie',
+    });
+  });
+
+  it.each(['pending', 'assigned', 'onTheWay', 'arrived', 'delivered'])(
+    'drops the note of the change to %s',
+    (to) => {
+      expect(logEntryJson(entry(to, 'Nota del personal'))).not.toHaveProperty('note');
+    },
+  );
+
+  it('keeps every note when the decision is turned off', () => {
+    expect(logEntryJson(entry('delivered', 'Nota del personal'), false)).toMatchObject({
+      note: 'Nota del personal',
+    });
   });
 });
 
