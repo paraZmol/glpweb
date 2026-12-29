@@ -14,7 +14,7 @@ import {
 import { signInAs } from '../support/sign-in';
 import { dismissStorageNotice } from '../support/storage-notice';
 
-/** The first count the walk found failing: with 20 the file is saved, with 21 it is not. */
+/** The first count the walk found failing (contacts read by id, 2026-12-29): now saved. */
 const ORDERS = 21;
 const SHOP = 'distributors/seed-dist-b';
 const SEEDED_ORDER = 'SeedOrderB0000000001';
@@ -22,11 +22,6 @@ const SEEDED_ORDER = 'SeedOrderB0000000001';
 test('a customer with 21 orders in one distributor can download their data', async ({
   page,
 }, testInfo) => {
-  test.fail(
-    true,
-    'CRITICAL (role-walker 2026-12-29): the rules refuse the query of orderContacts with more ' +
-      'than 20 ids ("evaluation error"), so the download fails for good with a generic message',
-  );
   test.setTimeout(90_000);
   const account = await createTestAccount(uniqueTag(testInfo));
   const order = await readDocument(`${SHOP}/orders/${SEEDED_ORDER}`);

@@ -3,7 +3,6 @@ import {
   collection,
   collectionGroup,
   doc,
-  documentId,
   type DocumentSnapshot,
   getDocFromServer,
   getDocsFromServer,
@@ -13,6 +12,7 @@ import {
   type Query,
   type QueryDocumentSnapshot,
   startAfter,
+  Timestamp,
   where,
 } from 'firebase/firestore';
 import { EXPORT_PAGE_SIZE } from '../domain/account/constants';
@@ -36,8 +36,6 @@ import { collectionGroups, paths } from './paths';
 // query filters by the account and carries a limit; longer lists go page by page up to `max`.
 // The rules decide what this can reach; the domain decides what goes in the file.
 
-/** Ids per `in` filter: Firestore takes 30. */
-const IDS_PER_QUERY = 30;
 /** Orders whose contact, log and rating are read at the same time. */
 const ORDERS_AT_ONCE = 10;
 const DELIVERED = 'delivered' satisfies OrderStatus;
@@ -179,17 +177,28 @@ export function readMyOrders(uid: string, max: number): Promise<StoredRecord[]> 
   });
 }
 
-/** The account's contacts of these orders of one distributor, by order id. */
-async function contactsIn(d: string, uid: string, orderIds: readonly string[]) {
-  const contacts = collection(db, paths.orderContacts(d));
-  const found = new Map<string, StoredRecord>();
-  for (let start = 0; start < orderIds.length; start += IDS_PER_QUERY) {
-    const ids = orderIds.slice(start, start + IDS_PER_QUERY);
-    const mine = [where('customerUid', '==', uid), where(documentId(), 'in', ids)];
-    const page = await getDocsFromServer(query(contacts, ...mine, limit(ids.length)));
-    for (const contact of page.docs) found.set(contact.id, recordOf(contact));
-  }
-  return found;
+/**
+ * The account's contacts of these orders of one distributor, by order id: its contacts there
+ * from the oldest of those orders on, newest first (index `orderContacts (customerUid,
+ * createdAt desc)`). A contact shares the `createdAt` of its order. Not by
+ * `documentId() in`: the rules check such a query id by id, so one missing contact refuses
+ * it all, and past 20 ids they cannot evaluate it (role-walker 2026-12-29;
+ * firebase/tests/my-orders-group.rules.test.ts). A contact that is gone is simply not found.
+ */
+async function contactsIn(d: string, uid: string, orders: readonly StoredRecord[]) {
+  const times = orders.map((order) => Date.parse(String(order.data.createdAt)));
+  const oldest = Math.min(...times);
+  const since = Number.isFinite(oldest)
+    ? [where('createdAt', '>=', Timestamp.fromMillis(oldest))]
+    : [];
+  const mine = query(
+    collection(db, paths.orderContacts(d)),
+    where('customerUid', '==', uid),
+    ...since,
+    orderBy('createdAt', 'desc'),
+  );
+  const found = await readPages(mine, orders.length + EXPORT_PAGE_SIZE);
+  return new Map(found.map((contact) => [contact.id, recordOf(contact)]));
 }
 
 /**
@@ -218,8 +227,7 @@ async function detailsOf(order: StoredRecord, contact: StoredRecord | null) {
 }
 
 /**
- * Contact, log and rating of each order. Cost: 1 read per contact (at least 1 per 30 orders of
- * a distributor); per order 1 per log entry (+1 by the rules); per delivered order 1 for its
+ * Contact, log and rating of each order. Cost: 1 read per contact (at least 1 per distributor); per order 1 per log entry (+1 by the rules); per delivered order 1 for its
  * rating (+1 by the rules when it was not rated).
  */
 export function readOrderDetails(
@@ -231,11 +239,7 @@ export function readOrderDetails(
     const contacts = new Map<string, StoredRecord>();
     for (const d of new Set(orders.map((order) => distributorIdOfPath(order.path)))) {
       const there = orders.filter((order) => distributorIdOfPath(order.path) === d);
-      const found = await contactsIn(
-        d,
-        uid,
-        there.map((order) => idOfPath(order.path)),
-      );
+      const found = await contactsIn(d, uid, there);
       for (const order of there) {
         const contact = found.get(idOfPath(order.path));
         if (contact) contacts.set(order.path, contact);

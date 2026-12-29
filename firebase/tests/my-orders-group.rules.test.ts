@@ -7,12 +7,15 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   collectionGroup,
+  documentId,
   getDocs,
   limit,
   orderBy,
   query,
   type QueryConstraint,
+  Timestamp,
   where,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,7 +33,14 @@ import {
   verifiedThrough,
   WORLD,
 } from './helpers';
-import { orderId, orderPath, phoneOrder, storedOrder } from './order-helpers';
+import {
+  contactPath,
+  orderId,
+  orderPath,
+  phoneOrder,
+  storedContact,
+  storedOrder,
+} from './order-helpers';
 
 let env: RulesTestEnvironment;
 const A = WORLD.a.d;
@@ -127,5 +137,70 @@ describe('orders — my orders in every distributor (collection group)', () => {
     ['a Google session without a verified e-mail', () => unverified(env, CUSTOMER_UID)],
   ])('blocks %s from the query, even filtered by that uid', async (_who, connect) => {
     await assertFails(getDocs(myOrders(connect(), CUSTOMER_UID)));
+  });
+});
+
+// Why the download does NOT read the account's contacts by `documentId() in` (role-walker
+// 2026-12-29): the rules check such a query of the customer id by id, so they cannot evaluate it
+// past 20 ids, and one id without its document refuses it all. The download reads its contacts
+// by date instead (contactsIn in src/data/account-export-repo.ts). Measured here so a change in
+// the emulator or in the rule shows.
+const MOST_IDS_THE_RULES_EVALUATE = 20;
+
+describe('orderContacts — the account’s own contacts by order id (download my data)', () => {
+  const ids = Array.from({ length: MOST_IDS_THE_RULES_EVALUATE + 1 }, (_, i) =>
+    orderId(`c${String(i).padStart(2, '0')}`),
+  );
+  const contactsById = (db: Db, some: readonly string[]) =>
+    query(
+      collection(db, `distributors/${A}/orderContacts`),
+      where('customerUid', '==', CUSTOMER_UID),
+      where(documentId(), 'in', [...some]),
+      limit(some.length),
+    );
+
+  beforeEach(async () => {
+    for (const id of ids) await seedDoc(env, contactPath(A, id), storedContact(CUSTOMER_UID));
+  });
+
+  it('lets the customer read 20 of its contacts by id', async () => {
+    const db = verified(env, CUSTOMER_UID);
+
+    const found = await assertSucceeds(
+      getDocs(contactsById(db, ids.slice(0, MOST_IDS_THE_RULES_EVALUATE))),
+    );
+
+    expect(found.size).toBe(MOST_IDS_THE_RULES_EVALUATE);
+  });
+
+  it('refuses 21 of its own contacts by id', async () => {
+    await assertFails(getDocs(contactsById(verified(env, CUSTOMER_UID), ids)));
+  });
+
+  it('lets the customer read all of them by date, the way the download does', async () => {
+    const db = verified(env, CUSTOMER_UID);
+    const byDate = query(
+      collection(db, `distributors/${A}/orderContacts`),
+      where('customerUid', '==', CUSTOMER_UID),
+      where('createdAt', '>=', Timestamp.fromMillis(0)),
+      orderBy('createdAt', 'desc'),
+      limit(EXPORT_PAGE_SIZE),
+    );
+
+    const found = await assertSucceeds(getDocs(byDate));
+
+    expect(found.size).toBe(ids.length);
+  });
+
+  it('refuses the whole query when one id has no contact', async () => {
+    const some = [...ids.slice(0, 2), orderId('no-contact')];
+
+    await assertFails(getDocs(contactsById(verified(env, CUSTOMER_UID), some)));
+  });
+
+  it('blocks another customer from the same contacts, even in a small block', async () => {
+    const other = verified(env, OTHER_CUSTOMER);
+
+    await assertFails(getDocs(contactsById(other, ids.slice(0, 2))));
   });
 });

@@ -1,7 +1,10 @@
 // PLAN 10.2b-a — "Download my data" against the emulators, through the rules: each role gets
 // its own data and nothing of anybody else's. The seed gives the customer a delivered order in A
 // and its live order in B; A's founder adjusted the plant stock; A's driver is out on a shift.
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { deleteDoc, doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { EMULATOR_HOST, EMULATOR_PROJECT_ID, emulatorPorts } from '../../../scripts/lane-ports.mjs';
 import { SEED_DISTRIBUTORS, SEED_ORDER_IDS, SEED_USERS } from '../../../tests/seed/data';
 import { seedEmulators } from '../../../tests/seed/seed';
 import { signInAs } from '../../../tests/support/emulated-session';
@@ -36,6 +39,79 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await signOutSession();
+});
+
+/** More than the 20 ids the rules evaluate in one query by id (my-orders-group.rules.test.ts). */
+const MANY_ORDERS = 21;
+
+/** Ids of extra cancelled orders of the customer in A: automatic-looking, 20 characters. */
+const extraIds = (count: number) =>
+  Array.from({ length: count }, (_, i) => `Extra${String(i).padStart(15, '0')}`);
+
+/**
+ * Copies the seeded delivered order of the customer in A (and its contact) as `count` more
+ * cancelled orders, a minute apart, with the rules off. Returns their ids.
+ */
+async function seedMoreOrders(count: number): Promise<string[]> {
+  const env = await initializeTestEnvironment({
+    projectId: EMULATOR_PROJECT_ID,
+    firestore: { host: EMULATOR_HOST, port: emulatorPorts().firestore },
+  });
+  const ids = extraIds(count);
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const base = `distributors/${A.id}`;
+    const order = (await getDoc(doc(db, `${base}/orders/${SEED_ORDER_IDS.deliveredA}`))).data();
+    const contact = (
+      await getDoc(doc(db, `${base}/orderContacts/${SEED_ORDER_IDS.deliveredA}`))
+    ).data();
+    for (const [index, id] of ids.entries()) {
+      const at = Timestamp.fromMillis(NOW.getTime() - (index + 1) * 60_000);
+      await setDoc(doc(db, `${base}/orders/${id}`), {
+        ...order,
+        status: 'cancelled',
+        createdAt: at,
+      });
+      await setDoc(doc(db, `${base}/orderContacts/${id}`), { ...contact, createdAt: at });
+    }
+  });
+  await env.cleanup();
+  return ids;
+}
+
+/** Deletes the contact of an order with the rules off (only the account scripts do that). */
+async function deleteContact(orderId: string): Promise<void> {
+  const env = await initializeTestEnvironment({
+    projectId: EMULATOR_PROJECT_ID,
+    firestore: { host: EMULATOR_HOST, port: emulatorPorts().firestore },
+  });
+  await env.withSecurityRulesDisabled((context) =>
+    deleteDoc(doc(context.firestore(), `distributors/${A.id}/orderContacts/${orderId}`)),
+  );
+  await env.cleanup();
+}
+
+describe('the customer with many orders in one distributor', () => {
+  it('downloads 21 orders more in one distributor, each with its contact', async () => {
+    const extra = await seedMoreOrders(MANY_ORDERS);
+
+    const { data } = await exportAs(customer);
+
+    const inA = data.orders.filter((order) => order.path.startsWith(`distributors/${A.id}/`));
+    expect(inA).toHaveLength(extra.length + 1);
+    expect(inA.every((order) => order.contact !== null)).toBe(true);
+  });
+
+  it('leaves out only the contact an order lost, and downloads the rest', async () => {
+    const [lost] = await seedMoreOrders(2);
+    await deleteContact(lost ?? '');
+
+    const { data } = await exportAs(customer);
+
+    const byId = new Map(data.orders.map((order) => [order.path.split('/').at(-1), order]));
+    expect(byId.get(lost)?.contact).toBeNull();
+    expect(byId.get(SEED_ORDER_IDS.deliveredA)?.contact).not.toBeNull();
+  });
 });
 
 describe('the customer', () => {
