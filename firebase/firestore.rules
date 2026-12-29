@@ -2385,6 +2385,8 @@ service cloud.firestore {
           return isOwnOrder(order) || readsAsStaff(order);
         }
 
+        // Change together with the collection-group rule of orders near the end of this file
+        // (download my data, PLAN 10.2b-a): both hand a customer exactly its own orders.
         function isOwnOrder(order) {
           return signedInWithGoogle() && order.customerUid == request.auth.uid;
         }
@@ -3997,6 +3999,8 @@ service cloud.firestore {
     // only the orders themselves can tell. A collection-group query that must filter
     // customerUid == the caller's uid and carry a limit: the same orders the rule of each
     // distributor already hands to their customer (also while read-only), never a phone order.
+    // Change together with isOwnOrder in distributors/{d}/orders: both hand a customer exactly
+    // its own orders, and this one must never reach further than that one.
     // Reads added by rules: 0.
     match /{path=**}/orders/{orderId} {
       allow list: if request.query.limit <= 50
