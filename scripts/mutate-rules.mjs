@@ -1117,6 +1117,24 @@ const MUTANTS = [
     "|| resource.data.status in ['trial', 'active', 'pastDue']\n        )",
   ],
   [
+    'GO01',
+    'my orders across distributors without limit',
+    'allow list: if request.query.limit <= 50\n        && signedInWithGoogle()\n        && resource.data.customerUid == request.auth.uid;',
+    'allow list: if signedInWithGoogle()\n        && resource.data.customerUid == request.auth.uid;',
+  ],
+  [
+    'GO02',
+    "anyone's orders across distributors",
+    '\n        && signedInWithGoogle()\n        && resource.data.customerUid == request.auth.uid;',
+    '\n        && signedInWithGoogle()\n        && resource.data.customerUid != null;',
+  ],
+  [
+    'GO03',
+    'my orders across distributors for any session',
+    'allow list: if request.query.limit <= 50\n        && signedInWithGoogle()\n        && resource.data.customerUid == request.auth.uid;',
+    'allow list: if request.query.limit <= 50\n        && resource.data.customerUid == request.auth.uid;',
+  ],
+  [
     'X01',
     'rename that leaves the old name in the control document',
     "\n          && (\n            unchanged(['name'])\n            || control.get('distributorName', null) == request.resource.data.name\n          );",

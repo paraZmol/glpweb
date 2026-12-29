@@ -3993,6 +3993,17 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid;
     }
 
+    // "Download my data" (PLAN 10.2b-a): the account's own orders in every distributor, which
+    // only the orders themselves can tell. A collection-group query that must filter
+    // customerUid == the caller's uid and carry a limit: the same orders the rule of each
+    // distributor already hands to their customer (also while read-only), never a phone order.
+    // Reads added by rules: 0.
+    match /{path=**}/orders/{orderId} {
+      allow list: if request.query.limit <= 50
+        && signedInWithGoogle()
+        && resource.data.customerUid == request.auth.uid;
+    }
+
     // The lists of the platform panel: collection-group queries over the control documents.
     // Each must carry a limit and one of four filters: `listingApproved == false` (waiting for
     // review), `listingApproved == true` (approved), `status == 'suspended'` or
