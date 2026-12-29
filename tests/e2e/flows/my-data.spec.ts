@@ -62,4 +62,13 @@ test('a customer downloads its data: its order is in the file, another customer 
   for (const foreign of [other.uid, other.email, other.displayName, theirs]) {
     expect(text).not.toContain(foreign);
   }
+
+  // Guards of the free quota (provisional): the same visit saves the prepared file again; after a
+  // reload, the same day, nothing is read.
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar mis datos' }).click();
+  expect((await again).suggestedFilename()).toBe(fileName);
+  await page.reload();
+  await page.getByRole('button', { name: 'Descargar mis datos' }).click();
+  await expect(page.getByText('Ya descargaste tus datos hoy en este dispositivo.')).toBeVisible();
 });

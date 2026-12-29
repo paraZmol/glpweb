@@ -86,10 +86,15 @@ async function readStaffSide(
 }
 
 /**
- * Reads the account's data and builds its file, named by the day of `now` in Peru. Cost: see
- * each read in src/data/account-export-repo.ts; for a customer with N orders about 3N + 10
- * reads (each order, its contact, its log of about 3 entries, its rating), for a member of staff
- * one more per shift, settlement and adjustment. Fails with `OfflineError` without a connection.
+ * Reads the account's data and builds its file, named by the day of `now` in Peru. Fails with
+ * `OfflineError` without a connection. Cost (see each read in src/data/account-export-repo.ts):
+ * about 5–7N + 10 reads for N orders as a customer: per order the order, its log (3–5 entries,
+ * +1 by the rules), its rating if delivered (+1 by the rules when not rated) and its share of
+ * the contacts (1 each, at least 1 per 30). For staff, per membership: its `driverShifts`
+ * pointer (1), and where its role reaches them the shifts, the settlements and the adjustments
+ * (1 per document and +1 by the rules per page of 50; an empty list still costs 2), so up to 7
+ * with nothing to bring. With the cap of 2 000 orders: up to about 14 000 reads, which is why a
+ * download goes once a day per device (`runMyDataDownload`).
  */
 export async function prepareMyDataFile(uid: string, now: Date): Promise<MyDataFile> {
   const basics = await readAccountBasics(uid);

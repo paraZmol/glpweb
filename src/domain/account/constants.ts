@@ -40,3 +40,23 @@ export const INTERNAL_FIELDS = [
 /** Name and version of the file's shape, written in it. */
 export const EXPORT_FORMAT = 'hornilla-mis-datos';
 export const EXPORT_FORMAT_VERSION = 1;
+
+/**
+ * One download per day per device and account (provisional decision, pending confirmation):
+ * with the cap on orders a download may cost thousands of reads of the free daily quota of the
+ * whole project. Only a guard of the app: a hostile client skips it (PLAN §9).
+ */
+export const EXPORT_ONCE_PER_DAY_PER_DEVICE = true;
+
+/**
+ * Within one visit, a second tap saves again the file already prepared, without reading
+ * (provisional decision, pending confirmation).
+ */
+export const EXPORT_REUSES_FILE_IN_SESSION = true;
+
+/**
+ * Notes of the logs of the orders go in the file only on the change to `cancelled`, the reason
+ * the customer's own screen shows (provisional decision, pending confirmation): any other note
+ * is written by the staff and is asked as the privacy policy says.
+ */
+export const EXPORT_LOG_NOTES_ONLY_ON_CANCEL = true;

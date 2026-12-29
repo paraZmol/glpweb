@@ -16,6 +16,9 @@ function Outcome({ outcome }: { outcome: MyDataOutcome }) {
   if (outcome.status === 'failed') {
     return <InlineAlert tone="error">{outcome.message}</InlineAlert>;
   }
+  if (outcome.status === 'alreadyToday') {
+    return <InlineAlert tone="info">{outcome.message}</InlineAlert>;
+  }
   return (
     <InlineAlert tone="success">
       Descargaste <span className="wrap-anywhere">{outcome.fileName}</span>. Guárdalo en un lugar
