@@ -1,5 +1,5 @@
 import { Bike, MapPinCheck, PackageCheck } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { CriticalButton } from '@/components/common/critical-button';
 import { InlineAlert } from '@/components/common/inline-alert';
 import { formatMoney } from '@/domain/money/format';
@@ -10,10 +10,10 @@ import { paymentHint, readPayment } from '@/features/orders/delivery-payment';
 import {
   DELIVERY_OPEN_ANNOUNCEMENT,
   DELIVERY_WAIT_REASON,
-  deliveryWaitCountdown,
   deliveryWaitLabel,
 } from '@/features/orders/driver-messages';
 import { useDeliveryWait } from '@/features/orders/use-delivery-wait';
+import { DeliveryHint } from './delivery-hint';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
 import { PinnedBar } from './pinned-bar';
@@ -52,6 +52,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
   const [paymentError, setPaymentError] = useState<string | undefined>();
   const [isTyping, setIsTyping] = useState(false);
   const hintId = useId();
+  const paymentRef = useRef<HTMLElement>(null);
   const isDelivery = move === 'delivered';
   const paymentReason = isDelivery ? paymentHint(method, order.totalCents, paidWith, phone) : null;
   const needsPayment = paymentReason !== null;
@@ -62,6 +63,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
   );
   const isWaiting = waitLeft > 0;
   const reason = blockedBy ?? (isWaiting ? DELIVERY_WAIT_REASON : paymentReason);
+  const isPaymentMissing = blockedBy === null && !isWaiting && needsPayment;
 
   const press = () => {
     if (move !== 'delivered') return onAdvance(move);
@@ -79,7 +81,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
   return (
     <>
       {isDelivery && (
-        <DriverPanel label="Cobro">
+        <DriverPanel label="Cobro" ref={paymentRef}>
           <PaymentPanel
             totalCents={order.totalCents}
             currency={order.currency}
@@ -104,15 +106,12 @@ export function DeliveryAction(props: DeliveryActionProps) {
         {/* What the last press answered rides with the button: never under its own bar. */}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {reason && (
-          <p id={hintId} className="rounded-lg bg-card px-1 font-semibold">
-            {reason}
-            {isWaiting && blockedBy === null && (
-              <span role="timer" className="tabular-nums">
-                {' '}
-                {deliveryWaitCountdown(waitLeft)}
-              </span>
-            )}
-          </p>
+          <DeliveryHint
+            id={hintId}
+            reason={reason}
+            waitLeft={isWaiting && blockedBy === null ? waitLeft : null}
+            payment={isPaymentMissing ? paymentRef : null}
+          />
         )}
         {/* No fill nor motion: the seconds are text, and the end is said once (polite). */}
         {isDelivery && (

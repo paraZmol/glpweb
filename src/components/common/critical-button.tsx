@@ -31,7 +31,7 @@ export function CriticalButton({
       focusableWhenDisabled={loading || focusableWhenDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        'press h-18 w-full justify-between rounded-xl border-0 bg-foreground pr-2.5 pl-7 text-left',
+        'press h-auto min-h-18 w-full py-2 whitespace-normal justify-between rounded-xl border-0 bg-foreground pr-2.5 pl-5 text-left tracking-tight',
         'font-heading text-[1.625rem] font-extrabold text-background shadow-raised motion-instant',
         'hover:bg-foreground active:not-aria-[haspopup]:translate-y-0',
         'focus-visible:ring-0 focus-visible:outline-3 focus-visible:outline-offset-2',
@@ -41,7 +41,8 @@ export function CriticalButton({
         className,
       )}
     >
-      <span>{children}</span>
+      {/* A larger system text takes two balanced lines, the amount whole: the tile stays on screen. */}
+      <span className="min-w-0 leading-tight text-balance">{children}</span>
       <span className="grid size-13 shrink-0 place-items-center rounded-[1.125rem] bg-primary text-primary-foreground">
         {loading ? (
           <LoaderCircle

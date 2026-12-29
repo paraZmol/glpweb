@@ -29,8 +29,8 @@ type DoorPointProps = {
 /**
  * "Estoy en la puerta: guardar este punto" (PLAN 4.9): one tap, one reading of the GPS, never
  * tracking. What the location is for stays written under the button, so it is read before the
- * browser asks for the permission (tracking-pwa §1). Right under the address, far from "Entregado":
- * at the door the way to get there matters less, and the button must be seen without scrolling.
+ * browser asks for the permission (tracking-pwa §1). First at the door, before the address and far
+ * from "Entregado": the way to get there matters less now, and the button must be seen at once.
  */
 export function DoorPoint(props: DoorPointProps) {
   const { distributor, order, actor, isWritable, contactPhone, card, onSaved } = props;

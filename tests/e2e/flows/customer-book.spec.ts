@@ -32,7 +32,7 @@ const INFORMED = 'Ya le avisé a la persona que sus datos se anotan.';
 const SAVE = 'Guardar en la libreta de clientes';
 const CALLER = { name: 'Z. Libreta Flujo', phone: '900000073', address: 'Jr. Libreta 12' };
 const DOOR_BUTTON = 'Estoy en la puerta: guardar este punto';
-const SAVED_LINK = 'Cómo llegar al punto guardado';
+const SAVED_LINK = 'Ir al punto guardado';
 const MONTH_MS = 31 * 24 * 60 * 60 * 1000;
 const CLEARED = 'Quitamos los datos de la ficha anterior.';
 

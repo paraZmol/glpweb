@@ -97,7 +97,7 @@ describe('what the driver reads of the order it carries', () => {
     const near = { lat: CONTACT.address.point.lat + 0.00005, lng: CONTACT.address.point.lng };
     const withSaved = (savedPoint: typeof away | null) =>
       textOf(html(<AddressBlock address={CONTACT.address} savedPoint={savedPoint} />));
-    expect(withSaved(away)).toContain('Cómo llegar al punto guardado');
+    expect(withSaved(away)).toContain('Ir al punto guardado');
     expect(withSaved(near)).not.toContain('punto guardado');
     expect(withSaved(null)).not.toContain('punto guardado');
   });
@@ -228,6 +228,32 @@ describe('DeliveryAction', () => {
     expect(markup).toMatch(/aria-describedby="[^"]+"/);
   });
 
+  // ux-reviewer (2026-12-28): at 360 px the payment sits screens above the bar of "Entregado".
+  it('turns the missing payment into "Ir al cobro", the reason still describing "Entregado"', () => {
+    const markup = action('arrived');
+    expect(markup).toMatch(/<button[^>]*aria-labelledby="[^"]+"[^>]*>[^]*Ir al cobro/);
+    const hint = /<span id="([^"]+)"[^>]*>Elige cómo pagó para entregar<\/span>/.exec(markup);
+    expect(hint).not.toBeNull();
+    expect(markup).toMatch(new RegExp(`aria-describedby="${hint?.[1]}"[^>]*>[^]*Entregado`));
+  });
+
+  // role-walker (2026-12-28): it leads to what is missing, the ways or, once cash, the amount.
+  it('marks what "Ir al cobro" brings into view: the ways, or the amount once cash is chosen', () => {
+    expect(action('arrived')).toMatch(/role="radiogroup"[^>]*data-payment-fix="true"/);
+    const cashOnly = action('arrived', null, null, { yapePlin: NO_YAPE });
+    expect(cashOnly).not.toMatch(/role="radiogroup"[^>]*data-payment-fix/);
+    expect(cashOnly).toMatch(/data-payment-fix="true"[^>]*>[^]*?¿Con cuánto pagó\?/);
+  });
+
+  it('offers no "Ir al cobro" while it waits the 30 s or nothing can be pressed', () => {
+    expect(textOf(action('arrived', null, new Date(Date.now() - 10_000)))).not.toContain(
+      'Ir al cobro',
+    );
+    expect(textOf(action('arrived', 'Sin conexión: no se puede marcar todavía'))).not.toContain(
+      'Ir al cobro',
+    );
+  });
+
   it('writes no hint on the steps that need no payment', () => {
     expect(textOf(action('assigned'))).not.toContain('Elige cómo pagó');
   });
@@ -290,6 +316,25 @@ describe('PaymentPanel', () => {
     expect(text).toContain('Justo');
     expect(text).toContain('S/ 100.00');
     expect(text).toContain('Vuelto: S/ 2.00');
+  });
+
+  // ui-system: every press of the driver is 56 px, the amount shortcuts too.
+  it('gives the amount shortcuts the 56 px of the driver', () => {
+    const markup = html(
+      <PaymentPanel
+        totalCents={4800}
+        currency="PEN"
+        yapePlin={YAPE}
+        method="cash"
+        paidWith=""
+        onMethod={() => {}}
+        onPaidWith={() => {}}
+      />,
+    );
+    for (const name of ['Justo', 'S/ 100.00', 'S/ 200.00']) {
+      expect(markup).toMatch(new RegExp(`<button[^>]*min-h-14[^>]*>${name.replace('/', '\\/')}<`));
+    }
+    expect(markup).not.toContain('min-h-12');
   });
 
   it('does not fill the amount in beforehand and writes the "S/" in the field', () => {

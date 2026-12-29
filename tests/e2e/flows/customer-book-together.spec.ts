@@ -37,7 +37,7 @@ const PHONE_NUMBER = '900000081';
 const INFORMED = 'Ya le avisé a la persona que sus datos se anotan.';
 const SAVE = 'Guardar en la libreta de clientes';
 const DOOR_BUTTON = 'Estoy en la puerta: guardar este punto';
-const SAVED_LINK = 'Cómo llegar al punto guardado';
+const SAVED_LINK = 'Ir al punto guardado';
 const SAVED = /^Punto guardado\. .+ lo usará para sus próximas/;
 // Too soon is a warning (a status), not an error: the point is there.
 const JUST_SAVED = /se guardó hace unos segundos/;

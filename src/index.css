@@ -450,7 +450,8 @@ details[open] > .faq-answer {
 
 /* The offline banner and the bottom bar announce themselves so the rest can make room. */
 :root:has([data-offline-banner]):not(:has([data-offline-screen])) {
-  --top-inset: 2.75rem;
+  /* The strip as measured (two lines on a narrow phone); 2.75 rem until it is (`useStripHeight`). */
+  --top-inset: var(--offline-strip-height, 2.75rem);
 }
 /* The "Sin conexión" screen says it itself, and shows nothing saved: no strip above it. */
 body:has([data-offline-screen]) [data-offline-banner] {
@@ -626,12 +627,23 @@ body:has([data-offline-screen]) [data-offline-banner] {
     -webkit-text-size-adjust: 100%;
   }
   /* While toasts rise from the bottom (0.75 rem above the bottom bar, up to three in a stack of
-     about 5 rem), what the keyboard reaches stops above them as well. At the top, on the driver's
-     phone, the 5.5 rem above already clear them. */
+     about 5 rem), what the keyboard reaches stops above them as well. */
   html:has([data-sonner-toaster][data-y-position='bottom']) {
     scroll-padding-bottom: calc(
       var(--bottom-nav-height) + var(--pinned-bar-height) + 0.75rem + 5.5rem
     );
+  }
+  /* On the driver's phone they come in at the top, 0.5 rem below the offline strip, if any.
+     Three stacked reach 90 px with one line each, past the 5.5 rem above: what is brought into
+     view stops 0.25 rem below the stack as measured (`--toasts-reach`, `useToastsReach`). A
+     fixed 7 rem grew with a larger text and pushed what sits under the field below the bar. */
+  @media (width < 64rem) {
+    html:has([data-sonner-toaster][data-y-position='top']) {
+      scroll-padding-top: max(
+        5.5rem,
+        calc(var(--offline-strip-height, 0px) + 0.5rem + var(--toasts-reach, 5.25rem) + 0.25rem)
+      );
+    }
   }
   body {
     @apply bg-background text-foreground antialiased;
