@@ -1,25 +1,14 @@
-import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FieldError } from '@/components/common/text-field';
 import { formatMoney } from '@/domain/money/format';
 import { allowedPaymentMethods, type PaymentMethod } from '@/domain/orders/payment';
-import { checkCash, PAYMENT_LABELS } from '@/features/orders/delivery-payment';
-import { ICON_STROKE } from '@/lib/icons';
+import { checkCash } from '@/features/orders/delivery-payment';
 import { cn } from '@/lib/utils';
 import { CashShortcuts } from './cash-shortcuts';
-import { MethodIcon } from './method-icon';
+import { PaymentWays } from './payment-ways';
 import { useCountInView } from './use-count-in-view';
 import { YapePlinNotice } from './yape-plin-notice';
 
-// Chips size by content (flex-auto): the chosen one gains a tick and needs room at 360–390 px;
-// when they do not fit (a large system text) the last one goes to a line of its own.
-const CHOICE = cn(
-  'press flex min-h-14 min-w-0 flex-auto items-center justify-center gap-2 rounded-lg px-3 text-lg font-bold',
-  'inset-ring-2 inset-ring-foreground',
-);
-// Chosen: solid ink with a tick (never colour alone), not animated (half-way reads disabled).
-const CHOSEN = 'bg-foreground text-background transition-none';
-const OTHER = 'bg-card text-foreground motion-instant';
 const BLUR_SETTLE_MS = 250; // the sticky bar returns on blur: let a tap on "Justo" land first
 
 type PaymentPanelProps = {
@@ -63,35 +52,13 @@ export function PaymentPanel(props: PaymentPanelProps) {
         {/* "S/" never parts from its figure at the end of a line. */}
         ¿Cómo pagó <span className="whitespace-nowrap">{formatMoney(totalCents, currency)}?</span>
       </p>
-      <div
-        role="radiogroup"
-        aria-labelledby={id}
-        // What "Ir al cobro" brings into view: the ways while none is chosen, else the amount.
-        data-payment-fix={method !== 'cash' || undefined}
-        className="flex flex-wrap gap-2 min-[400px]:gap-3"
-      >
-        {methods.map((option) => (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={option === method}
-            className={cn(CHOICE, option === method ? CHOSEN : OTHER)}
-            onClick={() => onMethod(option)}
-          >
-            {option === method && (
-              <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={3} />
-            )}
-            <MethodIcon
-              method={option}
-              aria-hidden="true"
-              className="hidden size-5 min-[400px]:block"
-              strokeWidth={ICON_STROKE}
-            />
-            {PAYMENT_LABELS[option]}
-          </button>
-        ))}
-      </div>
+      <PaymentWays
+        labelledBy={id}
+        methods={methods}
+        chosen={method}
+        isFix={method !== 'cash'}
+        onChoose={onMethod}
+      />
       {yapePlin.phone === null && <YapePlinNotice {...yapePlin} />}
       {method === 'cash' && (
         <div data-payment-fix className="flex flex-col gap-3">

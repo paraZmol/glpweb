@@ -15,9 +15,13 @@ type DeliveryHintProps = {
   payment: RefObject<HTMLElement | null> | null;
 };
 
-// Secondary to "Entregado" (solid): card-white with the thin contour, 56 px, never faint.
-const GO =
-  'h-auto min-h-14 w-full justify-between gap-3 rounded-lg px-4 py-2 text-left text-base whitespace-normal';
+// Secondary to "Entregado" (solid): card-white with the thin contour, 56 px, never faint. The
+// reason takes the whole width and "Ir al cobro" goes under it when both do not fit on one line:
+// beside it, it squeezed the reason into three lines at a large system text (ux-reviewer).
+const GO = [
+  'h-auto min-h-14 w-full justify-start rounded-lg px-4 py-2 text-left text-base whitespace-normal',
+  '[&>span:first-child]:flex-wrap [&>span:first-child]:gap-x-3 [&>span:first-child]:gap-y-1',
+].join(' ');
 
 /** Why "Entregado" cannot be pressed yet, next to it; when it is the payment, a way to it. */
 export function DeliveryHint({ id, reason, waitLeft, payment }: DeliveryHintProps) {

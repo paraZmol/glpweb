@@ -13,16 +13,13 @@ import {
   deliveryWaitLabel,
 } from '@/features/orders/driver-messages';
 import { useDeliveryWait } from '@/features/orders/use-delivery-wait';
+import { DeliveredLabel } from './delivered-label';
 import { DeliveryHint } from './delivery-hint';
 import { DriverPanel } from './driver-panel';
 import { PaymentPanel } from './payment-panel';
 import { PinnedBar } from './pinned-bar';
 
 const ICONS = { onTheWay: Bike, arrived: MapPinCheck, delivered: PackageCheck } as const;
-// On two lines "Entregado ·" ends the first and the amount, whole, opens the second: never a
-// "· S/ 50.00" that reads as a bullet, nor an "S/" left behind at the end of a line.
-const NBSP = '\u00a0';
-const glued = (text: string) => text.replaceAll(' ', NBSP);
 const AFTER_PRESS: Record<DeliveryMove, string> = {
   onTheWay: 'Tu cliente verá que vas en camino.',
   arrived: 'Tu cliente verá que ya llegaste.',
@@ -76,11 +73,16 @@ export function DeliveryAction(props: DeliveryActionProps) {
     if (!read.ok) return setPaymentError(read.message);
     return onDeliver(read.payment);
   };
-  const label = !isDelivery
-    ? MOVE_LABELS[move]
-    : isWaiting
-      ? deliveryWaitLabel(waitLeft)
-      : `${MOVE_LABELS[move]}${NBSP}· ${glued(formatMoney(order.totalCents, order.currency))}`;
+  const label = !isDelivery ? (
+    MOVE_LABELS[move]
+  ) : isWaiting ? (
+    deliveryWaitLabel(waitLeft)
+  ) : (
+    <DeliveredLabel
+      text={MOVE_LABELS[move]}
+      amount={formatMoney(order.totalCents, order.currency)}
+    />
+  );
 
   return (
     <>
