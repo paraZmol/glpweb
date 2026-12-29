@@ -39,7 +39,9 @@ export function NewDistributorPage() {
     // The panels open on the new distributor, also for whoever already worked at another one.
     if (current.status === 'ready') current.select(distributorId);
     else rememberDistributor(session.uid, distributorId);
-    if (current.status === 'ready' || current.status === 'none') current.reload();
+    if (current.status === 'ready' || current.status === 'none') {
+      current.reloadExpecting(distributorId);
+    }
     reloadProfile();
     void navigate(ROUTES.officeHome, { replace: true, state: JUST_FOUNDED_STATE });
   };

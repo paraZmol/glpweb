@@ -608,3 +608,21 @@ export function listMyMemberships(uid: string): Promise<Member[]> {
     return (await getDocs(mine)).docs.map((member) => member.data());
   });
 }
+
+/**
+ * The account's own member document in `d`, read on the server itself, or null if there is
+ * none. For when `listMyMemberships` should have brought it (the account has just joined or
+ * founded) and did not: with the cache shared between tabs, a tab may answer that query from
+ * the device as if the server had confirmed it, while another tab is still waiting for the
+ * server's answer to the same query (Firestore SDK, multi-tab; PLAN §11, 2026-12-28). A read
+ * inside a transaction never goes through that cache. Cost: 1 read. Not without a connection
+ * (`OfflineError`).
+ */
+export function readMyMembershipOnServer(d: string, uid: string): Promise<Member | null> {
+  return guarded(() =>
+    runTransaction(db, async (tx) => {
+      const member = await tx.get(memberRef(d, uid).withConverter(memberConverter));
+      return member.data() ?? null;
+    }),
+  );
+}

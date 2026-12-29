@@ -27,6 +27,7 @@ import {
   isSlugAvailable,
   listMyMemberships,
   listVisibleDistributors,
+  readMyMembershipOnServer,
   syncAcceptingOrders,
   syncMemberDistributorName,
   updateDistributorProfile,
@@ -456,6 +457,25 @@ describe('listMyMemberships and private settings', () => {
     await signInAs(SEED_USERS.customer);
 
     await expect(listMyMemberships(SEED_USERS.ownerA.uid)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+  });
+
+  it('reads the own membership on the server, and null where there is none', async () => {
+    const session = await signInAs(SEED_USERS.driverA);
+
+    expect(await readMyMembershipOnServer(A.id, session.uid)).toMatchObject({
+      distributorId: A.id,
+      role: 'driver',
+      active: true,
+    });
+    expect(await readMyMembershipOnServer(B.id, session.uid)).toBeNull();
+  });
+
+  it('refuses reading on the server the membership of someone else', async () => {
+    await signInAs(SEED_USERS.driverA);
+
+    await expect(readMyMembershipOnServer(B.id, SEED_USERS.ownerB.uid)).rejects.toBeInstanceOf(
       PermissionDeniedError,
     );
   });

@@ -119,6 +119,49 @@ test('a second tab that presses "Unirme" after joining offers the panel it speak
   await expect(second.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
 });
 
+/**
+ * Holds the query of the page for the account's own memberships (a collection-group query, the
+ * only one the app sends) on its way to the server, until `release()`. The rest of what the page
+ * sends waits behind it: that channel sends one request at a time.
+ */
+async function holdMembershipsQuery(page: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname.endsWith('/Listen/channel'),
+    async (route) => {
+      if ((route.request().postData() ?? '').includes('allDescendants')) await gate;
+      await route.continue().catch(() => {});
+    },
+  );
+  return { release };
+}
+
+// PLAN §11, 2026-12-28: the tabs share one cache, and the second one answered its read of the
+// memberships from it, as confirmed by the server, while the first one still waited for the
+// server's answer to the same query: without the membership, and for good ("Esta parte no es
+// para tu cuenta." until reloading). Held here, it happens every time instead of 3 in 5 runs.
+test('a second tab enters its panel while the first one still reads the memberships', async ({
+  actors,
+}, testInfo) => {
+  const { page, context, path } = await invited(actors, uniqueTag(testInfo));
+  const second = await context.newPage();
+  await second.goto(path);
+  await expect(joinButton(second)).toBeVisible();
+  const firstTabQuery = await holdMembershipsQuery(page);
+  await joinButton(page).click();
+  await expect(page).toHaveURL(/\/reparto$/);
+  await joinButton(second).click();
+  const alreadyIn = second.getByRole('heading', { name: `Ya formas parte de ${A.name}.` });
+  await expect(alreadyIn).toBeVisible();
+  await second.getByRole('button', { name: 'Ir a mi panel' }).click();
+  await expect(alreadyIn).toHaveCount(0);
+  // The second tab has decided what the account is, with the first tab's query still held.
+  await expect(second.getByRole('status').filter({ hasText: 'Cargando tu cuenta' })).toHaveCount(0);
+  firstTabQuery.release();
+  await expect(second.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+});
+
 test('the keyboard focus is not dropped while entering the panel, even a slow one', async ({
   actors,
 }, testInfo) => {
