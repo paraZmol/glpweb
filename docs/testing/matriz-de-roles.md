@@ -377,6 +377,13 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Pasada de uso real del 2026-12-29 sobre 02b52a8 (360×640 y 390×844 con letra normal y 125 %,
+1440, claro y oscuro; todos los roles): USABLE. Queda un hallazgo:
+
+- **BAJO** (RE) — Si el pedido nuevo que esperaba detrás del comprobante se cancela o lo toma otro
+  antes de que el comprobante se vaya, igual aparece «Entró un pedido nuevo.» sobre «No hay pedidos
+  por tomar.» (`role-walker-texto-grande.spec.ts`, en `test.fail`).
+
 Pasada del 2026-12-28 con la letra del navegador al 125 % en un celular de 360×640 (b3e32ff),
 arreglada el 2026-12-29 (`fase-4/texto-grande`); siguen como tests normales en
 `tests/e2e/flows/role-walker-texto-grande.spec.ts`:

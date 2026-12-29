@@ -3,9 +3,10 @@
 // its own device: it runs once, under the desktop project. EVERYTHING IS INVENTED.
 import { expect, type Locator, type TestInfo } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
+import { patchDocument } from '../support/emulator-admin';
 import { streetScene } from '../field/street';
 import { type Actors, runOncePerActorDevices, test } from '../support/actors';
-import { carrying, pendingCards } from '../support/own-shop-orders';
+import { carrying, orderPath, pendingCards, sendOrderTo, TOTAL } from '../support/own-shop-orders';
 
 test.skip(
   process.env.E2E_EMULATORS !== 'true' || process.env.E2E_ORDERS === 'closed',
@@ -131,4 +132,47 @@ test('360 wide, large text: at the door, the call button holds its words and the
     return { isHidden: mark.right <= room.left + 1, lines: Math.round(room.height / mark.height) };
   });
   expect.soft(dot).toEqual({ isHidden: true, lines: 2 });
+});
+
+test('the held "new order" notice is dropped when that order is gone before the receipt leaves', async ({
+  actors,
+}, testInfo) => {
+  test.fail(
+    true,
+    'BAJO: "Entró un pedido nuevo." comes up over "No hay pedidos por tomar." when the order was cancelled or taken while the notice waited',
+  );
+  test.setTimeout(120_000);
+  const { shop, orderId, driver, customer } = await streetScene(actors, testInfo);
+  const { page } = driver;
+  await pendingCards(page)
+    .first()
+    .getByRole('button', { name: /^Aceptar/ })
+    .click();
+  await page.getByRole('button', { name: 'Voy en camino' }).click();
+  await page.getByRole('button', { name: 'Llegué' }).click();
+  await expect(carrying(page, 'Llegaste')).toBeVisible();
+  await backdateArrivalAsAdmin(shop.id, orderId);
+  await page.getByRole('radio', { name: 'Efectivo' }).click();
+  await page.getByRole('button', { name: 'Justo' }).click();
+  await page.getByRole('button', { name: `Entregado · ${TOTAL}` }).click();
+  const receipt = page.locator('[data-sonner-toast]').filter({ hasText: 'Cobraste' });
+  // A finger resting on the receipt stops its clock while the next order comes and goes.
+  await receipt.hover();
+  const next = await sendOrderTo(customer.page, shop);
+  await expect(pendingCards(page)).toHaveCount(1);
+  await patchDocument(orderPath(shop, next), { status: 'cancelled' });
+  await expect(pendingCards(page)).toHaveCount(0);
+
+  await page.mouse.move(0, 0);
+  await expect(receipt).toHaveCount(0, { timeout: 30_000 });
+
+  const isTold = await page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: /pedido nuevo|pedidos nuevos/ })
+    .waitFor({ timeout: 5_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(isTold).toBe(false);
 });
