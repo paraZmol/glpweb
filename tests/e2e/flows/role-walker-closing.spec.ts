@@ -306,11 +306,11 @@ const PRIVACY_BOX = /Leí la Política de privacidad/;
 const OLD = { version: '0.1', acceptedAt: new Date(Date.now() - 60_000) };
 // The editions in force (src/domain/legal/versions.ts): every seeded account holds their history.
 const CURRENT_TERMS = '0.11';
-const CURRENT_PRIVACY = '0.12';
+const CURRENT_PRIVACY = '0.13';
 
 for (const [terms, privacy] of [
   ['0.0', '0.0'],
-  ['0.10', '0.11'],
+  ['0.10', '0.12'],
 ]) {
   test(`a driver on terms ${terms} and privacy ${privacy} goes through the new ones and lands on /reparto`, async ({
     actors,

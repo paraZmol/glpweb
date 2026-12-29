@@ -629,7 +629,7 @@ service cloud.firestore {
 
     // Same list as PRIVACY_VERSIONS in src/domain/legal/versions.ts.
     function acceptedPrivacyVersions() {
-      return ['0.12'];
+      return ['0.13'];
     }
 
     function isAcceptance(acceptance, versions) {

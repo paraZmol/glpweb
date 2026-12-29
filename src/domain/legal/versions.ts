@@ -7,7 +7,7 @@
 // nobody can accept the new text and order.
 
 export const TERMS_VERSION = '0.11';
-export const PRIVACY_VERSION = '0.12';
+export const PRIVACY_VERSION = '0.13';
 
 /**
  * Every terms version an account may hold; the last one is the current one. 0.1 is gone on
@@ -19,7 +19,8 @@ export const PRIVACY_VERSION = '0.12';
  * terms 0.8 and privacy 0.9 were published together (2026-12-13), and for those two when terms 0.9
  * and privacy 0.10 were (2026-12-16, phase 5), and for privacy 0.10 when 0.11 was (2026-12-16,
  * phase 8), and for terms 0.9 when 0.10 was (2026-12-21, phase 9), and for terms 0.10 and
- * privacy 0.11 when terms 0.11 and privacy 0.12 were (2026-12-21, steps 4.8 and 4.9). Once one
+ * privacy 0.11 when terms 0.11 and privacy 0.12 were (2026-12-21, steps 4.8 and 4.9), and for
+ * privacy 0.12 when 0.13 was (2026-12-29, step 10.2b-a: on GitHub but never on Hosting). Once one
  * does, an older version stays here for as long as accounts hold it.
  */
 export const TERMS_VERSIONS = [TERMS_VERSION] as const;
