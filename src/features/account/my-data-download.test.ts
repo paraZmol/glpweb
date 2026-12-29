@@ -5,6 +5,7 @@ import { OfflineError } from '../../domain/tenancy/errors';
 import type { MyDataFile } from './download-my-data';
 import {
   ALREADY_TODAY_MESSAGE,
+  describeMyDataError,
   type MyDataDownloadDeps,
   type PreparedFile,
   runMyDataDownload,
@@ -105,8 +106,21 @@ describe('runMyDataDownload', () => {
     expect(outcome).toEqual({
       status: 'failed',
       message: 'No hay conexión. Vuelve a intentar cuando regrese.',
+      offline: true,
     });
     expect(retry.prepare).toHaveBeenCalledOnce();
+  });
+
+  it('marks a failure that is not about the connection as such', async () => {
+    const { deps } = depsWith({ prepare: vi.fn(async () => Promise.reject(new Error('bug'))) });
+
+    const outcome = await runMyDataDownload(UID, MORNING, deps);
+
+    expect(outcome).toEqual({
+      status: 'failed',
+      message: describeMyDataError(new Error('bug')),
+      offline: false,
+    });
   });
 
   it('still downloads with the storage blocked by the browser', async () => {

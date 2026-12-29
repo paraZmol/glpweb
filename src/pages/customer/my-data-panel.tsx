@@ -46,8 +46,11 @@ function Outcome({ outcome }: { outcome: MyDataOutcome }) {
  * policy says.
  */
 export function MyDataPanel({ uid }: { uid: string }) {
-  const { download, isDownloading, outcome } = useDownloadMyData(uid);
+  const { download, isDownloading, outcome: lastOutcome } = useDownloadMyData(uid);
   const isOnline = useOnlineStatus();
+  // A failure for lack of connection is told once, by the offline hint, and is gone with it
+  // when the signal comes back.
+  const outcome = lastOutcome?.status === 'failed' && lastOutcome.offline ? null : lastOutcome;
   const failed = outcome?.status === 'failed';
   const hint = isDownloading ? BUSY_TEXT : isOnline ? null : OFFLINE_TEXT;
 

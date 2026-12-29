@@ -5,7 +5,9 @@ import type { MyDataFile } from './download-my-data';
 
 // One tap on «Descargar mis datos» (PLAN 10.2b-a), with the guards of the free quota
 // (provisional decisions): once a day per device and account, and within a visit the file
-// already prepared is saved again without reading. Days are in Peru.
+// already prepared is saved again without reading. Days are in Peru. Two tabs tapped at the same
+// time both read: the file kept in memory is per page and the mark is written only once a
+// download finished (accepted, role-walker 2026-12-29).
 
 export type MyDataOutcome =
   | {
@@ -16,7 +18,8 @@ export type MyDataOutcome =
     }
   /** The account downloaded today on this device: nothing was read. */
   | { status: 'alreadyToday'; message: string }
-  | { status: 'failed'; message: string };
+  /** `offline`: it failed for lack of connection; the screen drops it once the signal is back. */
+  | { status: 'failed'; message: string; offline: boolean };
 
 /** The file kept in memory for this visit, with the day it was prepared. */
 export interface PreparedFile extends MyDataFile {
@@ -96,6 +99,10 @@ export async function runMyDataDownload(
     deps.prepared.set(uid, { ...file, day: today });
     return savedOutcome(file);
   } catch (error) {
-    return { status: 'failed', message: describeMyDataError(error) };
+    return {
+      status: 'failed',
+      message: describeMyDataError(error),
+      offline: error instanceof OfflineError,
+    };
   }
 }
