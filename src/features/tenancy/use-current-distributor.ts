@@ -11,6 +11,12 @@ import { useMyMemberships } from './use-my-memberships';
 import { type StaffDistributorView, useStaffDistributor } from './use-staff-distributor';
 import { forgetVisibleDistributors } from './visible-distributors';
 
+/**
+ * Reads everything again knowing the account now belongs to `distributorId` (it has just joined
+ * or founded it): see `useMyMemberships().reloadExpecting`.
+ */
+type ReloadExpecting = (distributorId: string) => void;
+
 export type CurrentDistributor =
   /** Signed out. */
   | { status: 'idle' }
@@ -21,7 +27,7 @@ export type CurrentDistributor =
   | { status: 'loading'; membership?: Member; memberships?: Member[] }
   | { status: 'error'; error: unknown; reload: () => void }
   /** Signed in, but not an active member of any distributor (a customer). */
-  | { status: 'none'; memberships: Member[]; reload: () => void }
+  | { status: 'none'; memberships: Member[]; reload: () => void; reloadExpecting: ReloadExpecting }
   | {
       status: 'ready';
       /** All memberships, for the selector. Each one carries `distributorName`. */
@@ -42,6 +48,7 @@ export type CurrentDistributor =
       listing: ListingState;
       select: (distributorId: string) => void;
       reload: () => void;
+      reloadExpecting: ReloadExpecting;
     };
 
 /**
@@ -165,11 +172,19 @@ export function useCurrentDistributor(): CurrentDistributor {
     reloadMemberships();
     reloadDistributor();
   }, [reloadMemberships, reloadDistributor]);
+  const { reloadExpecting: reloadMembershipsExpecting } = memberships;
+  const reloadExpecting = useCallback(
+    (distributorId: string) => {
+      reloadMembershipsExpecting(distributorId);
+      reloadDistributor();
+    },
+    [reloadMembershipsExpecting, reloadDistributor],
+  );
 
   if (memberships.status === 'idle') return { status: 'idle' };
   if (memberships.status === 'loading') return { status: 'loading' };
   if (memberships.status === 'error') return { status: 'error', error: memberships.error, reload };
-  if (membership === null) return { status: 'none', memberships: list, reload };
+  if (membership === null) return { status: 'none', memberships: list, reload, reloadExpecting };
   if (distributor.status === 'error') return { status: 'error', error: distributor.error, reload };
   if (distributor.status !== 'ready') return { status: 'loading', membership, memberships: list };
   if (view === null || judged === null) {
@@ -188,5 +203,6 @@ export function useCurrentDistributor(): CurrentDistributor {
     listing: judged.listing,
     select,
     reload,
+    reloadExpecting,
   };
 }

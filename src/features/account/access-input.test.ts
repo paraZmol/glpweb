@@ -25,6 +25,7 @@ function readyAs(membership: Member): CurrentDistributor {
     listing: 'listed',
     select: () => {},
     reload,
+    reloadExpecting: reload,
   };
 }
 
@@ -32,7 +33,7 @@ function account(patch: Partial<AccountGateValue> = {}): AccountGateValue {
   return {
     session: { status: 'signedIn', session: SESSION },
     profile: { status: 'ready', data: { profile: null, needsTermsAcceptance: true }, reload },
-    current: { status: 'none', memberships: [], reload },
+    current: { status: 'none', memberships: [], reload, reloadExpecting: reload },
     platformAdmin: { status: 'ready', data: false, reload },
     ...patch,
   };

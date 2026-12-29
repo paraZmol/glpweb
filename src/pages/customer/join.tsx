@@ -60,7 +60,11 @@ export function JoinPage() {
   const enter = (distributorId: string, role: MemberRole) => {
     if (current.status === 'ready') current.select(distributorId);
     else rememberDistributor(session.uid, distributorId);
-    if (current.status === 'ready' || current.status === 'none') current.reload();
+    // The new membership is confirmed on the server if the read does not bring it: another tab
+    // may be reading the memberships at the same moment (PLAN §11, 2026-12-28).
+    if (current.status === 'ready' || current.status === 'none') {
+      current.reloadExpecting(distributorId);
+    }
     // The panel's heading takes the focus once it is on screen, as after any route change.
     focusHeadingWhenShown(PANEL_HEADING_WAIT_MS);
     void navigate(AREA_HOME[areaForRole(role)], { replace: true });
