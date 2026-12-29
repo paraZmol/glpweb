@@ -1,0 +1,83 @@
+import { Download, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/common/button';
+import { InlineAlert } from '@/components/common/inline-alert';
+import { TextLink } from '@/components/common/text-link';
+import { Panel } from '@/components/layout/page-header';
+import { type MyDataOutcome, useDownloadMyData } from '@/features/account/use-download-my-data';
+import { ICON_STROKE } from '@/lib/icons';
+import { ROUTES } from '@/lib/routes';
+import { useOnlineStatus } from '@/lib/use-online-status';
+
+export const MY_DATA_LABEL = 'Descargar mis datos';
+const BUSY_TEXT = 'Preparando tu archivo. Puede tardar unos segundos.';
+const OFFLINE_TEXT = 'Sin conexión: la descarga necesita internet. Vuelve a intentar con señal.';
+
+function Outcome({ outcome }: { outcome: MyDataOutcome }) {
+  if (outcome.status === 'failed') {
+    return <InlineAlert tone="error">{outcome.message}</InlineAlert>;
+  }
+  return (
+    <InlineAlert tone="success">
+      Descargaste <span className="wrap-anywhere">{outcome.fileName}</span>. Guárdalo en un lugar
+      seguro: trae tus datos personales.
+      {outcome.notices.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-1 font-normal">
+          {outcome.notices.map((notice) => (
+            <li key={notice}>{notice}</li>
+          ))}
+        </ul>
+      )}
+    </InlineAlert>
+  );
+}
+
+/**
+ * "Copia de tus datos" in «Tu cuenta» (PLAN 10.2b-a): a copy of what the account may read about itself,
+ * prepared on the tap and saved on this device. What it leaves out is asked as the privacy
+ * policy says.
+ */
+export function MyDataPanel({ uid }: { uid: string }) {
+  const { download, isDownloading, outcome } = useDownloadMyData(uid);
+  const isOnline = useOnlineStatus();
+  const failed = outcome?.status === 'failed';
+  const hint = isDownloading ? BUSY_TEXT : isOnline ? null : OFFLINE_TEXT;
+
+  return (
+    <Panel>
+      <section aria-labelledby="copia-de-tus-datos">
+        <h2 id="copia-de-tus-datos" className="text-xl font-bold">
+          Copia de tus datos
+        </h2>
+        <p className="mt-1.5 text-muted-foreground">
+          Un archivo con tu perfil, tus direcciones, tus pedidos y, si trabajas en una
+          distribuidora, tus jornadas. Lo que no trae lo pides como indica la{' '}
+          <TextLink to={ROUTES.privacy}>Política de privacidad</TextLink>.
+        </p>
+        <Button
+          variant="line"
+          className="mt-5"
+          wraps
+          loading={isDownloading}
+          loadingLabel="Preparando…"
+          disabled={!isOnline}
+          onClick={() => void download()}
+        >
+          {failed ? (
+            <RotateCcw aria-hidden="true" strokeWidth={ICON_STROKE} />
+          ) : (
+            <Download aria-hidden="true" strokeWidth={ICON_STROKE} />
+          )}
+          {failed ? 'Reintentar' : MY_DATA_LABEL}
+        </Button>
+        <div aria-live="polite">
+          {hint && <p className="mt-3 text-sm text-muted-foreground">{hint}</p>}
+        </div>
+        {outcome && (
+          <div className="mt-4">
+            <Outcome outcome={outcome} />
+          </div>
+        )}
+      </section>
+    </Panel>
+  );
+}

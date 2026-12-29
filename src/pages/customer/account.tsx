@@ -15,6 +15,7 @@ import { canOfferInstall } from '@/lib/pwa/install-prompt';
 import { useInstallKind } from '@/lib/pwa/use-install-prompt';
 import { ROUTES } from '@/lib/routes';
 import { AddressesLink } from './addresses-link';
+import { MyDataPanel } from './my-data-panel';
 import { OwnersPanel } from './owners-panel';
 import { ProfileForm } from './profile-form';
 import { WorkAreas } from './work-areas';
@@ -51,7 +52,7 @@ function SessionPanel({ email }: { email: string | null }) {
 
 /**
  * "Mi cuenta" (PLAN 2.1): see and edit name and phone, reach the work areas, install the app
- * where the device can (PLAN 7.1), sign out.
+ * where the device can (PLAN 7.1), download a copy of its data (PLAN 10.2b-a), sign out.
  */
 export function AccountPage() {
   usePageTitle('Tu cuenta');
@@ -95,6 +96,7 @@ export function AccountPage() {
           )}
           {!founding.isChecking && <OwnersPanel availability={founding.availability} />}
           {canOfferInstall(installKind) && <InstallCard place="account" />}
+          <MyDataPanel uid={session.uid} />
           <SessionPanel email={session.email} />
         </Stagger>
       </div>

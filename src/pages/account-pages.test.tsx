@@ -231,6 +231,19 @@ describe('my account (PLAN 2.1)', () => {
     expect(textOf(owner)).toContain('Tus espacios de trabajo');
     expect(tags(owner, 'a').some((tag) => tag.includes('href="/central"'))).toBe(true);
   });
+
+  // PLAN 10.2b-a: every role that reaches «Tu cuenta» may download its data.
+  it('offers the download of the account data to a customer, a driver and an owner', () => {
+    for (const account of [accountOf(), DRIVER, OWNER]) {
+      const html = inArea('customer', <AccountPage />, account, ROUTES.account);
+      const text = textOf(html);
+
+      expect(text).toContain('Copia de tus datos');
+      expect(text).toContain('Lo que no trae lo pides como indica la Política de privacidad .');
+      expect(text).toContain('Descargar mis datos');
+      expect(tags(html, 'a').some((tag) => tag.includes('href="/privacidad"'))).toBe(true);
+    }
+  });
 });
 
 describe('home of each area: an empty state that says what is going on', () => {
