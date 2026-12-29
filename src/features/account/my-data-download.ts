@@ -37,9 +37,10 @@ const DAY_KEY_PREFIX = 'hornilla.myDataDay.';
 
 const OFFLINE_MESSAGE = 'No hay conexión. Vuelve a intentar cuando regrese.';
 const BUSY_MESSAGE = 'Hornilla está con mucha demanda ahora. Vuelve a intentar en un rato.';
-const FAILED_MESSAGE = 'No pudimos preparar tus datos. Vuelve a intentar.';
+const FAILED_MESSAGE =
+  'No pudimos preparar tus datos. Vuelve a intentar; si vuelve a fallar, recarga la página.';
 export const ALREADY_TODAY_MESSAGE =
-  'Ya descargaste tus datos hoy en este dispositivo. Puedes volver a descargarlos mañana.';
+  'Ya descargaste tus datos hoy en este dispositivo. Busca en Descargas el archivo que empieza con “hornilla-mis-datos”. Mañana puedes descargar otro.';
 
 /** Message in Spanish for a download that could not finish. */
 export function describeMyDataError(error: unknown): string {

@@ -23,8 +23,9 @@ function Outcome({ outcome }: { outcome: MyDataOutcome }) {
   return (
     <div className="flex flex-col gap-2">
       <InlineAlert tone="success">
-        Descargaste <span className="wrap-anywhere">{outcome.fileName}</span>. Guárdalo en un lugar
-        seguro: trae tus datos personales.
+        Se guardó <span className="wrap-anywhere">{outcome.fileName}</span>. Búscalo en Descargas.
+        Si no aparece, toca otra vez el botón antes de cerrar o recargar esta página. Trae tus datos
+        personales: guárdalo en un lugar seguro.
       </InlineAlert>
       {outcome.notices.length > 0 && (
         <InlineAlert tone="warning">
@@ -57,9 +58,13 @@ export function MyDataPanel({ uid }: { uid: string }) {
           Copia de tus datos
         </h2>
         <p className="mt-1.5 text-muted-foreground">
-          Un archivo con tu perfil, tus direcciones, tus pedidos y, si trabajas en una
-          distribuidora, tus jornadas. Se arma en este dispositivo, no se envía a nadie y puedes
-          descargarlo una vez al día. Lo que no trae lo pides como indica la{' '}
+          Un archivo con tu perfil, tus direcciones, los pedidos que hiciste como cliente y, si
+          trabajas en una distribuidora, parte de tu registro de trabajo.
+        </p>
+        <p className="mt-2 text-muted-foreground">
+          Está en un formato técnico (JSON): es para guardarlo o entregarlo, no para leerlo como un
+          documento. Se arma en este dispositivo, no se envía a nadie y puedes descargarlo una vez
+          al día. Lo que no trae lo pides como indica la{' '}
           <TextLink to={ROUTES.privacy}>Política de privacidad</TextLink>.
         </p>
         <Button

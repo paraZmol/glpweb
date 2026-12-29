@@ -181,7 +181,7 @@ describe('my account (PLAN 2.1)', () => {
     const text = textOf(html);
 
     expect(text).toContain(
-      'Al cerrar sesión se borran de este dispositivo tu sesión, la copia de tus datos y el último punto desde el que buscaste.',
+      'Al cerrar sesión se borran de este dispositivo tu sesión, lo guardado para usar sin conexión y el último punto desde el que buscaste. El archivo que hayas descargado no se borra.',
     );
     expect(text).toContain(
       'Es el correo de tu cuenta de Google, con la que ingresas. Para eliminar tu cuenta o ingresar con otra cuenta de Google, escribe a Contacto y reclamos',
@@ -240,6 +240,7 @@ describe('my account (PLAN 2.1)', () => {
 
       expect(text).toContain('Copia de tus datos');
       expect(text).toContain('Lo que no trae lo pides como indica la Política de privacidad .');
+      expect(text).toContain('Está en un formato técnico (JSON): es para guardarlo o entregarlo');
       expect(text).toContain('Descargar mis datos');
       expect(tags(html, 'a').some((tag) => tag.includes('href="/privacidad"'))).toBe(true);
     }

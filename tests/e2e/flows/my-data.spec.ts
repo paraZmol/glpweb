@@ -51,7 +51,7 @@ test('a customer downloads its data: its order is in the file, another customer 
 
   const fileName = `hornilla-mis-datos-${limaDay()}.json`;
   expect(download.suggestedFilename()).toBe(fileName);
-  await expect(page.getByText(`Descargaste ${fileName}.`)).toBeVisible();
+  await expect(page.getByText(`Se guardó ${fileName}. Búscalo en Descargas.`)).toBeVisible();
   const text = await readFile(await download.path(), 'utf8');
   const file = JSON.parse(text) as { uid: string; orders: DownloadedOrder[] };
   expect(file.uid).toBe(account.uid);
