@@ -9,6 +9,7 @@ import { type NewDistributor, prepareNewDistributor } from '../domain/tenancy/di
 import {
   DistributorLimitError,
   FoundingBlockedError,
+  OfflineError,
   PermissionDeniedError,
   ProfileRequiredError,
   SlugTakenError,
@@ -470,6 +471,14 @@ describe('listMyMemberships and private settings', () => {
       active: true,
     });
     expect(await readMyMembershipOnServer(B.id, session.uid)).toBeNull();
+  });
+
+  it('gives up the reading on the server past its deadline', async () => {
+    const session = await signInAs(SEED_USERS.driverA);
+
+    await expect(readMyMembershipOnServer(A.id, session.uid, 0)).rejects.toBeInstanceOf(
+      OfflineError,
+    );
   });
 
   it('refuses reading on the server the membership of someone else', async () => {

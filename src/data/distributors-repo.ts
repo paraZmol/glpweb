@@ -60,7 +60,7 @@ import {
   reviewNoteConverter,
   userProfileConverter,
 } from './converters';
-import { guarded, toDataError } from './errors';
+import { guarded, toDataError, withDeadline } from './errors';
 import { db } from './firebase';
 import { type Unsubscribe, watchDocuments } from './live';
 import { collectionGroups, paths } from './paths';
@@ -609,20 +609,29 @@ export function listMyMemberships(uid: string): Promise<Member[]> {
   });
 }
 
+/** How long the confirmation of a membership may take before the read stands as it came. */
+export const MEMBERSHIP_CONFIRM_DEADLINE_MS = 5_000;
+
 /**
  * The account's own member document in `d`, read on the server itself, or null if there is
  * none. For when `listMyMemberships` should have brought it (the account has just joined or
  * founded) and did not: with the cache shared between tabs, a tab may answer that query from
  * the device as if the server had confirmed it, while another tab is still waiting for the
  * server's answer to the same query (Firestore SDK, multi-tab; PLAN §11, 2026-12-28). A read
- * inside a transaction never goes through that cache. Cost: 1 read. Not without a connection
- * (`OfflineError`).
+ * inside a transaction never goes through that cache. Cost: 1 read. Without a connection, or
+ * past `deadlineMs`, it throws `OfflineError` (the transaction would otherwise keep retrying).
  */
-export function readMyMembershipOnServer(d: string, uid: string): Promise<Member | null> {
+export function readMyMembershipOnServer(
+  d: string,
+  uid: string,
+  deadlineMs: number = MEMBERSHIP_CONFIRM_DEADLINE_MS,
+): Promise<Member | null> {
   return guarded(() =>
-    runTransaction(db, async (tx) => {
-      const member = await tx.get(memberRef(d, uid).withConverter(memberConverter));
-      return member.data() ?? null;
-    }),
+    withDeadline(deadlineMs, () =>
+      runTransaction(db, async (tx) => {
+        const member = await tx.get(memberRef(d, uid).withConverter(memberConverter));
+        return member.data() ?? null;
+      }),
+    ),
   );
 }
