@@ -19,6 +19,10 @@ import { PaymentPanel } from './payment-panel';
 import { PinnedBar } from './pinned-bar';
 
 const ICONS = { onTheWay: Bike, arrived: MapPinCheck, delivered: PackageCheck } as const;
+// On two lines "Entregado ·" ends the first and the amount, whole, opens the second: never a
+// "· S/ 50.00" that reads as a bullet, nor an "S/" left behind at the end of a line.
+const NBSP = '\u00a0';
+const glued = (text: string) => text.replaceAll(' ', NBSP);
 const AFTER_PRESS: Record<DeliveryMove, string> = {
   onTheWay: 'Tu cliente verá que vas en camino.',
   arrived: 'Tu cliente verá que ya llegaste.',
@@ -76,7 +80,7 @@ export function DeliveryAction(props: DeliveryActionProps) {
     ? MOVE_LABELS[move]
     : isWaiting
       ? deliveryWaitLabel(waitLeft)
-      : `${MOVE_LABELS[move]} · ${formatMoney(order.totalCents, order.currency)}`;
+      : `${MOVE_LABELS[move]}${NBSP}· ${glued(formatMoney(order.totalCents, order.currency))}`;
 
   return (
     <>

@@ -188,12 +188,17 @@ describe('DeliveryAction', () => {
     expect(textOf(action(status))).toContain(label);
   });
 
+  // ux-reviewer (2026-12-28): on two lines "· S/ 50.00" opened the second one, read as a bullet.
+  it('keeps "Entregado ·" together and the amount whole, so a second line opens with the amount', () => {
+    expect(action('arrived')).toContain('Entregado\u00a0· S/\u00a096.00');
+  });
+
   it('asks how it was paid before delivering, with the button waiting for a choice', () => {
     const markup = action('arrived');
     expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');
     expect(count(markup, /role="radio"/)).toBe(3);
     expect(markup).not.toContain('aria-checked="true"');
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado\u00a0· S\/\u00a096\.00/);
   });
 
   // PLAN §11 (2026-12-16): without the distributor's number only cash closes a delivery.
@@ -219,7 +224,7 @@ describe('DeliveryAction', () => {
     const markup = action('arrived', 'Sin conexión: no se puede marcar todavía');
     expect(textOf(markup)).toContain('¿Cómo pagó S/ 96.00?');
     expect(textOf(markup)).toContain('Sin conexión: no se puede marcar todavía');
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado · S\/ 96\.00/);
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>[^]*Entregado\u00a0· S\/\u00a096\.00/);
   });
 
   it('says what is missing to deliver, tied to the button', () => {

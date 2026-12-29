@@ -11,7 +11,8 @@ import { MethodIcon } from './method-icon';
 import { useCountInView } from './use-count-in-view';
 import { YapePlinNotice } from './yape-plin-notice';
 
-// Chips size by content (flex-auto): the chosen one gains a tick and needs room at 360–390 px.
+// Chips size by content (flex-auto): the chosen one gains a tick and needs room at 360–390 px;
+// when they do not fit (a large system text) the last one goes to a line of its own.
 const CHOICE = cn(
   'press flex min-h-14 min-w-0 flex-auto items-center justify-center gap-2 rounded-lg px-3 text-lg font-bold',
   'inset-ring-2 inset-ring-foreground',
@@ -59,14 +60,15 @@ export function PaymentPanel(props: PaymentPanelProps) {
       tabIndex={error ? -1 : undefined}
     >
       <p id={id} className="text-xl font-extrabold">
-        ¿Cómo pagó {formatMoney(totalCents, currency)}?
+        {/* "S/" never parts from its figure at the end of a line. */}
+        ¿Cómo pagó <span className="whitespace-nowrap">{formatMoney(totalCents, currency)}?</span>
       </p>
       <div
         role="radiogroup"
         aria-labelledby={id}
         // What "Ir al cobro" brings into view: the ways while none is chosen, else the amount.
         data-payment-fix={method !== 'cash' || undefined}
-        className="flex gap-2 min-[400px]:gap-3"
+        className="flex flex-wrap gap-2 min-[400px]:gap-3"
       >
         {methods.map((option) => (
           <button
