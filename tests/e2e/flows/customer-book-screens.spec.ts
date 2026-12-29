@@ -17,6 +17,7 @@ import {
 } from '../support/emulator-admin';
 import { stubMapServices } from '../support/order-fixtures';
 import type { OwnDistributor } from '../support/own-distributor';
+import { collectConsoleErrors } from '../support/console-errors';
 import { isInPlainView } from '../support/in-plain-view';
 import { approveShiftOf, carrying, h1, ownShop, pendingCards } from '../support/own-shop-orders';
 import { signInAs } from '../support/sign-in';
@@ -68,11 +69,8 @@ type Look = (typeof LOOKS)[number];
 
 /** Console errors and uncaught ones, of a page that must have none. */
 function watchConsole(actor: Actor): string[] {
-  const found = actor.errors;
-  actor.page.on('console', (message) => {
-    if (message.type() === 'error') found.push(message.text());
-  });
-  return found;
+  collectConsoleErrors(actor.page, actor.errors);
+  return actor.errors;
 }
 
 async function expectNoSideScroll(page: Page) {

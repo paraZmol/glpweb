@@ -10,6 +10,8 @@ import {
   uniqueTag,
   writeDocument,
 } from '../support/emulator-admin';
+import { countFirestoreReads, untilListening } from '../support/firestore-reads';
+import { explainFailure, watchConsole } from '../support/screen-diagnosis';
 import { signInAs } from '../support/sign-in';
 
 test.skip(
@@ -50,11 +52,14 @@ async function invited(actors: Actors, tag: string, { clock = false } = {}) {
   const code = await openInvite();
   const actor = await actors.open(PHONE);
   if (clock) await actor.page.clock.install();
-  await signInAs(actor.page, await createTestAccount(tag), '/inicio');
+  // Before the first navigation, as it asks: `untilListening` needs it.
+  const reads = await countFirestoreReads(actor.page);
+  const account = await createTestAccount(tag);
+  await signInAs(actor.page, account, '/inicio');
   const path = `/unirme#d=${A.id}&c=${code}`;
   await actor.page.goto(path);
   await expect(joinButton(actor.page)).toBeVisible();
-  return { ...actor, path };
+  return { ...actor, path, reads, uid: account.uid };
 }
 
 /**
@@ -104,19 +109,29 @@ test('the connection drops while entering the panel: it says so and "Reintentar"
 test('a second tab that presses "Unirme" after joining offers the panel it speaks of', async ({
   actors,
 }, testInfo) => {
-  const { page, context, path } = await invited(actors, uniqueTag(testInfo));
+  const { page, context, path, reads, uid } = await invited(actors, uniqueTag(testInfo));
   const second = await context.newPage();
+  const consoleLines = watchConsole(second);
   await second.goto(path);
   await expect(joinButton(second)).toBeVisible();
   await joinButton(page).click();
   await expect(page).toHaveURL(/\/reparto$/);
+  // The first tab has finished entering, as when a person moves on to the other one: it shows
+  // its panel and follows its own member live. The second tab reads through the first one (one
+  // cache and one stream for both) and reads once: pressed while the first was still setting up
+  // its listeners, the emulator now and then left it without the membership, on a 403 (about 1
+  // in 1800 runs).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+  await untilListening(reads, `distributors/${A.id}/members/${uid}`);
   await joinButton(second).click();
   await expect(second.getByRole('heading', { level: 1 })).toHaveText(
     `Ya formas parte de ${A.name}.`,
   );
   await second.getByRole('button', { name: 'Ir a mi panel' }).click();
   await expect(second).toHaveURL(/\/reparto$/);
-  await expect(second.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
+  await expect(second.getByRole('heading', { level: 1 }))
+    .toHaveText('Sin jornada aprobada.')
+    .catch(explainFailure(second, consoleLines));
 });
 
 test('the keyboard focus is not dropped while entering the panel, even a slow one', async ({
