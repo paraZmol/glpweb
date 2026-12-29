@@ -450,7 +450,8 @@ details[open] > .faq-answer {
 
 /* The offline banner and the bottom bar announce themselves so the rest can make room. */
 :root:has([data-offline-banner]):not(:has([data-offline-screen])) {
-  --top-inset: 2.75rem;
+  /* The strip as measured (two lines on a narrow phone); 2.75 rem until it is (`useStripHeight`). */
+  --top-inset: var(--offline-strip-height, 2.75rem);
 }
 /* The "Sin conexión" screen says it itself, and shows nothing saved: no strip above it. */
 body:has([data-offline-screen]) [data-offline-banner] {
