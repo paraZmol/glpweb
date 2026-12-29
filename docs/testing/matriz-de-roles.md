@@ -377,6 +377,18 @@ Se anotan aquí con el motivo; una celda no recorrida no se da por buena.
 
 ## 4b. Celdas que hoy no cumplen lo que dice la matriz
 
+Pasada del 2026-12-28 con la letra del navegador al 125 % en un celular de 360×640 (b3e32ff),
+arreglada el 2026-12-29 (`fase-4/texto-grande`); siguen como tests normales en
+`tests/e2e/flows/role-walker-texto-grande.spec.ts`:
+
+- ~~**MEDIO** (todos los roles con sesión) — `/cuenta`: tarjetas más anchas que la pantalla~~
+  **Arreglado**: una sola columna del ancho de la pantalla y los botones largos en dos líneas.
+- ~~**BAJO** (RE) — «Ver mis liquidaciones anteriores» se sale de la pantalla (360 y 390 px)~~
+  **Arreglado**: el botón crece en alto.
+- ~~**BAJO** (RE) — «Llegaste»: «¿Problemas? Llama a la central» se sale del botón; «¿Cómo pagó
+  S/ 50.00?» se parte entre «S/» y la cifra; «WhatsApp» se sale de su botón~~ **Arreglado**: dos
+  líneas en el botón, el monto unido a su signo, «Llamar» y «WhatsApp» uno bajo el otro si no caben.
+
 Pasadas del 2026-12-23 y del 2026-12-25 sobre la libreta, el pedido por teléfono, el cobro y `/unirme`,
 arregladas el 2026-12-25 (`fase-4/foco-visible`); siguen como tests normales en
 `tests/e2e/flows/role-walker-libreta-foco.spec.ts` y `role-walker-libreta-borrado.spec.ts`:

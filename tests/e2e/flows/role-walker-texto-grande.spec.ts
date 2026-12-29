@@ -1,5 +1,5 @@
 // role-walker: walk of fase-4/avisos-bajos on a narrow phone with the text at 125 % (the browser's
-// own font size at 20 px). What the walk found and is still open is `test.fail`. Each actor opens
+// own font size at 20 px). What the walk found, fixed in fase-4/texto-grande. Each actor opens
 // its own device: it runs once, under the desktop project. EVERYTHING IS INVENTED.
 import { expect, type Locator, type TestInfo } from '@playwright/test';
 import { backdateArrivalAsAdmin } from '../../support/emulator';
@@ -27,34 +27,55 @@ async function driverWithLargeText(actors: Actors, testInfo: TestInfo) {
 const spillOf = (control: Locator) =>
   control.evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const content = range.getBoundingClientRect();
+    // What it shows: a field has no nodes inside (its own box), and words only for a screen
+    // reader (`sr-only`, clipped) are not on screen. Read from the inner span of a button too.
+    const shown = (node: Node): Node[] =>
+      node instanceof HTMLElement && node.classList.contains('sr-only')
+        ? []
+        : node instanceof HTMLElement && node.childNodes.length > 0
+          ? [...node.childNodes].flatMap(shown)
+          : [node];
+    const rects = [...element.childNodes].flatMap(shown).map((node) => {
+      const range = document.createRange();
+      range.selectNode(node);
+      return range.getBoundingClientRect();
+    });
+    const left = Math.min(box.left, ...rects.map((rect) => rect.left));
+    const right = Math.max(box.right, ...rects.map((rect) => rect.right));
     return Math.max(
       0,
       Math.round(box.right - document.documentElement.clientWidth),
-      Math.round(content.right - box.right),
-      Math.round(box.left - content.left),
+      Math.round(right - box.right),
+      Math.round(box.left - left),
     );
   });
 
 test('360 wide, large text: the fields of "Tu cuenta" fit the screen', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'MEDIO: at 125 % the cards of /cuenta are wider than a 360 px screen and cut');
   const { page } = await driverWithLargeText(actors, testInfo);
   await page.getByRole('link', { name: 'Cuenta' }).click();
   const name = page.getByLabel('Nombre');
   await expect(name).toBeVisible();
-  expect(await spillOf(name)).toBe(0);
+  expect.soft(await spillOf(name)).toBe(0);
+  // Every card, and every button in them ("Registrar mi distribuidora" took one line and more).
+  const cards = page.locator('main section');
+  const spills = await cards.evaluateAll((sections) =>
+    sections.flatMap((section) =>
+      [section, ...section.querySelectorAll('a, button')].map((element) => {
+        const right = element.getBoundingClientRect().right;
+        return Math.max(0, Math.round(right - document.documentElement.clientWidth));
+      }),
+    ),
+  );
+  expect(Math.max(...spills)).toBe(0);
 });
 
 test('360 wide, large text: the button of past settlements fits the screen', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'BAJO: "Ver mis liquidaciones anteriores" runs off a 360 px screen at 125 %');
   const { page } = await driverWithLargeText(actors, testInfo);
-  await page.getByRole('link', { name: 'Jornada' }).click();
+  await page.getByRole('link', { name: 'Jornada', exact: true }).click();
   const past = page.getByRole('button', { name: 'Ver mis liquidaciones anteriores' });
   await expect(past).toBeVisible();
   expect(await spillOf(past)).toBe(0);
@@ -63,7 +84,6 @@ test('360 wide, large text: the button of past settlements fits the screen', asy
 test('360 wide, large text: at the door, the call button holds its words and the amount its "S/"', async ({
   actors,
 }, testInfo) => {
-  test.fail(true, 'BAJO: "¿Problemas? Llama a la central" spills out; "S/" parts from its figure');
   test.setTimeout(120_000);
   const { page, shop, orderId } = await driverWithLargeText(actors, testInfo);
   await pendingCards(page)
@@ -77,6 +97,7 @@ test('360 wide, large text: at the door, the call button holds its words and the
   const call = page.getByRole('link', { name: /Llama a la central/ });
   await expect(call).toBeVisible();
   expect.soft(await spillOf(call)).toBe(0);
+  expect.soft(await spillOf(page.getByRole('link', { name: /^WhatsApp/ }))).toBe(0);
   const question = page.getByText(/^¿Cómo pagó S\//);
   const linesOfTheAmount = await question.evaluate((element) => {
     // React writes the question in several text nodes: the amount is the one with "S/".
