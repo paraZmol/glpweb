@@ -81,6 +81,17 @@ Android o escritorio, o los pasos de Compartir en iPhone y iPad) y la app no est
 también para el repartidor que cerró la tarjeta de `/reparto` con «Ahora no» o «Entendido» (es su
 otra vía para instalar).
 
+Botón «Instalar» en lo público (7.1, §11 2026-12-30), igual para el visitante y todos los roles: en
+la cabecera de las páginas públicas (`/`, `/para-distribuidoras`, `/d/{slug}`, textos legales,
+`/ingresar`…), junto a «Ingresar» o «Ir a mi cuenta», aparece un botón «Instalar» con ícono (a
+390 px solo el ícono, con nombre «Instalar Hornilla») **solo** si el navegador permite instalar con
+su propio diálogo (Chromium en Android o escritorio) y la app no está instalada; al tocarlo abre
+ese diálogo. En la portada, además, una tarjeta «Instala Hornilla.» debajo del buscador, con
+«Instalar» y «Ahora no» (lo cierra para siempre en ese dispositivo, con la misma marca que la
+tarjeta de `/reparto`; el botón de la cabecera sigue). Al instalarla, botón y tarjeta desaparecen
+sin recargar; dentro de la app instalada no aparecen nunca. En iPhone y iPad no hay nada en lo
+público: los pasos de Compartir siguen solo en `/cuenta` y `/reparto`.
+
 | Ruta | VI | SV | ST | CL | RE | CE | DU | DO | DS | SA |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `/` portada y buscador | ve | ve | ve | ve | ve | ve | ve | ve | ve | ve |
