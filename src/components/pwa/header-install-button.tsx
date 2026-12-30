@@ -1,33 +1,41 @@
 import { Download } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { ICON_STROKE } from '@/lib/icons';
-import { canOfferPublicInstall } from '@/lib/pwa/install-prompt';
-import { useInstallKind, usePromptInstall } from '@/lib/pwa/use-install-prompt';
+import { canShowHeaderInstall } from '@/lib/pwa/install-prompt';
+import { useInstallAsk, useInstallKind, usePromptInstall } from '@/lib/pwa/use-install-prompt';
+
+/** Marks the header button, so a card that leaves can hand it the focus. */
+export const HEADER_INSTALL_ATTRIBUTE = 'data-header-install';
 
 /**
  * "Instalar" in the public header (PLAN §11, 2026-12-30): only while the browser offers its own
- * install dialog, gone the moment the app is installed and never inside the installed app. Below
- * lg it sits in a container as wide as the room the header row leaves (public-header.tsx): with
- * room it says "Instalar", with less only the icon (its name says what it does), and with no room
- * at all (a small phone with a session, large system text) it steps aside rather than push the
- * menu off the screen; the account screen and the home card still offer it.
+ * install dialog, gone once the person accepts and never inside the installed app; it tells no
+ * outcome (the cards do). Below lg it sits in a container as wide as the room the header row
+ * leaves (public-header.tsx), and gives up in this order: the icon first, because the word is
+ * what people understand (a lone download arrow reads as "download a file"); then the word, for
+ * a 44 px icon; then everything, rather than push the menu off the screen. The phone menu always
+ * carries "Instalar Hornilla" in words.
  */
 export function HeaderInstallButton() {
   const kind = useInstallKind();
-  const { isAsking, install } = usePromptInstall();
-  if (!canOfferPublicInstall(kind)) return null;
+  const ask = useInstallAsk();
+  const { install } = usePromptInstall();
+  if (!canShowHeaderInstall(kind, ask)) return null;
   return (
     <Button
+      {...{ [HEADER_INSTALL_ATTRIBUTE]: '' }}
       variant="line"
       size="sm"
       aria-label="Instalar Hornilla"
-      className="@max-[7.25rem]:w-10 @max-[7.25rem]:px-0 @max-[2.5rem]:hidden"
-      loading={isAsking}
-      loadingLabel="Instalando…"
+      className="@max-[7.25rem]:px-3 @max-[4.75rem]:w-11 @max-[4.75rem]:px-0 @max-[2.75rem]:hidden"
       onClick={() => void install()}
     >
-      <Download aria-hidden="true" strokeWidth={ICON_STROKE} />
-      <span className="@max-[7.25rem]:hidden">Instalar</span>
+      <Download
+        aria-hidden="true"
+        strokeWidth={ICON_STROKE}
+        className="size-5 @max-[7.25rem]:hidden @max-[4.75rem]:block"
+      />
+      <span className="@max-[4.75rem]:hidden">Instalar</span>
     </Button>
   );
 }

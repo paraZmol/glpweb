@@ -3,6 +3,7 @@ import { AnimatePresence, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router';
+import { MenuInstallItem } from '@/components/pwa/menu-install-item';
 import { ICON_STROKE } from '@/lib/icons';
 import { dropdownVariants, listItemVariants } from '@/lib/motion';
 import { isCurrentLink, PUBLIC_NAV } from './public-nav';
@@ -103,6 +104,7 @@ export function PublicMenu() {
                   ))}
                 </ul>
               </nav>
+              <MenuInstallItem onChosen={close} />
             </m.div>
           </>
         )}
