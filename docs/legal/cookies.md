@@ -15,7 +15,7 @@ ni de seguimiento, ni herramientas de analítica de terceros.**
 | Distribuidora elegida, junto con el identificador interno de tu cuenta (solo si trabajas en una distribuidora) | Abrir tu panel en la última distribuidora que elegiste | Hasta que elijas otra o cierres sesión |
 | Marca interna de la sesión en este dispositivo (un código al azar, que no te identifica) | Saber qué copia local hay que borrar al cerrar sesión y terminar de borrarla si quedó pendiente | Hasta que se borra la copia local |
 | Marca de que ya viste el aviso de almacenamiento | No mostrártelo cada vez | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
-| Marca de que cerraste la invitación a instalar Hornilla en el inicio del repartidor o en la portada ("Ahora no" o "Entendido"). Solo dice que la cerraste en este dispositivo; no contiene datos tuyos | No volver a mostrarte esa invitación | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
+| Marca de que cerraste la invitación a instalar Hornilla en la portada ("Ahora no") o en el inicio del repartidor ("Ahora no" o "Entendido"). Solo dice que la cerraste en este dispositivo; no contiene datos tuyos | No volver a mostrarte esa invitación en este dispositivo: cerrarla en un lugar la quita de los dos. El botón "Instalar" de la cabecera y el de "Tu cuenta" siguen disponibles | Hasta que borres los datos del sitio. Cerrar sesión no la borra |
 | Fecha de tu última descarga de "Descargar mis datos" (en "Tu cuenta"), guardada junto al identificador interno de tu cuenta (un código, no tu nombre ni tu correo). Solo la fecha: el archivo descargado no se guarda aquí | Permitir una descarga al día por cuenta en este dispositivo, para no agotar la capacidad gratuita diaria del servicio. No sirve para seguirte ni sale del dispositivo | Hasta que borres los datos del sitio; una descarga de otro día la reemplaza. Cerrar sesión no la borra, a propósito: si no, bastaría con cerrar e iniciar sesión para volver a descargar el mismo día |
 | Archivos de la aplicación (su código, estilos, letras e iconos), que guarda el trabajador de servicio del navegador (service worker) en el almacenamiento de caché. Son los mismos para todas las personas: no contienen tus datos, ni los de ninguna distribuidora, ni tu sesión | Instalar Hornilla y abrirla sin conexión después de la primera visita | Cada versión nueva reemplaza a la anterior; los de la versión vieja se borran al activar la nueva. Si no vuelves a abrir Hornilla, quedan hasta que borres los datos del sitio. Cerrar sesión no los borra |
 | Algunas fotos de la aplicación (las mismas para todos), guardadas en ese almacenamiento de caché la primera vez que las ves: hasta 40 y por un máximo de 30 días | Que se vean otra vez sin gastar datos | Hasta 30 días desde que se guardaron, o hasta que borres los datos del sitio. Cerrar sesión no las borra |
@@ -111,7 +111,8 @@ publicidad, antes se pedirá tu consentimiento expreso** y esta página se actua
 ## Historial de cambios
 - 0.11 (2026-12-30): la invitación a instalar Hornilla también aparece en la portada (y un botón
   en la cabecera de las páginas públicas, que no guarda nada). Cerrarla con "Ahora no" pone la
-  misma marca que ya se declaraba para el inicio del repartidor; no se guarda nada nuevo. No se
+  misma marca que ya se declaraba para el inicio del repartidor (cerrarla en un lugar la quita de
+  los dos); no se guarda nada nuevo. No se
   añade ninguna cookie, analítica ni tercero.
 - 0.10 (2026-12-29): paso 10.2b-a del plan, "Descargar mis datos". Se declara la fecha de la última
   descarga, guardada en el almacenamiento local con el identificador interno de la cuenta, que no se
