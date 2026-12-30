@@ -149,4 +149,84 @@ describe('install prompt', () => {
     offer(target);
     expect(module.canOfferPublicInstall(module.installKind())).toBe(false);
   });
+
+  it('keeps "asking" while the dialog is open and then says what the person answered', async () => {
+    const { module, target } = await setUp();
+    let answer: (choice: { outcome: 'accepted' | 'dismissed' }) => void = () => {};
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: () => Promise.resolve(),
+      userChoice: new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    target.dispatchEvent(event);
+    const asked = module.promptInstall();
+    expect(module.installAsk()).toBe('asking');
+    expect(module.canShowInstallCard(module.installKind(), module.installAsk())).toBe(true);
+    answer({ outcome: 'accepted' });
+    await asked;
+    expect(module.installAsk()).toBe('accepted');
+    module.resetInstallAsk();
+    expect(module.installAsk()).toBe('idle');
+  });
+
+  it('goes back to offering when the browser offers again after a "no"', async () => {
+    const { module, target } = await setUp();
+    offer(target, 'dismissed');
+    await module.promptInstall();
+    expect(module.installAsk()).toBe('dismissed');
+    offer(target);
+    expect(module.installAsk()).toBe('idle');
+    expect(module.installKind()).toBe('prompt');
+  });
+
+  it('counts a dialog that fails to open as not installed', async () => {
+    const { module, target } = await setUp();
+    target.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: () => Promise.reject(new Error('blocked')),
+        userChoice: Promise.resolve({ outcome: 'accepted' }),
+      }),
+    );
+    expect(await module.promptInstall()).toBe(false);
+    expect(module.installAsk()).toBe('dismissed');
+  });
+
+  it.each([
+    ['prompt', 'idle', true],
+    ['ios', 'idle', true],
+    ['none', 'idle', false],
+    ['installed', 'idle', false],
+    ['none', 'asking', true],
+    ['installed', 'accepted', true],
+    ['none', 'dismissed', true],
+  ] as const)('keeps an install card for %s while %s: %s', async (kind, ask, expected) => {
+    const { module } = await setUp();
+    expect(module.canShowInstallCard(kind, ask)).toBe(expected);
+  });
+
+  it.each([
+    ['prompt', 'idle', true],
+    ['none', 'asking', true],
+    ['installed', 'asking', false],
+    ['none', 'accepted', false],
+    ['none', 'dismissed', false],
+    ['ios', 'idle', false],
+  ] as const)('keeps the header button for %s while %s: %s', async (kind, ask, expected) => {
+    const { module } = await setUp();
+    expect(module.canShowHeaderInstall(kind, ask)).toBe(expected);
+  });
+
+  it.each([
+    ['none', false, 'asking', true],
+    ['installed', false, 'accepted', true],
+    ['none', false, 'dismissed', true],
+    ['none', true, 'dismissed', false],
+  ] as const)(
+    'keeps the home card for %s, closed before %s, while %s: %s',
+    async (kind, closed, ask, expected) => {
+      const { module } = await setUp();
+      expect(module.canOfferHomeInstall(kind, closed, ask)).toBe(expected);
+    },
+  );
 });
