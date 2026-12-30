@@ -57,12 +57,15 @@ export function PublicHeader() {
       className="sticky top-0 z-40 transition-[background-color,box-shadow] motion-instant data-scrolled:bg-background/95 data-scrolled:shadow-card data-scrolled:backdrop-blur"
     >
       <div className="relative mx-auto flex h-17 w-full max-lg:bg-background max-w-7xl items-center justify-between gap-4 px-4 lg:h-20 lg:px-8">
-        <Link to={ROUTES.home} className="rounded-md" aria-label="Hornilla, inicio">
+        <Link to={ROUTES.home} className="shrink-0 rounded-md" aria-label="Hornilla, inicio">
           <HornillaLogo size={LOGO_PX} />
         </Link>
         <DesktopNav />
-        <div className="flex items-center gap-1">
-          <HeaderInstallButton />
+        <div className="flex items-center justify-end gap-1 max-lg:flex-1 sm:gap-2">
+          {/* Below lg the button measures the room the row leaves it: label, icon or nothing. */}
+          <div className="flex justify-end max-lg:@container max-lg:min-w-0 max-lg:flex-1">
+            <HeaderInstallButton />
+          </div>
           <Suspense fallback={<HeaderAccountPlaceholder />}>
             <HeaderAccount />
           </Suspense>
