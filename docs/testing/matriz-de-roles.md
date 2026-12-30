@@ -83,13 +83,22 @@ otra vía para instalar).
 
 Botón «Instalar» en lo público (7.1, §11 2026-12-30), igual para el visitante y todos los roles: en
 la cabecera de las páginas públicas (`/`, `/para-distribuidoras`, `/d/{slug}`, textos legales,
-`/ingresar`…), junto a «Ingresar» o «Ir a mi cuenta», aparece un botón «Instalar» con ícono (a
-390 px solo el ícono, con nombre «Instalar Hornilla») **solo** si el navegador permite instalar con
-su propio diálogo (Chromium en Android o escritorio) y la app no está instalada; al tocarlo abre
-ese diálogo. En la portada, además, una tarjeta «Instala Hornilla.» debajo del buscador, con
-«Instalar» y «Ahora no» (lo cierra para siempre en ese dispositivo, con la misma marca que la
-tarjeta de `/reparto`; el botón de la cabecera sigue). Al instalarla, botón y tarjeta desaparecen
-sin recargar; dentro de la app instalada no aparecen nunca. En iPhone y iPad no hay nada en lo
+`/ingresar`…), junto a «Ingresar» o «Ir a mi cuenta», aparece un botón «Instalar» **solo** si el
+navegador permite instalar con su propio diálogo (Chromium en Android o escritorio) y la app no
+está instalada; al tocarlo abre ese diálogo. Según el sitio que deja la fila: «Instalar» con ícono
+(412 px y escritorio), solo la palabra «Instalar» (390 px de visitante), solo el ícono de 44 px
+con nombre «Instalar Hornilla» (360 px de visitante, 390 y 412 con sesión) o nada (360 px con
+sesión, letra grande); nunca empuja el menú fuera de la pantalla. El menú de celular (tres rayas)
+lleva al final «Instalar Hornilla» en palabras mientras se pueda instalar. En la portada, además,
+una tarjeta «Instala Hornilla.» debajo del buscador, con «Instalar» y «Ahora no» (lo cierra para
+siempre en ese dispositivo, con la misma marca que la tarjeta de `/reparto`; el botón de la
+cabecera sigue; el foco pasa a ese botón o, si no está, a «Quiero pedir gas»). Las tarjetas de la
+portada, de `/cuenta` y de `/reparto` **se quedan mientras el diálogo está abierto** («En la
+ventana que apareció, toca «Instalar».», con el botón en «Abriendo…») y dicen el resultado: «Listo.»
+con «Entendido», o «No se instaló.» con «Cargar de nuevo» (recarga la página, no guarda nada) y
+«Ahora no» (en `/cuenta` solo la cierra hasta la próxima oferta). El botón de la cabecera no
+cuenta resultados: se va cuando la persona acepta. Al instalarla, botón y oferta desaparecen sin
+recargar; dentro de la app instalada no aparecen nunca. En iPhone y iPad no hay nada en lo
 público: los pasos de Compartir siguen solo en `/cuenta` y `/reparto`.
 
 | Ruta | VI | SV | ST | CL | RE | CE | DU | DO | DS | SA |
