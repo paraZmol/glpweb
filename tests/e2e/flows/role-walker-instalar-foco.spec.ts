@@ -2,8 +2,8 @@
 // Pass of 2026-12-30 over the install offer that tells what happened (PLAN §11 2026-12-30,
 // docs/testing/matriz-de-roles.md, "Botón «Instalar» en lo público"). Closing the home card hands
 // the focus on to the header; closing the card of `/cuenta` or of `/reparto` after it said how
-// the dialog went drops the focus on the page body, so a keyboard or screen-reader user starts
-// over from the top. Runs once (phone project), at 390 px.
+// the dialog went used to drop the focus on the page body (fixed 2026-12-30: it goes to the title
+// of the screen). Runs once (phone project), at 390 px.
 import { expect, type Page, test } from '@playwright/test';
 import { uniqueTag } from '../support/emulator-admin';
 import { signInAsSeedUser } from '../support/sign-in';
@@ -47,10 +47,6 @@ test.beforeEach(async ({ page }) => {
 test('closing the account card after "No se instaló" keeps the focus on the page', async ({
   page,
 }) => {
-  test.fail(
-    true,
-    'Found by role-walker 2026-12-30: "Ahora no" on the /cuenta card leaves the focus on <body>',
-  );
   await signInAsSeedUser(page, 'customer');
   await page.goto('/cuenta');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -65,15 +61,12 @@ test('closing the account card after "No se instaló" keeps the focus on the pag
   await page.keyboard.press('Enter');
   await expect(main.getByText('No se instaló.')).toHaveCount(0);
   expect(await focusIsOnThePageBody(page)).toBe(false);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu cuenta.' })).toBeFocused();
 });
 
 test('closing the driver card after "Listo." keeps the focus on the page', async ({
   page,
 }, testInfo) => {
-  test.fail(
-    true,
-    'Found by role-walker 2026-12-30: "Entendido" on the /reparto card leaves the focus on <body>',
-  );
   await signInStaff(page, await createDriverWithoutShift(uniqueTag(testInfo)));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin jornada aprobada.');
   await offerInstallAndWait(page);
@@ -87,4 +80,7 @@ test('closing the driver card after "Listo." keeps the focus on the page', async
   await page.keyboard.press('Enter');
   await expect(main.getByText('Listo.')).toHaveCount(0);
   expect(await focusIsOnThePageBody(page)).toBe(false);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sin jornada aprobada.' }),
+  ).toBeFocused();
 });

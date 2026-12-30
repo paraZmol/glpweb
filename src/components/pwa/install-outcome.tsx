@@ -85,3 +85,14 @@ export function useFocusOnAnswer(card: RefObject<HTMLElement | null>, ask: Insta
     element.querySelector<HTMLElement>('button')?.focus();
   }, [card, ask]);
 }
+
+/**
+ * A card of the app that closes (`/cuenta`, `/reparto`) hands the focus to the title of its
+ * screen, never to the body: the next Tab goes on from the top of the screen the person is on.
+ */
+export function focusScreenTitle(): void {
+  const title = document.querySelector<HTMLElement>('#contenido h1');
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}

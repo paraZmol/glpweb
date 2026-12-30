@@ -8,7 +8,7 @@ import {
   resetInstallAsk,
 } from '@/lib/pwa/install-prompt';
 import { usePromptInstall } from '@/lib/pwa/use-install-prompt';
-import { hasAnswer, OPENING_LABEL, OutcomeActions } from './install-outcome';
+import { focusScreenTitle, hasAnswer, OPENING_LABEL, OutcomeActions } from './install-outcome';
 
 // Driver: a secondary button of its ambient (2 px ink contour); the ink one is the shift's.
 const DRIVER_LINE = 'h-14 rounded-lg border-2 border-foreground inset-ring-0';
@@ -38,7 +38,10 @@ function DriverClose({ kind }: { kind: InstallKind }) {
       variant={kind === 'ios' ? 'line' : 'quiet'}
       size="lg"
       className={kind === 'ios' ? DRIVER_LINE : undefined}
-      onClick={dismissInstallHint}
+      onClick={() => {
+        dismissInstallHint();
+        focusScreenTitle();
+      }}
     >
       {kind === 'ios' ? 'Entendido' : 'Ahora no'}
     </Button>
@@ -59,6 +62,7 @@ export function CardActions({
     const close = (forGood: boolean) => {
       if (forGood && isDriver) dismissInstallHint();
       resetInstallAsk();
+      focusScreenTitle();
     };
     return isDriver ? (
       <OutcomeActions ask={ask} onClose={close} size="lg" variant="line" className={DRIVER_LINE} />
