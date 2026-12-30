@@ -12,6 +12,7 @@ import { SafetyFirst } from '@/components/landing/safety-first';
 import { SoonStamp } from '@/components/landing/soon-stamp';
 import { FINDER_ANCHOR, TwoPaths } from '@/components/landing/two-paths';
 import { HOME_ANCHORS } from '@/components/layout/public-nav';
+import { HomeInstallCard } from '@/components/pwa/home-install-card';
 import { Reveal } from '@/components/motion/reveal';
 import { WhatIsHornilla } from '@/components/landing/what-is-hornilla';
 import { KETTLE_PHOTO } from '@/lib/photos';
@@ -76,6 +77,9 @@ export function HomePage() {
           delivery={delivery}
           className="relative z-10 mx-3 -mt-16 lg:col-start-1 lg:row-start-2 lg:m-0 lg:max-w-xl lg:self-start"
         />
+      </div>
+      <div className="mx-auto w-full max-w-7xl px-4 lg:px-8">
+        <HomeInstallCard className="mb-10 lg:mb-12" />
       </div>
       <div
         id={HOME_ANCHORS.howItWorks}

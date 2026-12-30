@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { HornillaLogo } from '@/components/brand/hornilla-logo';
+import { HeaderInstallButton } from '@/components/pwa/header-install-button';
 import { ROUTES } from '@/lib/routes';
 import { HeaderAccountPlaceholder } from './header-account-placeholder';
 import { PublicMenu } from './public-menu';
@@ -45,7 +46,8 @@ function DesktopNav() {
 
 /**
  * Sticky header of the public pages (PLAN §11, 2026-10-16): logo, the menu (a bar on desktop, a
- * button with a panel on the phone) and "Ingresar". It takes a background once the page scrolls.
+ * button with a panel on the phone), "Instalar" while the browser offers it (§11, 2026-12-30) and
+ * "Ingresar". It takes a background once the page scrolls.
  */
 export function PublicHeader() {
   const scrolled = useScrolled();
@@ -60,6 +62,7 @@ export function PublicHeader() {
         </Link>
         <DesktopNav />
         <div className="flex items-center gap-1">
+          <HeaderInstallButton />
           <Suspense fallback={<HeaderAccountPlaceholder />}>
             <HeaderAccount />
           </Suspense>
