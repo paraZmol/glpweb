@@ -108,4 +108,45 @@ describe('install prompt', () => {
     const { module } = await setUp();
     expect(module.canOfferInstall(kind)).toBe(expected);
   });
+
+  it.each([
+    ['prompt', true],
+    ['ios', false],
+    ['installed', false],
+    ['none', false],
+  ] as const)('offers the public install button for %s: %s', async (kind, expected) => {
+    const { module } = await setUp();
+    expect(module.canOfferPublicInstall(kind)).toBe(expected);
+  });
+
+  it.each([
+    ['prompt', false, true],
+    ['prompt', true, false],
+    ['ios', false, false],
+    ['installed', false, false],
+    ['none', false, false],
+  ] as const)(
+    'shows the home card for %s, closed before %s: %s',
+    async (kind, closed, expected) => {
+      const { module } = await setUp();
+      expect(module.canOfferHomeInstall(kind, closed)).toBe(expected);
+    },
+  );
+
+  it('takes the public offer away the moment the app is installed', async () => {
+    const { module, target } = await setUp();
+    const listener = vi.fn();
+    module.subscribeInstall(listener);
+    offer(target);
+    expect(module.canOfferPublicInstall(module.installKind())).toBe(true);
+    target.dispatchEvent(new Event('appinstalled'));
+    expect(module.canOfferPublicInstall(module.installKind())).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('never offers it on the public pages when it already runs installed', async () => {
+    const { module, target } = await setUp({ standalone: true });
+    offer(target);
+    expect(module.canOfferPublicInstall(module.installKind())).toBe(false);
+  });
 });

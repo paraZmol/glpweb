@@ -66,6 +66,16 @@ export function installKind(): InstallKind {
 /** Whether the app has something to offer: the browser's dialog or the Share steps. */
 export const canOfferInstall = (kind: InstallKind): boolean => kind === 'prompt' || kind === 'ios';
 
+/**
+ * The public pages (PLAN §11, 2026-12-30) offer only the browser's own dialog: the iPhone steps
+ * stay where someone looks for them ("Tu cuenta", the driver's home), not on a visitor's way.
+ */
+export const canOfferPublicInstall = (kind: InstallKind): boolean => kind === 'prompt';
+
+/** The card of the home: the same offer, until "Ahora no" closes it for good on this device. */
+export const canOfferHomeInstall = (kind: InstallKind, isDismissed: boolean): boolean =>
+  canOfferPublicInstall(kind) && !isDismissed;
+
 /** Opens the browser's own install dialog. Resolves true when the person accepted. */
 export async function promptInstall(): Promise<boolean> {
   const event = deferred;
@@ -86,7 +96,10 @@ export function isInstallHintDismissed(): boolean {
   }
 }
 
-/** "Ahora no": the card that offered it on its own does not come back on this device. */
+/**
+ * "Ahora no": a card that offered it on its own (the driver's home, the public home) does not
+ * come back on this device.
+ */
 export function dismissInstallHint(): void {
   try {
     localStorage.setItem(DISMISSED_KEY, DISMISSED);

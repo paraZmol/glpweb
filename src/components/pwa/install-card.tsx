@@ -1,17 +1,15 @@
 import { Download, Ellipsis, Share, SquarePlus } from 'lucide-react';
-import { useState } from 'react';
 import { HornillaLogo } from '@/components/brand/hornilla-logo';
 import { Button } from '@/components/common/button';
 import { DriverPanel } from '@/components/driver/driver-panel';
 import { Panel } from '@/components/layout/page-header';
 import { ICON_STROKE } from '@/lib/icons';
+import { canOfferInstall, dismissInstallHint, type InstallKind } from '@/lib/pwa/install-prompt';
 import {
-  canOfferInstall,
-  dismissInstallHint,
-  type InstallKind,
-  promptInstall,
-} from '@/lib/pwa/install-prompt';
-import { useInstallHintDismissed, useInstallKind } from '@/lib/pwa/use-install-prompt';
+  useInstallHintDismissed,
+  useInstallKind,
+  usePromptInstall,
+} from '@/lib/pwa/use-install-prompt';
 
 const GLYPH = 'inline size-[1.1em] align-[-0.2em]';
 
@@ -43,15 +41,7 @@ function IosSteps() {
 }
 
 function InstallButton({ isDriver }: { isDriver: boolean }) {
-  const [isAsking, setAsking] = useState(false);
-  const install = async () => {
-    setAsking(true);
-    try {
-      await promptInstall();
-    } finally {
-      setAsking(false);
-    }
-  };
+  const { isAsking, install } = usePromptInstall();
   return (
     <Button
       variant="line"
