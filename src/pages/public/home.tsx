@@ -79,7 +79,7 @@ export function HomePage() {
         />
       </div>
       <div className="mx-auto w-full max-w-7xl px-4 lg:px-8">
-        <HomeInstallCard className="mb-10 lg:mb-12" />
+        <HomeInstallCard nextSectionId={HOME_ANCHORS.howItWorks} className="mb-10 lg:mb-12" />
       </div>
       <div
         id={HOME_ANCHORS.howItWorks}
