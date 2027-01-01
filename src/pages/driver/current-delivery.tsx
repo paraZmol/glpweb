@@ -50,13 +50,9 @@ export function CurrentDelivery({
   onStale,
   takesFocus,
 }: CurrentDeliveryProps) {
-  // Read again on every return to the screen (a call, the maps app, the keyboard leaving and
-  // coming back): the copy held stays meanwhile, or the order shrank to a skeleton and moved
-  // under what the person was reaching.
-  const contact = useKeptResource(
-    useOrderContact(distributor.id, order.id),
-    `${distributor.id}:${order.id}`,
-  );
+  // Read again on each return to the screen: the copy held stays, so nothing jumps meanwhile.
+  const orderKey = `${distributor.id}:${order.id}`;
+  const contact = useKeptResource(useOrderContact(distributor.id, order.id), orderKey);
   const phone = contact.status === 'ready' ? (contact.data?.customerPhone ?? '') : '';
   // PLAN 4.9: only a phone order leads to the book (in an app order the customer typed the phone).
   const readsCard =
