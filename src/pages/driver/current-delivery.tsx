@@ -18,7 +18,7 @@ import {
 import { tellDelivered } from '@/features/orders/delivery-notice';
 import { advanceDelivery, deliverOrder } from '@/features/orders/order-actions';
 import { useCustomerCard } from '@/features/customers/use-customer-book';
-import { useLastReady } from '@/lib/use-last-ready';
+import { useKeptResource, useLastReady } from '@/lib/use-last-ready';
 import { readsCustomerCard } from '@/domain/customers/door-point';
 import { useOrderContact } from '@/features/orders/use-orders';
 import { useAsyncAction } from '@/lib/use-async-action';
@@ -50,7 +50,13 @@ export function CurrentDelivery({
   onStale,
   takesFocus,
 }: CurrentDeliveryProps) {
-  const contact = useOrderContact(distributor.id, order.id);
+  // Read again on every return to the screen (a call, the maps app, the keyboard leaving and
+  // coming back): the copy held stays meanwhile, or the order shrank to a skeleton and moved
+  // under what the person was reaching.
+  const contact = useKeptResource(
+    useOrderContact(distributor.id, order.id),
+    `${distributor.id}:${order.id}`,
+  );
   const phone = contact.status === 'ready' ? (contact.data?.customerPhone ?? '') : '';
   // PLAN 4.9: only a phone order leads to the book (in an app order the customer typed the phone).
   const readsCard =

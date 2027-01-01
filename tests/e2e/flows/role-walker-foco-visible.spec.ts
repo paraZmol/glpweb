@@ -110,6 +110,9 @@ for (const [width, height] of [
     const { page } = await phoneOrderAndDriver(actors, testInfo, device);
     await accept(page).click();
     await expect(onMyWay(page)).toBeVisible();
+    // The button comes before the address, which is read apart: what is measured is the order
+    // drawn whole, not its skeleton.
+    await expect(page.getByRole('region', { name: 'Dirección' })).toBeVisible();
     expect(await hiddenStops(page, 'Tab')).toEqual([]);
     expect(await hiddenStops(page, 'Shift+Tab')).toEqual([]);
     await onMyWay(page).click();
@@ -118,6 +121,28 @@ for (const [width, height] of [
     expect(await hiddenStops(page, 'Shift+Tab')).toEqual([]);
   });
 }
+
+// Each return reads the contact again; the Tab walk returns by itself when it wraps past the end
+// of the page. Its skeleton moved the order under the control just reached (CI, 2027-01-01).
+test('coming back to the screen, the address of the order in hand stays in place', async ({
+  actors,
+}, testInfo) => {
+  const { page } = await phoneOrderAndDriver(actors, testInfo, SMALL_PHONE);
+  await accept(page).click();
+  await expect(page.getByRole('region', { name: 'Dirección' })).toBeVisible();
+  const sawSkeleton = await page.evaluate(async () => {
+    let seen = false;
+    const observer = new MutationObserver(() => {
+      seen ||= document.body.innerText.includes('Cargando la dirección');
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    observer.disconnect();
+    return seen;
+  });
+  expect(sawSkeleton).toBe(false);
+});
 
 test('suspended by the platform with the payment open: "Entregado" turns off and says why, in view', async ({
   actors,
