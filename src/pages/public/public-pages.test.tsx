@@ -247,7 +247,7 @@ describe('legal pages (PLAN 2.7)', () => {
   const PUBLISHED = {
     terms: '21 de diciembre de 2026',
     privacy: '29 de diciembre de 2026',
-    cookies: '29 de diciembre de 2026',
+    cookies: '30 de diciembre de 2026',
   } as const;
 
   it.each(PAGES)('%s shows its document under the draft banner', (path, page, title, id) => {

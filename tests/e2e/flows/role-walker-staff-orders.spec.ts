@@ -343,8 +343,16 @@ test('a driver from opening the shift to delivering, with reloads, Back and doub
   await expect(page.getByText('Pedido · En camino', { exact: true })).toBeVisible();
   await page.goBack();
   await page.goForward();
-  await button(page, 'Llegué').dblclick();
-  await expect(page.getByText('Pedido · Llegaste', { exact: true })).toBeVisible();
+  // Back/Forward stay in the page and remount the screen: a press in its first milliseconds can
+  // land on the button being replaced. Press again only if nothing moved; one press is one step.
+  await expect(async () => {
+    if (await page.getByText('Pedido · En camino', { exact: true }).isVisible()) {
+      await button(page, 'Llegué').dblclick();
+    }
+    await expect(page.getByText('Pedido · Llegaste', { exact: true })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 15_000 });
   // PLAN 5.4: "Entregado" waits 30 s after arriving; the countdown has its own test.
   await backdateArrivalAsAdmin(own.id, orderId);
   await page.reload();

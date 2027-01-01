@@ -109,6 +109,14 @@ export function listItemVariants(index: number, isReduced: boolean) {
   };
 }
 
+/** A card that comes and goes in the flow (the install offer): rises in, fades out. */
+export function cardPresenceVariants(isReduced: boolean) {
+  return {
+    ...listItemVariants(0, isReduced),
+    exit: { opacity: 0, transition: exitTransition('fast') },
+  };
+}
+
 /** Press feedback for anything tappable that is animated with `motion`. */
 export function tapGesture(isReduced: boolean, scale: number = PRESS_SCALE) {
   return isReduced ? {} : { whileTap: { scale }, transition: SPRING_TAP };

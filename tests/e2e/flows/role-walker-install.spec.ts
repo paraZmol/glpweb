@@ -73,7 +73,7 @@ const AREAS: { key: SeedUserKey; home: string; label: string }[] = [
 ];
 
 for (const size of ['phone', 'desktop'] as const) {
-  test(`${size}: the visitor is never offered the install card, and areas ask to sign in`, async ({
+  test(`${size}: the visitor gets the public install offer, not the driver card, and areas ask to sign in`, async ({
     browser,
   }) => {
     const { context, page } = await newPerson(browser, size);
@@ -81,7 +81,11 @@ for (const size of ['phone', 'desktop'] as const) {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Pide tu gas');
     await offerInstall(page);
     await expect(card(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Instalar' })).toHaveCount(0);
+    // PLAN §11 2026-12-30: the public pages offer it in the header and in a card of the home.
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Instalar Hornilla' }),
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Instala Hornilla.' })).toBeVisible();
     await shot(page, `visitante-${size}`);
     for (const path of ['/cuenta', '/reparto', '/central', '/plataforma']) {
       await page.goto(path);

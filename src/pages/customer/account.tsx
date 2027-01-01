@@ -11,8 +11,8 @@ import { useSignOut } from '@/features/account/use-sign-out';
 import { useFoundingAvailability } from '@/features/tenancy/use-founding-availability';
 import { ICON_STROKE } from '@/lib/icons';
 import { usePageTitle } from '@/lib/page-title';
-import { canOfferInstall } from '@/lib/pwa/install-prompt';
-import { useInstallKind } from '@/lib/pwa/use-install-prompt';
+import { canShowInstallCard } from '@/lib/pwa/install-prompt';
+import { useInstallAsk, useInstallKind } from '@/lib/pwa/use-install-prompt';
 import { ROUTES } from '@/lib/routes';
 import { AddressesLink } from './addresses-link';
 import { MyDataPanel } from './my-data-panel';
@@ -61,6 +61,7 @@ export function AccountPage() {
   // Every distributor the account founded is looked at, not only the one the panels show.
   const founding = useFoundingAvailability();
   const installKind = useInstallKind();
+  const installAsk = useInstallAsk();
 
   return (
     <div className="flex flex-col gap-8">
@@ -95,7 +96,7 @@ export function AccountPage() {
             <WorkAreas role={account.role} isPlatformAdmin={account.isPlatformAdmin} />
           )}
           {!founding.isChecking && <OwnersPanel availability={founding.availability} />}
-          {canOfferInstall(installKind) && <InstallCard place="account" />}
+          {canShowInstallCard(installKind, installAsk) && <InstallCard place="account" />}
           <MyDataPanel uid={session.uid} />
           <SessionPanel email={session.email} />
         </Stagger>
